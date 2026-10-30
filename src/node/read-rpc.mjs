@@ -71,10 +71,16 @@ const compactBlock = block => ({
   txSampleOf: block.tx.length
 });
 
+const isoUtc = seconds => new Date(seconds * 1000).toISOString().replace('.000Z', 'Z');
+const withUtc = view => {
+  const seconds = view?.blocktime ?? view?.time;
+  return Number.isInteger(seconds) ? { ...view, timeUtc: isoUtc(seconds) } : view;
+};
+
 export function compactRead(method, result) {
-  const view = method === 'getrawtransaction' && result?.vin ? compactTransaction(result)
+  const view = withUtc(method === 'getrawtransaction' && result?.vin ? compactTransaction(result)
     : method === 'getblock' && Array.isArray(result?.tx) ? compactBlock(result)
-      : result;
+      : result);
   const text = JSON.stringify(view);
   return text.length <= MAX_OUTPUT_CHARS ? view : { truncated: true, text: text.slice(0, MAX_OUTPUT_CHARS) };
 }

@@ -77,3 +77,9 @@ test('only Hash among the Sats may read the chain through node_rpc', () => {
   assert.deepEqual(names('hash'), ['node_rpc', 'read_file']);
   for (const id of ['node', 'script', 'merkle']) assert.deepEqual(names(id), ['read_file']);
 });
+
+test('block and transaction times also come back as UTC text so the model does not convert epochs', () => {
+  assert.equal(compactRead('getblockheader', { time: 1793305206 }).timeUtc, '2026-10-29T20:20:06Z');
+  assert.equal(compactRead('getrawtransaction', { txid, blocktime: 1793305206, vin: [], vout: [] }).timeUtc, '2026-10-29T20:20:06Z');
+  assert.equal(compactRead('getblockcount', 973822), 973822);
+});
