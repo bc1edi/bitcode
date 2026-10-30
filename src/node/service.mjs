@@ -3,12 +3,13 @@ import path from 'node:path';
 import os from 'node:os';
 import net from 'node:net';
 import { fileURLToPath } from 'node:url';
-import { createStore, options, NETWORKS, RELEASE, CHALLENGE, SIGNET_CHALLENGE, cookiePath, coreConfig, safePath, nodeError, packagesProfile } from './model.mjs';
+import { createStore, options, NETWORKS, RELEASE, CHALLENGE, SIGNET_CHALLENGE, cookiePath, coreConfig, safePath, nodeError, packagesProfile, idOf } from './model.mjs';
 import { execute } from './process.mjs';
 import { verifyRelease, archiveEntries, hashFile } from './verify.mjs';
 import { buildMutinynet, MUTINYNET } from './mutinynet.mjs';
 import { discoverNodes } from './discovery.mjs';
 import { installExplorer } from './explorer.mjs';
+import { validateRead, compactRead } from './read-rpc.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const resources = fs.existsSync(path.join(here, 'node-resources')) ? path.join(here, 'node-resources') : here;
@@ -16,6 +17,9 @@ export const HELPER = '/usr/local/lib/bitcode/node-helper.py';
 const q = s => `'${String(s).replaceAll("'", "'\\''")}'`;
 export async function rpc(instance, method, params = [], fetchImpl = fetch) {
   if (!['getblockchaininfo', 'getindexinfo', 'getnetworkinfo', 'getblockhash'].includes(method)) throw nodeError('RPC_METHOD_DENIED');
+  return coreRequest(instance, method, params, fetchImpl);
+}
+export async function coreRequest(instance, method, params, fetchImpl) {
   let cookie;
   // Core deletes its cookie on shutdown, so a missing file means a stopped node.
   try { cookie = fs.readFileSync(cookiePath(instance), 'utf8').trim(); }
@@ -237,7 +241,15 @@ export function createNodeService({ home, run = execute, fetchImpl = fetch, admi
       return i;
     });
   }
-  return { discover: () => discoverNodes({ extraDatadirs: store.list().map(i => i.datadir) }), environment, plan, install, connect, status, control, update, doctor, commands, connection, recover, list: () => store.list().map(publicInstance), dependencies: (input = {}) => elevated({ action: 'dependencies', profile: packagesProfile(options(input, home)) }) };
+  async function read({ id, method, params } = {}) {
+    const checked = validateRead(method, params);
+    const instances = store.list();
+    const mainnet = instances.filter(x => x.network === 'mainnet');
+    const target = id ? store.read(idOf(id)) : instances.length === 1 ? instances[0] : mainnet.length === 1 ? mainnet[0] : null;
+    if (!target) throw nodeError('NODE_ID_REQUIRED', `Several nodes are configured; pass id (${instances.map(x => x.id).join(', ')}).`);
+    return { node: target.id, network: target.network, method, result: compactRead(method, await coreRequest(target, method, checked, fetchImpl)) };
+  }
+  return { read, discover: () => discoverNodes({ extraDatadirs: store.list().map(i => i.datadir) }), environment, plan, install, connect, status, control, update, doctor, commands, connection, recover, list: () => store.list().map(publicInstance), dependencies: (input = {}) => elevated({ action: 'dependencies', profile: packagesProfile(options(input, home)) }) };
 }
 export function electrumTip(i) {
   return new Promise((resolve, reject) => {
