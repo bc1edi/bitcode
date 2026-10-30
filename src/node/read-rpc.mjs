@@ -21,18 +21,28 @@ const READ_METHODS = {
 
 export const readMethodNames = Object.keys(READ_METHODS);
 
+const USAGE = {
+  getblockhash: 'getblockhash [height]',
+  getblockheader: 'getblockheader [blockhash]',
+  getblock: 'getblock [blockhash, 1]',
+  getrawtransaction: 'getrawtransaction [txid, true]',
+  gettxout: 'gettxout [txid, vout]'
+};
+
 const MAX_OUTPUT_CHARS = 16_000;
 const SAMPLE_INPUTS = 3;
 const SAMPLE_TXIDS = 20;
 
+const usage = method => `INVALID_RPC_PARAMS: use ${USAGE[method] ?? method} with lowercase 64-hex hashes, integer indexes and real booleans`;
+
 export function validateRead(method, params = []) {
   const spec = READ_METHODS[method];
   if (!spec) throw nodeError('RPC_METHOD_DENIED');
-  if (!Array.isArray(params)) throw nodeError('INVALID_RPC_PARAMS');
+  if (!Array.isArray(params)) throw nodeError('INVALID_RPC_PARAMS', usage(method));
   const required = spec.indexOf('?') === -1 ? spec.length : spec.indexOf('?');
   const checks = spec.filter(entry => entry !== '?');
-  if (params.length < required || params.length > checks.length) throw nodeError('INVALID_RPC_PARAMS');
-  params.forEach((value, index) => { if (!checks[index](value)) throw nodeError('INVALID_RPC_PARAMS'); });
+  if (params.length < required || params.length > checks.length) throw nodeError('INVALID_RPC_PARAMS', usage(method));
+  params.forEach((value, index) => { if (!checks[index](value)) throw nodeError('INVALID_RPC_PARAMS', usage(method)); });
   return params;
 }
 
