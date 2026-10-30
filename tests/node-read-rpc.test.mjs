@@ -62,3 +62,10 @@ test('node_rpc asks for an id when no single mainnet node exists, and refuses wr
   await assert.rejects(nodeToolCall(service, 'node_rpc', { id: 'signet', method: 'sendrawtransaction', params: ['00'] }), /RPC_METHOD_DENIED/);
   assert.equal((await nodeToolCall(service, 'node_rpc', { id: 'signet', method: 'getblockcount' })).node, 'signet');
 });
+
+test('node_rpc accepts a network name as id and rejects unknown ids with the valid ones', async t => {
+  const home = temp(t); register(home, 'mainnet-existing', 'mainnet'); register(home, 'signet', 'signet');
+  const service = createNodeService({ home, fetchImpl: reply(5) });
+  assert.equal((await nodeToolCall(service, 'node_rpc', { id: 'mainnet', method: 'getblockcount' })).node, 'mainnet-existing');
+  await assert.rejects(nodeToolCall(service, 'node_rpc', { id: 'nonexistent', method: 'getblockcount' }), e => e.code === 'NODE_ID_REQUIRED' && e.message.includes('mainnet-existing, signet'));
+});

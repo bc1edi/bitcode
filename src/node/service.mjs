@@ -3,7 +3,7 @@ import path from 'node:path';
 import os from 'node:os';
 import net from 'node:net';
 import { fileURLToPath } from 'node:url';
-import { createStore, options, NETWORKS, RELEASE, CHALLENGE, SIGNET_CHALLENGE, cookiePath, coreConfig, safePath, nodeError, packagesProfile, idOf } from './model.mjs';
+import { createStore, options, NETWORKS, RELEASE, CHALLENGE, SIGNET_CHALLENGE, cookiePath, coreConfig, safePath, nodeError, packagesProfile } from './model.mjs';
 import { execute } from './process.mjs';
 import { verifyRelease, archiveEntries, hashFile } from './verify.mjs';
 import { buildMutinynet, MUTINYNET } from './mutinynet.mjs';
@@ -244,9 +244,11 @@ export function createNodeService({ home, run = execute, fetchImpl = fetch, admi
   async function read({ id, method, params } = {}) {
     const checked = validateRead(method, params);
     const instances = store.list();
-    const mainnet = instances.filter(x => x.network === 'mainnet');
-    const target = id ? store.read(idOf(id)) : instances.length === 1 ? instances[0] : mainnet.length === 1 ? mainnet[0] : null;
-    if (!target) throw nodeError('NODE_ID_REQUIRED', `Several nodes are configured; pass id (${instances.map(x => x.id).join(', ')}).`);
+    const only = list => (list.length === 1 ? list[0] : null);
+    const target = id
+      ? instances.find(x => x.id === id) ?? only(instances.filter(x => x.network === id))
+      : only(instances) ?? only(instances.filter(x => x.network === 'mainnet'));
+    if (!target) throw nodeError('NODE_ID_REQUIRED', `Pass id as one of: ${instances.map(x => x.id).join(', ') || 'none configured'}.`);
     return { node: target.id, network: target.network, method, result: compactRead(method, await coreRequest(target, method, checked, fetchImpl)) };
   }
   return { read, discover: () => discoverNodes({ extraDatadirs: store.list().map(i => i.datadir) }), environment, plan, install, connect, status, control, update, doctor, commands, connection, recover, list: () => store.list().map(publicInstance), dependencies: (input = {}) => elevated({ action: 'dependencies', profile: packagesProfile(options(input, home)) }) };
