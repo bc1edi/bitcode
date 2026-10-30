@@ -7,6 +7,7 @@ import { createStore, options, cookiePath } from '../src/node/model.mjs';
 import { createNodeService } from '../src/node/service.mjs';
 import { nodeToolCall, nodeToolSchemas } from '../src/node/tools.mjs';
 import { validateRead, compactRead } from '../src/node/read-rpc.mjs';
+import { toolsForAgent } from '../src/sats/policy.mjs';
 
 const txid = 'a'.repeat(64);
 const temp = t => { const d = fs.mkdtempSync(path.join(os.tmpdir(), 'bitcode-node-read-')); t.after(() => fs.rmSync(d, { recursive: true, force: true })); return d; };
@@ -68,4 +69,11 @@ test('node_rpc accepts a network name as id and rejects unknown ids with the val
   const service = createNodeService({ home, fetchImpl: reply(5) });
   assert.equal((await nodeToolCall(service, 'node_rpc', { id: 'mainnet', method: 'getblockcount' })).node, 'mainnet-existing');
   await assert.rejects(nodeToolCall(service, 'node_rpc', { id: 'nonexistent', method: 'getblockcount' }), e => e.code === 'NODE_ID_REQUIRED' && e.message.includes('mainnet-existing, signet'));
+});
+
+test('only Hash among the Sats may read the chain through node_rpc', () => {
+  const available = [{ name: 'node_rpc' }, { name: 'read_file' }];
+  const names = id => toolsForAgent(id, available).map(t => t.name);
+  assert.deepEqual(names('hash'), ['node_rpc', 'read_file']);
+  for (const id of ['node', 'script', 'merkle']) assert.deepEqual(names(id), ['read_file']);
 });

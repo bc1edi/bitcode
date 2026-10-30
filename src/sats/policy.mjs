@@ -28,7 +28,7 @@ export const POLICIES = Object.freeze({
     "node_action",
     "ln_decode_invoice",
   ]),
-  hash: Object.freeze([...read, "ln_decode_invoice"]),
+  hash: Object.freeze([...read, "node_rpc", "ln_decode_invoice"]),
   merkle: Object.freeze([...read, "ln_decode_invoice"]),
 });
 export function toolsForAgent(id, tools) {
