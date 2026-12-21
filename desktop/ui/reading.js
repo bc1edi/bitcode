@@ -6,15 +6,19 @@ import { renderMarkdown, commandOf, isRisky } from './markdown.js';
 import { wb } from './app.js';
 import { pickAttachments } from './attachments.js';
 import { $, api, guard, h, toast } from './dom.js';
+import { closeButton, copyButton, isCopyButton, markCopied } from './kit/actions.js';
+import { kbdCombo, pressKeycapsWhileHeld } from './kit/display.js';
 import { PANELS } from './panel.js';
 import { renderShell } from './shell.js';
 import { S } from './state.js';
 import { ptyId, ptyProject, term } from './terminal.js';
+import { removeAfterClose } from './kit/overlays.js';
 
 // ---------- reading: markdown, copy, zoom ----------
 export const copyText = guard(async (text, button) => {
   await api('clipboard.write', { text });
-  if (button) { const old = button.textContent; button.textContent = t('copiedText'); button.classList.add('done'); setTimeout(() => { button.textContent = old; button.classList.remove('done'); }, 1400); } else toast(t('copiedText'));
+  if (isCopyButton(button)) markCopied(button);
+  else if (button) { const old = button.textContent; button.textContent = t('copiedText'); button.classList.add('done'); setTimeout(() => { button.textContent = old; button.classList.remove('done'); }, 1400); } else toast(t('copiedText'));
 });
 export const openLink = guard(url => api('app.openExternal', { url }));
 // Play on a shell block: runs it in the USER's terminal (the side panel), only from a real click of theirs.
@@ -34,7 +38,8 @@ export const runInTerminal = guard(async (text, button, event) => {
   await api('pty.write', { ptyId, data: '\r' });
   toast(t('runSent'));
 });
-export const md = text => renderMarkdown(text, { h, onCopy: copyText, onLink: openLink, onRun: S.projectId ? runInTerminal : null, labels: { copy: t('copyL'), code: t('codeL'), run: t('runL'), runTitle: t('runTitle') } });
+export const messageCopyButton = (onCopy, { title, className } = {}) => copyButton(h, { label: t('copyL'), copiedLabel: t('copiedText'), title, className, onCopy });
+export const md = text => renderMarkdown(text, { h, onCopy: copyText, onLink: openLink, onRun: S.projectId ? runInTerminal : null, copyButton: messageCopyButton, labels: { copy: t('copyL'), code: t('codeL'), run: t('runL'), runTitle: t('runTitle') } });
 // Reading scale: automatic with the window width (so a big monitor is not a narrow column), then the user's own zoom.
 export const READ_KEY = 'bitcode.readScale';
 try { S.read = Math.min(2.2, Math.max(0.7, Number(localStorage.getItem(READ_KEY)) || 1)); } catch { S.read = 1; }
@@ -66,10 +71,14 @@ export const SHORTCUTS = [
 export function showShortcuts() {
   if (document.querySelector('dialog.shortcuts')) return;
   const mac = /Mac/i.test(navigator.platform), key = k => k.replace(/mod/g, mac ? '⌘' : 'Ctrl').replace(/alt/g, mac ? '⌥' : 'Alt').replace(/shift/g, mac ? '⇧' : 'Shift');
-  const dialog = h('dialog', { class: 'sat-info shortcuts', 'aria-label': t('scTitle') },
-    h('div', { class: 'row' }, h('h2', {}, t('scTitle')), h('button', { class: 'iconbtn', autofocus: true, onClick: () => dialog.close(), 'aria-label': t('close') }, '×')),
-    h('div', { class: 'sclist' }, SHORTCUTS.map(([k, label]) => [h('span', { class: 'keys' }, key(k).split(' ').map(x => /^[·/]$|^…$/.test(x) ? ` ${x} ` : h('kbd', {}, x))), h('span', {}, t(label))])));
-  dialog.addEventListener('close', () => dialog.remove()); document.body.append(dialog); dialog.showModal();
+  const keycaps = chord => /^[·/]$|^…$/.test(chord) ? h('span', { class: 'ksep' }, chord) : kbdCombo(h, chord.split(/\+(?=.)/));
+  const dialog = h('dialog', { class: 'sat-info shortcuts', 'aria-label': t('scTitle') });
+  dialog.append(
+    h('div', { class: 'row' }, h('h2', {}, t('scTitle')), closeButton(h, t('close'))),
+    h('p', { class: 'status schint' }, t('scPressHint')),
+    h('div', { class: 'sclist' }, SHORTCUTS.map(([k, label]) => [h('span', { class: 'keys' }, key(k).split(' ').map(keycaps)), h('span', {}, t(label))])));
+  pressKeycapsWhileHeld(dialog);
+  removeAfterClose(dialog); document.body.append(dialog); dialog.showModal();
 }
 document.addEventListener('keydown', e => {
   const inEditor = e.target.closest?.('.cm-editor, .xterm'), typing = /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) || e.target.isContentEditable || inEditor;

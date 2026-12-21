@@ -2,6 +2,8 @@
 import { t, errorText } from './i18n.js';
 import { satStateLabel } from '../../src/sat-states.mjs';
 import { S } from './state.js';
+import { showToast } from './kit/feedback.js';
+import { confirmDialog } from './kit/overlays.js';
 
 // ---------- helpers ----------
 export function h(tag, attrs = {}, ...children) {
@@ -21,10 +23,8 @@ export async function api(method, params = {}) {
   if (!r.ok) throw Object.assign(new Error(r.error.message), { code: r.error.code });
   return r.result;
 }
-export function toast(text, err = false) {
-  const el = h('div', { class: `toast${err ? ' err' : ''}` }, text);
-  $('toasts').append(el); setTimeout(() => el.remove(), err ? 7000 : 3000);
-}
+export const toast = (text, err = false) => showToast(h, $('toasts'), { text, tone: err ? 'error' : 'success', durationMs: err ? 7000 : 3000, closeLabel: t('close') });
+export const confirmAction = options => confirmDialog(h, { cancelLabel: t('cancel'), ...options });
 export const guard = fn => async (...a) => { try { return await fn(...a); } catch (e) { toast(errorText(e), true); } };
 export const fmtTime = ms => new Date(ms).toLocaleString(document.documentElement.lang === 'en' ? 'en-GB' : 'it-IT', { dateStyle: 'short', timeStyle: 'short' });
 export const project = () => S.projects.find(p => p.projectId === S.projectId);

@@ -11,7 +11,7 @@
 .sat-info details { margin-top: 24px; }
 .sat-info summary { cursor: pointer; }
 .run-error-message { color: var(--down); }
-.approval .readback { font-size: 14px; font-weight: 600; margin: 8px 0; overflow-wrap: anywhere; }
+.kappr .readback { font-size: 14px; font-weight: 600; margin: 8px 0; overflow-wrap: anywhere; }
 .chip.rgb { align-self: center; }
 .fix-prompt { width: 100%; box-sizing: border-box; resize: vertical; padding: 12px; border: 1px solid var(--hairlineStrong); border-radius: 8px; background: var(--card); font-size: 12px; line-height: 1.6; margin-bottom: 16px; }
 @font-face { font-family: "JetBrains Mono"; src: url("fonts/JetBrainsMono-Regular.woff2") format("woff2"); }
@@ -91,12 +91,9 @@ button { cursor: pointer; }
 .spinner { width: 12px; height: 12px; border-radius: 50%; border: 2px solid var(--hairlineStrong); border-top-color: var(--accent); animation: spin .8s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
 
-.approval { background: var(--card); border: 1px solid var(--hairline); border-left: 3px solid var(--accent); border-radius: 12px; padding: 14px 16px; }
-.approval h4 { margin: 0 0 10px; font-size: 14px; font-weight: 600; color: var(--ink); display: flex; gap: 8px; align-items: center; }
 .kv { display: grid; grid-template-columns: 90px 1fr; gap: 3px 10px; font-size: 12px; margin: 10px 0 12px; }
 .kv dt { color: var(--muted); } .kv dd { margin: 0; overflow-wrap: anywhere; color: var(--body); }
 .cmd { background: var(--canvas); border: 1px solid var(--hairline); border-radius: 8px; padding: 10px 12px; font-size: 12.5px; overflow: auto; max-height: 300px; margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--ink); }
-.cmd span { display: block; } .cmd .add { color: var(--up); } .cmd .del { color: var(--down); } .cmd .hunk { color: var(--muted); }
 
 /* composer */
 .composer-wrap { padding: 8px 24px 20px; }
@@ -166,8 +163,6 @@ input[type=text], input[type=password], input[type=number], .page select { heigh
 .banner.err { background: var(--downSoft); }
 .banner .act { margin-left: auto; display: flex; gap: 6px; }
 pre.diff { margin: 0; padding: 8px 0; font-size: 12px; overflow: auto; height: 100%; }
-pre.diff span { display: block; padding: 0 12px; white-space: pre; }
-pre.diff .add { background: var(--upSoft); color: var(--up); } pre.diff .del { background: var(--downSoft); color: var(--down); } pre.diff .hunk { color: var(--muted); }
 .term { padding: 8px; min-height: 0; overflow: hidden; background: var(--canvas); } .term .xterm { height: 100%; }
 .gitpane, .logpane { overflow: auto; padding: 12px; }
 .gitrow { display: flex; align-items: center; gap: 8px; padding: 5px 6px; border-radius: 6px; font-size: 13px; }
@@ -197,9 +192,6 @@ table.list th { font-size: 12px; color: var(--muted); font-weight: 500; }
 .form { display: grid; grid-template-columns: 240px minmax(0, 440px); gap: 12px 20px; align-items: center; }
 .form label { color: var(--mutedStrong); }
 .status { color: var(--muted); font-size: 12px; }
-.toasts { position: fixed; right: 20px; bottom: 20px; display: grid; gap: 8px; z-index: 50; }
-.toast { background: var(--card); color: var(--ink); border: 1px solid var(--hairline); border-left: 3px solid var(--up); border-radius: 8px; padding: 10px 14px; max-width: 420px; white-space: pre-wrap; }
-.toast.err { border-left-color: var(--down); }
 .shell.panel-open { --panel: clamp(380px, 44vw, 680px); }
 .m-bot .who { white-space: nowrap; overflow: hidden; } .m-bot .who .num { overflow: hidden; text-overflow: ellipsis; }
 @media (max-width: 1280px) {
@@ -264,6 +256,21 @@ table.list th { font-size: 12px; color: var(--muted); font-weight: 500; }
 /* ---------- sidebar (Codex-style) ---------- */
 .shell.side-hidden { grid-template-columns: 0 minmax(0, 1fr) var(--panel, 0px); }
 .shell.side-hidden .sidebar { visibility: hidden; overflow: hidden; border: 0; }
+
+/* ---------- narrow window: the sidebar becomes a drawer (sidebar.js, sidebarHidden) ---------- */
+.side-scrim { display: none; }
+@media (max-width: 767px) {
+  .shell, .shell.panel-open, .shell.side-hidden { grid-template-columns: 0 minmax(0, 1fr) var(--panel, 0px); }
+  .shell.panel-open { --panel: min(50vw, 380px); }
+  .shell .sidebar, .shell.panel-open .sidebar { display: grid; position: fixed; inset: 0 auto 0 0; z-index: 40; width: min(300px, calc(100vw - 56px)); visibility: visible; box-shadow: 0 12px 32px rgba(0, 0, 0, .35);
+    transition: transform var(--kit-standard) var(--kit-ease-out), visibility 0s; }
+  .shell.side-hidden .sidebar { transform: translateX(-100%); visibility: hidden; box-shadow: none; transition: transform var(--kit-quick) ease-in, visibility 0s linear var(--kit-quick); }
+  .side-scrim { display: block; position: fixed; inset: 0; z-index: 39; background: color-mix(in srgb, var(--canvas) 72%, transparent); transition: opacity var(--kit-standard), visibility 0s; }
+  .shell.side-hidden .side-scrim { opacity: 0; visibility: hidden; transition: opacity var(--kit-quick), visibility 0s linear var(--kit-quick); }
+}
+html.mini .side-scrim { display: none !important; }
+.center > .page-sidebar-toggle { position: absolute; top: 12px; left: 12px; z-index: 5; background: var(--surface); border: 1px solid var(--hairline); }
+.center:has(> .page-sidebar-toggle) > :not(.page-sidebar-toggle) { padding-top: 56px; }
 .sidebar { grid-template-rows: auto auto minmax(0, 1fr) auto; font-size: 13.5px; }
 .icon { flex: none; display: block; }
 .shead { display: flex; align-items: center; gap: 9px; padding: 14px 12px 10px 16px; }
@@ -463,7 +470,6 @@ table.list th { font-size: 12px; color: var(--muted); font-weight: 500; }
 .zoomhint.on { opacity: 1; }
 .shortcuts .sclist { display: grid; grid-template-columns: auto 1fr; gap: 12px 24px; margin-top: 18px; align-items: center; }
 .shortcuts .keys { display: flex; gap: 4px; align-items: center; white-space: pre; color: var(--muted); }
-.shortcuts kbd { font-family: "JetBrains Mono", ui-monospace, monospace; font-size: 12px; background: var(--card); border: 1px solid var(--hairlineStrong); border-bottom-width: 2px; border-radius: 6px; padding: 2px 7px; color: var(--ink); }
 
 /* right-click menu */
 .ctxmenu { position: fixed; z-index: 100; min-width: 210px; padding: 6px; background: var(--elevated); border: 1px solid var(--hairlineStrong); border-radius: 10px; box-shadow: 0 14px 40px #000a; display: grid; gap: 1px; }
@@ -583,8 +589,6 @@ dialog.plan { width: min(860px, 92vw); }
 .intgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 16px; }
 .intcard { display: flex; flex-direction: column; gap: 6px; }
 .intcard .mono { word-break: break-all; }
-.tlturn { display: grid; gap: 8px; margin-bottom: 10px; }
-.tlfiles { font-size: 12px; color: var(--mutedStrong); display: grid; gap: 2px; }
 .todocard { display: grid; gap: 4px; margin: 8px 0; }
 .reasoning { margin: 6px 0; color: var(--mutedStrong); } .reasoning summary { cursor: pointer; font-size: 12.5px; }
 html.mini .sidebar, html.mini .panel, html.mini .topbar .satrow, html.mini .topbar .chip.opt { display: none !important; }
@@ -635,3 +639,284 @@ html.mini .topbar > .ibtn { display: none; }
 
 /* Personal node wizard */
 .node-page{max-width:1100px;margin:auto;padding:28px;overflow:auto;height:100%}.node-card{border:1px solid var(--hairline,#373737);border-radius:12px;padding:20px;margin:18px 0}.node-card label{display:flex;align-items:center;gap:12px;margin:12px 0}.node-card input:not([type=checkbox]),.node-card select{flex:1;min-width:0;padding:8px;background:var(--canvas);color:var(--ink);border:1px solid var(--hairline);border-radius:6px}.node-card button{margin:6px}.node-card pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:360px;overflow:auto}.node-explorer{width:100%;height:70vh;border:1px solid #373737;border-radius:12px}
+
+/* ==================== kit: shared ====================
+   Motion scale for the kit components ported from UI Stacks (MIT, desktop/ui/kit/THIRD_PARTY.md).
+   The prefers-reduced-motion rule near the top of this file still turns every transition and keyframe off. */
+:root { --kit-quick: 150ms; --kit-standard: 220ms; --kit-ease-out: cubic-bezier(.22, 1, .36, 1); }
+.sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
+
+/* ==================== kit: actions (kit/actions.js) ====================
+   UI Stacks Button, Icon button, Copy button. A press tints a ::before layer under the label in the
+   current text colour, so every fill keeps its own colour, and the control scales down slightly. */
+.btn, .iconbtn, .ibtn, .kcopy { position: relative; isolation: isolate; transition: transform var(--kit-quick) var(--kit-ease-out), background-color var(--kit-quick), border-color var(--kit-quick), color var(--kit-quick), opacity var(--kit-quick); }
+.btn::before, .iconbtn::before, .ibtn::before, .kcopy::before { content: ''; position: absolute; inset: 0; z-index: -1; border-radius: inherit; background: currentColor; opacity: 0; transition: opacity var(--kit-quick); pointer-events: none; }
+.btn:active:not(:disabled)::before, .iconbtn:active:not(:disabled)::before, .ibtn:active:not(:disabled)::before, .kcopy:active::before { opacity: .08; }
+.btn.primary:active:not(:disabled)::before { opacity: .14; }
+.btn:active:not(:disabled) { transform: scale(.97); }
+.iconbtn:active:not(:disabled), .ibtn:active:not(:disabled) { transform: scale(.92); }
+.kcopy:active { transform: scale(.95); }
+
+.btn .klabel { display: inline-flex; align-items: center; gap: 6px; transition: opacity var(--kit-quick); }
+.btn[aria-busy="true"] { cursor: progress; }
+.btn[aria-busy="true"]:disabled { opacity: 1; }
+.btn[aria-busy="true"] .klabel { opacity: 0; }
+.btn .kbusy { position: absolute; inset: 0; display: grid; place-items: center; animation: kit-pop var(--kit-standard) var(--kit-ease-out); }
+.kspinner { width: 16px; height: 16px; animation: spin .75s linear infinite; }
+@keyframes kit-pop { from { opacity: 0; transform: scale(.5); } }
+
+.iconbtn.kicon { padding: 0; width: 32px; border-color: transparent; border-radius: 999px; background: transparent; color: var(--mutedStrong); }
+.iconbtn.kicon:hover { background: var(--hover); color: var(--ink); }
+
+.kcopy { display: inline-grid; place-items: center; padding: 2px 10px; border: 1px solid transparent; border-radius: 999px; background: transparent; color: var(--mutedStrong); font-size: inherit; }
+.kcopy:hover { background: var(--hover); color: var(--ink); }
+.kcopy-face { display: grid; place-items: center; }
+.kcopy-idle, .kcopy-done { grid-area: 1 / 1; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; transition: opacity var(--kit-quick) ease-in; }
+.kcopy-idle .icon, .kcopy-text, .kcheck { transition: transform var(--kit-quick) ease-in, opacity var(--kit-quick) ease-in; }
+.kcopy-done { gap: 4px; opacity: 0; color: color-mix(in srgb, var(--up) 80%, var(--ink)); }
+.kcopy-done .kcopy-text { transform: translateY(6px); }
+.kcheck { flex: none; overflow: visible; opacity: 0; transform: scale(.5); }
+.kcheck path { stroke-dasharray: 1; stroke-dashoffset: 1; transition: stroke-dashoffset var(--kit-quick); }
+.kcopy[data-state="copied"] { color: color-mix(in srgb, var(--up) 80%, var(--ink)); }
+.kcopy[data-state="copied"] .kcopy-idle { opacity: 0; }
+.kcopy[data-state="copied"] .kcopy-idle .icon { transform: scale(.5); opacity: 0; }
+.kcopy[data-state="copied"] .kcopy-idle .kcopy-text { transform: translateY(-6px); }
+.kcopy[data-state="copied"] .kcopy-done, .kcopy[data-state="copied"] .kcheck { opacity: 1; transform: none; }
+.kcopy[data-state="copied"] .kcopy-done .kcopy-text { transform: none; }
+.kcopy[data-state="copied"] :is(.kcopy-done, .kcopy-text, .kcheck) { transition-duration: var(--kit-standard); transition-timing-function: var(--kit-ease-out); }
+.kcopy[data-state="copied"] .kcheck path { stroke-dashoffset: 0; transition: stroke-dashoffset 260ms ease-out 50ms; }
+.m-bot .who .kcopy[data-state="copied"] { opacity: 1; }
+
+/* ==================== kit: display (kit/display.js) ====================
+   UI Stacks Kbd: an outlined keycap that sinks 1px while its real key is held. */
+.kcombo { display: inline-flex; align-items: center; gap: 4px; font: inherit; }
+.kkey { display: inline-grid; place-items: center; height: 22px; min-width: 22px; padding: 0 6px; border-radius: 7px; background: var(--card); color: var(--body); font: 500 12px/16px Inter, -apple-system, system-ui, sans-serif; box-shadow: 0 0 0 1px var(--hairlineStrong), inset 0 -1px 0 var(--hairlineStrong); transition: transform var(--kit-quick) var(--kit-ease-out), background-color var(--kit-quick), color var(--kit-quick), box-shadow var(--kit-quick); }
+.kkey.down { transform: translateY(1px); background: var(--elevated); color: var(--ink); box-shadow: 0 0 0 1px var(--hairlineStrong); }
+.ksep { padding: 0 4px; color: var(--muted); }
+.shortcuts .schint { margin: 6px 0 0; }
+
+/* ==================== kit: navigation (kit/navigation.js) ====================
+   UI Stacks Tabs, pill variant: one indicator slides under the selected tab (kit/navigation.js animates it). */
+.ktablist { position: relative; display: inline-flex; align-self: flex-start; justify-self: start; gap: 2px; max-width: 100%; padding: 3px; border: 1px solid var(--hairline); border-radius: 999px; background: var(--card); overflow-x: auto; scrollbar-width: none; }
+.ktab-indicator { position: absolute; top: 3px; bottom: 3px; left: 0; border-radius: 999px; background: var(--elevated); box-shadow: inset 0 0 0 1px var(--hairlineStrong); transform-origin: left center; pointer-events: none; }
+.ktab { position: relative; z-index: 1; display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 12px; border: 0; border-radius: 999px; background: transparent; color: var(--mutedStrong); font-size: 12.5px; font-weight: 500; white-space: nowrap; transition: color var(--kit-quick); }
+.ktab:hover, .ktab[aria-selected="true"] { color: var(--ink); }
+.ktab-count { font-size: 11px; color: var(--muted); }
+
+/* ==================== kit: display, code block (kit/display.js) ====================
+   UI Stacks Code block: a 6px frame around the code panel, a gutter with line numbers, highlighted lines
+   marked by a 2px bar (diff additions and removals in --up and --down), a fade where long lines run out. */
+.kcodeblock { min-width: 0; padding: 6px; border: 1px solid var(--hairline); border-radius: 16px; background: var(--card); }
+.kcode-head { display: flex; align-items: center; gap: 12px; min-height: 28px; padding-bottom: 6px; }
+.kcode-title { min-width: 0; padding-left: 8px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink); font-size: 12.5px; }
+.kcode-copy { margin-left: auto; height: 28px; font-size: 12px; }
+.kcode-panel { margin: 0; padding: 10px 0; overflow: auto; border-radius: 11px; background: var(--canvas); color: var(--ink); font-size: 12.5px; line-height: 20px; }
+.kcode-panel:focus-visible { box-shadow: inset 0 0 0 2px var(--info); }
+.kcode-panel code { display: block; min-width: max-content; font: inherit; }
+.kcode-panel.wrap code { min-width: 0; }
+.kcode-fade { -webkit-mask-image: linear-gradient(to right, black calc(100% - 48px), transparent); mask-image: linear-gradient(to right, black calc(100% - 48px), transparent); }
+.kline { position: relative; display: flex; padding-right: 16px; }
+.kcode-panel.bare .kline { padding-left: 14px; }
+.kgutter { flex: none; box-sizing: content-box; width: var(--gutter); padding: 0 14px 0 12px; text-align: right; color: var(--muted); user-select: none; }
+.ktext { white-space: pre; }
+.kcode-panel.wrap .ktext { flex: 1; min-width: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.kline.add, .kline.del { color: var(--ink); }
+.kline.add { background: var(--upSoft); } .kline.del { background: var(--downSoft); }
+.kline.add::before, .kline.del::before { content: ''; position: absolute; inset: 0 auto 0 0; width: 2px; }
+.kline.add::before { background: var(--up); } .kline.del::before { background: var(--down); }
+.kline.add .ksign, .kline.add .kgutter { color: var(--up); } .kline.del .ksign, .kline.del .kgutter { color: var(--down); }
+.kline.hunk, .kline.meta { color: var(--mutedStrong); }
+.kcode-panel.diff { height: 100%; border-radius: 0; background: transparent; font-size: 12px; }
+details > .kcodeblock { margin-top: 8px; }
+
+/* ==================== kit: display, timeline (kit/display.js) ====================
+   UI Stacks Timeline: a 1px rail, a 28px circle per event, runs of one day under a day pill. */
+.ktimeline { display: flex; flex-direction: column; gap: 4px; margin-top: 12px; }
+.ktl-day { margin: 0 0 12px; font: inherit; }
+.ktl-day span { display: inline-flex; align-items: center; height: 24px; padding: 0 10px; border-radius: 999px; background: var(--elevated); color: var(--mutedStrong); font-size: 12px; font-weight: 500; }
+.ktl-list { margin: 0; padding: 0; list-style: none; }
+.ktl-event { position: relative; display: grid; grid-template-columns: 28px minmax(0, 1fr); gap: 12px; padding-bottom: 20px; }
+.ktl-event.last { padding-bottom: 8px; }
+.ktl-event:not(.last)::before { content: ''; position: absolute; left: 13.5px; top: 34px; bottom: 6px; width: 1px; background: var(--hairlineStrong); }
+.ktl-dot { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: var(--card); color: var(--mutedStrong); box-shadow: 0 0 0 1px var(--hairlineStrong); }
+.ktl-dot.warning { background: var(--accentSoft); color: var(--accent); box-shadow: none; }
+.ktl-pip { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+.ktl-content { min-width: 0; padding-top: 4px; }
+.ktl-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.ktl-title { margin: 0; color: var(--ink); font-size: 14px; line-height: 20px; overflow-wrap: anywhere; }
+.ktl-time { flex: none; color: var(--mutedStrong); font-size: 12px; line-height: 20px; white-space: nowrap; }
+.ktl-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.ktl-chip { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; height: 26px; padding: 0 10px; border: 1px solid var(--hairline); border-radius: 999px; background: var(--card); color: var(--body); font-size: 12px; }
+.ktl-chip .icon { flex: none; color: var(--mutedStrong); }
+.ktl-chip .mono { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ktl-chip.warning { border-color: var(--accent); } .ktl-chip.warning .icon { color: var(--accent); }
+.ktl-body { margin-top: 10px; }
+
+/* ==================== kit: feedback (kit/feedback.js) ====================
+   UI Stacks Status icon: an empty ring for Todo, a solid disc with a cut-out check for Done. */
+.kstatus { flex: none; overflow: visible; }
+.kstatus[data-status="todo"] { color: var(--mutedStrong); } .kstatus[data-status="done"] { color: var(--up); }
+.kstatus-glyph { transform-box: fill-box; transform-origin: center; }
+.kstatus-cut { stroke: var(--card); stroke-dasharray: 1; }
+
+/* ==================== kit: agent (kit/agent.js) ====================
+   UI Stacks Approval request: an app tile, the request, its details on a quieter panel, then Deny on the left
+   and Allow once on the right. The decision resolves into a pill whose check or cross draws itself.
+   Every keyframe only sets its from state, so with reduced motion the final state is simply there. */
+.kappr { container-type: inline-size; width: 100%; max-width: 620px; box-sizing: border-box; padding: 18px 20px; border: 1px solid var(--hairlineStrong); border-radius: 18px; background: var(--card); }
+.kappr.enter { animation: kit-rise 320ms var(--kit-ease-out) backwards; }
+.kappr-head { display: flex; align-items: flex-start; gap: 12px; }
+.kappr-tile { display: grid; flex: none; place-items: center; width: 40px; height: 40px; border-radius: 12px; background: var(--elevated); }
+.kappr-titles { min-width: 0; padding-top: 1px; }
+.kappr-overline { margin: 0; overflow: hidden; color: var(--mutedStrong); font-size: 12.5px; font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
+.kappr-title { margin: 2px 0 0; color: var(--ink); font-size: 15.5px; font-weight: 600; line-height: 22px; }
+.kappr-body { margin-top: 14px; }
+.kappr .cmd { border-radius: 12px; }
+.kappr-details { display: grid; grid-template-columns: minmax(72px, auto) minmax(0, 1fr); gap: 8px 20px; margin: 12px 0 0; padding: 14px 16px; border-radius: 14px; background: color-mix(in srgb, var(--canvas) 55%, var(--card)); font-size: 13px; }
+.kappr-details dt { color: var(--mutedStrong); }
+.kappr-details dd { margin: 0; color: var(--ink); overflow-wrap: anywhere; }
+.kappr.enter .kappr-details > * { animation: kit-rise 300ms var(--kit-ease-out) calc(40ms + var(--row) * 35ms) backwards; }
+.kappr-expiry { display: flex; align-items: center; gap: 6px; margin: 12px 0 0; color: var(--mutedStrong); font-size: 12.5px; font-variant-numeric: tabular-nums; }
+.kappr-footer { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-height: 34px; margin-top: 16px; }
+.kappr-deny { margin-right: auto; }
+@container (max-width: 380px) {
+  .kappr-details { grid-template-columns: minmax(0, 1fr); gap: 2px; padding: 12px 14px; }
+  .kappr-details dd + dt { margin-top: 8px; }
+}
+.kappr-result { display: inline-flex; align-items: center; gap: 8px; min-height: 34px; padding: 0 14px 0 10px; border-radius: 999px; font-size: 13px; font-weight: 600; }
+.kappr[data-status="approve"] .kappr-result { --slide-from: 4px; margin-left: auto; background: var(--upSoft); color: color-mix(in srgb, var(--up) 75%, var(--ink)); transform-origin: right center; }
+.kappr[data-status="deny"] .kappr-result { --slide-from: -4px; background: var(--elevated); color: var(--mutedStrong); transform-origin: left center; }
+.kappr-mark { display: grid; place-items: center; width: 20px; height: 20px; }
+.kmark path { stroke-dasharray: 1; }
+.kappr-result.fresh { animation: kit-settle 260ms var(--kit-ease-out) 75ms backwards; }
+.kappr-result.fresh .kmark path { animation: kit-draw 240ms ease-out 165ms backwards; }
+.kappr-result.fresh > span:last-child { animation: kit-slide 180ms ease-out 110ms backwards; }
+@keyframes kit-rise { from { opacity: 0; transform: translateY(5px); } }
+@keyframes kit-settle { from { opacity: 0; transform: scale(.96); } }
+@keyframes kit-draw { from { stroke-dashoffset: 1; } }
+@keyframes kit-slide { from { opacity: 0; transform: translateX(var(--slide-from)); } }
+
+/* ==================== kit: feedback, badge (kit/feedback.js) ====================
+   UI Stacks Badge, soft style: the tone tints the pill, its text mixes the hue halfway with --ink for contrast.
+   The tx-state tones (--pending … --confirmed) are pale, so they colour only the dot on a neutral pill. */
+.kbadge { --tone: var(--muted); --tone-soft: color-mix(in srgb, var(--ink) 7%, transparent); --tone-text: var(--mutedStrong); display: inline-flex; align-items: center; gap: 5px; height: 20px; padding: 0 8px; border-radius: 999px; background: var(--tone-soft); color: var(--tone-text); font-size: 12px; line-height: 16px; font-weight: 500; white-space: nowrap; transition: background-color var(--kit-standard), color var(--kit-standard); }
+.kbadge-dot { flex-shrink: 0; color: var(--tone); }
+.kbadge-label { display: inline-block; }
+.kbadge.accent, .kbadge.warning { --tone: var(--accent); --tone-soft: var(--accentSoft); --tone-text: color-mix(in srgb, var(--accent) 50%, var(--ink)); }
+.kbadge.success { --tone: var(--up); --tone-soft: var(--upSoft); --tone-text: color-mix(in srgb, var(--up) 50%, var(--ink)); }
+.kbadge.danger { --tone: var(--down); --tone-soft: var(--downSoft); --tone-text: color-mix(in srgb, var(--down) 50%, var(--ink)); }
+.kbadge.info { --tone: var(--info); --tone-soft: color-mix(in srgb, var(--info) 14%, transparent); --tone-text: color-mix(in srgb, var(--info) 50%, var(--ink)); }
+.kbadge:is(.pending, .mempool, .confirming, .confirmed) { --tone-text: var(--body); }
+.kbadge.pending { --tone: var(--pending); } .kbadge.mempool { --tone: var(--mempool); }
+.kbadge.confirming { --tone: var(--confirming); } .kbadge.confirmed { --tone: var(--confirmed); }
+/* --mempool is the same pale blue in both themes: on the light pill the dot needs ink mixed in to stay visible. */
+:root[data-theme="light"] .kbadge.mempool { --tone: color-mix(in srgb, var(--mempool) 55%, var(--ink)); }
+@media (prefers-color-scheme: light) { :root[data-theme="system"] .kbadge.mempool { --tone: color-mix(in srgb, var(--mempool) 55%, var(--ink)); } }
+
+/* ==================== kit: feedback, empty state (kit/feedback.js) ====================
+   UI Stacks Empty state: text only. The rows rise in one after another the first time it shows. */
+.kempty { display: flex; flex-direction: column; gap: 6px; max-width: 400px; padding: 20px; }
+.kempty[data-align="center"] { align-items: center; text-align: center; margin: 0 auto; }
+.kempty[data-align="start"] { align-items: flex-start; }
+.kempty .kempty-title { margin: 0; font-size: 15px; line-height: 22px; font-weight: 600; letter-spacing: -.01em; color: var(--ink); }
+.kempty .kempty-text { margin: 0; font-size: 13px; line-height: 20px; color: var(--mutedStrong); text-wrap: pretty; }
+.kempty-actions { display: flex; flex-wrap: wrap; gap: 8px; padding-top: 8px; }
+.kempty[data-align="center"] .kempty-actions { justify-content: center; }
+.kempty.enter > * { animation: kit-rise 420ms var(--kit-ease-out) calc(var(--row) * 60ms) backwards; }
+
+/* ==================== kit: feedback, progress (kit/feedback.js) ====================
+   UI Stacks Progress, bar type: the fill is full width and revealed by a rounded clip that kit/feedback.js animates. */
+.kprogress { display: flex; flex-direction: column; gap: 8px; width: 100%; min-width: 0; }
+.kprogress-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; column-gap: 12px; row-gap: 2px; }
+.kprogress-label { min-width: 0; font-size: 13px; line-height: 20px; font-weight: 500; color: var(--ink); }
+.kprogress-value { display: inline-flex; gap: 10px; margin-left: auto; font-size: 12px; line-height: 16px; color: var(--mutedStrong); }
+.kprogress-percent { min-width: 5ch; text-align: right; color: var(--ink); font-weight: 500; }
+.kprogress-track { position: relative; height: 6px; border-radius: 999px; overflow: hidden; background: color-mix(in srgb, var(--ink) 10%, transparent); }
+.kprogress-fill { position: absolute; inset: 0; background: var(--mutedStrong); }
+.kprogress.accent .kprogress-fill { background: var(--accent); }
+.kprogress.success .kprogress-fill { background: var(--up); }
+.kprogress.danger .kprogress-fill { background: var(--down); }
+
+/* ==================== kit: charts (kit/charts.js) ====================
+   UI Stacks Stat card sparkline on the accent: the line draws in, the fade follows and the end dot lands,
+   once per chart key. The scrubber overlay takes the global focus ring. */
+.kspark { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.kspark-plot { position: relative; height: 56px; contain: inline-size; }
+.kspark-svg { display: block; overflow: visible; }
+.kspark-stop-top { stop-color: var(--accent); stop-opacity: .18; }
+.kspark-stop-bottom { stop-color: var(--accent); stop-opacity: 0; }
+.kspark-line { fill: none; stroke: var(--accent); stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 1; }
+.kspark-end { fill: var(--card); stroke: var(--accent); stroke-width: 1.5; transform-box: fill-box; transform-origin: center; }
+.kspark-marks { opacity: 0; transition: opacity var(--kit-quick); }
+.kspark-marks.on { opacity: 1; }
+.kspark-cross { stroke: var(--hairlineStrong); stroke-width: 1; }
+.kspark-active { fill: var(--accent); stroke: var(--card); stroke-width: 2; }
+.kspark-scrub { position: absolute; inset: -4px; border-radius: 10px; cursor: crosshair; touch-action: pan-y; }
+.kspark .kspark-readout { margin: 0; font-size: 12px; line-height: 16px; color: var(--muted); transition: color var(--kit-quick); }
+.kspark .kspark-readout.on { color: var(--ink); }
+.kspark.enter .kspark-line { animation: kit-draw 1s var(--kit-ease-out) backwards; }
+.kspark.enter .kspark-area { animation: kit-fade 600ms ease 500ms backwards; }
+.kspark.enter .kspark-end { animation: kit-pop 300ms var(--kit-ease-out) 850ms backwards; }
+@keyframes kit-fade { from { opacity: 0; } }
+
+/* ==================== kit in views: Bitcoin and Node ==================== */
+.bhistory { display: flex; flex-direction: column; gap: 8px; margin-top: 18px; }
+.node-state { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.node-sync { display: grid; gap: 14px; max-width: 560px; margin: 14px 0; }
+
+/* ==================== kit: feedback, toast (kit/feedback.js showToast, dom.js toast) ====================
+   Original bitcode component. Flat card, a check or an exclamation mark in --up or --down so the tone does not
+   rely on colour alone, and a 2px countdown line that stops while the note is hovered or focused. */
+.toasts { position: fixed; right: 20px; bottom: 20px; z-index: 50; display: grid; gap: 8px; width: min(400px, calc(100vw - 40px)); pointer-events: none; }
+.ktoast { pointer-events: auto; position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: start; gap: 10px; box-sizing: border-box; padding: 10px 8px 12px 12px; overflow: hidden; border: 1px solid var(--hairlineStrong); border-radius: 10px; background: var(--card); color: var(--ink); font-size: 13px; line-height: 1.5; }
+.ktoast.error { border-color: color-mix(in srgb, var(--down) 45%, var(--hairlineStrong)); }
+.ktoast-mark { display: grid; place-items: center; height: 20px; }
+.ktoast.success .ktoast-mark { color: var(--up); }
+.ktoast.error .ktoast-mark { color: var(--down); }
+.ktoast-text { padding-top: 1px; white-space: pre-wrap; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.ktoast .iconbtn.kicon { width: 24px; height: 24px; margin-top: -1px; }
+.ktoast .iconbtn.kicon .icon { width: 14px; height: 14px; }
+.ktoast-countdown { position: absolute; left: 0; right: 0; bottom: 0; height: 2px; background: currentColor; opacity: .5; transform-origin: left center; animation: ktoast-countdown linear forwards; }
+.ktoast.success .ktoast-countdown { color: var(--up); }
+.ktoast.error .ktoast-countdown { color: var(--down); }
+.ktoast[data-paused] .ktoast-countdown { animation-play-state: paused; }
+@keyframes ktoast-countdown { to { transform: scaleX(0); } }
+@media (prefers-reduced-motion: reduce) { .ktoast-countdown { display: none; } }
+
+/* ==================== kit: actions, hold to confirm (kit/actions.js holdToConfirm) ====================
+   Original bitcode component. kit/actions.js sweeps .khold-fill from scaleX(0) to scaleX(1) over the hold time
+   and drains it back on an early release. The fill is the progress itself, so it still runs under reduced motion;
+   the drain back does not. */
+.khold-wrap { display: inline-flex; }
+.btn.khold { overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; }
+.khold-fill { position: absolute; inset: 0; z-index: -1; transform: scaleX(0); transform-origin: left center; background: color-mix(in srgb, currentColor 22%, transparent); pointer-events: none; }
+.btn.khold:not(.danger) .khold-fill { background: var(--accentSoft); }
+.btn.khold[data-state="holding"] { border-color: color-mix(in srgb, currentColor 45%, transparent); }
+.btn.khold[data-state="confirmed"] { border-color: color-mix(in srgb, currentColor 45%, transparent); cursor: default; }
+.btn.khold[data-state="confirmed"] .khold-fill { transform: scaleX(1); }
+.khold .kcheck { display: none; }
+.khold[data-state="confirmed"] .kcheck { display: block; opacity: 1; transform: none; }
+.khold[data-state="confirmed"] .kcheck path { stroke-dashoffset: 0; transition: stroke-dashoffset 260ms ease-out; }
+@starting-style { .khold[data-state="confirmed"] .kcheck path { stroke-dashoffset: 1; } }
+
+/* ==================== kit: overlays (kit/overlays.js) ====================
+   Original bitcode work, shared by every <dialog> in the app. Opening fades in and rises 8px from @starting-style.
+   Closing is a shorter ease-in fade: overlay and display are transitioned allow-discrete, so a closed dialog stays
+   in the top layer until it has faded, while the page behind is already usable (it ignores the pointer meanwhile).
+   removeAfterClose() in kit/overlays.js waits for this exit before taking one-use dialogs out of the DOM. */
+dialog { opacity: 0; transform: translateY(4px) scale(.98); transition: opacity var(--kit-quick) ease-in, transform var(--kit-quick) ease-in, overlay var(--kit-quick) allow-discrete, display var(--kit-quick) allow-discrete; }
+dialog[open] { opacity: 1; transform: none; transition-duration: var(--kit-standard); transition-timing-function: var(--kit-ease-out); }
+@starting-style { dialog[open] { opacity: 0; transform: translateY(8px) scale(.98); } }
+dialog::backdrop { opacity: 0; transition: opacity var(--kit-quick) ease-in, overlay var(--kit-quick) allow-discrete, display var(--kit-quick) allow-discrete; }
+dialog[open]::backdrop { opacity: 1; transition-duration: var(--kit-standard); transition-timing-function: var(--kit-ease-out); }
+@starting-style { dialog[open]::backdrop { opacity: 0; } }
+dialog:not([open]), dialog:not([open])::backdrop { pointer-events: none; }
+@media (prefers-reduced-motion: reduce) { dialog, dialog::backdrop { transform: none !important; transition: none !important; } }
+
+.kconfirm { width: min(440px, calc(100vw - 32px)); box-sizing: border-box; padding: 20px; border: 1px solid var(--hairlineStrong); border-radius: 14px; background: var(--surface); color: var(--body); }
+.kconfirm::backdrop { background: color-mix(in srgb, var(--canvas) 72%, transparent); }
+.kconfirm-title { margin: 0; color: var(--ink); font-size: 16px; font-weight: 600; line-height: 1.4; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.kconfirm-body { margin: 8px 0 0; color: var(--mutedStrong); font-size: 13px; line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.kconfirm-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 20px; }
+.kconfirm .btn.danger { background: var(--downSoft); border-color: color-mix(in srgb, var(--down) 40%, transparent); }
+.kconfirm .btn.danger:hover { background: color-mix(in srgb, var(--down) 20%, transparent); }

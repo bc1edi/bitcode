@@ -4,12 +4,14 @@ import { sat } from './marks.js';
 import { retheme } from './app.js';
 import { loadModels, modelLocality, openModelDialog } from './composer.js';
 import { openSession, refreshGit, refreshStatus, selectProject } from './data.js';
-import { $, api, applyTheme, fill, guard, h, project, satName, toast } from './dom.js';
+import { $, api, applyTheme, confirmAction, fill, guard, h, project, satName, toast } from './dom.js';
 import { openDiff } from './editor.js';
 import { copyText } from './reading.js';
+import { closeButton, holdToConfirm } from './kit/actions.js';
 import { renderCenter, renderShell } from './shell.js';
 import { burnDialog } from './sidebar.js';
 import { S, SATS } from './state.js';
+import { removeAfterClose } from './kit/overlays.js';
 
 // ---------- pages ----------
 export const openRunError = guard(async runId => {
@@ -17,12 +19,12 @@ export const openRunError = guard(async runId => {
   const dialog = h('dialog', { class: 'sat-info run-error', 'aria-label': t('runErrorDetails') });
   const prompt = h('textarea', { class: 'fix-prompt num', readonly: true, rows: 16, 'aria-label': t('fixPrompt') }, details.fixPrompt);
   fill(dialog,
-    h('div', { class: 'row' }, h('h2', {}, t('runErrorDetails')), h('button', { class: 'iconbtn', autofocus: true, onClick: () => dialog.close(), 'aria-label': t('close') }, '×')),
+    h('div', { class: 'row' }, h('h2', {}, t('runErrorDetails')), closeButton(h, t('close'))),
     h('div', { class: 'row' }, h('code', {}, details.errorCode), details.errorStatus ? h('span', { class: 'num' }, `HTTP ${details.errorStatus}`) : null),
     h('pre', { class: 'run-error-message' }, details.error),
     h('h3', {}, t('fixPrompt')), h('p', {}, t('fixPromptHelp')), prompt,
     h('div', { class: 'row' }, h('button', { class: 'btn primary', onClick: e => copyText(details.fixPrompt, e.currentTarget) }, t('copyFixPrompt'))));
-  dialog.addEventListener('close', () => dialog.remove()); document.body.append(dialog); dialog.showModal();
+  removeAfterClose(dialog); document.body.append(dialog); dialog.showModal();
 });
 export function activityPage() {
   const runs = [...S.runs.values()].sort((a, b) => b.startedAt - a.startedAt);
@@ -49,8 +51,8 @@ export function activityPage() {
     h('div', { class: 'section' }, t('worktrees')),
     S.worktrees.length ? h('table', { class: 'list' }, S.worktrees.map(w => h('tr', {}, h('td', {}, projectName(w.projectId)), h('td', { class: 'num' }, w.dir), h('td', {}, h('div', { class: 'row' },
       h('button', { class: 'btn sm', onClick: guard(async () => { if (S.projectId !== w.projectId) await selectProject(w.projectId); S.view = 'chat'; openDiff(`worktree · ${w.runId.slice(0, 8)}`, await api('worktree.diff', { runId: w.runId }) || t('none')); }) }, t('diff')),
-      h('button', { class: 'btn sm primary', onClick: guard(async () => { if (!confirm(t('integrate') + '?')) return; await api('worktree.integrate', { runId: w.runId }); S.worktrees = await api('worktree.list'); refreshGit(); renderCenter(); }) }, t('integrate')),
-      h('button', { class: 'btn sm danger', onClick: guard(async () => { if (!confirm(t('discard') + '?')) return; await api('worktree.discard', { runId: w.runId }); S.worktrees = await api('worktree.list'); renderCenter(); }) }, t('discard'))))))) : h('p', { class: 'status' }, t('none')));
+      h('button', { class: 'btn sm primary', onClick: guard(async () => { if (!await confirmAction({ title: `${t('integrate')}?`, body: w.dir, confirmLabel: t('integrate') })) return; await api('worktree.integrate', { runId: w.runId }); S.worktrees = await api('worktree.list'); refreshGit(); renderCenter(); }) }, t('integrate')),
+      holdToConfirm(h, { label: t('discard'), hint: t('holdHint'), danger: true, size: 'sm', onConfirm: guard(async () => { await api('worktree.discard', { runId: w.runId }); S.worktrees = await api('worktree.list'); renderCenter(); }) })))))) : h('p', { class: 'status' }, t('none')));
 }
 export function settingsPage() {
   const st = S.settings, info = S.info;

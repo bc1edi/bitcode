@@ -3,14 +3,34 @@
 // reflection — the finance service enforces test-only, human-confirmed spends.
 import { testSendNote } from '../../src/sat-states.mjs';
 import { proposalFields } from '../../src/finance/review.mjs';
+import { badge, emptyState } from './kit/feedback.js';
+import { sparkline } from './kit/charts.js';
+import { confirmDialog } from './kit/overlays.js';
+
+// The confirmed balance after each block that touched the wallet, oldest first. Esplora lists at most 25
+// confirmed transactions per address, so the series is returned only when it adds up to the confirmed
+// balance; a partial history would draw a line that never happened.
+export function confirmedBalanceHistory(transactions = [], confirmedSats) {
+  const deltaByHeight = new Map();
+  for (const tx of transactions) if (tx.confirmed && tx.height != null) {
+    const block = deltaByHeight.get(tx.height) || { deltaSats: 0, time: tx.time };
+    block.deltaSats += tx.deltaSats;
+    deltaByHeight.set(tx.height, block);
+  }
+  let runningSats = 0;
+  const history = [...deltaByHeight.entries()].sort(([a], [b]) => a - b).map(([height, block]) => ({ height, time: block.time, sats: (runningSats += block.deltaSats) }));
+  return history.length >= 2 && runningSats === confirmedSats ? history : null;
+}
 export function createFinanceView({ h, fill, api, toast, guard, t, icon, rerender, openFixTerminal }) {
   const PROTOS = [['bitcoin', 'Bitcoin'], ['rgb', 'RGB'], ['lightning', 'Lightning'], ['cashu', 'Cashu'], ['liquid', 'Liquid'], ['taproot', 'Taproot Assets']];
   const V = { tab: 'bitcoin', data: {}, conns: null, loading: {}, panel: null, proposal: null, cashuToken: null, showEvidence: false, sendForm: { to: '', amountSats: '', feeRate: '' }, payForm: { invoice: '', maxFeeSats: '' }, cashuForm: { action: 'send', amountSats: '', locktimeSeconds: '', invoice: '', maxFeeSats: '' }, rgbForm: { assetId: '', invoice: '', amount: '' }, editPolicy: false };
+  const confirmAction = options => confirmDialog(h, { cancelLabel: t('cancel'), ...options });
   const sats = n => (n == null ? '—' : Number(n).toLocaleString(document.documentElement.lang === 'en' ? 'en-US' : 'it-IT'));
   const btc = n => (n == null ? '—' : (Number(n) / 1e8).toFixed(8));
   const short = s => s ? `${s.slice(0, 10)}…${s.slice(-6)}` : '';
   const copy = (text, label) => { navigator.clipboard?.writeText(text); toast(`${label || t('copied')}`); };
   const RGB_WAIT = new Set(['locked', 'uninitialized', 'busy', 'stopped']);
+  const RGB_TRANSFER_TONES = { Settled: 'success', Failed: 'danger', WaitingConfirmations: 'confirming', WaitingCounterparty: 'pending' };
   const envDot = env => h('span', { class: `edot ${env?.status === 'connected' ? env.environment : env?.status || 'none'}` });
   const envChip = env => !env ? null : env.status === 'not_configured' ? h('span', { class: 'chip' }, t('fin_notConfigured'))
     : env.status === 'error' ? h('span', { class: 'chip err' }, t('fin_error'))
@@ -58,12 +78,13 @@ export function createFinanceView({ h, fill, api, toast, guard, t, icon, rerende
       h('div', { class: 'card balance' },
         h('div', { class: 'brow' }, h('span', { class: 'blabel' }, `${t('fin_balance')} · ${d.network}`), envChip(env)),
         d.wallet?.exists ? [h('div', { class: 'bbig num' }, btc(d.balance?.confirmedSats), h('span', { class: 'unit' }, d.network === 'mainnet' ? 'BTC' : 'tBTC')),
-          h('div', { class: 'bsub num' }, `${sats(d.balance?.confirmedSats)} sat`, d.balance?.pendingSats ? h('span', { class: d.balance.pendingSats > 0 ? 'up' : 'down' }, ` · ${d.balance.pendingSats > 0 ? '+' : ''}${sats(d.balance.pendingSats)} ${t('fin_inMempool')}`) : null)]
+          h('div', { class: 'bsub num' }, `${sats(d.balance?.confirmedSats)} sat`, d.balance?.pendingSats ? h('span', { class: d.balance.pendingSats > 0 ? 'up' : 'down' }, ` · ${d.balance.pendingSats > 0 ? '+' : ''}${sats(d.balance.pendingSats)} ${t('fin_inMempool')}`) : null),
+          balanceHistoryChart(d)]
           : h('div', { class: 'bempty' }, t('fin_noWallet')),
         h('div', { class: 'row', style: 'margin-top:16px' },
           d.wallet?.exists ? [h('button', { class: `btn ${V.panel === 'receive' ? 'primary' : ''}`, onClick: () => { V.panel = V.panel === 'receive' ? null : 'receive'; rerender(); } }, t('fin_receive')),
             h('button', { class: `btn ${V.panel === 'send' ? 'primary' : ''}`, onClick: () => { V.panel = V.panel === 'send' ? null : 'send'; rerender(); } }, t('fin_send'))]
-            : env?.environment === 'test' ? h('button', { class: 'btn primary', onClick: guard(async () => { if (!confirm(t('fin_createConfirm'))) return; const r = await api('finance.bitcoin.createWallet'); toast(`${t('fin_created')} · ${r.file}`); await load('bitcoin'); }) }, t('fin_createWallet')) : null,
+            : env?.environment === 'test' ? h('button', { class: 'btn primary', onClick: guard(async () => { if (!await confirmAction({ title: `${t('fin_createWallet')}?`, body: t('fin_createConfirm'), confirmLabel: t('fin_createWallet') })) return; const r = await api('finance.bitcoin.createWallet'); toast(`${t('fin_created')} · ${r.file}`); await load('bitcoin'); }) }, t('fin_createWallet')) : null,
           h('button', { class: 'btn ghost', onClick: () => load('bitcoin') }, V.loading.bitcoin ? '…' : `↻ ${t('refresh')}`)),
         evidence(env)),
       h('div', { class: 'card' }, h('h3', {}, t('fin_fees')),
@@ -86,11 +107,19 @@ export function createFinanceView({ h, fill, api, toast, guard, t, icon, rerende
       d.transactions?.length ? h('table', { class: 'list' }, h('tr', {}, h('th', {}, 'txid'), h('th', {}, t('fin_amount')), h('th', {}, t('state')), h('th', {}, t('fin_height')), h('th', {}, t('fin_date'))),
         d.transactions.slice(0, 50).map(x => h('tr', {}, h('td', { class: 'num', title: x.txid, style: 'cursor:copy', onClick: () => copy(x.txid) }, short(x.txid)),
           h('td', { class: `num ${x.deltaSats >= 0 ? 'up' : 'down'}` }, `${x.deltaSats >= 0 ? '+' : ''}${sats(x.deltaSats)} sat`),
-          h('td', {}, h('span', { class: `chip ${x.confirmed ? 'ok' : 'warn'}` }, x.confirmed ? t('fin_confirmed') : t('fin_inMempool'))),
+          h('td', {}, badge(h, { key: `btc-tx:${x.txid}`, tone: x.confirmed ? 'confirmed' : 'mempool', dot: true, label: x.confirmed ? t('fin_confirmed') : t('fin_inMempool') })),
           h('td', { class: 'num' }, x.height ?? '—'), h('td', { class: 'num' }, x.time ? new Date(x.time).toLocaleString() : '—'))))
-        : h('p', { class: 'pad status' }, t('fin_noTxs'))) : null;
+        : emptyState(h, { key: `btc-txs:${d.network}`, title: t('fin_noTxs'), description: t('fin_noTxsP'), actions: V.panel === 'receive' ? [] : [{ label: t('fin_receive'), onClick: () => { V.panel = 'receive'; rerender(); } }] })) : null;
     const conn = connectionForm('bitcoin', { network: ['signet', 'testnet4', 'testnet', 'mainnet'], esploraUrl: 'http://127.0.0.1:3002/api' }, t('fin_btcHelp'));
     return [top, panels, policy, proposals, txs, conn];
+  }
+  function balanceHistoryChart(d) {
+    const history = confirmedBalanceHistory(d.transactions, d.balance?.confirmedSats);
+    if (!history) return null;
+    const dateText = time => (time ? new Date(time).toLocaleDateString(document.documentElement.lang === 'en' ? 'en-GB' : 'it-IT', { day: 'numeric', month: 'short' }) : '—');
+    return h('div', { class: 'bhistory' }, h('div', { class: 'blabel' }, t('fin_history')),
+      sparkline(h, { key: `btc-history:${d.network}`, label: t('fin_history'), hint: t('fin_historyHint'), format: value => `${sats(value)} sat`,
+        points: history.map(point => ({ value: point.sats, label: `${dateText(point.time)} · ${t('fin_height')} ${point.height}` })) }));
   }
   function policyForm(current) {
     const v = { maxPaymentSats: current?.maxPaymentSats ?? '', dailyLimitSats: current?.dailyLimitSats ?? '', maxFeeSats: current?.maxFeeSats ?? '', minReserveSats: current?.minReserveSats ?? '' };
@@ -108,7 +137,7 @@ export function createFinanceView({ h, fill, api, toast, guard, t, icon, rerende
           [t('fin_total'), `${sats(p.amountSats + p.feeSats)} sat`], [t('fin_expires'), new Date(p.expiresAt).toLocaleTimeString()], ['id', p.id]].map(([k, val]) => [h('dt', {}, k), h('dd', { class: 'mono' }, val)])),
         h('p', { class: 'status' }, t('fin_reviewNote')),
         h('div', { class: 'row' }, h('button', { class: 'btn primary', onClick: guard(async () => {
-          if (!confirm(`${t('fin_confirmSend')} ${sats(p.amountSats)} sat → ${p.to}?`)) return;
+          if (!await confirmAction({ title: `${t('fin_confirmSend')} ${sats(p.amountSats)} sat?`, body: `→ ${p.to}`, confirmLabel: t('fin_confirmSendBtn') })) return;
           const r = await api('finance.bitcoin.execute', { proposalId: p.id, confirmedId: p.id }); V.proposal = null; toast(`${t('fin_st_' + r.status)} · ${r.txid || ''}`); await load('bitcoin');
         }) }, t('fin_confirmSendBtn')), h('button', { class: 'btn', onClick: () => { V.proposal = null; rerender(); } }, t('cancel'))));
     }
@@ -172,14 +201,14 @@ export function createFinanceView({ h, fill, api, toast, guard, t, icon, rerende
       d.assets.length ? h('table', { class: 'list' }, h('tr', {}, h('th', {}, t('fin_asset')), h('th', {}, 'id'), h('th', {}, t('fin_rgbSpendable')), h('th', {}, t('fin_rgbSettled')), h('th', {}, t('fin_rgbIncoming'))),
         d.assets.map(a => h('tr', {}, h('td', {}, a.ticker ? `${a.ticker} · ${a.name}` : a.name), h('td', { class: 'num', title: a.assetId, style: 'cursor:copy', onClick: () => copy(a.assetId, t('fin_idCopied')) }, short(a.assetId)),
           h('td', { class: 'num' }, a.spendable), h('td', { class: 'num' }, a.settled), h('td', { class: 'num' }, a.future !== a.settled ? a.future : '—'))))
-        : h('p', { class: 'pad status' }, t('fin_noAssets')));
+        : emptyState(h, { key: 'rgb-assets', title: t('fin_noAssets'), description: t('fin_noAssetsP') }));
     const transfers = h('div', { class: 'card flush' }, h('h3', { class: 'pad' }, t('fin_rgbTransfers')),
       d.transfers.length ? h('table', { class: 'list' }, h('tr', {}, h('th', {}, t('fin_asset')), h('th', {}, t('fin_rgbKind')), h('th', {}, t('fin_amount')), h('th', {}, t('state')), h('th', {}, 'txid'), h('th', {}, t('fin_date'))),
         d.transfers.map(x => h('tr', {}, h('td', {}, x.ticker), h('td', {}, x.kind), h('td', { class: `num ${/^Receive/.test(x.kind) ? 'up' : x.kind === 'Send' ? 'down' : ''}` }, x.amount),
-          h('td', {}, h('span', { class: `chip ${x.status === 'Settled' ? 'ok' : x.status === 'Failed' ? 'err' : 'warn'}` }, x.status)),
+          h('td', {}, badge(h, { key: `rgb-transfer:${x.ticker}:${x.txid || `${x.kind}:${x.amount}`}`, tone: RGB_TRANSFER_TONES[x.status] || 'pending', dot: true, label: x.status })),
           h('td', { class: 'num', title: x.txid || '', style: x.txid ? 'cursor:copy' : '', onClick: () => x.txid && copy(x.txid) }, x.txid ? short(x.txid) : '—'),
           h('td', { class: 'num' }, new Date(x.updatedAt).toLocaleString()))))
-        : h('p', { class: 'pad status' }, t('fin_noTxs')));
+        : emptyState(h, { key: 'rgb-transfers', title: t('fin_noTxs'), description: t('fin_rgbNoTransfersP') }));
     return [top, assets, rgbSendPanel(d), rgbProposals(d), transfers, rgbNodesCard(d.nodes), h('p', { class: 'status' }, t('fin_rgbHowTo'))];
   }
   function rgbSendPanel(d) {
@@ -190,7 +219,7 @@ export function createFinanceView({ h, fill, api, toast, guard, t, icon, rerende
         h('dl', { class: 'kv big' }, proposalFields(p).map(([k, val]) => [h('dt', {}, k), h('dd', { class: 'mono' }, val)])),
         h('p', { class: 'status' }, t('fin_rgbReviewNote')),
         h('div', { class: 'row' }, h('button', { class: 'btn primary', onClick: guard(async () => {
-          if (!confirm(`${t('fin_confirmSend')} ${p.displayAmount} ${p.ticker || p.assetId} (${p.baseUnits} base units) → ${short(p.to)}?`)) return;
+          if (!await confirmAction({ title: `${t('fin_confirmSend')} ${p.displayAmount} ${p.ticker || p.assetId}?`, body: `${p.baseUnits} base units → ${short(p.to)}`, confirmLabel: t('fin_confirmSendBtn') })) return;
           const r = await api('finance.rgb.execute', { proposalId: p.id, confirmedId: p.id }); V.proposal = null; toast(`${t('fin_st_' + r.status)}${r.txid ? ` · ${r.txid}` : ''}`); await load('rgb');
         }) }, t('fin_confirmSendBtn')), h('button', { class: 'btn', onClick: () => { V.proposal = null; rerender(); } }, t('cancel'))));
     }
@@ -214,8 +243,10 @@ export function createFinanceView({ h, fill, api, toast, guard, t, icon, rerende
       d.proposals.map(p => h('tr', {}, h('td', { class: 'num' }, p.id.slice(0, 10)), h('td', {}, p.ticker || short(p.assetId)),
         h('td', { class: 'num', title: p.to }, short(p.to)), h('td', { class: 'num' }, `${p.displayAmount} (${p.baseUnits})`),
         h('td', {}, h('span', { class: `chip ${p.status === 'confirmed' ? 'ok' : ['unknown', 'rejected', 'failed'].includes(p.status) ? 'err' : 'warn'}` }, t(`fin_st_${p.status}`))),
-        h('td', {}, ['submitted', 'unknown', 'executing'].includes(p.status) && (p.txid || p.sendStartedAt)
-          ? h('button', { class: 'btn sm', onClick: guard(async () => { const r = await api('finance.rgb.reconcile', { proposalId: p.id }); toast(`${t('fin_reconciled')} · ${t(`fin_st_${r.status}`)}`); await load('rgb'); }) }, t('fin_reconcile')) : null)))));
+        h('td', {}, p.status === 'prepared'
+          ? h('button', { class: 'btn sm primary', onClick: () => { V.proposal = { ...p, rail: 'rgb' }; rerender(); } }, t('fin_review'))
+          : ['submitted', 'unknown', 'executing'].includes(p.status) && (p.txid || p.sendStartedAt)
+            ? h('button', { class: 'btn sm', onClick: guard(async () => { const r = await api('finance.rgb.reconcile', { proposalId: p.id }); toast(`${t('fin_reconciled')} · ${t(`fin_st_${r.status}`)}`); await load('rgb'); }) }, t('fin_reconcile')) : null)))));
   }
 
   // ---------- other protocols ----------
@@ -243,7 +274,7 @@ export function createFinanceView({ h, fill, api, toast, guard, t, icon, rerende
           [t('fin_expires'), new Date(p.expiresAt).toLocaleTimeString()], ['id', p.id]].map(([k, val]) => [h('dt', {}, k), h('dd', { class: 'mono' }, val)])),
         h('p', { class: 'status' }, t('fin_lnReviewNote')),
         h('div', { class: 'row' }, h('button', { class: 'btn primary', onClick: guard(async () => {
-          if (!confirm(`${t('fin_confirmPay')} ${sats(p.amountSats)} sat → ${short(p.to)}?`)) return;
+          if (!await confirmAction({ title: `${t('fin_confirmPay')} ${sats(p.amountSats)} sat?`, body: `→ ${short(p.to)}`, confirmLabel: t('fin_confirmPayBtn') })) return;
           const r = await api('finance.lightning.execute', { proposalId: p.id, confirmedId: p.id }); V.proposal = null; toast(t('fin_st_' + r.status)); await load('lightning');
         }) }, t('fin_confirmPayBtn')), h('button', { class: 'btn', onClick: () => { V.proposal = null; rerender(); } }, t('cancel'))));
     }
@@ -269,7 +300,7 @@ export function createFinanceView({ h, fill, api, toast, guard, t, icon, rerende
     const out = [];
     if (d.env?.status === 'connected') out.push(h('div', { class: 'card flush' }, h('div', { class: 'brow pad' }, h('h3', {}, t('fin_assets')), envChip(d.env)),
       d.assets?.length ? h('table', { class: 'list' }, h('tr', {}, h('th', {}, t('fin_asset')), h('th', {}, 'id'), h('th', {}, t('fin_balance'))), d.assets.map(a => h('tr', {}, h('td', {}, a.name), h('td', { class: 'num' }, short(a.id)), h('td', { class: 'num' }, a.balance))))
-        : h('p', { class: 'pad status' }, t('fin_noAssets')), h('div', { class: 'pad' }, evidence(d.env))));
+        : emptyState(h, { key: 'taproot-assets', title: t('fin_noAssets'), description: t('fin_noAssetsP') }), h('div', { class: 'pad' }, evidence(d.env))));
     else out.push(statusCard(d, 'taproot'));
     out.push(connectionForm('taproot', { tapdRestUrl: 'https://127.0.0.1:8089', tapdMacaroonPath: '~/.tapd/data/signet/readonly.macaroon' }, t('fin_tapHelp')));
     return out;
@@ -292,7 +323,7 @@ export function createFinanceView({ h, fill, api, toast, guard, t, icon, rerende
         h('dl', { class: 'kv big' }, (p.fields || []).map(([k, val]) => [h('dt', {}, k), h('dd', { class: 'mono' }, val)])),
         h('p', { class: 'status' }, p.action === 'melt' ? t('fin_lnReviewNote') : t('fin_reviewNote')),
         h('div', { class: 'row' }, h('button', { class: 'btn primary', onClick: guard(async () => {
-          if (!confirm(`${t('fin_confirmPay')} ${sats(p.amountSats)} sat (${p.action})?`)) return;
+          if (!await confirmAction({ title: `${t('fin_confirmPay')} ${sats(p.amountSats)} sat (${p.action})?`, confirmLabel: t('fin_confirmPayBtn') })) return;
           const r = await api('finance.cashu.execute', { proposalId: p.id, confirmedId: p.id });
           V.proposal = null;
           V.cashuToken = r.token || null;
@@ -340,7 +371,7 @@ export function createFinanceView({ h, fill, api, toast, guard, t, icon, rerende
         h('div', { class: 'card balance' }, h('div', { class: 'brow' }, h('span', { class: 'blabel' }, d.env.mint?.name || 'Mint'), envChip(d.env)),
           h('div', { class: 'bempty mono' }, d.mintUrl), h('p', {}, d.env.mint?.description || ''), h('p', { class: 'status' }, t('fin_cashuWallet')), evidence(d.env)),
         h('div', { class: 'card' }, h('h3', {}, t('fin_cashuTest')), h('p', {}, t('fin_cashuRule')),
-          h('div', { class: 'row' }, h('button', { class: `btn ${allowed ? '' : 'primary'}`, onClick: guard(async () => { if (!allowed && !confirm(`${t('fin_allowConfirm')} ${d.mintUrl}?`)) return; await api('finance.cashuAllow', { mintUrl: d.mintUrl, allowed: !allowed }); await load('cashu'); }) }, allowed ? t('fin_disallow') : t('fin_allow'))),
+          h('div', { class: 'row' }, h('button', { class: `btn ${allowed ? '' : 'primary'}`, onClick: guard(async () => { if (!allowed && !await confirmAction({ title: `${t('fin_allowConfirm')}?`, body: d.mintUrl, confirmLabel: t('fin_allow') })) return; await api('finance.cashuAllow', { mintUrl: d.mintUrl, allowed: !allowed }); await load('cashu'); }) }, allowed ? t('fin_disallow') : t('fin_allow'))),
           h('div', { class: 'status', style: 'margin-top:8px' }, `NUTs: ${(d.env.mint?.nuts || []).join(', ')}`))),
         cashuSpendPanel(d), cashuProposals(d));
     } else out.push(statusCard(d, 'cashu'));

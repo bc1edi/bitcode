@@ -1,5 +1,22 @@
+import { t } from './i18n.js';
+import { badge, progressBar } from './kit/feedback.js';
+
 export function createNodesView({ h, api, guard, toast, copyText, runInTerminal, assist }) {
   const english = () => document.documentElement.lang === 'en';
+  const height = value => Number(value).toLocaleString(english() ? 'en-US' : 'it-IT');
+  const phaseTone = (instance, status) => (status.ready ? 'success' : ['error', 'interrupted'].includes(instance.phase) ? 'danger' : 'warning');
+  function coreSync(instance, core) {
+    if (core?.blocks == null) return h('p', {}, label('Core non raggiungibile', 'Core unavailable'));
+    return progressBar(h, { key: `${instance.id}:core`, label: t('node_coreSync'), value: core.blocks, max: core.headers || core.blocks,
+      valueText: `${height(core.blocks)} / ${height(core.headers)}`, tone: core.ready ? 'success' : 'accent' });
+  }
+  function explorerIndex(instance, status) {
+    const explorer = status.explorerStatus;
+    if (!explorer?.enabled) return h('p', {}, label('Explorer disabilitato', 'Explorer disabled'));
+    if (explorer.indexedHeight == null || status.core?.blocks == null) return h('p', {}, `electrs: ${explorer.indexedHeight ?? '…'} · API: ${explorer.apiHeight ?? '…'}`);
+    return progressBar(h, { key: `${instance.id}:explorer`, label: t('node_explorerIndex'), value: explorer.indexedHeight, max: status.core.blocks,
+      valueText: `${height(explorer.indexedHeight)} / ${height(status.core.blocks)} · API ${explorer.apiHeight == null ? '…' : height(explorer.apiHeight)}`, tone: explorer.ready ? 'success' : 'accent' });
+  }
   const label = (it, en) => english() ? en : it;
   const warningText = code => ({ EXPERIMENTAL_MUTINYNET: label('Mutinynet è una rete sperimentale.', 'Mutinynet is an experimental network.'), CURATED_SOURCE_HASH_NOT_GUIX_ATTESTED: label('Compilazione locale da sorgenti fissate; nessuna attestazione Guix multi-builder.', 'Local build from pinned source; no Guix multi-builder attestation.'), BUILD_HAS_NO_WALLET: label('Questo nodo Mutinynet non include funzioni wallet.', 'This Mutinynet node has no wallet functionality.') })[code] || code;
   const state = { instances: [], jobs: [], status: {}, loaded: false, preview: null, error: null, busy: false, selected: null,
@@ -24,10 +41,10 @@ export function createNodesView({ h, api, guard, toast, copyText, runInTerminal,
     if (state.error) root.append(h('p', { role: 'alert' }, state.error));
     for (const candidate of state.candidates || []) root.append(h('article', { class: 'node-card' }, h('h2', {}, label('Nodo rilevato', 'Detected node')), h('p', {}, `${candidate.network} · ${candidate.datadir}`), h('p', {}, label('Candidato da verificare tramite RPC; nessuna modifica eseguita.', 'Candidate to verify using RPC; no changes made.')), button(label('Prepara collegamento', 'Prepare connection'), () => { state.input = { ...state.input, id: `${candidate.network}-existing`, network: candidate.network, datadir: candidate.datadir, rpcPort: candidate.rpcPort }; state.preview = null; updateCommands(redraw); redraw(); })));
     for (const i of state.instances) {
-      const s = state.status[i.id] || {}; const card = h('article', { class: 'node-card' }, h('h2', {}, `${i.id} · ${i.network}`),
-        h('p', {}, `${i.mode} · ${s.ready ? label('Pronto', 'Ready') : i.phase}`),
-        h('p', {}, s.core?.blocks != null ? `Core: ${s.core.blocks} / ${s.core.headers}` : label('Core non raggiungibile', 'Core unavailable')),
-        h('p', {}, s.explorerStatus?.enabled ? `electrs: ${s.explorerStatus.indexedHeight ?? '…'} · API: ${s.explorerStatus.apiHeight ?? '…'}` : label('Explorer disabilitato', 'Explorer disabled')),
+      const s = state.status[i.id] || {}, phaseLabel = s.ready ? label('Pronto', 'Ready') : i.phase;
+      const card = h('article', { class: 'node-card' }, h('h2', {}, `${i.id} · ${i.network}`),
+        h('p', { class: 'node-state' }, i.mode === phaseLabel ? null : i.mode, badge(h, { key: `node:${i.id}`, tone: phaseTone(i, s), dot: true, label: phaseLabel })),
+        h('div', { class: 'node-sync' }, coreSync(i, s.core), explorerIndex(i, s)),
         h('p', { class: 'mono' }, i.datadir));
       if (s.error) card.append(h('p', { role: 'status' }, s.error.message));
       card.append(button(label('Usa per RPC bitcode', 'Use for bitcode RPC'), () => { state.preview = { action: 'use', input: { id: i.id }, detail: { id: i.id, network: i.network, changes: i.explorer ? label('Cambia la rete Bitcoin di bitcode e usa RPC ed explorer locali.', 'Changes the Bitcoin network in bitcode and uses local RPC and explorer.') : label('Cambia la rete Bitcoin e la connessione RPC di bitcode. Le consultazioni tramite explorer usano il servizio predefinito della rete.', 'Changes the Bitcoin network and RPC connection in bitcode. Explorer lookups use the network default service.') } }; redraw(); }));

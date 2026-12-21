@@ -5,7 +5,8 @@ import { icon } from './icons.js';
 import { word } from '../../src/work-meter.mjs';
 import { wb, nodeView } from './app.js';
 import { loadSessions, openSession } from './data.js';
-import { $, activeRun, ago, api, fill, fmt, guard, h, toast } from './dom.js';
+import { $, activeRun, ago, api, confirmAction, fill, fmt, guard, h, toast } from './dom.js';
+import { closeDialog, removeAfterClose } from './kit/overlays.js';
 import { openDiff } from './editor.js';
 import { openMenu } from './menu.js';
 import { goHome, openFolder, renderShell, renderTopbar } from './shell.js';
@@ -22,7 +23,7 @@ export function removeProjectDialog(p) {
   const go = h('button', { class: 'btn danger', onClick: guard(async () => {
     if (also.checked && deletable.length) await api('session.deleteMany', { sessionIds: deletable.map(s => s.sessionId) });
     await api('project.close', { projectId: p.projectId });
-    dialog.close();
+    closeDialog(dialog);
     S.projects = await api('project.list'); await loadSessions();
     if (S.projectId === p.projectId) { S.projectId = null; S.sessionId = null; S.session = null; S.panel = null; S.git = null; }
     toast(fmt('projectRemoved', { p: p.name })); renderShell();
@@ -32,8 +33,8 @@ export function removeProjectDialog(p) {
     h('p', {}, t('removeProjectBody')), h('p', { class: 'mono status' }, p.root),
     h('label', { class: 'row', for: 'remove-chats' }, also, ` ${fmt(deletable.length === 1 ? 'removeProjectChat' : 'removeProjectChats', { n: deletable.length })}`),
     chats.length > deletable.length ? h('p', { class: 'status' }, fmt('removeProjectKept', { n: chats.length - deletable.length })) : null,
-    h('div', { class: 'row end' }, h('button', { class: 'btn', onClick: () => dialog.close() }, t('cancel')), go));
-  dialog.addEventListener('close', () => dialog.remove()); document.body.append(dialog); dialog.showModal();
+    h('div', { class: 'row end' }, h('button', { class: 'btn', onClick: () => closeDialog(dialog) }, t('cancel')), go));
+  removeAfterClose(dialog); document.body.append(dialog); dialog.showModal();
 }
 export function exitSelect() { S.selecting = null; S.selected.clear(); }
 // Kept and running chats are never bulk-deleted; the controller enforces the same rule.
@@ -50,7 +51,8 @@ export async function deleteSelected(p) {
   if (!picked.length) return;
   if (picked.length === all.length) return burnDialog({ projectId: p.projectId });
   const skip = skipCounts(picked);
-  if (!confirm([fmt('deleteSelectedConfirm', { n: picked.length - skip.keep - skip.active }), skipText(skip)].filter(Boolean).join('\n'))) return;
+  const confirmed = await confirmAction({ title: fmt('deleteSelectedConfirm', { n: picked.length - skip.keep - skip.active }), body: [skipText(skip), t('cannotUndo')].filter(Boolean).join(' '), confirmLabel: t('delete'), danger: true });
+  if (!confirmed) return;
   await afterDelete(await api('session.deleteMany', { sessionIds: picked.map(s => s.sessionId) }));
 }
 export function burnDialog({ projectId = null } = {}) {
@@ -58,7 +60,7 @@ export function burnDialog({ projectId = null } = {}) {
   const name = projectId && S.projects.find(p => p.projectId === projectId)?.name;
   const dialog = h('dialog', { class: 'sat-info burn', 'aria-labelledby': 'burn-title' });
   const go = h('button', { class: 'btn danger', disabled: true, onClick: guard(async () => {
-    const r = await api('session.deleteMany', { all: true, projectId, confirm: input.value }); dialog.close(); await afterDelete(r);
+    const r = await api('session.deleteMany', { all: true, projectId, confirm: input.value }); closeDialog(dialog); await afterDelete(r);
   }) }, fmt('burnBtn', { n }));
   const input = h('input', { type: 'text', autocomplete: 'off', spellcheck: false, 'aria-label': fmt('burnType', { w: BURN_WORD }),
     onInput: e => { go.disabled = e.target.value !== BURN_WORD || !n; },
@@ -69,8 +71,8 @@ export function burnDialog({ projectId = null } = {}) {
     skipText(skip) ? h('p', { class: 'status' }, skipText(skip)) : null,
     h('p', { class: 'burnlabel' }, t('burnTypeBefore'), h('code', {}, BURN_WORD), t('burnTypeAfter')),
     input,
-    h('div', { class: 'row end' }, h('button', { class: 'btn', onClick: () => dialog.close() }, t('cancel')), go));
-  dialog.addEventListener('close', () => dialog.remove()); document.body.append(dialog); dialog.showModal(); input.focus();
+    h('div', { class: 'row end' }, h('button', { class: 'btn', onClick: () => closeDialog(dialog) }, t('cancel')), go));
+  removeAfterClose(dialog); document.body.append(dialog); dialog.showModal(); input.focus();
 }
 
 export const MORE_VIEWS = ['stats', 'archive', 'issues', 'remote', 'schedules', 'integrations'];
@@ -107,7 +109,7 @@ export function renderSidebar() {
         h('button', { title: s.keep ? t('kept') : t('keep'), 'aria-label': t('keep'), onClick: guard(async e => { e.stopPropagation(); await api('session.update', { sessionId: s.sessionId, keep: !s.keep }); await loadSessions(); if (S.session?.sessionId === s.sessionId) Object.assign(S.session, { keep: !s.keep }); renderSidebar(); }) }, icon('star', { size: 14 })),
         h('button', { title: t('wb_more'), 'aria-label': t('wb_more'), onClick: e => { e.stopPropagation(); const b = e.currentTarget.getBoundingClientRect(); sessionMenu(s, b.left, b.bottom + 4); } }, icon('more', { size: 14 })),
         h('button', { title: t('wb_archiveOne'), 'aria-label': t('wb_archiveOne'), onClick: guard(async e => { e.stopPropagation(); await api('session.update', { sessionId: s.sessionId, archived: true }); await loadSessions(); if (S.sessionId === s.sessionId) { S.sessionId = null; S.session = null; } renderShell(); toast(t('wb_archived')); }) }, icon('archive', { size: 14 })),
-        h('button', { title: t('delete'), 'aria-label': t('delete'), disabled: !!run, onClick: guard(async e => { e.stopPropagation(); if (!confirm(`${t('delete')} «${s.name}»?`)) return; await api('session.delete', { sessionId: s.sessionId }); await loadSessions(); if (S.sessionId === s.sessionId) { S.sessionId = null; S.session = null; } renderShell(); }) }, icon('trash', { size: 14 }))));
+        h('button', { title: t('delete'), 'aria-label': t('delete'), disabled: !!run, onClick: guard(async e => { e.stopPropagation(); if (!await confirmAction({ title: `${t('delete')} «${s.name}»?`, body: t('cannotUndo'), confirmLabel: t('delete'), danger: true })) return; await api('session.delete', { sessionId: s.sessionId }); await loadSessions(); if (S.sessionId === s.sessionId) { S.sessionId = null; S.session = null; } renderShell(); }) }, icon('trash', { size: 14 }))));
   };
   const groups = S.projects.map(p => {
     const all = S.sessions.filter(s => s.projectId === p.projectId && !s.archived && (!q || s.name.toLowerCase().includes(q)));
@@ -169,13 +171,35 @@ export function renderSidebar() {
       h('div', { class: 'sstatus', title: S.status?.sandbox.available ? t('sandboxOk') : t('sandboxMissing') },
         h('span', { class: `sdot ${S.status?.sandbox.available ? 'ok' : 'err'}` }), h('span', {}, S.status?.sandbox.available ? 'sandbox' : t('sandboxShort')), h('span', { class: 'num' }, `v${S.info?.version || ''}`))));
 }
-export function toggleSidebar() { S.sideHidden = !S.sideHidden; try { localStorage.setItem('bitcode.sideHidden', S.sideHidden ? '1' : ''); } catch {} renderShell(); }
+// Below 768px the sidebar becomes a drawer over the content: it starts closed, closes on navigation,
+// and its open state is not saved, so the wide-window preference in S.sideHidden stays untouched.
+const narrowWindow = matchMedia('(max-width: 767px)');
+const drawerMode = () => narrowWindow.matches && !S.mini;
+export const sidebarHidden = () => (drawerMode() ? !S.drawerOpen : !!S.sideHidden);
+let drawerLocation = '';
+export function closeDrawerOnNavigation() {
+  const location = `${S.view}|${S.projectId}|${S.sessionId}`;
+  if (location !== drawerLocation) { drawerLocation = location; S.drawerOpen = false; }
+}
+export function toggleSidebar() {
+  if (drawerMode()) {
+    S.drawerOpen = !S.drawerOpen; renderShell();
+    if (S.drawerOpen) $('sidebar')?.querySelector('button, input')?.focus(); else $('show-sidebar')?.focus();
+    return;
+  }
+  S.sideHidden = !S.sideHidden; try { localStorage.setItem('bitcode.sideHidden', S.sideHidden ? '1' : ''); } catch {} renderShell();
+}
+narrowWindow.addEventListener('change', () => { S.drawerOpen = false; if ($('app')?.dataset.ready) renderShell(); });
+document.addEventListener('keydown', e => {
+  if (e.key !== 'Escape' || !drawerMode() || !S.drawerOpen || e.target.closest?.('input, textarea, dialog')) return;
+  e.preventDefault(); toggleSidebar();
+});
 export function openSearch() { S.searching = true; renderSidebar(); setTimeout(() => $('sidesearch')?.focus(), 0); }
 document.addEventListener('keydown', e => {
   if (!(e.ctrlKey || e.metaKey) || e.altKey) return;
   const k = e.key.toLowerCase();
   if (k === 'b') { e.preventDefault(); toggleSidebar(); }
-  else if (k === 'k') { e.preventDefault(); if (S.sideHidden) toggleSidebar(); openSearch(); }
+  else if (k === 'k') { e.preventDefault(); if (sidebarHidden()) toggleSidebar(); openSearch(); }
   else if (k === 'n') { e.preventDefault(); if (S.projectId) goHome(S.projectId); }
 });
 export function sessionMenu(s, x, y) {

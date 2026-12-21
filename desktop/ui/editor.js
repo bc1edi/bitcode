@@ -10,7 +10,8 @@ import { python } from '@codemirror/lang-python';
 import { oneDark } from '@codemirror/theme-one-dark';
 import { t, errorText } from './i18n.js';
 import { refreshGit } from './data.js';
-import { $, api, h, isDark, toast } from './dom.js';
+import { $, api, confirmAction, h, isDark, toast } from './dom.js';
+import { codePanel, diffRows } from './kit/display.js';
 import { renderEditorTabs, renderPanel } from './panel.js';
 import { renderShell } from './shell.js';
 import { S } from './state.js';
@@ -59,9 +60,8 @@ export function openDiff(title, text) {
   const tab = { kind: 'diff', path: title, text };
   S.tabs = S.tabs.filter(x => !(x.kind === 'diff' && x.path === title)); S.tabs.push(tab); S.active = tab; S.panel = 'files'; renderShell();
 }
-export function closeTab(tab) {
-  if (tab.dirty && !confirm(`${tab.path}: ${t('unsaved')}`)) return;
+export async function closeTab(tab) {
+  if (tab.dirty && !await confirmAction({ title: tab.path, body: t('unsaved'), confirmLabel: t('discard'), danger: true })) return;
   tab.view?.destroy(); S.tabs = S.tabs.filter(x => x !== tab); if (S.active === tab) S.active = S.tabs.at(-1) || null; renderPanel();
 }
-export const lineClass = l => l.startsWith('+') && !l.startsWith('+++') ? 'add' : l.startsWith('-') && !l.startsWith('---') ? 'del' : l.startsWith('@@') ? 'hunk' : '';
-export const diffPre = text => h('pre', { class: 'diff mono' }, text.split('\n').map(l => h('span', { class: lineClass(l) }, l || ' ')));
+export const diffPre = text => codePanel(h, { rows: diffRows(text), className: 'diff', label: 'diff' });
