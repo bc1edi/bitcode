@@ -7,6 +7,7 @@ import { openSession, refreshGit, refreshStatus, selectProject } from './data.js
 import { $, api, applyTheme, fill, guard, h, project, satName, toast } from './dom.js';
 import { openDiff } from './editor.js';
 import { copyText } from './reading.js';
+import { closeButton } from './kit/actions.js';
 import { renderCenter, renderShell } from './shell.js';
 import { burnDialog } from './sidebar.js';
 import { S, SATS } from './state.js';
@@ -17,7 +18,7 @@ export const openRunError = guard(async runId => {
   const dialog = h('dialog', { class: 'sat-info run-error', 'aria-label': t('runErrorDetails') });
   const prompt = h('textarea', { class: 'fix-prompt num', readonly: true, rows: 16, 'aria-label': t('fixPrompt') }, details.fixPrompt);
   fill(dialog,
-    h('div', { class: 'row' }, h('h2', {}, t('runErrorDetails')), h('button', { class: 'iconbtn', autofocus: true, onClick: () => dialog.close(), 'aria-label': t('close') }, '×')),
+    h('div', { class: 'row' }, h('h2', {}, t('runErrorDetails')), closeButton(h, t('close'))),
     h('div', { class: 'row' }, h('code', {}, details.errorCode), details.errorStatus ? h('span', { class: 'num' }, `HTTP ${details.errorStatus}`) : null),
     h('pre', { class: 'run-error-message' }, details.error),
     h('h3', {}, t('fixPrompt')), h('p', {}, t('fixPromptHelp')), prompt,
