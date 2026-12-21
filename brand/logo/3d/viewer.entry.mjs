@@ -6,6 +6,7 @@ const logo = createSatsLogo(canvas, {
   theme: params.get("theme") || "light",
   pixelRatio: Number(params.get("dpr")) || Math.min(devicePixelRatio, 2),
   preserveDrawingBuffer: params.has("capture"),
+  only: params.get("sat"),
 });
 
 function fit() {

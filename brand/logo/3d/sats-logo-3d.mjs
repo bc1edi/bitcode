@@ -196,7 +196,9 @@ function gazeAt(t) {
   return { x: (right - left) * 4.5, y: up * 3 };
 }
 
-export function createSatsLogo(canvas, { theme = "light", pixelRatio = 1, preserveDrawingBuffer = false } = {}) {
+export function createSatsLogo(canvas, { theme = "light", pixelRatio = 1, preserveDrawingBuffer = false, only = null } = {}) {
+  const specs = only ? SATS.filter((spec) => spec.id === only) : SATS;
+  if (!specs.length) throw new Error("Unknown Sat: " + only);
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, preserveDrawingBuffer });
   renderer.setPixelRatio(pixelRatio);
   renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -217,16 +219,16 @@ export function createSatsLogo(canvas, { theme = "light", pixelRatio = 1, preser
   scene.add(new THREE.HemisphereLight("#ffffff", "#d8d6cf", 0.25));
 
   const logo = new THREE.Group();
-  logo.name = "bitcode-sats";
+  logo.name = only ? "bitcode-sat-" + only : "bitcode-sats";
   scene.add(logo);
 
   const eyeGeometry = new THREE.CapsuleGeometry(6, 10, 12, 32);
   const eyeMaterial = new THREE.MeshPhysicalMaterial({ color: EYE_INK, roughness: 0.16, clearcoat: 1, clearcoatRoughness: 0.08 });
   const shadowTexture = contactShadowTexture();
 
-  const sats = SATS.map((spec, i) => {
+  const sats = specs.map((spec, i) => {
     const sat = buildSat(spec, eyeGeometry, eyeMaterial, shadowTexture);
-    sat.root.position.x = (i - (SATS.length - 1) / 2) * SPACING;
+    sat.root.position.x = (i - (specs.length - 1) / 2) * SPACING;
     logo.add(sat.root);
     return sat;
   });
@@ -247,9 +249,11 @@ export function createSatsLogo(canvas, { theme = "light", pixelRatio = 1, preser
   function resize(width, height) {
     renderer.setSize(width, height, false);
     camera.aspect = width / height;
-    const rowWidth = SPACING * (SATS.length - 1) + 230;
-    const fitDistance = rowWidth / 2 / Math.tan(THREE.MathUtils.degToRad(camera.fov / 2) ) / camera.aspect;
-    const distance = Math.max(560, fitDistance * 1.0);
+    const rowWidth = SPACING * (specs.length - 1) + (specs.length === 1 ? 150 : 230);
+    const halfFov = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
+    const fitWidth = rowWidth / 2 / halfFov / camera.aspect;
+    const fitHeight = (specs.length === 1 ? 150 : 190) / 2 / halfFov;
+    const distance = Math.max(fitWidth, fitHeight);
     camera.position.set(0, distance * 0.115, distance);
     camera.lookAt(0, -6, 0);
     camera.updateProjectionMatrix();
