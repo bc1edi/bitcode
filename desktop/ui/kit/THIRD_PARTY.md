@@ -16,6 +16,10 @@ Tailwind or motion code at runtime. Only components tagged Free (MIT) were porte
 | code-block | https://uistacks.dev/components/code-block | `codeBlock()`, `codePanel()`, `diffBlock()`, `diffRows()` in kit/display.js |
 | timeline | https://uistacks.dev/components/timeline | `timeline()` in kit/display.js |
 | status-icon | https://uistacks.dev/components/status-icon | `statusIcon()` in kit/feedback.js |
+| badge | https://uistacks.dev/components/badge | `badge()` in kit/feedback.js |
+| empty-state | https://uistacks.dev/components/empty-state | `emptyState()` in kit/feedback.js |
+| progress | https://uistacks.dev/components/progress | `progressBar()` in kit/feedback.js (bar type) |
+| stat-card | https://uistacks.dev/components/stat-card | `sparkline()` in kit/charts.js (its sparkline and scrubber) |
 
 ## UI Stacks (MIT)
 
