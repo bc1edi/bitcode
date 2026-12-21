@@ -2,6 +2,7 @@
 // Project knowledge panels, Stats and Archive pages. Data comes from the
 // controller; these views never decide approvals or run anything by themselves.
 import { button, closeButton } from './kit/actions.js';
+import { timeline } from './kit/display.js';
 import { asTabPanel, tabs } from './kit/navigation.js';
 
 export function createWorkbench({ S, h, fill, api, toast, guard, t, icon, md, diffPre, ago, fmtTime, actions }) {
@@ -325,13 +326,23 @@ export function createWorkbench({ S, h, fill, api, toast, guard, t, icon, md, di
   async function openTimeline(session) {
     const turns = await api('session.timeline', { sessionId: session.sessionId });
     const body = h('div', { class: 'planbody' });
-    const draw = list => fill(body, h('p', { class: 'status' }, t('wb_timelineHint')), list.length ? list.map(x => h('div', { class: 'card tlturn' },
-      h('div', { class: 'row' }, h('b', {}, x.prompt), h('span', { class: 'spacer' }), h('span', { class: 'phint num' }, fmtTime(x.at))),
-      h('div', { class: 'tlfiles mono' }, x.files.map(f => h('div', {}, `${f.op === 'create' ? '+' : '~'} ${f.path}`, f.changedSince && !x.reverted ? h('span', { class: 'chip warn' }, t('wb_changedSince')) : null))),
-      x.reverted ? h('span', { class: 'chip' }, t('wb_reverted')) : h('button', { class: 'btn sm danger', disabled: x.files.some(f => f.changedSince || !f.revertible), onClick: guard(async () => {
-        if (!confirm(t('wb_revertConfirm'))) return;
-        await api('run.revert', { runId: x.runId }); toast(t('wb_reverted')); await actions.refreshGit(); draw(await api('session.timeline', { sessionId: session.sessionId }));
-      }) }, t('wb_revert')))) : h('p', { class: 'status' }, t('wb_timelineEmpty')));
+    const locale = () => (document.documentElement.lang === 'en' ? 'en-GB' : 'it-IT');
+    const revertButton = x => button(h, { label: t('wb_revert'), variant: 'danger', size: 'sm', disabled: x.files.some(f => f.changedSince || !f.revertible), onClick: guard(async () => {
+      if (!confirm(t('wb_revertConfirm'))) return;
+      await api('run.revert', { runId: x.runId }); toast(t('wb_reverted')); await actions.refreshGit(); draw(await api('session.timeline', { sessionId: session.sessionId }));
+    }) });
+    const turnEvent = x => {
+      const changedSince = !x.reverted && x.files.some(f => f.changedSince);
+      return {
+        id: x.runId, title: x.prompt, dateTime: new Date(x.at).toISOString(),
+        day: new Date(x.at).toLocaleDateString(locale(), { dateStyle: 'medium' }), time: new Date(x.at).toLocaleTimeString(locale(), { timeStyle: 'short' }),
+        icon: x.reverted ? 'undo' : 'pencil', tone: changedSince ? 'warning' : 'neutral',
+        attachments: x.files.map(f => ({ name: f.path, icon: f.op === 'create' ? 'plus' : 'pencil', tone: f.changedSince && !x.reverted ? 'warning' : null })),
+        body: h('div', { class: 'row' }, changedSince ? h('span', { class: 'chip warn' }, t('wb_changedSince')) : null, x.reverted ? h('span', { class: 'chip' }, t('wb_reverted')) : revertButton(x))
+      };
+    };
+    const draw = list => fill(body, h('p', { class: 'status' }, t('wb_timelineHint')),
+      list.length ? timeline(h, { label: t('wb_timeline'), events: list.map(turnEvent) }) : h('p', { class: 'status' }, t('wb_timelineEmpty')));
     draw(turns); dialogOf(t('wb_timeline'), body);
   }
 

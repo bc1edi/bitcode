@@ -1,5 +1,5 @@
 // The chat thread: messages, tool calls, approvals and the home screen.
-import { t } from './i18n.js';
+import { errorText, t } from './i18n.js';
 import { logo, sat, typing, SAT_META } from './marks.js';
 import { satStateTable, satEthics } from '../../src/sat-states.mjs';
 import { satForTool, toolLabel } from '../../src/sats/roles.mjs';
@@ -8,9 +8,11 @@ import { wb } from './app.js';
 import { chooseModel, note, openModelDialog } from './composer.js';
 import { refreshStatus } from './data.js';
 import { $, activeRun, api, fill, fmt, fmtTime, guard, h, project, satName, toast } from './dom.js';
-import { lineClass } from './editor.js';
 import { copyText, md, messageCopyButton } from './reading.js';
-import { closeButton } from './kit/actions.js';
+import { button, closeButton } from './kit/actions.js';
+import { approvalRequest } from './kit/agent.js';
+import { codeBlock, diffBlock } from './kit/display.js';
+import { statusIcon } from './kit/feedback.js';
 import { closingLine, runLine } from './runline.js';
 import { openFolder, renderShell } from './shell.js';
 import { S, SATS } from './state.js';
@@ -59,7 +61,8 @@ export function renderThread() {
   items.push(...S.notes.map(n => h('div', { class: 'note' }, h('div', { class: 'ntitle' }, n.title), n.lines.length ? h('div', { class: 'nbody mono' }, n.lines.map(l => h('div', {}, l))) : null)));
   if (run) items.push(runLine(run)); else if (S.closing.has(s.sessionId)) items.push(closingLine(S.closing.get(s.sessionId)));
   if (s.todo?.length) items.push(h('div', { class: 'todocard card' }, h('div', { class: 'row' }, h('b', {}, t('wb_agentTodo')), h('span', { class: 'spacer' }), h('span', { class: 'num status' }, `${s.todo.filter(x => x.done).length}/${s.todo.length}`)),
-    s.todo.map(x => h('div', { class: `todo${x.done ? ' done' : ''}` }, h('span', {}, x.done ? '☑' : '☐'), h('span', { class: 'ttext' }, x.text)))));
+    s.todo.map((x, index) => h('div', { class: `todo${x.done ? ' done' : ''}` },
+      statusIcon({ status: x.done ? 'done' : 'todo', label: t(x.done ? 'statusDone' : 'statusTodo'), key: `${s.sessionId}:${index}` }), h('span', { class: 'ttext' }, x.text)))));
   if (s.goal) items.unshift(h('div', { class: 'goalrow' }, h('span', { class: 'chip warn' }, `◎ ${t('wb_goal')}`), h('span', {}, s.goal)));
   if (!items.length) return fill(el, home(p));
   fill(el, h('div', { class: 'col' }, items));
@@ -81,7 +84,8 @@ export function toolsBlock({ names, outputs }) {
 export function showToolOutputs(names, outputs) {
   const dialog = h('dialog', { class: 'sat-info plan', 'aria-label': t('wb_toolOutput') },
     h('div', { class: 'row' }, h('h2', {}, t('wb_toolOutput')), h('span', { class: 'spacer' }), closeButton(h, t('close'))),
-    h('div', { class: 'planbody' }, outputs.map((o, i) => h('details', { open: outputs.length === 1 }, h('summary', { class: 'mono' }, o.name || names[i] || `#${i + 1}`), h('pre', { class: 'toolpre' }, o.content)))));
+    h('div', { class: 'planbody' }, outputs.map((o, i) => h('details', { open: outputs.length === 1 }, h('summary', { class: 'mono' }, o.name || names[i] || `#${i + 1}`),
+      codeBlock(h, { code: o.content, wrap: true, lineNumbers: false, maxHeight: 360, onCopy: copyText })))));
   dialog.addEventListener('close', () => dialog.remove()); document.body.append(dialog); dialog.showModal();
 }
 // First steps until a model, a project and the sandbox are ready; each row is the action itself.
@@ -118,18 +122,31 @@ export const rgbSendLine = ({ send, network }) => t('rgbSendLine').replace('{amo
   + (send.endpoints.length ? ` ${t('via')} ${send.endpoints.join(', ')}` : '');
 export function approvalCard(a) {
   const sub = a.subject || {};
-  const resolve = decision => guard(async () => { await api('approval.resolve', { requestId: a.id, digest: a.digest, sessionId: a.sessionId, decision }); });
+  const resolve = decision => api('approval.resolve', { requestId: a.id, digest: a.digest, sessionId: a.sessionId, decision })
+    .catch(error => { toast(errorText(error), true); throw error; });
   const body = a.kind === 'command' ? h('pre', { class: 'cmd mono' }, sub.shell)
-    : a.kind === 'patch' ? h('pre', { class: 'cmd mono' }, (sub.unifiedDiff || '').split('\n').map(l => h('span', { class: lineClass(l) }, l || ' ')))
+    : a.kind === 'patch' ? diffBlock(h, { title: (sub.files || []).map(f => f.path).join(', '), text: sub.unifiedDiff || '', maxHeight: 300, onCopy: copyText })
     : a.kind === 'network' ? h('pre', { class: 'cmd mono' }, sub.url)
     : a.kind === 'payment' ? h('div', {}, h('p', { class: 'readback mono' }, sub.send ? rgbSendLine(sub) : sub.readback), h('details', {}, h('summary', {}, t('rawArgs')), h('pre', { class: 'cmd mono' }, JSON.stringify(sub.args, null, 2))))
     : h('pre', { class: 'cmd mono' }, sub.model || JSON.stringify(sub));
-  const kv = [[t('agentL'), `${sub.agentId || ''} · ${sub.model || ''}`], [t('mode'), t(sub.mode)],
-    a.kind === 'command' ? [t('sandbox'), t('sandboxNoNet')] : null, a.kind === 'payment' ? [t('network'), `${sub.network} · ${sub.node}`] : null, [t('reason'), a.kind === 'payment' ? t('rgbReason') : sub.reason], [t('id'), `${a.id.slice(0, 12)} · ${t('expires')} ${new Date(a.expiresAt).toLocaleTimeString()}`]].filter(x => x && x[1]);
-  return h('div', { class: 'approval', role: 'group', 'aria-label': t(`kind_${a.kind}`) },
-    h('h4', {}, SATS.includes(sub.agentId) ? sat(sub.agentId, { size: 24, state: 'waiting' }) : logo({ size: 18 }), `${sub.agentId === 'bitcode' || !sub.agentId ? 'bitcode' : satName(sub.agentId)} ${t(`kind_${a.kind}`)}`), body,
-    h('dl', { class: 'kv' }, kv.map(([k, v]) => [h('dt', {}, k), h('dd', { class: 'mono' }, v)])),
-    h('div', { class: 'row' }, h('button', { class: 'btn primary', onClick: resolve('approve') }, t('approveOnce')), h('button', { class: 'btn', onClick: resolve('deny') }, t('deny')),
-      a.kind === 'command' && sub.argv ? h('button', { class: 'btn ghost', onClick: guard(async () => { if (confirm(`${t('addPolicy')}: ${sub.argv.join(' ')}`)) { await api('policy.propose', { projectId: sub.projectId, add: { command: sub.shell } }); toast(t('addPolicy')); } }) }, `${t('addPolicy')}…`) : null,
-      a.kind === 'network' ? h('button', { class: 'btn ghost', onClick: guard(async () => { if (confirm(`${t('addDestination')}: ${sub.destination.scheme}://${sub.destination.host}:${sub.destination.port}`)) { await api('policy.propose', { projectId: sub.projectId, add: { destination: sub.destination } }); toast(t('addDestination')); } }) }, `${t('addDestination')}…`) : null));
+  const details = [{ label: t('mode'), value: t(sub.mode) },
+    a.kind === 'command' ? { label: t('sandbox'), value: t('sandboxNoNet') } : null,
+    a.kind === 'payment' ? { label: t('network'), value: `${sub.network} · ${sub.node}`, mono: true } : null,
+    { label: t('reason'), value: a.kind === 'payment' ? t('rgbReason') : sub.reason },
+    { label: t('id'), value: a.id.slice(0, 12), mono: true }].filter(detail => detail?.value);
+  const proposePolicy = (question, add, done) => guard(async () => { if (confirm(question)) { await api('policy.propose', { projectId: sub.projectId, add }); toast(done); } });
+  const extraActions = [
+    a.kind === 'command' && sub.argv ? button(h, { label: `${t('addPolicy')}…`, variant: 'ghost', className: 'pill', onClick: proposePolicy(`${t('addPolicy')}: ${sub.argv.join(' ')}`, { command: sub.shell }, t('addPolicy')) }) : null,
+    a.kind === 'network' ? button(h, { label: `${t('addDestination')}…`, variant: 'ghost', className: 'pill', onClick: proposePolicy(`${t('addDestination')}: ${sub.destination.scheme}://${sub.destination.host}:${sub.destination.port}`, { destination: sub.destination }, t('addDestination')) }) : null
+  ].filter(Boolean);
+  return approvalRequest(h, {
+    id: a.id,
+    overline: sub.model,
+    title: `${sub.agentId === 'bitcode' || !sub.agentId ? 'bitcode' : satName(sub.agentId)} ${t(`kind_${a.kind}`)}`,
+    tile: SATS.includes(sub.agentId) ? sat(sub.agentId, { size: 28, state: 'waiting' }) : logo({ size: 20 }),
+    body, details, extraActions,
+    expiry: fmt('approvalExpiresAt', { time: new Date(a.expiresAt).toLocaleTimeString() }),
+    labels: { allow: t('approveOnce'), deny: t('denyL'), allowed: t('approvalAllowed'), denied: t('approvalDenied') },
+    onDecide: resolve
+  });
 }
