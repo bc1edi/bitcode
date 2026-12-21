@@ -783,3 +783,68 @@ details > .kcodeblock { margin-top: 8px; }
 @keyframes kit-settle { from { opacity: 0; transform: scale(.96); } }
 @keyframes kit-draw { from { stroke-dashoffset: 1; } }
 @keyframes kit-slide { from { opacity: 0; transform: translateX(var(--slide-from)); } }
+
+/* ==================== kit: feedback, badge (kit/feedback.js) ====================
+   UI Stacks Badge, soft style: the tone tints the pill, its text mixes the hue halfway with --ink for contrast.
+   The tx-state tones (--pending … --confirmed) are pale, so they colour only the dot on a neutral pill. */
+.kbadge { --tone: var(--muted); --tone-soft: color-mix(in srgb, var(--ink) 7%, transparent); --tone-text: var(--mutedStrong); display: inline-flex; align-items: center; gap: 5px; height: 20px; padding: 0 8px; border-radius: 999px; background: var(--tone-soft); color: var(--tone-text); font-size: 12px; line-height: 16px; font-weight: 500; white-space: nowrap; transition: background-color var(--kit-standard), color var(--kit-standard); }
+.kbadge-dot { flex-shrink: 0; color: var(--tone); }
+.kbadge-label { display: inline-block; }
+.kbadge.accent, .kbadge.warning { --tone: var(--accent); --tone-soft: var(--accentSoft); --tone-text: color-mix(in srgb, var(--accent) 50%, var(--ink)); }
+.kbadge.success { --tone: var(--up); --tone-soft: var(--upSoft); --tone-text: color-mix(in srgb, var(--up) 50%, var(--ink)); }
+.kbadge.danger { --tone: var(--down); --tone-soft: var(--downSoft); --tone-text: color-mix(in srgb, var(--down) 50%, var(--ink)); }
+.kbadge.info { --tone: var(--info); --tone-soft: color-mix(in srgb, var(--info) 14%, transparent); --tone-text: color-mix(in srgb, var(--info) 50%, var(--ink)); }
+.kbadge:is(.pending, .mempool, .confirming, .confirmed) { --tone-text: var(--body); }
+.kbadge.pending { --tone: var(--pending); } .kbadge.mempool { --tone: var(--mempool); }
+.kbadge.confirming { --tone: var(--confirming); } .kbadge.confirmed { --tone: var(--confirmed); }
+
+/* ==================== kit: feedback, empty state (kit/feedback.js) ====================
+   UI Stacks Empty state: text only. The rows rise in one after another the first time it shows. */
+.kempty { display: flex; flex-direction: column; gap: 6px; max-width: 400px; padding: 20px; }
+.kempty[data-align="center"] { align-items: center; text-align: center; margin: 0 auto; }
+.kempty[data-align="start"] { align-items: flex-start; }
+.kempty .kempty-title { margin: 0; font-size: 15px; line-height: 22px; font-weight: 600; letter-spacing: -.01em; color: var(--ink); }
+.kempty .kempty-text { margin: 0; font-size: 13px; line-height: 20px; color: var(--mutedStrong); text-wrap: pretty; }
+.kempty-actions { display: flex; flex-wrap: wrap; gap: 8px; padding-top: 8px; }
+.kempty[data-align="center"] .kempty-actions { justify-content: center; }
+.kempty.enter > * { animation: kit-rise 420ms var(--kit-ease-out) calc(var(--row) * 60ms) backwards; }
+
+/* ==================== kit: feedback, progress (kit/feedback.js) ====================
+   UI Stacks Progress, bar type: the fill is full width and revealed by a rounded clip that kit/feedback.js animates. */
+.kprogress { display: flex; flex-direction: column; gap: 8px; width: 100%; min-width: 0; }
+.kprogress-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; column-gap: 12px; row-gap: 2px; }
+.kprogress-label { min-width: 0; font-size: 13px; line-height: 20px; font-weight: 500; color: var(--ink); }
+.kprogress-value { display: inline-flex; gap: 10px; margin-left: auto; font-size: 12px; line-height: 16px; color: var(--mutedStrong); }
+.kprogress-percent { min-width: 5ch; text-align: right; color: var(--ink); font-weight: 500; }
+.kprogress-track { position: relative; height: 6px; border-radius: 999px; overflow: hidden; background: color-mix(in srgb, var(--ink) 10%, transparent); }
+.kprogress-fill { position: absolute; inset: 0; background: var(--mutedStrong); }
+.kprogress.accent .kprogress-fill { background: var(--accent); }
+.kprogress.success .kprogress-fill { background: var(--up); }
+.kprogress.danger .kprogress-fill { background: var(--down); }
+
+/* ==================== kit: charts (kit/charts.js) ====================
+   UI Stacks Stat card sparkline on the accent: the line draws in, the fade follows and the end dot lands,
+   once per chart key. The scrubber overlay takes the global focus ring. */
+.kspark { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.kspark-plot { position: relative; height: 56px; contain: inline-size; }
+.kspark-svg { display: block; overflow: visible; }
+.kspark-stop-top { stop-color: var(--accent); stop-opacity: .18; }
+.kspark-stop-bottom { stop-color: var(--accent); stop-opacity: 0; }
+.kspark-line { fill: none; stroke: var(--accent); stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 1; }
+.kspark-end { fill: var(--card); stroke: var(--accent); stroke-width: 1.5; transform-box: fill-box; transform-origin: center; }
+.kspark-marks { opacity: 0; transition: opacity var(--kit-quick); }
+.kspark-marks.on { opacity: 1; }
+.kspark-cross { stroke: var(--hairlineStrong); stroke-width: 1; }
+.kspark-active { fill: var(--accent); stroke: var(--card); stroke-width: 2; }
+.kspark-scrub { position: absolute; inset: -4px; border-radius: 10px; cursor: crosshair; touch-action: pan-y; }
+.kspark .kspark-readout { margin: 0; font-size: 12px; line-height: 16px; color: var(--muted); transition: color var(--kit-quick); }
+.kspark .kspark-readout.on { color: var(--ink); }
+.kspark.enter .kspark-line { animation: kit-draw 1s var(--kit-ease-out) backwards; }
+.kspark.enter .kspark-area { animation: kit-fade 600ms ease 500ms backwards; }
+.kspark.enter .kspark-end { animation: kit-pop 300ms var(--kit-ease-out) 850ms backwards; }
+@keyframes kit-fade { from { opacity: 0; } }
+
+/* ==================== kit in views: Bitcoin and Node ==================== */
+.bhistory { display: flex; flex-direction: column; gap: 8px; margin-top: 18px; }
+.node-state { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.node-sync { display: grid; gap: 14px; max-width: 560px; margin: 14px 0; }
