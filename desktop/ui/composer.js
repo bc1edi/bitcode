@@ -6,7 +6,7 @@ import { promptHistory } from './workbench.js';
 import { wb } from './app.js';
 import { attachmentChips, attachmentLines, importDropped, pickAttachments } from './attachments.js';
 import { loadSessions, openSession, refreshStatus } from './data.js';
-import { $, activeRun, api, fill, guard, h, modKey, project, satName, toast } from './dom.js';
+import { $, activeRun, api, confirmAction, fill, guard, h, modKey, project, satName, toast } from './dom.js';
 import { openDiff } from './editor.js';
 import { openMenu } from './menu.js';
 import { goHome, renderShell, renderTopbar } from './shell.js';
@@ -145,7 +145,7 @@ export function renderComposer() {
     queued.map(q => h('span', { class: 'chip qitem', title: q.text }, q.text.slice(0, 60), h('button', { class: 'x', 'aria-label': t('delete'), onClick: () => { S.queue.set(s.sessionId, queued.filter(x => x !== q)); renderComposer(); } }, '×')))) : null;
   const ctxTokens = s ? Math.ceil(JSON.stringify(s.messages || []).length / 4) : 0;
   const ctxChip = s && s.messages?.length ? h('button', { class: 'chip ctxchip num', title: t('wb_contextHint'), disabled: !!run, onClick: guard(async () => {
-    if (!confirm(t('wb_compactConfirm'))) return;
+    if (!await confirmAction({ title: t('wb_compactConfirm'), confirmLabel: t('wb_compact') })) return;
     const r = await api('session.compact', { sessionId: s.sessionId }); if (!r.compacted) return toast(t('wb_compactNothing'));
     S.session = await api('session.open', { sessionId: s.sessionId }); renderThread(); renderComposer(); toast(t('wb_compacted'));
   }) }, `≈ ${ctxTokens.toLocaleString()} ${t('tokens')}`) : null;

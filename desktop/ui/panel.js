@@ -5,7 +5,7 @@ import { t } from './i18n.js';
 import { wb } from './app.js';
 import { renderComposer } from './composer.js';
 import { loadTree, refreshGit } from './data.js';
-import { $, api, fill, guard, h, toast } from './dom.js';
+import { $, api, confirmAction, fill, guard, h, toast } from './dom.js';
 import { closeTab, compare, diffPre, openDiff, openFile, reload, save } from './editor.js';
 import { md } from './reading.js';
 import { renderShell, renderTopbar } from './shell.js';
@@ -71,7 +71,7 @@ export function renderEditor() {
   fill(ed, banner, bar, host); tab.view.requestMeasure();
 }
 export function gitView() {
-  const g = S.git; if (!g) return h('div', { class: 'status' }, '…'); if (!g.repo) return h('div', { class: 'gitinit' }, h('div', { class: 'status' }, t('notRepo')), h('button', { class: 'btn', onClick: guard(async () => { if (!confirm(t('gitInitConfirm'))) return; await api('git.init', { projectId: S.projectId }); await refreshGit(); renderComposer(); toast(t('gitInitDone')); }) }, t('gitInit')));
+  const g = S.git; if (!g) return h('div', { class: 'status' }, '…'); if (!g.repo) return h('div', { class: 'gitinit' }, h('div', { class: 'status' }, t('notRepo')), h('button', { class: 'btn', onClick: guard(async () => { if (!await confirmAction({ title: `${t('gitInit')}?`, body: t('gitInitConfirm'), confirmLabel: t('gitInit') })) return; await api('git.init', { projectId: S.projectId }); await refreshGit(); renderComposer(); toast(t('gitInitDone')); }) }, t('gitInit')));
   const isStaged = f => f.index !== ' ' && f.index !== '?';
   const staged = g.files.filter(isStaged);
   return [h('div', { class: 'row', style: 'margin-bottom:12px' }, h('span', { class: 'chip mono' }, `⎇ ${g.branch || 'HEAD'}`), h('span', { class: 'status' }, `${g.files.length} ${t('changes')}`),

@@ -5,6 +5,7 @@ import { testSendNote } from '../../src/sat-states.mjs';
 import { proposalFields } from '../../src/finance/review.mjs';
 import { badge, emptyState } from './kit/feedback.js';
 import { sparkline } from './kit/charts.js';
+import { confirmDialog } from './kit/overlays.js';
 
 // The confirmed balance after each block that touched the wallet, oldest first. Esplora lists at most 25
 // confirmed transactions per address, so the series is returned only when it adds up to the confirmed
@@ -23,6 +24,7 @@ export function confirmedBalanceHistory(transactions = [], confirmedSats) {
 export function createFinanceView({ h, fill, api, toast, guard, t, icon, rerender, openFixTerminal }) {
   const PROTOS = [['bitcoin', 'Bitcoin'], ['rgb', 'RGB'], ['lightning', 'Lightning'], ['cashu', 'Cashu'], ['liquid', 'Liquid'], ['taproot', 'Taproot Assets']];
   const V = { tab: 'bitcoin', data: {}, conns: null, loading: {}, panel: null, proposal: null, cashuToken: null, showEvidence: false, sendForm: { to: '', amountSats: '', feeRate: '' }, payForm: { invoice: '', maxFeeSats: '' }, cashuForm: { action: 'send', amountSats: '', locktimeSeconds: '', invoice: '', maxFeeSats: '' }, rgbForm: { assetId: '', invoice: '', amount: '' }, editPolicy: false };
+  const confirmAction = options => confirmDialog(h, { cancelLabel: t('cancel'), ...options });
   const sats = n => (n == null ? '—' : Number(n).toLocaleString(document.documentElement.lang === 'en' ? 'en-US' : 'it-IT'));
   const btc = n => (n == null ? '—' : (Number(n) / 1e8).toFixed(8));
   const short = s => s ? `${s.slice(0, 10)}…${s.slice(-6)}` : '';
@@ -82,7 +84,7 @@ export function createFinanceView({ h, fill, api, toast, guard, t, icon, rerende
         h('div', { class: 'row', style: 'margin-top:16px' },
           d.wallet?.exists ? [h('button', { class: `btn ${V.panel === 'receive' ? 'primary' : ''}`, onClick: () => { V.panel = V.panel === 'receive' ? null : 'receive'; rerender(); } }, t('fin_receive')),
             h('button', { class: `btn ${V.panel === 'send' ? 'primary' : ''}`, onClick: () => { V.panel = V.panel === 'send' ? null : 'send'; rerender(); } }, t('fin_send'))]
-            : env?.environment === 'test' ? h('button', { class: 'btn primary', onClick: guard(async () => { if (!confirm(t('fin_createConfirm'))) return; const r = await api('finance.bitcoin.createWallet'); toast(`${t('fin_created')} · ${r.file}`); await load('bitcoin'); }) }, t('fin_createWallet')) : null,
+            : env?.environment === 'test' ? h('button', { class: 'btn primary', onClick: guard(async () => { if (!await confirmAction({ title: `${t('fin_createWallet')}?`, body: t('fin_createConfirm'), confirmLabel: t('fin_createWallet') })) return; const r = await api('finance.bitcoin.createWallet'); toast(`${t('fin_created')} · ${r.file}`); await load('bitcoin'); }) }, t('fin_createWallet')) : null,
           h('button', { class: 'btn ghost', onClick: () => load('bitcoin') }, V.loading.bitcoin ? '…' : `↻ ${t('refresh')}`)),
         evidence(env)),
       h('div', { class: 'card' }, h('h3', {}, t('fin_fees')),
@@ -135,7 +137,7 @@ export function createFinanceView({ h, fill, api, toast, guard, t, icon, rerende
           [t('fin_total'), `${sats(p.amountSats + p.feeSats)} sat`], [t('fin_expires'), new Date(p.expiresAt).toLocaleTimeString()], ['id', p.id]].map(([k, val]) => [h('dt', {}, k), h('dd', { class: 'mono' }, val)])),
         h('p', { class: 'status' }, t('fin_reviewNote')),
         h('div', { class: 'row' }, h('button', { class: 'btn primary', onClick: guard(async () => {
-          if (!confirm(`${t('fin_confirmSend')} ${sats(p.amountSats)} sat → ${p.to}?`)) return;
+          if (!await confirmAction({ title: `${t('fin_confirmSend')} ${sats(p.amountSats)} sat?`, body: `→ ${p.to}`, confirmLabel: t('fin_confirmSendBtn') })) return;
           const r = await api('finance.bitcoin.execute', { proposalId: p.id, confirmedId: p.id }); V.proposal = null; toast(`${t('fin_st_' + r.status)} · ${r.txid || ''}`); await load('bitcoin');
         }) }, t('fin_confirmSendBtn')), h('button', { class: 'btn', onClick: () => { V.proposal = null; rerender(); } }, t('cancel'))));
     }
@@ -217,7 +219,7 @@ export function createFinanceView({ h, fill, api, toast, guard, t, icon, rerende
         h('dl', { class: 'kv big' }, proposalFields(p).map(([k, val]) => [h('dt', {}, k), h('dd', { class: 'mono' }, val)])),
         h('p', { class: 'status' }, t('fin_rgbReviewNote')),
         h('div', { class: 'row' }, h('button', { class: 'btn primary', onClick: guard(async () => {
-          if (!confirm(`${t('fin_confirmSend')} ${p.displayAmount} ${p.ticker || p.assetId} (${p.baseUnits} base units) → ${short(p.to)}?`)) return;
+          if (!await confirmAction({ title: `${t('fin_confirmSend')} ${p.displayAmount} ${p.ticker || p.assetId}?`, body: `${p.baseUnits} base units → ${short(p.to)}`, confirmLabel: t('fin_confirmSendBtn') })) return;
           const r = await api('finance.rgb.execute', { proposalId: p.id, confirmedId: p.id }); V.proposal = null; toast(`${t('fin_st_' + r.status)}${r.txid ? ` · ${r.txid}` : ''}`); await load('rgb');
         }) }, t('fin_confirmSendBtn')), h('button', { class: 'btn', onClick: () => { V.proposal = null; rerender(); } }, t('cancel'))));
     }
@@ -270,7 +272,7 @@ export function createFinanceView({ h, fill, api, toast, guard, t, icon, rerende
           [t('fin_expires'), new Date(p.expiresAt).toLocaleTimeString()], ['id', p.id]].map(([k, val]) => [h('dt', {}, k), h('dd', { class: 'mono' }, val)])),
         h('p', { class: 'status' }, t('fin_lnReviewNote')),
         h('div', { class: 'row' }, h('button', { class: 'btn primary', onClick: guard(async () => {
-          if (!confirm(`${t('fin_confirmPay')} ${sats(p.amountSats)} sat → ${short(p.to)}?`)) return;
+          if (!await confirmAction({ title: `${t('fin_confirmPay')} ${sats(p.amountSats)} sat?`, body: `→ ${short(p.to)}`, confirmLabel: t('fin_confirmPayBtn') })) return;
           const r = await api('finance.lightning.execute', { proposalId: p.id, confirmedId: p.id }); V.proposal = null; toast(t('fin_st_' + r.status)); await load('lightning');
         }) }, t('fin_confirmPayBtn')), h('button', { class: 'btn', onClick: () => { V.proposal = null; rerender(); } }, t('cancel'))));
     }
@@ -319,7 +321,7 @@ export function createFinanceView({ h, fill, api, toast, guard, t, icon, rerende
         h('dl', { class: 'kv big' }, (p.fields || []).map(([k, val]) => [h('dt', {}, k), h('dd', { class: 'mono' }, val)])),
         h('p', { class: 'status' }, p.action === 'melt' ? t('fin_lnReviewNote') : t('fin_reviewNote')),
         h('div', { class: 'row' }, h('button', { class: 'btn primary', onClick: guard(async () => {
-          if (!confirm(`${t('fin_confirmPay')} ${sats(p.amountSats)} sat (${p.action})?`)) return;
+          if (!await confirmAction({ title: `${t('fin_confirmPay')} ${sats(p.amountSats)} sat (${p.action})?`, confirmLabel: t('fin_confirmPayBtn') })) return;
           const r = await api('finance.cashu.execute', { proposalId: p.id, confirmedId: p.id });
           V.proposal = null;
           V.cashuToken = r.token || null;
@@ -367,7 +369,7 @@ export function createFinanceView({ h, fill, api, toast, guard, t, icon, rerende
         h('div', { class: 'card balance' }, h('div', { class: 'brow' }, h('span', { class: 'blabel' }, d.env.mint?.name || 'Mint'), envChip(d.env)),
           h('div', { class: 'bempty mono' }, d.mintUrl), h('p', {}, d.env.mint?.description || ''), h('p', { class: 'status' }, t('fin_cashuWallet')), evidence(d.env)),
         h('div', { class: 'card' }, h('h3', {}, t('fin_cashuTest')), h('p', {}, t('fin_cashuRule')),
-          h('div', { class: 'row' }, h('button', { class: `btn ${allowed ? '' : 'primary'}`, onClick: guard(async () => { if (!allowed && !confirm(`${t('fin_allowConfirm')} ${d.mintUrl}?`)) return; await api('finance.cashuAllow', { mintUrl: d.mintUrl, allowed: !allowed }); await load('cashu'); }) }, allowed ? t('fin_disallow') : t('fin_allow'))),
+          h('div', { class: 'row' }, h('button', { class: `btn ${allowed ? '' : 'primary'}`, onClick: guard(async () => { if (!allowed && !await confirmAction({ title: `${t('fin_allowConfirm')}?`, body: d.mintUrl, confirmLabel: t('fin_allow') })) return; await api('finance.cashuAllow', { mintUrl: d.mintUrl, allowed: !allowed }); await load('cashu'); }) }, allowed ? t('fin_disallow') : t('fin_allow'))),
           h('div', { class: 'status', style: 'margin-top:8px' }, `NUTs: ${(d.env.mint?.nuts || []).join(', ')}`))),
         cashuSpendPanel(d), cashuProposals(d));
     } else out.push(statusCard(d, 'cashu'));

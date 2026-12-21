@@ -1,12 +1,14 @@
 // Workbench surfaces around the chat: starters, command palette, Changes and
 // Project knowledge panels, Stats and Archive pages. Data comes from the
 // controller; these views never decide approvals or run anything by themselves.
-import { button, closeButton } from './kit/actions.js';
+import { button, closeButton, holdToConfirm } from './kit/actions.js';
+import { closeDialog, confirmDialog, removeAfterClose } from './kit/overlays.js';
 import { timeline } from './kit/display.js';
 import { asTabPanel, tabs } from './kit/navigation.js';
 
 export function createWorkbench({ S, h, fill, api, toast, guard, t, icon, md, diffPre, ago, fmtTime, actions }) {
   const W = { diffs: new Map(), expanded: new Set(), notes: null, notesProject: null, notesTimer: null, knowledgeTab: 'notes', plans: null, todo: '', stats: null, statsLoading: false, statsTicket: 0, statsDays: 7, statsScope: 'all', archiveQuery: '' };
+  const confirmAction = options => confirmDialog(h, { cancelLabel: t('cancel'), ...options });
   const n = v => Number(v || 0).toLocaleString(document.documentElement.lang === 'en' ? 'en-US' : 'it-IT');
 
   // ---- starters: prompts that fill the composer; Bitcoin ones open the real views ----
@@ -57,8 +59,8 @@ export function createWorkbench({ S, h, fill, api, toast, guard, t, icon, md, di
         if (e.key === 'Enter') { e.preventDefault(); choose(index); }
       } });
     const dialog = h('dialog', { class: 'palette', 'aria-label': t('wb_palette') }, input, list, h('div', { class: 'pfoot' }, t('wb_paletteFoot')));
-    const choose = i => { const it = shown[i]; if (!it) return; dialog.close(); guard(async () => it.run())(); };
-    dialog.addEventListener('close', () => dialog.remove()); document.body.append(dialog); dialog.showModal(); draw(); input.focus();
+    const choose = i => { const it = shown[i]; if (!it) return; closeDialog(dialog); guard(async () => it.run())(); };
+    removeAfterClose(dialog); document.body.append(dialog); dialog.showModal(); draw(); input.focus();
   }
 
   // ---- Changes panel: every uncommitted file with its diff, expandable in place ----
@@ -103,10 +105,10 @@ export function createWorkbench({ S, h, fill, api, toast, guard, t, icon, md, di
   const saveNotes = () => { clearTimeout(W.notesTimer); const projectId = W.notesProject, notes = W.notes; W.notesTimer = setTimeout(() => api('notes.set', { projectId, ...notes }).catch(e => toast(e.message, true)), 500); };
   function showPlan(plan) {
     const dialog = h('dialog', { class: 'sat-info plan', 'aria-label': plan.title },
-      h('div', { class: 'row' }, h('h2', {}, plan.title), h('span', { class: 'spacer' }), h('button', { class: 'btn sm', onClick: () => { dialog.close(); actions.draft('/build'); } }, '/build'),
+      h('div', { class: 'row' }, h('h2', {}, plan.title), h('span', { class: 'spacer' }), h('button', { class: 'btn sm', onClick: () => { closeDialog(dialog); actions.draft('/build'); } }, '/build'),
         closeButton(h, t('close'))),
       h('div', { class: 'planbody' }, md(plan.text)));
-    dialog.addEventListener('close', () => dialog.remove()); document.body.append(dialog); dialog.showModal();
+    removeAfterClose(dialog); document.body.append(dialog); dialog.showModal();
   }
   function knowledgePane(rerender) {
     ensureKnowledge(rerender).catch(e => toast(e.message, true));
@@ -150,7 +152,7 @@ export function createWorkbench({ S, h, fill, api, toast, guard, t, icon, md, di
       (b?.branches || []).map(x => h('option', { value: x.name, selected: x.name === b.current }, x.name)), b && !b.current ? h('option', { selected: true, disabled: true }, 'HEAD') : null);
     const head = h('div', { class: 'gittools' },
       h('div', { class: 'row' }, branchSel, h('span', { class: 'status num' }, sync), h('span', { style: 'flex:1' }),
-        ['fetch', 'pull', 'push'].map(a => button(h, { label: t(`wb_${a}`), size: 'sm', loading: G.busy === a, disabled: !!G.busy, title: t(`wb_${a}Hint`), onClick: gitAction(rerender, a, async () => { if (a === 'push' && !confirm(t('wb_pushConfirm'))) return null; return api('git.remote', { projectId, action: a }); }) }))),
+        ['fetch', 'pull', 'push'].map(a => button(h, { label: t(`wb_${a}`), size: 'sm', loading: G.busy === a, disabled: !!G.busy, title: t(`wb_${a}Hint`), onClick: gitAction(rerender, a, async () => { if (a === 'push' && !await confirmAction({ title: t('wb_pushConfirm'), body: b?.upstream ? `${b.current} → ${b.upstream}` : null, confirmLabel: t('wb_push') })) return null; return api('git.remote', { projectId, action: a }); }) }))),
       h('div', { class: 'row' }, h('input', { type: 'text', placeholder: t('wb_newBranchPh'), value: G.newBranch, onInput: e => { G.newBranch = e.target.value; } }),
         h('button', { class: 'btn sm', disabled: !!G.busy, onClick: gitAction(rerender, t('wb_create'), async () => { const name = G.newBranch.trim(); if (!name) return null; await api('git.checkout', { projectId, branch: name, create: true }); G.newBranch = ''; return null; }) }, t('wb_createBranch'))),
       tabs(h, { id: 'git', items: [{ value: 'changes', label: t('wb_changesTab') }, { value: 'history', label: t('wb_history') }, { value: 'stash', label: t('wb_stash'), count: G.stashes?.length }], value: G.tab, label: t('wb_gitTabs'), onChange: k => { G.tab = k; rerender(); } }));
@@ -162,7 +164,7 @@ export function createWorkbench({ S, h, fill, api, toast, guard, t, icon, md, di
         h('button', { class: 'btn sm', disabled: !!G.busy || !S.git.files.length, onClick: gitAction(rerender, t('wb_stash'), async () => { await api('git.stash', { projectId, action: 'push', message: G.stashMsg.trim() || undefined }); G.stashMsg = ''; return null; }) }, t('wb_stashSave'))),
       (G.stashes || []).length ? G.stashes.map(x => h('div', { class: 'todo' }, h('span', { class: 'mono' }, x.ref), h('span', { class: 'ttext' }, x.message), h('span', { class: 'phint num' }, ago(x.at)),
         h('button', { class: 'btn sm', onClick: gitAction(rerender, 'pop', () => api('git.stash', { projectId, action: 'pop', ref: x.ref })) }, t('wb_stashPop')),
-        h('button', { class: 'btn sm danger', onClick: gitAction(rerender, 'drop', async () => { if (!confirm(`${t('wb_stashDrop')} ${x.ref}?`)) return null; return api('git.stash', { projectId, action: 'drop', ref: x.ref }); }) }, t('wb_stashDrop')))) : h('p', { class: 'status' }, t('wb_stashEmpty')));
+        holdToConfirm(h, { label: t('wb_stashDrop'), hint: t('holdHint'), danger: true, size: 'sm', onConfirm: gitAction(rerender, 'drop', () => api('git.stash', { projectId, action: 'drop', ref: x.ref })) }))) : h('p', { class: 'status' }, t('wb_stashEmpty')));
     return { head, body, tab: G.tab, asPanel: element => asTabPanel(element, 'git', G.tab) };
   }
 
@@ -215,12 +217,12 @@ export function createWorkbench({ S, h, fill, api, toast, guard, t, icon, md, di
   const dialogOf = (title, ...body) => {
     const dialog = h('dialog', { class: 'sat-info plan', 'aria-label': title },
       h('div', { class: 'row' }, h('h2', {}, title), h('span', { class: 'spacer' }), closeButton(h, t('close'))), ...body);
-    dialog.addEventListener('close', () => dialog.remove()); document.body.append(dialog); dialog.showModal(); return dialog;
+    removeAfterClose(dialog); document.body.append(dialog); dialog.showModal(); return dialog;
   };
 
   // ---- Walkthrough: an on-demand guided reading of the uncommitted changes (one model call) ----
   const walkthrough = guard(async () => {
-    if (!confirm(t('wb_walkConfirm'))) return;
+    if (!await confirmAction({ title: `${t('wb_walkthrough')}?`, body: t('wb_walkConfirm'), confirmLabel: t('wb_walkthrough') })) return;
     toast(t('wb_walkRunning'));
     const r = await api('review.walkthrough', { projectId: S.projectId, lang: document.documentElement.lang });
     if (!r.text) return toast(t('wb_clean'));
@@ -231,8 +233,8 @@ export function createWorkbench({ S, h, fill, api, toast, guard, t, icon, md, di
   function editGoal(session, done) {
     const area = h('textarea', { class: 'knotes', rows: 5, placeholder: t('wb_goalPh') }, session.goal || '');
     const d = dialogOf(t('wb_goal'), h('p', { class: 'status' }, t('wb_goalHint')), area,
-      h('div', { class: 'row', style: 'margin-top:10px' }, session.goal ? h('button', { class: 'btn sm ghost', onClick: guard(async () => { done(await api('session.update', { sessionId: session.sessionId, goal: '' })); d.close(); }) }, t('wb_goalClear')) : null,
-        h('span', { style: 'flex:1' }), h('button', { class: 'btn primary', onClick: guard(async () => { done(await api('session.update', { sessionId: session.sessionId, goal: area.value })); d.close(); }) }, t('save'))));
+      h('div', { class: 'row', style: 'margin-top:10px' }, session.goal ? h('button', { class: 'btn sm ghost', onClick: guard(async () => { done(await api('session.update', { sessionId: session.sessionId, goal: '' })); closeDialog(d); }) }, t('wb_goalClear')) : null,
+        h('span', { style: 'flex:1' }), h('button', { class: 'btn primary', onClick: guard(async () => { done(await api('session.update', { sessionId: session.sessionId, goal: area.value })); closeDialog(d); }) }, t('save'))));
     area.focus();
   }
 
@@ -254,7 +256,7 @@ export function createWorkbench({ S, h, fill, api, toast, guard, t, icon, md, di
           await api('chat.submit', { sessionId: meta.sessionId, text });
           group.sessions.push({ sessionId: meta.sessionId, model: spec });
         }
-        MR.groups.unshift(group); MR.current = group.id; d.close(); await actions.reloadSessions(); actions.view('multirun');
+        MR.groups.unshift(group); MR.current = group.id; closeDialog(d); await actions.reloadSessions(); actions.view('multirun');
       }) }, t('wb_mrStart'))));
     prompt.focus();
   }
@@ -305,7 +307,7 @@ export function createWorkbench({ S, h, fill, api, toast, guard, t, icon, md, di
         h('td', {}, h('div', { class: 'row' },
           h('button', { class: 'btn sm', onClick: guard(async () => { const r = await api('schedule.runNow', { id: x.id }); await actions.reloadSessions(); await loadSchedules(rerender); actions.session(r.sessionId); }) }, t('wb_runNow')),
           h('button', { class: 'btn sm ghost', onClick: () => { SC.form = { ...x }; rerender(); } }, t('rename')),
-          h('button', { class: 'btn sm danger', onClick: guard(async () => { if (!confirm(`${t('delete')} «${x.name}»?`)) return; await api('schedule.delete', { id: x.id }); await loadSchedules(rerender); }) }, t('delete'))))))) : h('p', { class: 'status', style: 'margin-top:16px' }, t('wb_schedulesEmpty')));
+          holdToConfirm(h, { label: t('delete'), hint: t('holdHint'), danger: true, size: 'sm', onConfirm: guard(async () => { await api('schedule.delete', { id: x.id }); await loadSchedules(rerender); }) })))))) : h('p', { class: 'status', style: 'margin-top:16px' }, t('wb_schedulesEmpty')));
   }
 
   // ---- Integrations: curated MCP servers written into the shared config ----
@@ -327,8 +329,7 @@ export function createWorkbench({ S, h, fill, api, toast, guard, t, icon, md, di
     const turns = await api('session.timeline', { sessionId: session.sessionId });
     const body = h('div', { class: 'planbody' });
     const locale = () => (document.documentElement.lang === 'en' ? 'en-GB' : 'it-IT');
-    const revertButton = x => button(h, { label: t('wb_revert'), variant: 'danger', size: 'sm', disabled: x.files.some(f => f.changedSince || !f.revertible), onClick: guard(async () => {
-      if (!confirm(t('wb_revertConfirm'))) return;
+    const revertButton = x => holdToConfirm(h, { label: t('wb_revert'), hint: `${t('holdHint')} · ${t('wb_revertConfirm')}`, danger: true, size: 'sm', disabled: x.files.some(f => f.changedSince || !f.revertible), onConfirm: guard(async () => {
       await api('run.revert', { runId: x.runId }); toast(t('wb_reverted')); await actions.refreshGit(); draw(await api('session.timeline', { sessionId: session.sessionId }));
     }) });
     const turnEvent = x => {

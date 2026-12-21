@@ -7,6 +7,7 @@ import { sat } from './marks.js';
 import { $, api, guard, h, isDark } from './dom.js';
 import { S } from './state.js';
 import { closeButton } from './kit/actions.js';
+import { closeDialog, removeAfterClose } from './kit/overlays.js';
 
 // ---------- terminal ----------
 export let term = null, fit = null, ptyId = null, ptyProject = null;
@@ -54,14 +55,14 @@ async function openDialogTerminal(title, open, { closedNote, onClose } = {}) {
   const rt = new Terminal({ fontFamily: '"JetBrains Mono", monospace', fontSize: 12, cursorBlink: true, theme: termTheme() }), rfit = new FitAddon(); rt.loadAddon(rfit); rt.open(hostEl);
   rt.closedNote = closedNote;
   let id;
-  try { ({ ptyId: id } = await open()); } catch (e) { dialog.close(); throw e; }
+  try { ({ ptyId: id } = await open()); } catch (e) { closeDialog(dialog); throw e; }
   remoteTerms.set(id, rt);
   for (const data of early.get(id) || []) rt.write(data);
   early.delete(id);
   rt.onData(data => api('pty.write', { ptyId: id, data }).catch(() => {}));
   rt.onResize(({ cols, rows }) => api('pty.resize', { ptyId: id, cols, rows }).catch(() => {}));
   requestAnimationFrame(() => { try { rfit.fit(); } catch {} }); rt.focus();
-  dialog.addEventListener('close', () => { if (id && remoteTerms.has(id)) api('pty.close', { ptyId: id }).catch(() => {}); remoteTerms.delete(id); rt.dispose(); dialog.remove(); onClose?.(); });
+  removeAfterClose(dialog, () => { if (id && remoteTerms.has(id)) api('pty.close', { ptyId: id }).catch(() => {}); remoteTerms.delete(id); rt.dispose(); onClose?.(); });
 }
 export const openRemoteTerminal = guard((host, command = 'bitcode') =>
   openDialogTerminal(`ssh ${host}${command === 'bitcode' ? ' · bitcode' : ''}`, () => api('pty.openSsh', { host, command }), { closedNote: t('termSshClosed') }));

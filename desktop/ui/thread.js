@@ -7,7 +7,7 @@ import { word } from '../../src/work-meter.mjs';
 import { wb } from './app.js';
 import { chooseModel, note, openModelDialog } from './composer.js';
 import { refreshStatus } from './data.js';
-import { $, activeRun, api, fill, fmt, fmtTime, guard, h, project, satName, toast } from './dom.js';
+import { $, activeRun, api, confirmAction, fill, fmt, fmtTime, guard, h, project, satName, toast } from './dom.js';
 import { copyText, md, messageCopyButton } from './reading.js';
 import { button, closeButton } from './kit/actions.js';
 import { approvalRequest } from './kit/agent.js';
@@ -16,6 +16,7 @@ import { statusIcon } from './kit/feedback.js';
 import { closingLine, runLine } from './runline.js';
 import { openFolder, renderShell } from './shell.js';
 import { S, SATS } from './state.js';
+import { removeAfterClose } from './kit/overlays.js';
 
 export function showSatInfo(info) {
   const dialog = h('dialog', { class: 'sat-info', 'aria-labelledby': 'sat-info-title' });
@@ -31,7 +32,7 @@ export function showSatInfo(info) {
     info.tools ? [h('h3', {}, t('satDeclaredTools')), h('p', { class: 'mono' }, info.tools.join(' · '))] : null,
     info.history ? [h('h3', {}, t('satHistory')), info.history.length ? h('ul', {}, info.history.slice(-5).reverse().map(e => h('li', {}, `${fmtTime(e.at)} · ${e.state}`))) : h('p', {}, t('satHistoryEmpty'))] : null,
     info.id ? h('details', {}, h('summary', {}, 'Sat Manifest'), h('pre', {}, JSON.stringify(info, null, 2))) : null);
-  dialog.addEventListener('close', () => dialog.remove()); document.body.append(dialog); dialog.showModal();
+  removeAfterClose(dialog); document.body.append(dialog); dialog.showModal();
 }
 
 export function renderThread() {
@@ -86,7 +87,7 @@ export function showToolOutputs(names, outputs) {
     h('div', { class: 'row' }, h('h2', {}, t('wb_toolOutput')), h('span', { class: 'spacer' }), closeButton(h, t('close'))),
     h('div', { class: 'planbody' }, outputs.map((o, i) => h('details', { open: outputs.length === 1 }, h('summary', { class: 'mono' }, o.name || names[i] || `#${i + 1}`),
       codeBlock(h, { code: o.content, wrap: true, lineNumbers: false, maxHeight: 360, onCopy: copyText })))));
-  dialog.addEventListener('close', () => dialog.remove()); document.body.append(dialog); dialog.showModal();
+  removeAfterClose(dialog); document.body.append(dialog); dialog.showModal();
 }
 // First steps until a model, a project and the sandbox are ready; each row is the action itself.
 export function modelReady() {
@@ -134,7 +135,7 @@ export function approvalCard(a) {
     a.kind === 'payment' ? { label: t('network'), value: `${sub.network} · ${sub.node}`, mono: true } : null,
     { label: t('reason'), value: a.kind === 'payment' ? t('rgbReason') : sub.reason },
     { label: t('id'), value: a.id.slice(0, 12), mono: true }].filter(detail => detail?.value);
-  const proposePolicy = (question, add, done) => guard(async () => { if (confirm(question)) { await api('policy.propose', { projectId: sub.projectId, add }); toast(done); } });
+  const proposePolicy = (question, add, done) => guard(async () => { if (await confirmAction({ title: question, confirmLabel: done })) { await api('policy.propose', { projectId: sub.projectId, add }); toast(done); } });
   const extraActions = [
     a.kind === 'command' && sub.argv ? button(h, { label: `${t('addPolicy')}…`, variant: 'ghost', className: 'pill', onClick: proposePolicy(`${t('addPolicy')}: ${sub.argv.join(' ')}`, { command: sub.shell }, t('addPolicy')) }) : null,
     a.kind === 'network' ? button(h, { label: `${t('addDestination')}…`, variant: 'ghost', className: 'pill', onClick: proposePolicy(`${t('addDestination')}: ${sub.destination.scheme}://${sub.destination.host}:${sub.destination.port}`, { destination: sub.destination }, t('addDestination')) }) : null

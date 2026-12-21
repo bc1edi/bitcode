@@ -12,6 +12,7 @@ import { PANELS } from './panel.js';
 import { renderShell } from './shell.js';
 import { S } from './state.js';
 import { ptyId, ptyProject, term } from './terminal.js';
+import { removeAfterClose } from './kit/overlays.js';
 
 // ---------- reading: markdown, copy, zoom ----------
 export const copyText = guard(async (text, button) => {
@@ -77,7 +78,7 @@ export function showShortcuts() {
     h('p', { class: 'status schint' }, t('scPressHint')),
     h('div', { class: 'sclist' }, SHORTCUTS.map(([k, label]) => [h('span', { class: 'keys' }, key(k).split(' ').map(keycaps)), h('span', {}, t(label))])));
   pressKeycapsWhileHeld(dialog);
-  dialog.addEventListener('close', () => dialog.remove()); document.body.append(dialog); dialog.showModal();
+  removeAfterClose(dialog); document.body.append(dialog); dialog.showModal();
 }
 document.addEventListener('keydown', e => {
   const inEditor = e.target.closest?.('.cm-editor, .xterm'), typing = /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) || e.target.isContentEditable || inEditor;
