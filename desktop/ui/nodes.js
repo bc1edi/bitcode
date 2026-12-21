@@ -41,8 +41,9 @@ export function createNodesView({ h, api, guard, toast, copyText, runInTerminal,
     if (state.error) root.append(h('p', { role: 'alert' }, state.error));
     for (const candidate of state.candidates || []) root.append(h('article', { class: 'node-card' }, h('h2', {}, label('Nodo rilevato', 'Detected node')), h('p', {}, `${candidate.network} · ${candidate.datadir}`), h('p', {}, label('Candidato da verificare tramite RPC; nessuna modifica eseguita.', 'Candidate to verify using RPC; no changes made.')), button(label('Prepara collegamento', 'Prepare connection'), () => { state.input = { ...state.input, id: `${candidate.network}-existing`, network: candidate.network, datadir: candidate.datadir, rpcPort: candidate.rpcPort }; state.preview = null; updateCommands(redraw); redraw(); })));
     for (const i of state.instances) {
-      const s = state.status[i.id] || {}; const card = h('article', { class: 'node-card' }, h('h2', {}, `${i.id} · ${i.network}`),
-        h('p', { class: 'node-state' }, i.mode, badge(h, { key: `node:${i.id}`, tone: phaseTone(i, s), dot: true, label: s.ready ? label('Pronto', 'Ready') : i.phase })),
+      const s = state.status[i.id] || {}, phaseLabel = s.ready ? label('Pronto', 'Ready') : i.phase;
+      const card = h('article', { class: 'node-card' }, h('h2', {}, `${i.id} · ${i.network}`),
+        h('p', { class: 'node-state' }, i.mode === phaseLabel ? null : i.mode, badge(h, { key: `node:${i.id}`, tone: phaseTone(i, s), dot: true, label: phaseLabel })),
         h('div', { class: 'node-sync' }, coreSync(i, s.core), explorerIndex(i, s)),
         h('p', { class: 'mono' }, i.datadir));
       if (s.error) card.append(h('p', { role: 'status' }, s.error.message));
