@@ -111,6 +111,11 @@ const it = {
   E_STALE_VERSION: 'Il file è cambiato nel frattempo.', E_LEASE_HELD: 'Un agente sta modificando il progetto: riprova tra poco.', E_SANDBOX_UNAVAILABLE: 'Sandbox bwrap non disponibile.',
   E_PROJECT_BUSY: 'Ferma prima le attività in corso del progetto.', E_BUSY: 'Un\'esecuzione è già attiva in questa sessione.', E_APPROVAL_CONSUMED: 'Richiesta già decisa.', E_APPROVAL_EXPIRED: 'Richiesta scaduta.',
   E_APPROVAL_DIGEST_MISMATCH: 'La richiesta non corrisponde più a quanto mostrato.', E_APPROVAL_WRONG_SESSION: 'Richiesta di un\'altra sessione.', E_LOCAL_ONLY: 'Modalità solo locale: modello cloud rifiutato.',
+  errUnknown: 'Operazione non riuscita (codice {code}).', errKind_NOT_FOUND: 'Non trovato', errKind_INVALID_PARAMS: 'Richiesta non valida', errKind_FORBIDDEN: 'Operazione non consentita', errKind_DENIED: 'Negato', errKind_POLICY_DENIED: 'Bloccato dalla policy',
+  errKind_PATH_DENIED: 'Percorso non consentito', errKind_SYMLINK_ESCAPE: 'Il collegamento simbolico porta fuori dal progetto', errKind_CANCELLED: 'Operazione annullata', errKind_NETWORK: 'Errore di rete', errKind_GIT_FAILED: 'Git non è riuscito a completare l’operazione',
+  errKind_ENV_READ_ONLY: 'Ambiente in sola lettura', errKind_ENV_UNVERIFIED: 'Ambiente non verificato', errKind_RGB_UNAVAILABLE: 'Nodo RGB non disponibile', errKind_MODEL_EMPTY: 'Il modello non ha restituito una risposta', errKind_NOT_CONFIGURED: 'Configurazione mancante',
+  errKind_REVERT_CONFLICT: 'Ripristino non possibile', errKind_STATE_CORRUPT: 'Dati salvati illeggibili', errKind_WORKER_EXIT: 'Il processo dell’agente si è chiuso', errKind_INTERNAL: 'Errore interno', errKind_UPDATE_CHECK_FAILED: 'Controllo degli aggiornamenti non riuscito',
+  errKind_MISSING_CHECKSUMS: 'Verifica dell’aggiornamento non riuscita', errKind_INVALID_CHECKSUMS: 'Verifica dell’aggiornamento non riuscita', errKind_CHECKSUM_NOT_FOUND: 'Verifica dell’aggiornamento non riuscita', errKind_CHECKSUM_MISMATCH: 'Verifica dell’aggiornamento non riuscita', errKind_MISSING_SIGNATURE: 'Verifica dell’aggiornamento non riuscita', errKind_INVALID_SIGNATURE: 'Verifica dell’aggiornamento non riuscita',
   E_PROVIDER_UNAVAILABLE: 'Modello non configurato.', E_PTY_UNAVAILABLE: 'Terminale non disponibile.', E_FORBIDDEN_ORIGIN: 'Origine non autorizzata.', E_WORKTREE_UNAVAILABLE: 'La modalità senza supervisione richiede un repository Git.'
 };
 const en = {
@@ -195,6 +200,11 @@ const en = {
   E_STALE_VERSION: 'The file changed in the meantime.', E_LEASE_HELD: 'An agent is changing the project: try again shortly.', E_SANDBOX_UNAVAILABLE: 'bwrap sandbox unavailable.',
   E_PROJECT_BUSY: 'Stop the project’s running work first.', E_BUSY: 'A run is already active in this session.', E_APPROVAL_CONSUMED: 'Request already decided.', E_APPROVAL_EXPIRED: 'Request expired.',
   E_APPROVAL_DIGEST_MISMATCH: 'The request no longer matches what was shown.', E_APPROVAL_WRONG_SESSION: 'Request belongs to another session.', E_LOCAL_ONLY: 'Local-only mode: cloud model rejected.',
+  errUnknown: 'The operation failed (code {code}).', errKind_NOT_FOUND: 'Not found', errKind_INVALID_PARAMS: 'Invalid request', errKind_FORBIDDEN: 'Not allowed', errKind_DENIED: 'Denied', errKind_POLICY_DENIED: 'Blocked by policy',
+  errKind_PATH_DENIED: 'Path not allowed', errKind_SYMLINK_ESCAPE: 'The symbolic link leads outside the project', errKind_CANCELLED: 'Cancelled', errKind_NETWORK: 'Network error', errKind_GIT_FAILED: 'Git could not complete the operation',
+  errKind_ENV_READ_ONLY: 'Read-only environment', errKind_ENV_UNVERIFIED: 'Environment not verified', errKind_RGB_UNAVAILABLE: 'RGB node unavailable', errKind_MODEL_EMPTY: 'The model returned no answer', errKind_NOT_CONFIGURED: 'Not configured',
+  errKind_REVERT_CONFLICT: 'Cannot restore', errKind_STATE_CORRUPT: 'Saved data is unreadable', errKind_WORKER_EXIT: 'The agent process exited', errKind_INTERNAL: 'Internal error', errKind_UPDATE_CHECK_FAILED: 'Update check failed',
+  errKind_MISSING_CHECKSUMS: 'Update verification failed', errKind_INVALID_CHECKSUMS: 'Update verification failed', errKind_CHECKSUM_NOT_FOUND: 'Update verification failed', errKind_CHECKSUM_MISMATCH: 'Update verification failed', errKind_MISSING_SIGNATURE: 'Update verification failed', errKind_INVALID_SIGNATURE: 'Update verification failed',
   E_PROVIDER_UNAVAILABLE: 'Model not configured.', E_PTY_UNAVAILABLE: 'Terminal unavailable.', E_FORBIDDEN_ORIGIN: 'Origin not allowed.', E_WORKTREE_UNAVAILABLE: 'Unattended mode needs a Git repository.',
   fin_createConfirm: 'Create a new test wallet? The seed is saved in ~/.bitcode with 0600 permissions; for a backup use «bitcode wallet seed» in the terminal.', fin_created: 'Wallet created',
   fin_addrCopied: 'Address copied', fin_addrNote: 'First unused address of your BIP84 wallet ·', fin_faucet: 'Test network: get coins from a signet/testnet faucet.', fin_edit: 'Edit',
@@ -233,4 +243,14 @@ const dicts = { it, en };
 let lang = 'en';
 export const setLang = l => { lang = dicts[l] ? l : 'en'; document.documentElement.lang = lang; };
 export const t = key => dicts[lang][key] ?? dicts.en[key] ?? dicts.it[key] ?? key;
-export const errorText = e => (e?.code && dicts[lang][`E_${e.code}`]) || e?.message || String(e);
+// E_<code> replaces the backend message entirely. errKind_<code> names a broad failure and keeps the
+// backend's own detail after it. A code with neither shows the detail, or a generic line with the code.
+export function errorText(error) {
+  const code = error?.code, words = dicts[lang];
+  const detail = error?.message && error.message !== code ? error.message : '';
+  if (!code) return detail || String(error);
+  if (words[`E_${code}`]) return words[`E_${code}`];
+  const kind = words[`errKind_${code}`];
+  if (kind) return detail ? `${kind}: ${detail}` : `${kind}.`;
+  return detail || words.errUnknown.replace('{code}', code);
+}
