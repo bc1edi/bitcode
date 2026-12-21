@@ -27,7 +27,9 @@ const PATHS = {
   issue: 'M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18Z M12 8v5 M12 16h.01',
   remote: 'M3 5h18v11H3Z M8 20h8 M12 16v4',
   plug: 'M9 2v6 M15 2v6 M6 8h12v3a6 6 0 0 1-12 0Z M12 17v5',
-  copy: 'M10 8h10a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H10a2 2 0 0 1-2-2V10a2 2 0 0 1 2-2Z M4 16a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2'
+  copy: 'M10 8h10a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H10a2 2 0 0 1-2-2V10a2 2 0 0 1 2-2Z M4 16a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2',
+  timer: 'M10 2h4 M12 14l3-3 M12 6a8 8 0 1 0 0 16a8 8 0 1 0 0-16Z',
+  undo: 'M9 14L4 9l5-5 M4 9h10.5a5.5 5.5 0 0 1 0 11H11'
 };
 export function icon(name, { size = 16, cls = '' } = {}) {
   const svg = document.createElementNS(NS, 'svg');
