@@ -12,6 +12,11 @@ import { closeDialog, removeAfterClose } from './kit/overlays.js';
 // ---------- terminal ----------
 export let term = null, fit = null, ptyId = null, ptyProject = null;
 export const termHost = h('div', { class: 'term' });
+let refitFrame = 0;
+new ResizeObserver(() => {
+  if (!fit || !termHost.clientWidth || !termHost.clientHeight) return;
+  refitFrame ||= requestAnimationFrame(() => { refitFrame = 0; try { fit.fit(); } catch {} });
+}).observe(termHost);
 export async function ensureTerminal() {
   if (!S.projectId) return;
   if (!term) {
