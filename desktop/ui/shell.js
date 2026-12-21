@@ -11,6 +11,7 @@ import { openMenu } from './menu.js';
 import { activityPage, settingsPage } from './pages.js';
 import { panelLabel, renderPanel } from './panel.js';
 import { remotePage } from './remote.js';
+import { applyLayout, layoutHandles } from './layout.js';
 import { closeDrawerOnNavigation, renderSidebar, sidebarHidden, toggleSidebar } from './sidebar.js';
 import { S, SATS } from './state.js';
 import { renderThread, showSatInfo } from './thread.js';
@@ -21,11 +22,12 @@ export function renderShell() {
   const app = $('app');
   if (!app.dataset.ready) {
     app.dataset.ready = '1'; app.className = 'shell';
-    fill(app, h('aside', { class: 'sidebar', id: 'sidebar' }), h('main', { class: 'center', id: 'center' }), h('aside', { class: 'panel', id: 'panel' }), h('div', { class: 'side-scrim', 'aria-hidden': 'true', onClick: toggleSidebar }));
+    fill(app, h('aside', { class: 'sidebar', id: 'sidebar' }), h('main', { class: 'center', id: 'center' }), h('aside', { class: 'panel', id: 'panel' }), h('div', { class: 'side-scrim', 'aria-hidden': 'true', onClick: toggleSidebar }), layoutHandles());
   }
   app.classList.toggle('panel-open', !!S.panel && ['chat', 'node'].includes(S.view) && !!S.projectId);
   closeDrawerOnNavigation();
   app.classList.toggle('side-hidden', sidebarHidden());
+  applyLayout();
   renderSidebar(); renderCenter(); renderPanel();
 }
 export const goHome = async projectId => { await selectProject(projectId); S.sessionId = null; S.session = null; S.view = 'chat'; renderShell(); setTimeout(() => $('prompt')?.focus(), 0); };

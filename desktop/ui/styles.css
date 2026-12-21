@@ -57,8 +57,9 @@ button { cursor: pointer; }
 ::-webkit-scrollbar { width: 10px; height: 10px; } ::-webkit-scrollbar-thumb { background: var(--elevated); border-radius: 6px; border: 2px solid transparent; background-clip: padding-box; }
 
 /* ---------- shell ---------- */
-.shell { display: grid; grid-template-columns: 268px minmax(0, 1fr) var(--panel, 0px); height: 100vh; }
-.shell.panel-open { --panel: min(46vw, 680px); }
+/* layout.js sets --side and --panel in px: the dragged widths, clamped to the window. --side-w and --panel-w are what the grid uses. */
+.shell { --side-w: var(--side, 268px); --panel-w: 0px; display: grid; grid-template-columns: var(--side-w) minmax(0, 1fr) var(--panel-w); height: 100vh; position: relative; }
+.shell.panel-open { --panel-w: var(--panel, clamp(380px, 44vw, 680px)); }
 
 /* sidebar */
 .sidebar { background: var(--surface); border-right: 1px solid var(--hairline); display: grid; grid-template-rows: auto auto minmax(0, 1fr) auto; min-height: 0; }
@@ -68,7 +69,6 @@ button { cursor: pointer; }
 .topbar { display: flex; align-items: center; gap: 8px; padding: 0 12px 0 16px; border-bottom: 1px solid var(--hairline); min-width: 0; overflow: hidden; }
 .topbar .chip { flex-shrink: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .topbar .tools { display: flex; gap: 4px; flex: none; }
-.panel-open .topbar .chip.opt { display: none; }
 .topbar .title { font-weight: 600; color: var(--ink); font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 80px; flex-shrink: 1; }
 .topbar .spacer { flex: 1; }
 .satrow { display: flex; gap: 4px; flex: none; }
@@ -138,12 +138,13 @@ input[type=text], input[type=password], input[type=number], .page select { heigh
 /* right panel */
 .panel { border-left: 1px solid var(--hairline); background: var(--surface); display: grid; grid-template-rows: 48px minmax(0, 1fr); min-width: 0; min-height: 0; overflow: hidden; }
 .shell:not(.panel-open) .panel { display: none; }
-.ptabs { display: flex; align-items: center; gap: 2px; padding: 0 8px; border-bottom: 1px solid var(--hairline); }
-.ptab { height: 32px; padding: 0 12px; border: 0; background: none; border-radius: 6px; color: var(--muted); font-weight: 500; font-size: 13px; }
+.ptabs { display: flex; align-items: center; gap: 2px; min-width: 0; padding: 0 8px 0 0; border-bottom: 1px solid var(--hairline); }
+.ptabs-scroll { flex: 1; min-width: 0; height: 100%; display: flex; align-items: center; gap: 2px; padding: 0 8px; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; scroll-padding-inline: 24px; }
+.ptabs-scroll::-webkit-scrollbar { display: none; }
+.ptab { flex: none; height: 32px; padding: 0 12px; border: 0; background: none; border-radius: 6px; color: var(--muted); font-weight: 500; font-size: 13px; white-space: nowrap; }
 .ptab:hover { color: var(--body); } .ptab.on { color: var(--ink); background: var(--card); }
-.ptabs .spacer { flex: 1; }
 .pbody { min-height: 0; min-width: 0; overflow: hidden; display: grid; }
-.files { display: grid; grid-template-columns: 210px minmax(0, 1fr); min-height: 0; }
+.files { display: grid; grid-template-columns: clamp(150px, 32%, 260px) minmax(0, 1fr); min-height: 0; }
 .tree { border-right: 1px solid var(--hairline); overflow: auto; padding: 6px; font-size: 13px; }
 .titem { display: flex; gap: 6px; align-items: center; width: 100%; border: 0; background: none; text-align: left; padding: 3px 6px; border-radius: 4px; color: var(--body); white-space: nowrap; overflow: hidden; }
 .titem:hover { background: var(--hover); } .titem.on { background: var(--card); color: var(--ink); }
@@ -192,14 +193,7 @@ table.list th { font-size: 12px; color: var(--muted); font-weight: 500; }
 .form { display: grid; grid-template-columns: 240px minmax(0, 440px); gap: 12px 20px; align-items: center; }
 .form label { color: var(--mutedStrong); }
 .status { color: var(--muted); font-size: 12px; }
-.shell.panel-open { --panel: clamp(380px, 44vw, 680px); }
 .m-bot .who { white-space: nowrap; overflow: hidden; } .m-bot .who .num { overflow: hidden; text-overflow: ellipsis; }
-@media (max-width: 1280px) {
-  .shell.panel-open { grid-template-columns: 0 minmax(380px, 1fr) var(--panel); }
-  .shell.panel-open .sidebar { display: none; }
-  .panel-open .satrow { display: none; }
-}
-@media (max-width: 1100px) { .shell { grid-template-columns: 220px minmax(0, 1fr) var(--panel, 0px); } .satrow { display: none; } }
 .sidebar { grid-column: 1; } .center { grid-column: 2; } .panel { grid-column: 3; }
 
 /* ---------- brand marks ---------- */
@@ -254,14 +248,15 @@ table.list th { font-size: 12px; color: var(--muted); font-weight: 500; }
 .composer textarea:focus-visible { box-shadow: none; }
 
 /* ---------- sidebar (Codex-style) ---------- */
-.shell.side-hidden { grid-template-columns: 0 minmax(0, 1fr) var(--panel, 0px); }
+.shell.side-hidden, .shell.side-squeezed { --side-w: 0px; }
+.shell.side-squeezed .sidebar { display: none; }
 .shell.side-hidden .sidebar { visibility: hidden; overflow: hidden; border: 0; }
 
 /* ---------- narrow window: the sidebar becomes a drawer (sidebar.js, sidebarHidden) ---------- */
 .side-scrim { display: none; }
 @media (max-width: 767px) {
-  .shell, .shell.panel-open, .shell.side-hidden { grid-template-columns: 0 minmax(0, 1fr) var(--panel, 0px); }
-  .shell.panel-open { --panel: min(50vw, 380px); }
+  .shell, .shell.panel-open, .shell.side-hidden { grid-template-columns: 0 minmax(0, 1fr) var(--panel-w); }
+  .shell.panel-open { --panel-w: min(50vw, 380px); }
   .shell .sidebar, .shell.panel-open .sidebar { display: grid; position: fixed; inset: 0 auto 0 0; z-index: 40; width: min(300px, calc(100vw - 56px)); visibility: visible; box-shadow: 0 12px 32px rgba(0, 0, 0, .35);
     transition: transform var(--kit-standard) var(--kit-ease-out), visibility 0s; }
   .shell.side-hidden .sidebar { transform: translateX(-100%); visibility: hidden; box-shadow: none; transition: transform var(--kit-quick) ease-in, visibility 0s linear var(--kit-quick); }
@@ -561,8 +556,9 @@ dialog.plan { width: min(860px, 92vw); }
 .qitem .x { border: 0; background: none; color: var(--muted); cursor: pointer; padding: 0 0 0 4px; }
 .ctxchip { cursor: pointer; margin-right: 8px; }
 .gittools { display: grid; gap: 8px; margin-bottom: 12px; }
-.gittools select { height: 30px; background: var(--card); color: var(--ink); border: 1px solid var(--hairline); border-radius: 6px; max-width: 220px; }
-.gittools input[type=text] { flex: 1; height: 30px; }
+.gittools select { height: 30px; background: var(--card); color: var(--ink); border: 1px solid var(--hairline); border-radius: 6px; max-width: 220px; min-width: 0; flex: 0 1 auto; }
+.gittools input[type=text] { flex: 1 1 140px; min-width: 0; height: 30px; }
+.gittools .row > .status { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .glog { display: grid; gap: 2px; }
 .gcommit { display: flex; gap: 8px; align-items: center; padding: 6px 8px; border: 0; border-radius: 6px; background: transparent; color: var(--body); cursor: pointer; text-align: left; }
 .gcommit:hover { background: var(--hover); }
@@ -920,3 +916,62 @@ dialog:not([open]), dialog:not([open])::backdrop { pointer-events: none; }
 .kconfirm-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 20px; }
 .kconfirm .btn.danger { background: var(--downSoft); border-color: color-mix(in srgb, var(--down) 40%, transparent); }
 .kconfirm .btn.danger:hover { background: color-mix(in srgb, var(--down) 20%, transparent); }
+
+/* ==================== kit: layout (kit/layout.js) ====================
+   Original bitcode components. splitter(): an 8px hit area on a pane border (2px over the pane on its left, so it
+   stays clear of the sidebar scrollbar); the accent line shows on hover, focus and drag. layout.js places the two
+   handles. fadeScroller(): fades the edge where a horizontal strip hides more content. */
+.ksplit { position: absolute; top: 0; bottom: 0; z-index: 30; width: 8px; margin-left: -2px; cursor: col-resize; touch-action: none; outline: none; }
+.ksplit.side { left: var(--side-w); }
+.ksplit.panel { left: calc(100% - var(--panel-w)); }
+.ksplit::after { content: ''; position: absolute; top: 0; bottom: 0; left: 1px; width: 2px; background: var(--accent); opacity: 0; transform: scaleX(.5); transition: opacity var(--kit-quick), transform var(--kit-quick) var(--kit-ease-out); }
+.ksplit:hover::after { opacity: 1; transform: none; transition-delay: 120ms; }
+.ksplit:focus-visible { box-shadow: none; }
+.ksplit:focus-visible::after, .ksplit[data-dragging]::after { opacity: 1; transform: none; transition-delay: 0s; }
+.ksplit:focus-visible::after { left: .5px; width: 3px; }
+html.kresizing, html.kresizing * { cursor: col-resize !important; user-select: none !important; -webkit-user-select: none !important; }
+html.kresizing iframe, html.kresizing .xterm, html.kresizing .cm-editor { pointer-events: none; }
+/* Only the double-click reset eases the columns; dragging follows the pointer frame by frame. */
+.shell.layout-easing { transition: grid-template-columns var(--kit-standard) var(--kit-ease-out); }
+.shell.layout-easing .ksplit { transition: left var(--kit-standard) var(--kit-ease-out); }
+.shell.side-collapse-preview .sidebar { opacity: .4; transition: opacity var(--kit-quick); }
+html.mini .ksplit { display: none; }
+.kfade-x { --kfade: 28px; position: relative; }
+.kfade-x[data-overflow="end"] { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - var(--kfade)), transparent); mask-image: linear-gradient(to right, #000 calc(100% - var(--kfade)), transparent); }
+.kfade-x[data-overflow="start"] { -webkit-mask-image: linear-gradient(to left, #000 calc(100% - var(--kfade)), transparent); mask-image: linear-gradient(to left, #000 calc(100% - var(--kfade)), transparent); }
+.kfade-x[data-overflow="both"] { -webkit-mask-image: linear-gradient(to right, transparent, #000 var(--kfade), #000 calc(100% - var(--kfade)), transparent); mask-image: linear-gradient(to right, transparent, #000 var(--kfade), #000 calc(100% - var(--kfade)), transparent); }
+
+/* ==================== layout: text reflow by pane width (container queries) ====================
+   Each pane reflows on its own width, so dragging a splitter and resizing the window behave the same. */
+.sidebar { container: side / inline-size; }
+.center { container: chat / inline-size; grid-template-columns: minmax(0, 1fr); }
+.panel { container: panel / inline-size; }
+.sact .label, .sstatus > span:not(.sdot):not(.num) { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.shead .word { white-space: nowrap; }
+@container side (max-width: 248px) {
+  .sact kbd, .sstatus .num { display: none; }
+  .trow { gap: 6px; padding-left: 26px; } .trow .tstate { left: 12px; }
+  .tempty, .tmore { padding-left: 26px; }
+}
+.topbar .chip.opt { display: block; flex-shrink: 4; min-width: 56px; line-height: 24px; }
+@container chat (max-width: 900px) { .topbar .chip.opt { display: none; } }
+@container chat (max-width: 560px) {
+  .col { padding: 20px 14px 10px; }
+  .composer-wrap { padding: 6px 12px 14px; }
+  .m-user { max-width: 92%; }
+  .tobottom { right: 16px; }
+  .page { padding: 24px 20px; }
+  .form { grid-template-columns: minmax(0, 1fr); gap: 6px 0; }
+}
+@container chat (max-width: 500px) { .satrow { display: none; } }
+.composer .bar .send { margin-left: auto; }
+.gitrow .btn { flex: none; }
+@container panel (max-width: 480px) {
+  .ptab { padding: 0 9px; font-size: 12.5px; }
+  .gitpane, .logpane { padding: 10px; }
+  .banner .act { margin-left: 0; }
+}
+@container panel (max-width: 420px) {
+  .files { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(88px, 32%) minmax(0, 1fr); }
+  .tree { border-right: 0; border-bottom: 1px solid var(--hairline); }
+}
