@@ -11,6 +11,7 @@ import { runError } from '../run-errors.mjs';
 import { SATS } from './constants.mjs';
 
 const CLOUD_TTL = 10 * 60_000;
+const isPaneWidth = v => v === null || (Number.isInteger(v) && v >= 160 && v <= 2400);
 
 /** Create the model routing, settings, library, MCP catalog, transcription, and remote-advice controller area. */
 export function createModels(ctx) {
@@ -113,6 +114,7 @@ export function createModels(ctx) {
         satModels: v => v && typeof v === 'object' && Object.keys(v).every(k => SATS.includes(k)),
         notifyRuns: v => typeof v === 'boolean', notifyApprovals: v => typeof v === 'boolean',
         remoteMode: v => ['off', 'ssh', 'lan'].includes(v),
+        sideWidth: isPaneWidth, panelWidth: isPaneWidth,
         transcriptionModel: v => v === null || (typeof v === 'string' && /^[\w.-]+\/[\w.:/-]+$/.test(v)),
         snippets: v => Array.isArray(v) && v.length <= 100 && v.every(x => x && /^[\w-]{1,40}$/.test(x.name) && typeof x.text === 'string' && x.text.length <= 20_000),
       };

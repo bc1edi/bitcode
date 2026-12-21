@@ -341,6 +341,19 @@ test('Hash recommends a remote mode from the given facts; the human applies it t
   } finally { c.shutdown(); }
 });
 
+test('sidebar and panel widths are validated and saved to settings.json', async () => {
+  const { c, home } = setup();
+  try {
+    assert.equal((await c.invoke('settings.get', {})).sideWidth, null);
+    for (const value of [12, 300.5, '300', 99_999]) await assert.rejects(c.invoke('settings.set', { key: 'panelWidth', value }, 'ui:1'), { code: 'INVALID_PARAMS' });
+    await c.invoke('settings.set', { key: 'sideWidth', value: 312 }, 'ui:1');
+    await c.invoke('settings.set', { key: 'panelWidth', value: 540 }, 'ui:1');
+    const saved = JSON.parse(readFileSync(path.join(home, 'desktop', 'settings.json'), 'utf8'));
+    assert.equal(saved.sideWidth, 312); assert.equal(saved.panelWidth, 540);
+    assert.equal((await c.invoke('settings.set', { key: 'sideWidth', value: null }, 'ui:1')).sideWidth, null);
+  } finally { c.shutdown(); }
+});
+
 test('GitLab remotes list issues and merge requests with the saved gitlab token', async () => {
   const seen = [];
   const githubFetch = async (url, opts) => { seen.push({ url, token: opts.headers['private-token'] }); return { ok: true, json: async () => [{ iid: 3, title: 'Fee bump', author: { username: 'b' }, state: 'opened', web_url: 'https://gitlab.com/g/sub/r/-/merge_requests/3', updated_at: '2026-10-01T00:00:00Z', labels: ['fees'], draft: true }] }; };
