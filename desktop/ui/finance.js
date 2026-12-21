@@ -243,8 +243,10 @@ export function createFinanceView({ h, fill, api, toast, guard, t, icon, rerende
       d.proposals.map(p => h('tr', {}, h('td', { class: 'num' }, p.id.slice(0, 10)), h('td', {}, p.ticker || short(p.assetId)),
         h('td', { class: 'num', title: p.to }, short(p.to)), h('td', { class: 'num' }, `${p.displayAmount} (${p.baseUnits})`),
         h('td', {}, h('span', { class: `chip ${p.status === 'confirmed' ? 'ok' : ['unknown', 'rejected', 'failed'].includes(p.status) ? 'err' : 'warn'}` }, t(`fin_st_${p.status}`))),
-        h('td', {}, ['submitted', 'unknown', 'executing'].includes(p.status) && (p.txid || p.sendStartedAt)
-          ? h('button', { class: 'btn sm', onClick: guard(async () => { const r = await api('finance.rgb.reconcile', { proposalId: p.id }); toast(`${t('fin_reconciled')} · ${t(`fin_st_${r.status}`)}`); await load('rgb'); }) }, t('fin_reconcile')) : null)))));
+        h('td', {}, p.status === 'prepared'
+          ? h('button', { class: 'btn sm primary', onClick: () => { V.proposal = { ...p, rail: 'rgb' }; rerender(); } }, t('fin_review'))
+          : ['submitted', 'unknown', 'executing'].includes(p.status) && (p.txid || p.sendStartedAt)
+            ? h('button', { class: 'btn sm', onClick: guard(async () => { const r = await api('finance.rgb.reconcile', { proposalId: p.id }); toast(`${t('fin_reconciled')} · ${t(`fin_st_${r.status}`)}`); await load('rgb'); }) }, t('fin_reconcile')) : null)))));
   }
 
   // ---------- other protocols ----------
