@@ -147,7 +147,7 @@ export function approvalCard(a) {
     tile: SATS.includes(sub.agentId) ? sat(sub.agentId, { size: 28, state: 'waiting' }) : logo({ size: 20 }),
     body, details, extraActions,
     expiry: fmt('approvalExpiresAt', { time: new Date(a.expiresAt).toLocaleTimeString() }),
-    labels: { allow: t('approveOnce'), deny: t('denyL'), allowed: t('approvalAllowed'), denied: t('approvalDenied') },
+    labels: { allow: t('approveOnce'), deny: t('deny'), allowed: t('approvalAllowed'), denied: t('approvalDenied') },
     onDecide: resolve
   });
 }
