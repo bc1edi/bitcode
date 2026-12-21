@@ -11,7 +11,7 @@
 .sat-info details { margin-top: 24px; }
 .sat-info summary { cursor: pointer; }
 .run-error-message { color: var(--down); }
-.approval .readback { font-size: 14px; font-weight: 600; margin: 8px 0; overflow-wrap: anywhere; }
+.kappr .readback { font-size: 14px; font-weight: 600; margin: 8px 0; overflow-wrap: anywhere; }
 .chip.rgb { align-self: center; }
 .fix-prompt { width: 100%; box-sizing: border-box; resize: vertical; padding: 12px; border: 1px solid var(--hairlineStrong); border-radius: 8px; background: var(--card); font-size: 12px; line-height: 1.6; margin-bottom: 16px; }
 @font-face { font-family: "JetBrains Mono"; src: url("fonts/JetBrainsMono-Regular.woff2") format("woff2"); }
@@ -91,12 +91,9 @@ button { cursor: pointer; }
 .spinner { width: 12px; height: 12px; border-radius: 50%; border: 2px solid var(--hairlineStrong); border-top-color: var(--accent); animation: spin .8s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
 
-.approval { background: var(--card); border: 1px solid var(--hairline); border-left: 3px solid var(--accent); border-radius: 12px; padding: 14px 16px; }
-.approval h4 { margin: 0 0 10px; font-size: 14px; font-weight: 600; color: var(--ink); display: flex; gap: 8px; align-items: center; }
 .kv { display: grid; grid-template-columns: 90px 1fr; gap: 3px 10px; font-size: 12px; margin: 10px 0 12px; }
 .kv dt { color: var(--muted); } .kv dd { margin: 0; overflow-wrap: anywhere; color: var(--body); }
 .cmd { background: var(--canvas); border: 1px solid var(--hairline); border-radius: 8px; padding: 10px 12px; font-size: 12.5px; overflow: auto; max-height: 300px; margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--ink); }
-.cmd span { display: block; } .cmd .add { color: var(--up); } .cmd .del { color: var(--down); } .cmd .hunk { color: var(--muted); }
 
 /* composer */
 .composer-wrap { padding: 8px 24px 20px; }
@@ -166,8 +163,6 @@ input[type=text], input[type=password], input[type=number], .page select { heigh
 .banner.err { background: var(--downSoft); }
 .banner .act { margin-left: auto; display: flex; gap: 6px; }
 pre.diff { margin: 0; padding: 8px 0; font-size: 12px; overflow: auto; height: 100%; }
-pre.diff span { display: block; padding: 0 12px; white-space: pre; }
-pre.diff .add { background: var(--upSoft); color: var(--up); } pre.diff .del { background: var(--downSoft); color: var(--down); } pre.diff .hunk { color: var(--muted); }
 .term { padding: 8px; min-height: 0; overflow: hidden; background: var(--canvas); } .term .xterm { height: 100%; }
 .gitpane, .logpane { overflow: auto; padding: 12px; }
 .gitrow { display: flex; align-items: center; gap: 8px; padding: 5px 6px; border-radius: 6px; font-size: 13px; }
@@ -582,8 +577,6 @@ dialog.plan { width: min(860px, 92vw); }
 .intgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 16px; }
 .intcard { display: flex; flex-direction: column; gap: 6px; }
 .intcard .mono { word-break: break-all; }
-.tlturn { display: grid; gap: 8px; margin-bottom: 10px; }
-.tlfiles { font-size: 12px; color: var(--mutedStrong); display: grid; gap: 2px; }
 .todocard { display: grid; gap: 4px; margin: 8px 0; }
 .reasoning { margin: 6px 0; color: var(--mutedStrong); } .reasoning summary { cursor: pointer; font-size: 12.5px; }
 html.mini .sidebar, html.mini .panel, html.mini .topbar .satrow, html.mini .topbar .chip.opt { display: none !important; }
@@ -697,3 +690,96 @@ html.mini .topbar > .ibtn { display: none; }
 .ktab { position: relative; z-index: 1; display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 12px; border: 0; border-radius: 999px; background: transparent; color: var(--mutedStrong); font-size: 12.5px; font-weight: 500; white-space: nowrap; transition: color var(--kit-quick); }
 .ktab:hover, .ktab[aria-selected="true"] { color: var(--ink); }
 .ktab-count { font-size: 11px; color: var(--muted); }
+
+/* ==================== kit: display, code block (kit/display.js) ====================
+   UI Stacks Code block: a 6px frame around the code panel, a gutter with line numbers, highlighted lines
+   marked by a 2px bar (diff additions and removals in --up and --down), a fade where long lines run out. */
+.kcodeblock { min-width: 0; padding: 6px; border: 1px solid var(--hairline); border-radius: 16px; background: var(--card); }
+.kcode-head { display: flex; align-items: center; gap: 12px; min-height: 28px; padding-bottom: 6px; }
+.kcode-title { min-width: 0; padding-left: 8px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink); font-size: 12.5px; }
+.kcode-copy { margin-left: auto; height: 28px; font-size: 12px; }
+.kcode-panel { margin: 0; padding: 10px 0; overflow: auto; border-radius: 11px; background: var(--canvas); color: var(--ink); font-size: 12.5px; line-height: 20px; }
+.kcode-panel:focus-visible { box-shadow: inset 0 0 0 2px var(--info); }
+.kcode-panel code { display: block; min-width: max-content; font: inherit; }
+.kcode-panel.wrap code { min-width: 0; }
+.kcode-fade { -webkit-mask-image: linear-gradient(to right, black calc(100% - 48px), transparent); mask-image: linear-gradient(to right, black calc(100% - 48px), transparent); }
+.kline { position: relative; display: flex; padding-right: 16px; }
+.kcode-panel.bare .kline { padding-left: 14px; }
+.kgutter { flex: none; box-sizing: content-box; width: var(--gutter); padding: 0 14px 0 12px; text-align: right; color: var(--muted); user-select: none; }
+.ktext { white-space: pre; }
+.kcode-panel.wrap .ktext { flex: 1; min-width: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.kline.add, .kline.del { color: var(--ink); }
+.kline.add { background: var(--upSoft); } .kline.del { background: var(--downSoft); }
+.kline.add::before, .kline.del::before { content: ''; position: absolute; inset: 0 auto 0 0; width: 2px; }
+.kline.add::before { background: var(--up); } .kline.del::before { background: var(--down); }
+.kline.add .ksign, .kline.add .kgutter { color: var(--up); } .kline.del .ksign, .kline.del .kgutter { color: var(--down); }
+.kline.hunk, .kline.meta { color: var(--mutedStrong); }
+.kcode-panel.diff { height: 100%; border-radius: 0; background: transparent; font-size: 12px; }
+details > .kcodeblock { margin-top: 8px; }
+
+/* ==================== kit: display, timeline (kit/display.js) ====================
+   UI Stacks Timeline: a 1px rail, a 28px circle per event, runs of one day under a day pill. */
+.ktimeline { display: flex; flex-direction: column; gap: 4px; margin-top: 12px; }
+.ktl-day { margin: 0 0 12px; font: inherit; }
+.ktl-day span { display: inline-flex; align-items: center; height: 24px; padding: 0 10px; border-radius: 999px; background: var(--elevated); color: var(--mutedStrong); font-size: 12px; font-weight: 500; }
+.ktl-list { margin: 0; padding: 0; list-style: none; }
+.ktl-event { position: relative; display: grid; grid-template-columns: 28px minmax(0, 1fr); gap: 12px; padding-bottom: 20px; }
+.ktl-event.last { padding-bottom: 8px; }
+.ktl-event:not(.last)::before { content: ''; position: absolute; left: 13.5px; top: 34px; bottom: 6px; width: 1px; background: var(--hairlineStrong); }
+.ktl-dot { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: var(--card); color: var(--mutedStrong); box-shadow: 0 0 0 1px var(--hairlineStrong); }
+.ktl-dot.warning { background: var(--accentSoft); color: var(--accent); box-shadow: none; }
+.ktl-pip { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+.ktl-content { min-width: 0; padding-top: 4px; }
+.ktl-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.ktl-title { margin: 0; color: var(--ink); font-size: 14px; line-height: 20px; overflow-wrap: anywhere; }
+.ktl-time { flex: none; color: var(--mutedStrong); font-size: 12px; line-height: 20px; white-space: nowrap; }
+.ktl-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.ktl-chip { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; height: 26px; padding: 0 10px; border: 1px solid var(--hairline); border-radius: 999px; background: var(--card); color: var(--body); font-size: 12px; }
+.ktl-chip .icon { flex: none; color: var(--mutedStrong); }
+.ktl-chip .mono { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ktl-chip.warning { border-color: var(--accent); } .ktl-chip.warning .icon { color: var(--accent); }
+.ktl-body { margin-top: 10px; }
+
+/* ==================== kit: feedback (kit/feedback.js) ====================
+   UI Stacks Status icon: an empty ring for Todo, a solid disc with a cut-out check for Done. */
+.kstatus { flex: none; overflow: visible; }
+.kstatus[data-status="todo"] { color: var(--mutedStrong); } .kstatus[data-status="done"] { color: var(--up); }
+.kstatus-glyph { transform-box: fill-box; transform-origin: center; }
+.kstatus-cut { stroke: var(--card); stroke-dasharray: 1; }
+
+/* ==================== kit: agent (kit/agent.js) ====================
+   UI Stacks Approval request: an app tile, the request, its details on a quieter panel, then Deny on the left
+   and Allow once on the right. The decision resolves into a pill whose check or cross draws itself.
+   Every keyframe only sets its from state, so with reduced motion the final state is simply there. */
+.kappr { container-type: inline-size; width: 100%; max-width: 620px; box-sizing: border-box; padding: 18px 20px; border: 1px solid var(--hairlineStrong); border-radius: 18px; background: var(--card); }
+.kappr.enter { animation: kit-rise 320ms var(--kit-ease-out) backwards; }
+.kappr-head { display: flex; align-items: flex-start; gap: 12px; }
+.kappr-tile { display: grid; flex: none; place-items: center; width: 40px; height: 40px; border-radius: 12px; background: var(--elevated); }
+.kappr-titles { min-width: 0; padding-top: 1px; }
+.kappr-overline { margin: 0; overflow: hidden; color: var(--mutedStrong); font-size: 12.5px; font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
+.kappr-title { margin: 2px 0 0; color: var(--ink); font-size: 15.5px; font-weight: 600; line-height: 22px; }
+.kappr-body { margin-top: 14px; }
+.kappr .cmd { border-radius: 12px; }
+.kappr-details { display: grid; grid-template-columns: minmax(72px, auto) minmax(0, 1fr); gap: 8px 20px; margin: 12px 0 0; padding: 14px 16px; border-radius: 14px; background: color-mix(in srgb, var(--canvas) 55%, var(--card)); font-size: 13px; }
+.kappr-details dt { color: var(--mutedStrong); }
+.kappr-details dd { margin: 0; color: var(--ink); overflow-wrap: anywhere; }
+.kappr.enter .kappr-details > * { animation: kit-rise 300ms var(--kit-ease-out) calc(40ms + var(--row) * 35ms) backwards; }
+.kappr-expiry { display: flex; align-items: center; gap: 6px; margin: 12px 0 0; color: var(--mutedStrong); font-size: 12.5px; font-variant-numeric: tabular-nums; }
+.kappr-footer { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-height: 34px; margin-top: 16px; }
+.kappr-deny { margin-right: auto; }
+@container (max-width: 380px) {
+  .kappr-details { grid-template-columns: minmax(0, 1fr); gap: 2px; padding: 12px 14px; }
+  .kappr-details dd + dt { margin-top: 8px; }
+}
+.kappr-result { display: inline-flex; align-items: center; gap: 8px; min-height: 34px; padding: 0 14px 0 10px; border-radius: 999px; font-size: 13px; font-weight: 600; }
+.kappr[data-status="approve"] .kappr-result { --slide-from: 4px; margin-left: auto; background: var(--upSoft); color: color-mix(in srgb, var(--up) 75%, var(--ink)); transform-origin: right center; }
+.kappr[data-status="deny"] .kappr-result { --slide-from: -4px; background: var(--elevated); color: var(--mutedStrong); transform-origin: left center; }
+.kappr-mark { display: grid; place-items: center; width: 20px; height: 20px; }
+.kmark path { stroke-dasharray: 1; }
+.kappr-result.fresh { animation: kit-settle 260ms var(--kit-ease-out) 75ms backwards; }
+.kappr-result.fresh .kmark path { animation: kit-draw 240ms ease-out 165ms backwards; }
+.kappr-result.fresh > span:last-child { animation: kit-slide 180ms ease-out 110ms backwards; }
+@keyframes kit-rise { from { opacity: 0; transform: translateY(5px); } }
+@keyframes kit-settle { from { opacity: 0; transform: scale(.96); } }
+@keyframes kit-draw { from { stroke-dashoffset: 1; } }
+@keyframes kit-slide { from { opacity: 0; transform: translateX(var(--slide-from)); } }

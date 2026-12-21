@@ -12,6 +12,10 @@ Tailwind or motion code at runtime. Only components tagged Free (MIT) were porte
 | copy-button | https://uistacks.dev/components/copy-button | `copyButton()`, `markCopied()` in kit/actions.js |
 | kbd | https://uistacks.dev/components/kbd | `kbd()`, `kbdCombo()`, `pressKeycapsWhileHeld()` in kit/display.js |
 | tabs | https://uistacks.dev/components/tabs | `tabs()`, `asTabPanel()` in kit/navigation.js |
+| approval-request | https://uistacks.dev/components/approval-request | `approvalRequest()` in kit/agent.js |
+| code-block | https://uistacks.dev/components/code-block | `codeBlock()`, `codePanel()`, `diffBlock()`, `diffRows()` in kit/display.js |
+| timeline | https://uistacks.dev/components/timeline | `timeline()` in kit/display.js |
+| status-icon | https://uistacks.dev/components/status-icon | `statusIcon()` in kit/feedback.js |
 
 ## UI Stacks (MIT)
 
@@ -39,7 +43,7 @@ SOFTWARE.
 
 ## Lucide (ISC)
 
-The `copy` and `close` glyphs in desktop/ui/icons.js follow the Lucide icons
+The `copy`, `close`, `timer` and `undo` glyphs in desktop/ui/icons.js follow the Lucide icons
 (https://lucide.dev), redrawn as single paths.
 
 ISC License
