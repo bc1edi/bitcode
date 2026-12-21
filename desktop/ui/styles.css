@@ -192,9 +192,6 @@ table.list th { font-size: 12px; color: var(--muted); font-weight: 500; }
 .form { display: grid; grid-template-columns: 240px minmax(0, 440px); gap: 12px 20px; align-items: center; }
 .form label { color: var(--mutedStrong); }
 .status { color: var(--muted); font-size: 12px; }
-.toasts { position: fixed; right: 20px; bottom: 20px; display: grid; gap: 8px; z-index: 50; }
-.toast { background: var(--card); color: var(--ink); border: 1px solid var(--hairline); border-left: 3px solid var(--up); border-radius: 8px; padding: 10px 14px; max-width: 420px; white-space: pre-wrap; }
-.toast.err { border-left-color: var(--down); }
 .shell.panel-open { --panel: clamp(380px, 44vw, 680px); }
 .m-bot .who { white-space: nowrap; overflow: hidden; } .m-bot .who .num { overflow: hidden; text-overflow: ellipsis; }
 @media (max-width: 1280px) {
@@ -848,3 +845,60 @@ details > .kcodeblock { margin-top: 8px; }
 .bhistory { display: flex; flex-direction: column; gap: 8px; margin-top: 18px; }
 .node-state { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .node-sync { display: grid; gap: 14px; max-width: 560px; margin: 14px 0; }
+
+/* ==================== kit: feedback, toast (kit/feedback.js showToast, dom.js toast) ====================
+   Original bitcode component. Flat card, a check or an exclamation mark in --up or --down so the tone does not
+   rely on colour alone, and a 2px countdown line that stops while the note is hovered or focused. */
+.toasts { position: fixed; right: 20px; bottom: 20px; z-index: 50; display: grid; gap: 8px; width: min(400px, calc(100vw - 40px)); pointer-events: none; }
+.ktoast { pointer-events: auto; position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: start; gap: 10px; box-sizing: border-box; padding: 10px 8px 12px 12px; overflow: hidden; border: 1px solid var(--hairlineStrong); border-radius: 10px; background: var(--card); color: var(--ink); font-size: 13px; line-height: 1.5; }
+.ktoast.error { border-color: color-mix(in srgb, var(--down) 45%, var(--hairlineStrong)); }
+.ktoast-mark { display: grid; place-items: center; height: 20px; }
+.ktoast.success .ktoast-mark { color: var(--up); }
+.ktoast.error .ktoast-mark { color: var(--down); }
+.ktoast-text { padding-top: 1px; white-space: pre-wrap; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.ktoast .iconbtn.kicon { width: 24px; height: 24px; margin-top: -1px; }
+.ktoast .iconbtn.kicon .icon { width: 14px; height: 14px; }
+.ktoast-countdown { position: absolute; left: 0; right: 0; bottom: 0; height: 2px; background: currentColor; opacity: .5; transform-origin: left center; animation: ktoast-countdown linear forwards; }
+.ktoast.success .ktoast-countdown { color: var(--up); }
+.ktoast.error .ktoast-countdown { color: var(--down); }
+.ktoast[data-paused] .ktoast-countdown { animation-play-state: paused; }
+@keyframes ktoast-countdown { to { transform: scaleX(0); } }
+@media (prefers-reduced-motion: reduce) { .ktoast-countdown { display: none; } }
+
+/* ==================== kit: actions, hold to confirm (kit/actions.js holdToConfirm) ====================
+   Original bitcode component. kit/actions.js sweeps .khold-fill from scaleX(0) to scaleX(1) over the hold time
+   and drains it back on an early release. The fill is the progress itself, so it still runs under reduced motion;
+   the drain back does not. */
+.khold-wrap { display: inline-flex; }
+.btn.khold { overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; }
+.khold-fill { position: absolute; inset: 0; z-index: -1; transform: scaleX(0); transform-origin: left center; background: color-mix(in srgb, currentColor 22%, transparent); pointer-events: none; }
+.btn.khold:not(.danger) .khold-fill { background: var(--accentSoft); }
+.btn.khold[data-state="holding"] { border-color: color-mix(in srgb, currentColor 45%, transparent); }
+.btn.khold[data-state="confirmed"] { border-color: color-mix(in srgb, currentColor 45%, transparent); cursor: default; }
+.btn.khold[data-state="confirmed"] .khold-fill { transform: scaleX(1); }
+.khold .kcheck { display: none; }
+.khold[data-state="confirmed"] .kcheck { display: block; opacity: 1; transform: none; }
+.khold[data-state="confirmed"] .kcheck path { stroke-dashoffset: 0; transition: stroke-dashoffset 260ms ease-out; }
+@starting-style { .khold[data-state="confirmed"] .kcheck path { stroke-dashoffset: 1; } }
+
+/* ==================== kit: overlays (kit/overlays.js) ====================
+   Original bitcode work, shared by every <dialog> in the app. Opening fades in and rises 8px from @starting-style.
+   Closing is a shorter ease-in fade: overlay and display are transitioned allow-discrete, so a closed dialog stays
+   in the top layer until it has faded, while the page behind is already usable (it ignores the pointer meanwhile).
+   removeAfterClose() in kit/overlays.js waits for this exit before taking one-use dialogs out of the DOM. */
+dialog { opacity: 0; transform: translateY(4px) scale(.98); transition: opacity var(--kit-quick) ease-in, transform var(--kit-quick) ease-in, overlay var(--kit-quick) allow-discrete, display var(--kit-quick) allow-discrete; }
+dialog[open] { opacity: 1; transform: none; transition-duration: var(--kit-standard); transition-timing-function: var(--kit-ease-out); }
+@starting-style { dialog[open] { opacity: 0; transform: translateY(8px) scale(.98); } }
+dialog::backdrop { opacity: 0; transition: opacity var(--kit-quick) ease-in, overlay var(--kit-quick) allow-discrete, display var(--kit-quick) allow-discrete; }
+dialog[open]::backdrop { opacity: 1; transition-duration: var(--kit-standard); transition-timing-function: var(--kit-ease-out); }
+@starting-style { dialog[open]::backdrop { opacity: 0; } }
+dialog:not([open]), dialog:not([open])::backdrop { pointer-events: none; }
+@media (prefers-reduced-motion: reduce) { dialog, dialog::backdrop { transform: none !important; transition: none !important; } }
+
+.kconfirm { width: min(440px, calc(100vw - 32px)); box-sizing: border-box; padding: 20px; border: 1px solid var(--hairlineStrong); border-radius: 14px; background: var(--surface); color: var(--body); }
+.kconfirm::backdrop { background: color-mix(in srgb, var(--canvas) 72%, transparent); }
+.kconfirm-title { margin: 0; color: var(--ink); font-size: 16px; font-weight: 600; line-height: 1.4; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.kconfirm-body { margin: 8px 0 0; color: var(--mutedStrong); font-size: 13px; line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.kconfirm-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 20px; }
+.kconfirm .btn.danger { background: var(--downSoft); border-color: color-mix(in srgb, var(--down) 40%, transparent); }
+.kconfirm .btn.danger:hover { background: color-mix(in srgb, var(--down) 20%, transparent); }

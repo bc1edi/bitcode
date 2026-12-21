@@ -1,7 +1,8 @@
 // Ported from UI Stacks Status icon (MIT, see THIRD_PARTY.md), the Todo and Done states on the 16px grid:
 // each state has its own shape, so it reads without colour. A state that changes turns in and draws its mark
 // (el.animate instead of motion/react); the last state per key is remembered because views re-render whole.
-import { button } from './actions.js';
+import { button, closeButton } from './actions.js';
+import { icon } from '../icons.js';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 const lastStatusByKey = new Map();
@@ -121,5 +122,76 @@ export function progressBar(h, { label, value, max, valueText, tone = 'neutral',
     fill.animate([{ clipPath: revealClip(previous) }, { clipPath: revealClip(share) }], PROGRESS_EASE);
     countPercent(percent, previous, share, PROGRESS_EASE.duration);
   }
+  return element;
+}
+
+// ---- Toast (original bitcode component): a stack of short notes in the bottom corner. Newest at the bottom,
+// at most MAX_VISIBLE_TOASTS.
+const MAX_VISIBLE_TOASTS = 4;
+const TOAST_ENTER = { duration: 240, easing: 'cubic-bezier(.22, 1, .36, 1)' };
+const TOAST_EXIT = { duration: 160, easing: 'cubic-bezier(.4, 0, 1, 1)' };
+const TOAST_SHIFT = { duration: 220, easing: 'cubic-bezier(.22, 1, .36, 1)' };
+
+// Pointing at or focusing any note holds every countdown, so nothing slides away while it is being read.
+const countdowns = new WeakMap();
+const watchedRegions = new WeakSet();
+
+function watchRegion(region) {
+  if (watchedRegions.has(region)) return;
+  watchedRegions.add(region);
+  const each = action => { for (const element of region.children) countdowns.get(element)?.[action](); };
+  const resumeUnlessHeld = () => { if (!region.matches(':hover, :focus-within')) each('resume'); };
+  region.addEventListener('pointerenter', () => each('pause'));
+  region.addEventListener('focusin', () => each('pause'));
+  region.addEventListener('pointerleave', () => setTimeout(resumeUnlessHeld));
+  region.addEventListener('focusout', () => setTimeout(resumeUnlessHeld));
+}
+
+function slideSiblingsIntoPlace(region, leaving) {
+  if (prefersReducedMotion()) { leaving.remove(); return; }
+  const siblings = [...region.children].filter(element => element !== leaving);
+  const before = new Map(siblings.map(element => [element, element.getBoundingClientRect().top]));
+  leaving.remove();
+  for (const element of siblings) {
+    const shift = before.get(element) - element.getBoundingClientRect().top;
+    if (shift) element.animate([{ transform: `translateY(${shift}px)` }, { transform: 'none' }], TOAST_SHIFT);
+  }
+}
+
+function dismissToast(element) {
+  if (element.dataset.leaving != null) return;
+  element.dataset.leaving = '';
+  clearTimeout(element.dismissTimer);
+  const region = element.parentElement;
+  const movement = prefersReducedMotion() ? [{ opacity: 1 }, { opacity: 0 }] : [{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateX(16px)' }];
+  element.animate(movement, { ...TOAST_EXIT, fill: 'forwards' }).finished
+    .catch(() => {})
+    .then(() => (region ? slideSiblingsIntoPlace(region, element) : element.remove()));
+}
+
+// tone: success | error. Errors are role="alert" so they interrupt; successes ride the region's polite status.
+export function showToast(h, region, { text, tone = 'success', durationMs, closeLabel }) {
+  const countdown = h('span', { class: 'ktoast-countdown', 'aria-hidden': 'true' });
+  countdown.style.animationDuration = `${durationMs}ms`;
+  const element = h('div', { class: `toast ktoast ${tone}`, role: tone === 'error' ? 'alert' : false },
+    h('span', { class: 'ktoast-mark', 'aria-hidden': 'true' }, icon(tone === 'error' ? 'issue' : 'check', { size: 16 })),
+    h('span', { class: 'ktoast-text' }, text),
+    closeButton(h, closeLabel, { autofocus: false, onClose: () => dismissToast(element) }),
+    countdown);
+  let remainingMs = durationMs, startedAt = 0;
+  const run = () => { startedAt = Date.now(); element.dismissTimer = setTimeout(() => dismissToast(element), remainingMs); };
+  countdowns.set(element, {
+    pause: () => { if (element.dataset.paused != null) return; element.dataset.paused = ''; clearTimeout(element.dismissTimer); remainingMs -= Date.now() - startedAt; },
+    resume: () => { if (element.dataset.paused == null || element.dataset.leaving != null) return; delete element.dataset.paused; run(); }
+  });
+  watchRegion(region);
+
+  region.append(element);
+  const visible = [...region.children].filter(child => child.dataset.leaving == null);
+  for (const extra of visible.slice(0, Math.max(0, visible.length - MAX_VISIBLE_TOASTS))) dismissToast(extra);
+  const entrance = prefersReducedMotion() ? [{ opacity: 0 }, { opacity: 1 }] : [{ opacity: 0, transform: 'translateY(12px) scale(.98)' }, { opacity: 1, transform: 'none' }];
+  element.animate(entrance, TOAST_ENTER);
+  run();
+  if (region.matches(':hover, :focus-within')) countdowns.get(element).pause();
   return element;
 }

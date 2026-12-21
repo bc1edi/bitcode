@@ -1,6 +1,7 @@
 // Ported from UI Stacks Button, Icon button and Copy button (MIT, see THIRD_PARTY.md).
 // motion/react springs became CSS transitions in the "kit: actions" section of styles.css.
 import { icon } from '../icons.js';
+import { closeDialog } from './overlays.js';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 const COPIED_FOR_MS = 1400;
@@ -42,8 +43,10 @@ export function iconButton(h, { icon: glyph, label, className = '', ...attribute
     typeof glyph === 'string' ? icon(glyph) : glyph);
 }
 
-// The close button of a dialog header: it closes the dialog it sits in.
-export const closeButton = (h, label, { autofocus = true } = {}) => iconButton(h, { icon: 'close', label, autofocus, onClick: event => event.currentTarget.closest('dialog')?.close() });
+// The close button of a dialog header: it closes the dialog it sits in, or runs onClose when given (toasts).
+export const closeButton = (h, label, { autofocus = true, onClose } = {}) => iconButton(h, {
+  icon: 'close', label, autofocus, onClick: event => (onClose ? onClose(event) : closeDialog(event.currentTarget.closest('dialog')))
+});
 
 // Idle (copy icon + label) and Copied (drawn check + copiedLabel) share one grid cell, so the width never changes.
 export function copyButton(h, { label, copiedLabel, title, variant = 'ghost', className = '', onCopy }) {
@@ -71,4 +74,64 @@ export function markCopied(element) {
   element.dataset.state = 'copied';
   clearTimeout(element.copiedTimer);
   element.copiedTimer = setTimeout(() => { element.dataset.state = 'idle'; }, COPIED_FOR_MS);
+}
+
+// ---- Hold to confirm (original bitcode component): a destructive action fires only after the pointer, Space or
+// Enter is held for holdMs. A fill sweeps across the button while held; letting go early drains it back.
+const HOLD_KEYS = new Set([' ', 'Enter']);
+const CONFIRMED_FOR_MS = 1200;
+const prefersReducedMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+let holdHintCount = 0;
+
+const filledShare = fill => {
+  const transform = getComputedStyle(fill).transform;
+  return transform.startsWith('matrix(') ? Number(transform.slice(7).split(',')[0]) : 0;
+};
+
+export function holdToConfirm(h, { label, hint, holdMs = 1200, onConfirm, danger = false, size = 'md', disabled = false, title }) {
+  const hintId = `khold-hint-${++holdHintCount}`;
+  const fill = h('span', { class: 'khold-fill', 'aria-hidden': 'true' });
+  const control = h('button', {
+    type: 'button', class: `btn khold${danger ? ' danger' : ''}${size === 'sm' ? ' sm' : ''}`, disabled,
+    'aria-describedby': hintId, title: title || hint, 'data-state': 'idle'
+  }, fill, h('span', { class: 'klabel' }, drawnCheck(), label));
+  let sweep = null;
+
+  const settle = () => { control.dataset.state = 'idle'; sweep?.cancel(); sweep = null; };
+  const completeHold = async () => {
+    control.dataset.state = 'confirmed';
+    try { await onConfirm(); } finally { setTimeout(() => { if (control.isConnected) settle(); }, CONFIRMED_FOR_MS); }
+  };
+  const start = () => {
+    if (control.disabled || control.dataset.state === 'holding' || control.dataset.state === 'confirmed') return;
+    control.dataset.state = 'holding';
+    const from = sweep ? filledShare(fill) : 0;
+    sweep?.cancel();
+    sweep = fill.animate([{ transform: `scaleX(${from})` }, { transform: 'scaleX(1)' }], { duration: holdMs * (1 - from), easing: 'linear', fill: 'forwards' });
+    sweep.onfinish = () => { if (control.dataset.state === 'holding') completeHold(); };
+  };
+  const release = () => {
+    if (control.dataset.state !== 'holding') return;
+    control.dataset.state = 'idle';
+    const from = filledShare(fill);
+    sweep?.cancel();
+    sweep = prefersReducedMotion() ? null
+      : fill.animate([{ transform: `scaleX(${from})` }, { transform: 'scaleX(0)' }], { duration: 120 + 240 * from, easing: 'cubic-bezier(.22, 1, .36, 1)', fill: 'forwards' });
+  };
+
+  control.addEventListener('pointerdown', event => {
+    if (event.button !== 0) return;
+    control.setPointerCapture(event.pointerId);
+    start();
+  });
+  for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) control.addEventListener(type, release);
+  control.addEventListener('keydown', event => {
+    if (!HOLD_KEYS.has(event.key)) return;
+    event.preventDefault();
+    if (!event.repeat) start();
+  });
+  control.addEventListener('keyup', event => { if (HOLD_KEYS.has(event.key)) { event.preventDefault(); release(); } });
+  control.addEventListener('blur', release);
+  control.addEventListener('contextmenu', event => event.preventDefault());
+  return h('span', { class: 'khold-wrap' }, control, h('span', { id: hintId, class: 'sr-only' }, hint));
 }
