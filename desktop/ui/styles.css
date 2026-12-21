@@ -809,6 +809,9 @@ details > .kcodeblock { margin-top: 8px; }
 .kbadge:is(.pending, .mempool, .confirming, .confirmed) { --tone-text: var(--body); }
 .kbadge.pending { --tone: var(--pending); } .kbadge.mempool { --tone: var(--mempool); }
 .kbadge.confirming { --tone: var(--confirming); } .kbadge.confirmed { --tone: var(--confirmed); }
+/* --mempool is the same pale blue in both themes: on the light pill the dot needs ink mixed in to stay visible. */
+:root[data-theme="light"] .kbadge.mempool { --tone: color-mix(in srgb, var(--mempool) 55%, var(--ink)); }
+@media (prefers-color-scheme: light) { :root[data-theme="system"] .kbadge.mempool { --tone: color-mix(in srgb, var(--mempool) 55%, var(--ink)); } }
 
 /* ==================== kit: feedback, empty state (kit/feedback.js) ====================
    UI Stacks Empty state: text only. The rows rise in one after another the first time it shows. */
