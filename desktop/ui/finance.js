@@ -3,6 +3,23 @@
 // reflection — the finance service enforces test-only, human-confirmed spends.
 import { testSendNote } from '../../src/sat-states.mjs';
 import { proposalFields } from '../../src/finance/review.mjs';
+import { badge, emptyState } from './kit/feedback.js';
+import { sparkline } from './kit/charts.js';
+
+// The confirmed balance after each block that touched the wallet, oldest first. Esplora lists at most 25
+// confirmed transactions per address, so the series is returned only when it adds up to the confirmed
+// balance; a partial history would draw a line that never happened.
+export function confirmedBalanceHistory(transactions = [], confirmedSats) {
+  const deltaByHeight = new Map();
+  for (const tx of transactions) if (tx.confirmed && tx.height != null) {
+    const block = deltaByHeight.get(tx.height) || { deltaSats: 0, time: tx.time };
+    block.deltaSats += tx.deltaSats;
+    deltaByHeight.set(tx.height, block);
+  }
+  let runningSats = 0;
+  const history = [...deltaByHeight.entries()].sort(([a], [b]) => a - b).map(([height, block]) => ({ height, time: block.time, sats: (runningSats += block.deltaSats) }));
+  return history.length >= 2 && runningSats === confirmedSats ? history : null;
+}
 export function createFinanceView({ h, fill, api, toast, guard, t, icon, rerender, openFixTerminal }) {
   const PROTOS = [['bitcoin', 'Bitcoin'], ['rgb', 'RGB'], ['lightning', 'Lightning'], ['cashu', 'Cashu'], ['liquid', 'Liquid'], ['taproot', 'Taproot Assets']];
   const V = { tab: 'bitcoin', data: {}, conns: null, loading: {}, panel: null, proposal: null, cashuToken: null, showEvidence: false, sendForm: { to: '', amountSats: '', feeRate: '' }, payForm: { invoice: '', maxFeeSats: '' }, cashuForm: { action: 'send', amountSats: '', locktimeSeconds: '', invoice: '', maxFeeSats: '' }, rgbForm: { assetId: '', invoice: '', amount: '' }, editPolicy: false };
@@ -11,6 +28,7 @@ export function createFinanceView({ h, fill, api, toast, guard, t, icon, rerende
   const short = s => s ? `${s.slice(0, 10)}…${s.slice(-6)}` : '';
   const copy = (text, label) => { navigator.clipboard?.writeText(text); toast(`${label || t('copied')}`); };
   const RGB_WAIT = new Set(['locked', 'uninitialized', 'busy', 'stopped']);
+  const RGB_TRANSFER_TONES = { Settled: 'success', Failed: 'danger', WaitingConfirmations: 'confirming', WaitingCounterparty: 'pending' };
   const envDot = env => h('span', { class: `edot ${env?.status === 'connected' ? env.environment : env?.status || 'none'}` });
   const envChip = env => !env ? null : env.status === 'not_configured' ? h('span', { class: 'chip' }, t('fin_notConfigured'))
     : env.status === 'error' ? h('span', { class: 'chip err' }, t('fin_error'))
@@ -58,7 +76,8 @@ export function createFinanceView({ h, fill, api, toast, guard, t, icon, rerende
       h('div', { class: 'card balance' },
         h('div', { class: 'brow' }, h('span', { class: 'blabel' }, `${t('fin_balance')} · ${d.network}`), envChip(env)),
         d.wallet?.exists ? [h('div', { class: 'bbig num' }, btc(d.balance?.confirmedSats), h('span', { class: 'unit' }, d.network === 'mainnet' ? 'BTC' : 'tBTC')),
-          h('div', { class: 'bsub num' }, `${sats(d.balance?.confirmedSats)} sat`, d.balance?.pendingSats ? h('span', { class: d.balance.pendingSats > 0 ? 'up' : 'down' }, ` · ${d.balance.pendingSats > 0 ? '+' : ''}${sats(d.balance.pendingSats)} ${t('fin_inMempool')}`) : null)]
+          h('div', { class: 'bsub num' }, `${sats(d.balance?.confirmedSats)} sat`, d.balance?.pendingSats ? h('span', { class: d.balance.pendingSats > 0 ? 'up' : 'down' }, ` · ${d.balance.pendingSats > 0 ? '+' : ''}${sats(d.balance.pendingSats)} ${t('fin_inMempool')}`) : null),
+          balanceHistoryChart(d)]
           : h('div', { class: 'bempty' }, t('fin_noWallet')),
         h('div', { class: 'row', style: 'margin-top:16px' },
           d.wallet?.exists ? [h('button', { class: `btn ${V.panel === 'receive' ? 'primary' : ''}`, onClick: () => { V.panel = V.panel === 'receive' ? null : 'receive'; rerender(); } }, t('fin_receive')),
@@ -86,11 +105,19 @@ export function createFinanceView({ h, fill, api, toast, guard, t, icon, rerende
       d.transactions?.length ? h('table', { class: 'list' }, h('tr', {}, h('th', {}, 'txid'), h('th', {}, t('fin_amount')), h('th', {}, t('state')), h('th', {}, t('fin_height')), h('th', {}, t('fin_date'))),
         d.transactions.slice(0, 50).map(x => h('tr', {}, h('td', { class: 'num', title: x.txid, style: 'cursor:copy', onClick: () => copy(x.txid) }, short(x.txid)),
           h('td', { class: `num ${x.deltaSats >= 0 ? 'up' : 'down'}` }, `${x.deltaSats >= 0 ? '+' : ''}${sats(x.deltaSats)} sat`),
-          h('td', {}, h('span', { class: `chip ${x.confirmed ? 'ok' : 'warn'}` }, x.confirmed ? t('fin_confirmed') : t('fin_inMempool'))),
+          h('td', {}, badge(h, { key: `btc-tx:${x.txid}`, tone: x.confirmed ? 'confirmed' : 'mempool', dot: true, label: x.confirmed ? t('fin_confirmed') : t('fin_inMempool') })),
           h('td', { class: 'num' }, x.height ?? '—'), h('td', { class: 'num' }, x.time ? new Date(x.time).toLocaleString() : '—'))))
-        : h('p', { class: 'pad status' }, t('fin_noTxs'))) : null;
+        : emptyState(h, { key: `btc-txs:${d.network}`, title: t('fin_noTxs'), description: t('fin_noTxsP'), actions: V.panel === 'receive' ? [] : [{ label: t('fin_receive'), onClick: () => { V.panel = 'receive'; rerender(); } }] })) : null;
     const conn = connectionForm('bitcoin', { network: ['signet', 'testnet4', 'testnet', 'mainnet'], esploraUrl: 'http://127.0.0.1:3002/api' }, t('fin_btcHelp'));
     return [top, panels, policy, proposals, txs, conn];
+  }
+  function balanceHistoryChart(d) {
+    const history = confirmedBalanceHistory(d.transactions, d.balance?.confirmedSats);
+    if (!history) return null;
+    const dateText = time => (time ? new Date(time).toLocaleDateString(document.documentElement.lang === 'en' ? 'en-GB' : 'it-IT', { day: 'numeric', month: 'short' }) : '—');
+    return h('div', { class: 'bhistory' }, h('div', { class: 'blabel' }, t('fin_history')),
+      sparkline(h, { key: `btc-history:${d.network}`, label: t('fin_history'), hint: t('fin_historyHint'), format: value => `${sats(value)} sat`,
+        points: history.map(point => ({ value: point.sats, label: `${dateText(point.time)} · ${t('fin_height')} ${point.height}` })) }));
   }
   function policyForm(current) {
     const v = { maxPaymentSats: current?.maxPaymentSats ?? '', dailyLimitSats: current?.dailyLimitSats ?? '', maxFeeSats: current?.maxFeeSats ?? '', minReserveSats: current?.minReserveSats ?? '' };
@@ -172,14 +199,14 @@ export function createFinanceView({ h, fill, api, toast, guard, t, icon, rerende
       d.assets.length ? h('table', { class: 'list' }, h('tr', {}, h('th', {}, t('fin_asset')), h('th', {}, 'id'), h('th', {}, t('fin_rgbSpendable')), h('th', {}, t('fin_rgbSettled')), h('th', {}, t('fin_rgbIncoming'))),
         d.assets.map(a => h('tr', {}, h('td', {}, a.ticker ? `${a.ticker} · ${a.name}` : a.name), h('td', { class: 'num', title: a.assetId, style: 'cursor:copy', onClick: () => copy(a.assetId, t('fin_idCopied')) }, short(a.assetId)),
           h('td', { class: 'num' }, a.spendable), h('td', { class: 'num' }, a.settled), h('td', { class: 'num' }, a.future !== a.settled ? a.future : '—'))))
-        : h('p', { class: 'pad status' }, t('fin_noAssets')));
+        : emptyState(h, { key: 'rgb-assets', title: t('fin_noAssets'), description: t('fin_noAssetsP') }));
     const transfers = h('div', { class: 'card flush' }, h('h3', { class: 'pad' }, t('fin_rgbTransfers')),
       d.transfers.length ? h('table', { class: 'list' }, h('tr', {}, h('th', {}, t('fin_asset')), h('th', {}, t('fin_rgbKind')), h('th', {}, t('fin_amount')), h('th', {}, t('state')), h('th', {}, 'txid'), h('th', {}, t('fin_date'))),
         d.transfers.map(x => h('tr', {}, h('td', {}, x.ticker), h('td', {}, x.kind), h('td', { class: `num ${/^Receive/.test(x.kind) ? 'up' : x.kind === 'Send' ? 'down' : ''}` }, x.amount),
-          h('td', {}, h('span', { class: `chip ${x.status === 'Settled' ? 'ok' : x.status === 'Failed' ? 'err' : 'warn'}` }, x.status)),
+          h('td', {}, badge(h, { key: `rgb-transfer:${x.ticker}:${x.txid || `${x.kind}:${x.amount}`}`, tone: RGB_TRANSFER_TONES[x.status] || 'pending', dot: true, label: x.status })),
           h('td', { class: 'num', title: x.txid || '', style: x.txid ? 'cursor:copy' : '', onClick: () => x.txid && copy(x.txid) }, x.txid ? short(x.txid) : '—'),
           h('td', { class: 'num' }, new Date(x.updatedAt).toLocaleString()))))
-        : h('p', { class: 'pad status' }, t('fin_noTxs')));
+        : emptyState(h, { key: 'rgb-transfers', title: t('fin_noTxs'), description: t('fin_rgbNoTransfersP') }));
     return [top, assets, rgbSendPanel(d), rgbProposals(d), transfers, rgbNodesCard(d.nodes), h('p', { class: 'status' }, t('fin_rgbHowTo'))];
   }
   function rgbSendPanel(d) {
@@ -269,7 +296,7 @@ export function createFinanceView({ h, fill, api, toast, guard, t, icon, rerende
     const out = [];
     if (d.env?.status === 'connected') out.push(h('div', { class: 'card flush' }, h('div', { class: 'brow pad' }, h('h3', {}, t('fin_assets')), envChip(d.env)),
       d.assets?.length ? h('table', { class: 'list' }, h('tr', {}, h('th', {}, t('fin_asset')), h('th', {}, 'id'), h('th', {}, t('fin_balance'))), d.assets.map(a => h('tr', {}, h('td', {}, a.name), h('td', { class: 'num' }, short(a.id)), h('td', { class: 'num' }, a.balance))))
-        : h('p', { class: 'pad status' }, t('fin_noAssets')), h('div', { class: 'pad' }, evidence(d.env))));
+        : emptyState(h, { key: 'taproot-assets', title: t('fin_noAssets'), description: t('fin_noAssetsP') }), h('div', { class: 'pad' }, evidence(d.env))));
     else out.push(statusCard(d, 'taproot'));
     out.push(connectionForm('taproot', { tapdRestUrl: 'https://127.0.0.1:8089', tapdMacaroonPath: '~/.tapd/data/signet/readonly.macaroon' }, t('fin_tapHelp')));
     return out;
