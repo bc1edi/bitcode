@@ -256,6 +256,21 @@ table.list th { font-size: 12px; color: var(--muted); font-weight: 500; }
 /* ---------- sidebar (Codex-style) ---------- */
 .shell.side-hidden { grid-template-columns: 0 minmax(0, 1fr) var(--panel, 0px); }
 .shell.side-hidden .sidebar { visibility: hidden; overflow: hidden; border: 0; }
+
+/* ---------- narrow window: the sidebar becomes a drawer (sidebar.js, sidebarHidden) ---------- */
+.side-scrim { display: none; }
+@media (max-width: 767px) {
+  .shell, .shell.panel-open, .shell.side-hidden { grid-template-columns: 0 minmax(0, 1fr) var(--panel, 0px); }
+  .shell.panel-open { --panel: min(50vw, 380px); }
+  .shell .sidebar, .shell.panel-open .sidebar { display: grid; position: fixed; inset: 0 auto 0 0; z-index: 40; width: min(300px, calc(100vw - 56px)); visibility: visible; box-shadow: 0 12px 32px rgba(0, 0, 0, .35);
+    transition: transform var(--kit-standard) var(--kit-ease-out), visibility 0s; }
+  .shell.side-hidden .sidebar { transform: translateX(-100%); visibility: hidden; box-shadow: none; transition: transform var(--kit-quick) ease-in, visibility 0s linear var(--kit-quick); }
+  .side-scrim { display: block; position: fixed; inset: 0; z-index: 39; background: color-mix(in srgb, var(--canvas) 72%, transparent); transition: opacity var(--kit-standard), visibility 0s; }
+  .shell.side-hidden .side-scrim { opacity: 0; visibility: hidden; transition: opacity var(--kit-quick), visibility 0s linear var(--kit-quick); }
+}
+html.mini .side-scrim { display: none !important; }
+.center > .page-sidebar-toggle { position: absolute; top: 12px; left: 12px; z-index: 5; background: var(--surface); border: 1px solid var(--hairline); }
+.center:has(> .page-sidebar-toggle) > :not(.page-sidebar-toggle) { padding-top: 56px; }
 .sidebar { grid-template-rows: auto auto minmax(0, 1fr) auto; font-size: 13.5px; }
 .icon { flex: none; display: block; }
 .shead { display: flex; align-items: center; gap: 9px; padding: 14px 12px 10px 16px; }

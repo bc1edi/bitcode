@@ -171,13 +171,35 @@ export function renderSidebar() {
       h('div', { class: 'sstatus', title: S.status?.sandbox.available ? t('sandboxOk') : t('sandboxMissing') },
         h('span', { class: `sdot ${S.status?.sandbox.available ? 'ok' : 'err'}` }), h('span', {}, S.status?.sandbox.available ? 'sandbox' : t('sandboxShort')), h('span', { class: 'num' }, `v${S.info?.version || ''}`))));
 }
-export function toggleSidebar() { S.sideHidden = !S.sideHidden; try { localStorage.setItem('bitcode.sideHidden', S.sideHidden ? '1' : ''); } catch {} renderShell(); }
+// Below 768px the sidebar becomes a drawer over the content: it starts closed, closes on navigation,
+// and its open state is not saved, so the wide-window preference in S.sideHidden stays untouched.
+const narrowWindow = matchMedia('(max-width: 767px)');
+const drawerMode = () => narrowWindow.matches && !S.mini;
+export const sidebarHidden = () => (drawerMode() ? !S.drawerOpen : !!S.sideHidden);
+let drawerLocation = '';
+export function closeDrawerOnNavigation() {
+  const location = `${S.view}|${S.projectId}|${S.sessionId}`;
+  if (location !== drawerLocation) { drawerLocation = location; S.drawerOpen = false; }
+}
+export function toggleSidebar() {
+  if (drawerMode()) {
+    S.drawerOpen = !S.drawerOpen; renderShell();
+    if (S.drawerOpen) $('sidebar')?.querySelector('button, input')?.focus(); else $('show-sidebar')?.focus();
+    return;
+  }
+  S.sideHidden = !S.sideHidden; try { localStorage.setItem('bitcode.sideHidden', S.sideHidden ? '1' : ''); } catch {} renderShell();
+}
+narrowWindow.addEventListener('change', () => { S.drawerOpen = false; if ($('app')?.dataset.ready) renderShell(); });
+document.addEventListener('keydown', e => {
+  if (e.key !== 'Escape' || !drawerMode() || !S.drawerOpen || e.target.closest?.('input, textarea, dialog')) return;
+  e.preventDefault(); toggleSidebar();
+});
 export function openSearch() { S.searching = true; renderSidebar(); setTimeout(() => $('sidesearch')?.focus(), 0); }
 document.addEventListener('keydown', e => {
   if (!(e.ctrlKey || e.metaKey) || e.altKey) return;
   const k = e.key.toLowerCase();
   if (k === 'b') { e.preventDefault(); toggleSidebar(); }
-  else if (k === 'k') { e.preventDefault(); if (S.sideHidden) toggleSidebar(); openSearch(); }
+  else if (k === 'k') { e.preventDefault(); if (sidebarHidden()) toggleSidebar(); openSearch(); }
   else if (k === 'n') { e.preventDefault(); if (S.projectId) goHome(S.projectId); }
 });
 export function sessionMenu(s, x, y) {
