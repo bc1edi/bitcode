@@ -9,6 +9,7 @@ export const BURN_WORD = 'burnall';
 export const DEFAULT_SETTINGS = {
   v: 1, lang: 'en', theme: 'dark', maxActive: 3, maxLocal: 1, model: null, satModels: {},
   localOnly: false, notifyRuns: true, notifyApprovals: true, snippets: [], transcriptionModel: null, remoteMode: 'off',
+  sideWidth: null, panelWidth: null,
 };
 export const DEFAULT_POLICY = { version: 1, commands: [], network: { destinations: [] } };
 export const TTL = {
