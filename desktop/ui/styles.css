@@ -463,7 +463,6 @@ table.list th { font-size: 12px; color: var(--muted); font-weight: 500; }
 .zoomhint.on { opacity: 1; }
 .shortcuts .sclist { display: grid; grid-template-columns: auto 1fr; gap: 12px 24px; margin-top: 18px; align-items: center; }
 .shortcuts .keys { display: flex; gap: 4px; align-items: center; white-space: pre; color: var(--muted); }
-.shortcuts kbd { font-family: "JetBrains Mono", ui-monospace, monospace; font-size: 12px; background: var(--card); border: 1px solid var(--hairlineStrong); border-bottom-width: 2px; border-radius: 6px; padding: 2px 7px; color: var(--ink); }
 
 /* right-click menu */
 .ctxmenu { position: fixed; z-index: 100; min-width: 210px; padding: 6px; background: var(--elevated); border: 1px solid var(--hairlineStrong); border-radius: 10px; box-shadow: 0 14px 40px #000a; display: grid; gap: 1px; }
@@ -635,3 +634,66 @@ html.mini .topbar > .ibtn { display: none; }
 
 /* Personal node wizard */
 .node-page{max-width:1100px;margin:auto;padding:28px;overflow:auto;height:100%}.node-card{border:1px solid var(--hairline,#373737);border-radius:12px;padding:20px;margin:18px 0}.node-card label{display:flex;align-items:center;gap:12px;margin:12px 0}.node-card input:not([type=checkbox]),.node-card select{flex:1;min-width:0;padding:8px;background:var(--canvas);color:var(--ink);border:1px solid var(--hairline);border-radius:6px}.node-card button{margin:6px}.node-card pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:360px;overflow:auto}.node-explorer{width:100%;height:70vh;border:1px solid #373737;border-radius:12px}
+
+/* ==================== kit: shared ====================
+   Motion scale for the kit components ported from UI Stacks (MIT, desktop/ui/kit/THIRD_PARTY.md).
+   The prefers-reduced-motion rule near the top of this file still turns every transition and keyframe off. */
+:root { --kit-quick: 150ms; --kit-standard: 220ms; --kit-ease-out: cubic-bezier(.22, 1, .36, 1); }
+.sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
+
+/* ==================== kit: actions (kit/actions.js) ====================
+   UI Stacks Button, Icon button, Copy button. A press tints a ::before layer under the label in the
+   current text colour, so every fill keeps its own colour, and the control scales down slightly. */
+.btn, .iconbtn, .ibtn, .kcopy { position: relative; isolation: isolate; transition: transform var(--kit-quick) var(--kit-ease-out), background-color var(--kit-quick), border-color var(--kit-quick), color var(--kit-quick), opacity var(--kit-quick); }
+.btn::before, .iconbtn::before, .ibtn::before, .kcopy::before { content: ''; position: absolute; inset: 0; z-index: -1; border-radius: inherit; background: currentColor; opacity: 0; transition: opacity var(--kit-quick); pointer-events: none; }
+.btn:active:not(:disabled)::before, .iconbtn:active:not(:disabled)::before, .ibtn:active:not(:disabled)::before, .kcopy:active::before { opacity: .08; }
+.btn.primary:active:not(:disabled)::before { opacity: .14; }
+.btn:active:not(:disabled) { transform: scale(.97); }
+.iconbtn:active:not(:disabled), .ibtn:active:not(:disabled) { transform: scale(.92); }
+.kcopy:active { transform: scale(.95); }
+
+.btn .klabel { display: inline-flex; align-items: center; gap: 6px; transition: opacity var(--kit-quick); }
+.btn[aria-busy="true"] { cursor: progress; }
+.btn[aria-busy="true"]:disabled { opacity: 1; }
+.btn[aria-busy="true"] .klabel { opacity: 0; }
+.btn .kbusy { position: absolute; inset: 0; display: grid; place-items: center; animation: kit-pop var(--kit-standard) var(--kit-ease-out); }
+.kspinner { width: 16px; height: 16px; animation: spin .75s linear infinite; }
+@keyframes kit-pop { from { opacity: 0; transform: scale(.5); } }
+
+.iconbtn.kicon { padding: 0; width: 32px; border-color: transparent; border-radius: 999px; background: transparent; color: var(--mutedStrong); }
+.iconbtn.kicon:hover { background: var(--hover); color: var(--ink); }
+
+.kcopy { display: inline-grid; place-items: center; padding: 2px 10px; border: 1px solid transparent; border-radius: 999px; background: transparent; color: var(--mutedStrong); font-size: inherit; }
+.kcopy:hover { background: var(--hover); color: var(--ink); }
+.kcopy-face { display: grid; place-items: center; }
+.kcopy-idle, .kcopy-done { grid-area: 1 / 1; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; transition: opacity var(--kit-quick) ease-in; }
+.kcopy-idle .icon, .kcopy-text, .kcheck { transition: transform var(--kit-quick) ease-in, opacity var(--kit-quick) ease-in; }
+.kcopy-done { gap: 4px; opacity: 0; color: color-mix(in srgb, var(--up) 80%, var(--ink)); }
+.kcopy-done .kcopy-text { transform: translateY(6px); }
+.kcheck { flex: none; overflow: visible; opacity: 0; transform: scale(.5); }
+.kcheck path { stroke-dasharray: 1; stroke-dashoffset: 1; transition: stroke-dashoffset var(--kit-quick); }
+.kcopy[data-state="copied"] { color: color-mix(in srgb, var(--up) 80%, var(--ink)); }
+.kcopy[data-state="copied"] .kcopy-idle { opacity: 0; }
+.kcopy[data-state="copied"] .kcopy-idle .icon { transform: scale(.5); opacity: 0; }
+.kcopy[data-state="copied"] .kcopy-idle .kcopy-text { transform: translateY(-6px); }
+.kcopy[data-state="copied"] .kcopy-done, .kcopy[data-state="copied"] .kcheck { opacity: 1; transform: none; }
+.kcopy[data-state="copied"] .kcopy-done .kcopy-text { transform: none; }
+.kcopy[data-state="copied"] :is(.kcopy-done, .kcopy-text, .kcheck) { transition-duration: var(--kit-standard); transition-timing-function: var(--kit-ease-out); }
+.kcopy[data-state="copied"] .kcheck path { stroke-dashoffset: 0; transition: stroke-dashoffset 260ms ease-out 50ms; }
+.m-bot .who .kcopy[data-state="copied"] { opacity: 1; }
+
+/* ==================== kit: display (kit/display.js) ====================
+   UI Stacks Kbd: an outlined keycap that sinks 1px while its real key is held. */
+.kcombo { display: inline-flex; align-items: center; gap: 4px; font: inherit; }
+.kkey { display: inline-grid; place-items: center; height: 22px; min-width: 22px; padding: 0 6px; border-radius: 7px; background: var(--card); color: var(--body); font: 500 12px/16px Inter, -apple-system, system-ui, sans-serif; box-shadow: 0 0 0 1px var(--hairlineStrong), inset 0 -1px 0 var(--hairlineStrong); transition: transform var(--kit-quick) var(--kit-ease-out), background-color var(--kit-quick), color var(--kit-quick), box-shadow var(--kit-quick); }
+.kkey.down { transform: translateY(1px); background: var(--elevated); color: var(--ink); box-shadow: 0 0 0 1px var(--hairlineStrong); }
+.ksep { padding: 0 4px; color: var(--muted); }
+.shortcuts .schint { margin: 6px 0 0; }
+
+/* ==================== kit: navigation (kit/navigation.js) ====================
+   UI Stacks Tabs, pill variant: one indicator slides under the selected tab (kit/navigation.js animates it). */
+.ktablist { position: relative; display: inline-flex; align-self: flex-start; justify-self: start; gap: 2px; max-width: 100%; padding: 3px; border: 1px solid var(--hairline); border-radius: 999px; background: var(--card); overflow-x: auto; scrollbar-width: none; }
+.ktab-indicator { position: absolute; top: 3px; bottom: 3px; left: 0; border-radius: 999px; background: var(--elevated); box-shadow: inset 0 0 0 1px var(--hairlineStrong); transform-origin: left center; pointer-events: none; }
+.ktab { position: relative; z-index: 1; display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 12px; border: 0; border-radius: 999px; background: transparent; color: var(--mutedStrong); font-size: 12.5px; font-weight: 500; white-space: nowrap; transition: color var(--kit-quick); }
+.ktab:hover, .ktab[aria-selected="true"] { color: var(--ink); }
+.ktab-count { font-size: 11px; color: var(--muted); }
