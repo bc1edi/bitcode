@@ -1,6 +1,9 @@
 // Workbench surfaces around the chat: starters, command palette, Changes and
 // Project knowledge panels, Stats and Archive pages. Data comes from the
 // controller; these views never decide approvals or run anything by themselves.
+import { button, closeButton } from './kit/actions.js';
+import { asTabPanel, tabs } from './kit/navigation.js';
+
 export function createWorkbench({ S, h, fill, api, toast, guard, t, icon, md, diffPre, ago, fmtTime, actions }) {
   const W = { diffs: new Map(), expanded: new Set(), notes: null, notesProject: null, notesTimer: null, knowledgeTab: 'notes', plans: null, todo: '', stats: null, statsLoading: false, statsTicket: 0, statsDays: 7, statsScope: 'all', archiveQuery: '' };
   const n = v => Number(v || 0).toLocaleString(document.documentElement.lang === 'en' ? 'en-US' : 'it-IT');
@@ -100,14 +103,14 @@ export function createWorkbench({ S, h, fill, api, toast, guard, t, icon, md, di
   function showPlan(plan) {
     const dialog = h('dialog', { class: 'sat-info plan', 'aria-label': plan.title },
       h('div', { class: 'row' }, h('h2', {}, plan.title), h('span', { class: 'spacer' }), h('button', { class: 'btn sm', onClick: () => { dialog.close(); actions.draft('/build'); } }, '/build'),
-        h('button', { class: 'iconbtn', autofocus: true, onClick: () => dialog.close(), 'aria-label': t('close') }, '×')),
+        closeButton(h, t('close'))),
       h('div', { class: 'planbody' }, md(plan.text)));
     dialog.addEventListener('close', () => dialog.remove()); document.body.append(dialog); dialog.showModal();
   }
   function knowledgePane(rerender) {
     ensureKnowledge(rerender).catch(e => toast(e.message, true));
-    const tabs = [['notes', `${t('wb_notes')}`], ['todo', `${t('wb_todo')} ${W.notes ? W.notes.todos.filter(x => !x.done).length : ''}`], ['plans', `${t('wb_plans')} ${W.plans ? W.plans.length : ''}`]];
-    const head = h('div', { class: 'ktabs' }, tabs.map(([k, label]) => h('button', { class: `ptab${W.knowledgeTab === k ? ' on' : ''}`, onClick: () => { W.knowledgeTab = k; rerender(); } }, label)));
+    const items = [{ value: 'notes', label: t('wb_notes') }, { value: 'todo', label: t('wb_todo'), count: W.notes?.todos.filter(x => !x.done).length }, { value: 'plans', label: t('wb_plans'), count: W.plans?.length }];
+    const head = tabs(h, { id: 'knowledge', items, value: W.knowledgeTab, label: t('wb_knowledgeTabs'), onChange: k => { W.knowledgeTab = k; rerender(); } });
     if (!W.notes) return h('div', { class: 'knowledge' }, head, h('div', { class: 'status' }, '…'));
     let body;
     if (W.knowledgeTab === 'notes') body = h('textarea', { class: 'knotes', placeholder: t('wb_notesPh'), 'aria-label': t('wb_notes'), onInput: e => { W.notes.text = e.target.value; saveNotes(); } }, W.notes.text);
@@ -121,7 +124,7 @@ export function createWorkbench({ S, h, fill, api, toast, guard, t, icon, md, di
           h('button', { class: 'ibtn sm', title: t('delete'), 'aria-label': t('delete'), onClick: () => { W.notes.todos = W.notes.todos.filter(y => y !== x); saveNotes(); rerender(); } }, icon('trash', { size: 14 })))) : h('p', { class: 'status' }, t('wb_todoEmpty')));
     } else body = W.plans.length ? h('div', { class: 'kplans' }, W.plans.map(p => h('button', { class: 'kplan', onClick: () => showPlan(p) }, h('span', { class: 'plabel' }, p.title), h('span', { class: 'phint num' }, ago(p.at)))))
       : h('p', { class: 'status' }, t('wb_plansEmpty'));
-    return h('div', { class: 'knowledge' }, head, body);
+    return h('div', { class: 'knowledge' }, head, asTabPanel(body, 'knowledge', W.knowledgeTab));
   }
 
   // ---- Git extras: branches, sync with the remote, history and stashes ----
@@ -146,10 +149,10 @@ export function createWorkbench({ S, h, fill, api, toast, guard, t, icon, md, di
       (b?.branches || []).map(x => h('option', { value: x.name, selected: x.name === b.current }, x.name)), b && !b.current ? h('option', { selected: true, disabled: true }, 'HEAD') : null);
     const head = h('div', { class: 'gittools' },
       h('div', { class: 'row' }, branchSel, h('span', { class: 'status num' }, sync), h('span', { style: 'flex:1' }),
-        ['fetch', 'pull', 'push'].map(a => h('button', { class: 'btn sm', disabled: !!G.busy, title: t(`wb_${a}Hint`), onClick: gitAction(rerender, a, async () => { if (a === 'push' && !confirm(t('wb_pushConfirm'))) return null; return api('git.remote', { projectId, action: a }); }) }, G.busy === a ? '…' : t(`wb_${a}`)))),
+        ['fetch', 'pull', 'push'].map(a => button(h, { label: t(`wb_${a}`), size: 'sm', loading: G.busy === a, disabled: !!G.busy, title: t(`wb_${a}Hint`), onClick: gitAction(rerender, a, async () => { if (a === 'push' && !confirm(t('wb_pushConfirm'))) return null; return api('git.remote', { projectId, action: a }); }) }))),
       h('div', { class: 'row' }, h('input', { type: 'text', placeholder: t('wb_newBranchPh'), value: G.newBranch, onInput: e => { G.newBranch = e.target.value; } }),
         h('button', { class: 'btn sm', disabled: !!G.busy, onClick: gitAction(rerender, t('wb_create'), async () => { const name = G.newBranch.trim(); if (!name) return null; await api('git.checkout', { projectId, branch: name, create: true }); G.newBranch = ''; return null; }) }, t('wb_createBranch'))),
-      h('div', { class: 'ktabs' }, [['changes', t('wb_changesTab')], ['history', t('wb_history')], ['stash', `${t('wb_stash')} ${G.stashes?.length || ''}`]].map(([k, label]) => h('button', { class: `ptab${G.tab === k ? ' on' : ''}`, onClick: () => { G.tab = k; rerender(); } }, label))));
+      tabs(h, { id: 'git', items: [{ value: 'changes', label: t('wb_changesTab') }, { value: 'history', label: t('wb_history') }, { value: 'stash', label: t('wb_stash'), count: G.stashes?.length }], value: G.tab, label: t('wb_gitTabs'), onChange: k => { G.tab = k; rerender(); } }));
     let body = null;
     if (G.tab === 'history') body = G.log ? (G.log.length ? h('div', { class: 'glog' }, G.log.map(c => h('button', { class: 'gcommit', title: c.hash, onClick: guard(async () => actions.showText(`${c.short} · ${c.subject}`, await api('git.show', { projectId, hash: c.hash }))) },
       h('span', { class: 'mono h' }, c.short), h('span', { class: 'sub' }, c.subject), c.refs ? h('span', { class: 'chip' }, c.refs.split(',')[0]) : null, h('span', { class: 'phint num' }, `${c.author} · ${ago(c.at)}`)))) : h('p', { class: 'status' }, t('none'))) : h('div', { class: 'status' }, '…');
@@ -159,7 +162,7 @@ export function createWorkbench({ S, h, fill, api, toast, guard, t, icon, md, di
       (G.stashes || []).length ? G.stashes.map(x => h('div', { class: 'todo' }, h('span', { class: 'mono' }, x.ref), h('span', { class: 'ttext' }, x.message), h('span', { class: 'phint num' }, ago(x.at)),
         h('button', { class: 'btn sm', onClick: gitAction(rerender, 'pop', () => api('git.stash', { projectId, action: 'pop', ref: x.ref })) }, t('wb_stashPop')),
         h('button', { class: 'btn sm danger', onClick: gitAction(rerender, 'drop', async () => { if (!confirm(`${t('wb_stashDrop')} ${x.ref}?`)) return null; return api('git.stash', { projectId, action: 'drop', ref: x.ref }); }) }, t('wb_stashDrop')))) : h('p', { class: 'status' }, t('wb_stashEmpty')));
-    return { head, body, tab: G.tab };
+    return { head, body, tab: G.tab, asPanel: element => asTabPanel(element, 'git', G.tab) };
   }
 
   // ---- Stats page: totals per period from the persistent run ledger ----
@@ -210,7 +213,7 @@ export function createWorkbench({ S, h, fill, api, toast, guard, t, icon, md, di
   // ---- dialogs shared by the pages below ----
   const dialogOf = (title, ...body) => {
     const dialog = h('dialog', { class: 'sat-info plan', 'aria-label': title },
-      h('div', { class: 'row' }, h('h2', {}, title), h('span', { class: 'spacer' }), h('button', { class: 'iconbtn', autofocus: true, onClick: () => dialog.close(), 'aria-label': t('close') }, '×')), ...body);
+      h('div', { class: 'row' }, h('h2', {}, title), h('span', { class: 'spacer' }), closeButton(h, t('close'))), ...body);
     dialog.addEventListener('close', () => dialog.remove()); document.body.append(dialog); dialog.showModal(); return dialog;
   };
 

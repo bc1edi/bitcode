@@ -9,7 +9,8 @@ import { chooseModel, note, openModelDialog } from './composer.js';
 import { refreshStatus } from './data.js';
 import { $, activeRun, api, fill, fmt, fmtTime, guard, h, project, satName, toast } from './dom.js';
 import { lineClass } from './editor.js';
-import { copyText, md } from './reading.js';
+import { copyText, md, messageCopyButton } from './reading.js';
+import { closeButton } from './kit/actions.js';
 import { closingLine, runLine } from './runline.js';
 import { openFolder, renderShell } from './shell.js';
 import { S, SATS } from './state.js';
@@ -19,7 +20,7 @@ export function showSatInfo(info) {
   fill(dialog,
     h('div', { class: 'row' }, info.id ? sat(info.id, { size: 36 }) : null,
       h('h2', { id: 'sat-info-title' }, info.name ? `${info.name} · ${t(`role_${info.id}`)}` : 'Sat Workspace'),
-      h('button', { class: 'iconbtn', autofocus: true, onClick: () => dialog.close(), 'aria-label': t('satClose') }, '×')),
+      closeButton(h, t('satClose'))),
     info.identity ? h('p', { class: 'mono' }, 'Sat Identity · ', info.identity) : null,
     h('h3', {}, 'Sat Workspace'), h('p', { class: 'mono' }, info.workspace),
     info.permissions ? [h('h3', {}, t('satPermissions')), h('div', { class: 'row' }, Object.entries(info.permissions).map(([key, value]) => h('span', { class: 'chip mono' }, `${key}: ${value}`)))] : null,
@@ -45,7 +46,7 @@ export function renderThread() {
   s.messages.forEach((m, i) => {
     if (m.role === 'tool') return;
     if (m.role === 'user') { flushTools(); items.push(h('div', { class: 'm-user' }, m.content)); return; }
-    if (m.content) { flushTools(); items.push(h('div', { class: 'm-bot' }, h('div', { class: 'who' }, logo({ size: 16 }), 'bitcode', h('span', { class: 'num' }, `· ${model}`), h('span', { class: 'spacer' }), h('button', { class: 'copy ghost', type: 'button', title: `${t('copyL')} (${/Mac/i.test(navigator.platform) ? '⌘' : 'Ctrl'}+Shift+C)`, onClick: e => copyText(m.content, e.currentTarget) }, t('copyL'))), md(m.content))); }
+    if (m.content) { flushTools(); items.push(h('div', { class: 'm-bot' }, h('div', { class: 'who' }, logo({ size: 16 }), 'bitcode', h('span', { class: 'num' }, `· ${model}`), h('span', { class: 'spacer' }), messageCopyButton(button => copyText(m.content, button), { title: `${t('copyL')} (${/Mac/i.test(navigator.platform) ? '⌘' : 'Ctrl'}+Shift+C)` })), md(m.content))); }
     if (!m.tools?.length) return;
     toolGroup ??= { names: [], outputs: [] };
     toolGroup.names.push(...m.tools);
@@ -79,7 +80,7 @@ export function toolsBlock({ names, outputs }) {
 }
 export function showToolOutputs(names, outputs) {
   const dialog = h('dialog', { class: 'sat-info plan', 'aria-label': t('wb_toolOutput') },
-    h('div', { class: 'row' }, h('h2', {}, t('wb_toolOutput')), h('span', { class: 'spacer' }), h('button', { class: 'iconbtn', autofocus: true, onClick: () => dialog.close(), 'aria-label': t('close') }, '×')),
+    h('div', { class: 'row' }, h('h2', {}, t('wb_toolOutput')), h('span', { class: 'spacer' }), closeButton(h, t('close'))),
     h('div', { class: 'planbody' }, outputs.map((o, i) => h('details', { open: outputs.length === 1 }, h('summary', { class: 'mono' }, o.name || names[i] || `#${i + 1}`), h('pre', { class: 'toolpre' }, o.content)))));
   dialog.addEventListener('close', () => dialog.remove()); document.body.append(dialog); dialog.showModal();
 }

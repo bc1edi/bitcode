@@ -24,7 +24,8 @@ export function renderPanel() {
   if (S.panel === 'files') body = h('div', { class: 'files' }, h('div', { class: 'tree', id: 'tree' }, treeView('.')), h('div', { class: 'editorcol' }, h('div', { class: 'etabs', id: 'etabs' }), h('div', { class: 'editor', id: 'editor' })));
   else if (S.panel === 'git') {
     const extra = wb.gitTools(() => { if (S.panel === 'git') renderPanel(); });
-    body = h('div', { class: 'gitpane' }, extra?.head, extra && extra.tab !== 'changes' ? extra.body : gitView());
+    const gitBody = extra && extra.tab !== 'changes' ? extra.body : gitView();
+    body = h('div', { class: 'gitpane' }, extra?.head, extra ? extra.asPanel(gitBody) : gitBody);
   }
   else if (S.panel === 'changes') body = h('div', { class: 'gitpane' }, wb.changesPane(() => { if (S.panel === 'changes') renderPanel(); }));
   else if (S.panel === 'preview') body = h('div', { class: 'gitpane' }, wb.previewPane(() => { if (S.panel === 'preview') renderPanel(); }));
