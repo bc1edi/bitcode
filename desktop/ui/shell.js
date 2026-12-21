@@ -11,7 +11,7 @@ import { openMenu } from './menu.js';
 import { activityPage, settingsPage } from './pages.js';
 import { panelLabel, renderPanel } from './panel.js';
 import { remotePage } from './remote.js';
-import { renderSidebar, toggleSidebar } from './sidebar.js';
+import { closeDrawerOnNavigation, renderSidebar, sidebarHidden, toggleSidebar } from './sidebar.js';
 import { S, SATS } from './state.js';
 import { renderThread, showSatInfo } from './thread.js';
 
@@ -21,10 +21,11 @@ export function renderShell() {
   const app = $('app');
   if (!app.dataset.ready) {
     app.dataset.ready = '1'; app.className = 'shell';
-    fill(app, h('aside', { class: 'sidebar', id: 'sidebar' }), h('main', { class: 'center', id: 'center' }), h('aside', { class: 'panel', id: 'panel' }));
+    fill(app, h('aside', { class: 'sidebar', id: 'sidebar' }), h('main', { class: 'center', id: 'center' }), h('aside', { class: 'panel', id: 'panel' }), h('div', { class: 'side-scrim', 'aria-hidden': 'true', onClick: toggleSidebar }));
   }
   app.classList.toggle('panel-open', !!S.panel && ['chat', 'node'].includes(S.view) && !!S.projectId);
-  app.classList.toggle('side-hidden', !!S.sideHidden);
+  closeDrawerOnNavigation();
+  app.classList.toggle('side-hidden', sidebarHidden());
   renderSidebar(); renderCenter(); renderPanel();
 }
 export const goHome = async projectId => { await selectProject(projectId); S.sessionId = null; S.session = null; S.view = 'chat'; renderShell(); setTimeout(() => $('prompt')?.focus(), 0); };
@@ -32,6 +33,8 @@ export const openFolder = guard(async () => {
   const p = await api('dialog.openFolder'); if (!p) return;
   const proj = await api('project.open', { path: p }); S.projects = await api('project.list'); await goHome(proj.projectId);
 });
+
+const showSidebarButton = (extraClass = '') => h('button', { class: `ibtn ${extraClass}`.trim(), id: 'show-sidebar', title: `${t('showSidebar')} (Ctrl+B)`, 'aria-label': t('showSidebar'), onClick: toggleSidebar }, icon('sidebar'));
 
 export function renderCenter() {
   const el = $('center'); if (!el) return;
@@ -46,7 +49,7 @@ export function renderCenter() {
     const view = S.view, rerender = () => { if (S.view === view) renderCenter(); };
     const pages = { node: () => nodeView.page(rerender), activity: activityPage, bitcoin: bitcoinPage, stats: () => wb.statsPage(rerender), archive: () => wb.archivePage(rerender), multirun: () => wb.multirunPage(rerender),
       schedules: () => wb.schedulesPage(rerender), integrations: () => wb.integrationsPage(rerender), issues: () => wb.issuesPage(rerender), remote: remotePage };
-    fill(el, (pages[S.view] || settingsPage)());
+    fill(el, sidebarHidden() ? showSidebarButton('page-sidebar-toggle') : null, (pages[S.view] || settingsPage)());
   }
 }
 
@@ -61,7 +64,7 @@ export function renderTopbar() {
       '-', { label: fmt('aboutSat', { sat: name }), run: guard(async () => showSatInfo((await api('chat.submit', { sessionId: s.sessionId, text: `/sat info ${x}` })).result)) }]);
   };
   fill(el,
-    S.sideHidden ? h('button', { class: 'ibtn', title: `${t('showSidebar')} (Ctrl+B)`, 'aria-label': t('showSidebar'), onClick: toggleSidebar }, icon('sidebar')) : null,
+    sidebarHidden() ? showSidebarButton() : null,
     h('span', { class: 'title', title: s?.name || '' }, s ? s.name : p ? p.name : 'bitcode'),
     p ? h('span', { class: 'chip opt' }, p.name) : null,
     S.git?.repo ? h('span', { class: 'chip opt mono' }, `⎇ ${S.git.branch || 'HEAD'}${S.git.files.length ? ` · ${S.git.files.length}` : ''}`) : null,
