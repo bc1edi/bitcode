@@ -7,6 +7,8 @@ import { renderComposer } from './composer.js';
 import { loadTree, refreshGit } from './data.js';
 import { $, api, confirmAction, fill, guard, h, toast } from './dom.js';
 import { closeTab, compare, diffPre, openDiff, openFile, reload, save } from './editor.js';
+import { fadeScroller } from './kit/layout.js';
+import { applyLayout } from './layout.js';
 import { md } from './reading.js';
 import { renderShell, renderTopbar } from './shell.js';
 import { S } from './state.js';
@@ -16,10 +18,12 @@ import { ensureTerminal, termHost } from './terminal.js';
 export function renderPanel() {
   const el = $('panel'); if (!el) return;
   $('app').classList.toggle('panel-open', !!S.panel && ['chat', 'node'].includes(S.view) && !!S.projectId);
+  applyLayout();
   if (!S.panel || !S.projectId) return fill(el);
   S.lastPanel = S.panel;
-  const tabs = h('div', { class: 'ptabs', role: 'tablist' }, PANELS.map(k => h('button', { class: `ptab${S.panel === k ? ' on' : ''}`, onClick: () => { S.panel = k; renderPanel(); renderTopbar(); } }, panelLabel(k))),
-    h('span', { class: 'spacer' }), h('button', { class: 'ptab', 'aria-label': 'close', onClick: () => { S.panel = null; renderShell(); } }, '×'));
+  const tabStrip = fadeScroller(h, { class: 'ptabs-scroll', role: 'tablist', 'aria-label': t('panelL'), revealSelector: '.ptab.on' },
+    PANELS.map(k => h('button', { class: `ptab${S.panel === k ? ' on' : ''}`, onClick: () => { S.panel = k; renderPanel(); renderTopbar(); } }, panelLabel(k))));
+  const tabs = h('div', { class: 'ptabs' }, tabStrip, h('button', { class: 'ptab pclose', 'aria-label': 'close', onClick: () => { S.panel = null; renderShell(); } }, '×'));
   let body;
   if (S.panel === 'files') body = h('div', { class: 'files' }, h('div', { class: 'tree', id: 'tree' }, treeView('.')), h('div', { class: 'editorcol' }, h('div', { class: 'etabs', id: 'etabs' }), h('div', { class: 'editor', id: 'editor' })));
   else if (S.panel === 'git') {
@@ -32,8 +36,7 @@ export function renderPanel() {
   else if (S.panel === 'knowledge') body = h('div', { class: 'gitpane' }, wb.knowledgePane(() => { if (S.panel === 'knowledge') { const a = document.activeElement?.classList.contains('knotes'); renderPanel(); if (a) document.querySelector('.knotes')?.focus(); } }));
   else if (S.panel === 'terminal') body = termHost;
   else body = h('div', { class: 'logpane mono', id: 'log' }, S.agentLog.length ? S.agentLog.slice(-300).map(e => h('div', { class: 'ev' }, h('span', { class: 't' }, new Date(e.at).toLocaleTimeString()), h('span', {}, e.text))) : h('div', { class: 'status' }, t('none')));
-  fill(el, tabs, h('div', { class: 'pbody' }, body));
-  if (S.panel === 'files') { renderEditorTabs(); renderEditor(); }
+  fill(el, tabs, h('div', { class: 'pbody' }, body));  if (S.panel === 'files') { renderEditorTabs(); renderEditor(); }
   if (S.panel === 'terminal') ensureTerminal();
   if (S.panel === 'agent') body.scrollTop = body.scrollHeight;
 }
