@@ -9,6 +9,9 @@ import { verifyRelease, archiveEntries, hashFile } from './verify.mjs';
 import { buildMutinynet, MUTINYNET } from './mutinynet.mjs';
 import { discoverNodes } from './discovery.mjs';
 import { installExplorer } from './explorer.mjs';
+import { validateRead, compactRead } from './read-rpc.mjs';
+import { electrumRequest } from './electrum.mjs';
+import { addressActivity, parseAddress } from './address.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const resources = fs.existsSync(path.join(here, 'node-resources')) ? path.join(here, 'node-resources') : here;
@@ -16,6 +19,9 @@ export const HELPER = '/usr/local/lib/bitcode/node-helper.py';
 const q = s => `'${String(s).replaceAll("'", "'\\''")}'`;
 export async function rpc(instance, method, params = [], fetchImpl = fetch) {
   if (!['getblockchaininfo', 'getindexinfo', 'getnetworkinfo', 'getblockhash'].includes(method)) throw nodeError('RPC_METHOD_DENIED');
+  return coreRequest(instance, method, params, fetchImpl);
+}
+export async function coreRequest(instance, method, params, fetchImpl) {
   let cookie;
   // Core deletes its cookie on shutdown, so a missing file means a stopped node.
   try { cookie = fs.readFileSync(cookiePath(instance), 'utf8').trim(); }
@@ -237,14 +243,33 @@ export function createNodeService({ home, run = execute, fetchImpl = fetch, admi
       return i;
     });
   }
-  return { discover: () => discoverNodes({ extraDatadirs: store.list().map(i => i.datadir) }), environment, plan, install, connect, status, control, update, doctor, commands, connection, recover, list: () => store.list().map(publicInstance), dependencies: (input = {}) => elevated({ action: 'dependencies', profile: packagesProfile(options(input, home)) }) };
+  async function read({ id, method, params } = {}) {
+    const checked = validateRead(method, params);
+    const instances = store.list();
+    const only = list => (list.length === 1 ? list[0] : null);
+    const target = id
+      ? instances.find(x => x.id === id) ?? only(instances.filter(x => x.network === id))
+      : only(instances) ?? only(instances.filter(x => x.network === 'mainnet'));
+    if (!target) throw nodeError('NODE_ID_REQUIRED', `Pass id as one of: ${instances.map(x => x.id).join(', ') || 'none configured'}.`);
+    return { node: target.id, network: target.network, method, result: compactRead(method, await coreRequest(target, method, checked, fetchImpl)) };
+  }
+  async function address({ address: value, id, limit } = {}) {
+    const parsed = parseAddress(value);
+    const candidates = store.list().filter(x => (x.network === 'mainnet') === parsed.isMainnet);
+    const family = parsed.isMainnet ? 'mainnet' : 'test-network';
+    if (!candidates.length) throw nodeError('NO_NODE_FOR_ADDRESS', `This is a ${family} address and no ${family} node is configured.`);
+    const target = candidates.length === 1 ? candidates[0] : candidates.find(x => x.id === id || x.network === id);
+    if (!target) throw nodeError('NODE_ID_REQUIRED', `This is a ${family} address. Pass id as one of: ${candidates.map(x => x.id).join(', ')}.`);
+    const activity = await addressActivity({ ...parsed, limit }, {
+      electrum: (method, params) => electrumRequest(target, method, params, { timeout: 30_000 }),
+      call: (method, params) => coreRequest(target, method, params, fetchImpl),
+    });
+    return { node: target.id, network: target.network, ...activity };
+  }
+  return { read, address, discover: () => discoverNodes({ extraDatadirs: store.list().map(i => i.datadir) }), environment, plan, install, connect, status, control, update, doctor, commands, connection, recover, list: () => store.list().map(publicInstance), dependencies: (input = {}) => elevated({ action: 'dependencies', profile: packagesProfile(options(input, home)) }) };
 }
-export function electrumTip(i) {
-  return new Promise((resolve, reject) => {
-    const socket = net.connect({ host: '127.0.0.1', port: i.ports.electrum }); let buffer = '';
-    const done = (e, value) => { socket.destroy(); e ? reject(nodeError('ELECTRS_NOT_READY')) : resolve(value); };
-    socket.setTimeout(5000, () => done(true)); socket.on('error', () => done(true));
-    socket.on('connect', () => socket.write(JSON.stringify({ id: 1, method: 'blockchain.headers.subscribe', params: [] }) + '\n'));
-    socket.on('data', b => { buffer += b; if (buffer.length > 100_000) return done(true); if (buffer.includes('\n')) { try { const v = JSON.parse(buffer.split('\n')[0]); if (!Number.isInteger(v.result?.height)) return done(true); done(null, v.result.height); } catch { done(true); } } });
-  });
+export async function electrumTip(i) {
+  const tip = await electrumRequest(i, 'blockchain.headers.subscribe');
+  if (!Number.isInteger(tip?.height)) throw nodeError('ELECTRS_NOT_READY');
+  return tip.height;
 }

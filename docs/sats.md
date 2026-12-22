@@ -29,9 +29,9 @@ Sat's asset identity or its policy.
 
 | Sat | Role | Exact tool allowlist |
 | --- | --- | --- |
-| Node | Research and context | `read_file`, `list_dir`, `btc_fees`, `btc_mempool`, `btc_tx`, `btc_address`, `btc_block`, `liquid_fees`, `liquid_mempool`, `liquid_tx`, `liquid_address`, `liquid_block`, `liquid_asset`, `ln_decode_invoice`, `ln_info`, `ln_balance`, `ln_channels`, `taproot_asset_balance` |
+| Node | Research and context | `read_file`, `list_dir`, `btc_fees`, `btc_mempool`, `btc_tx`, `btc_address`, `btc_block`, `node_address`, `liquid_fees`, `liquid_mempool`, `liquid_tx`, `liquid_address`, `liquid_block`, `liquid_asset`, `ln_decode_invoice`, `ln_info`, `ln_balance`, `ln_channels`, `taproot_asset_balance` |
 | Script | Implementation | `read_file`, `list_dir`, `write_file`, `edit_file`, `bash`, `ln_decode_invoice` |
-| Hash | Security analysis | `read_file`, `list_dir`, `ln_decode_invoice` |
+| Hash | Security analysis and read-only chain forensics | `read_file`, `list_dir`, `node_rpc`, `node_address`, `ln_decode_invoice` |
 | Merkle | Review | `read_file`, `list_dir`, `ln_decode_invoice` |
 
 The effective list intersects the available tool catalog. Bitcoin/Lightning
