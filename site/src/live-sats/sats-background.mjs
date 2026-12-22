@@ -1,11 +1,14 @@
 import * as THREE from "three";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
+import { mergeVertices } from "three/addons/utils/BufferGeometryUtils.js";
+import { createFelt } from "./felt.mjs";
 
 // Page background with the four 3D Sats. They live outside the reading column:
 // in the hero flanks first, then in the side gutters, where the Sat of the
 // current section comes into focus and the others step back into a blurred layer.
 // On narrow screens they only peek in from the edges, blurred, eyes in the padding.
-// Body and eye construction mirrors brand/logo/3d/sats-logo-3d.mjs.
+// Body and eye construction mirrors the 3D Sats logo in brand/logo. The Sats are made of
+// tennis-ball felt: real fibres on the sharp ones, a matte cloth on the blurred layers.
 
 export const SATS = [
   { id: "node", color: "#3297ff", shape: "circle" },
@@ -20,6 +23,11 @@ const CORE_DEPTH = 8;
 const FRONT_Z = CORE_DEPTH / 2 + BEVEL_THICKNESS;
 const BODY_UNITS = 92;
 const EYE_INK = "#0b0e11";
+// The solid under the felt is thinner by this much, so the fibres end where the smooth body did.
+const FELT_INSET = 1.2;
+const FELT_FIBRES = 32000;
+const FELT_FIBRES_PHONE = 12000;
+const EYE = { x: 13, y: 2, width: 12, height: 22 };
 const LOOP_SECONDS = 8;
 const TAU = Math.PI * 2;
 
@@ -90,15 +98,27 @@ function bodyShape(kind) {
 
 // Lighter than the logo export (72 curve / 14 bevel segments): a background Sat
 // is at most ~180 CSS px wide, where the extra facets are invisible.
-function bodyGeometry(kind, detail = 1) {
-  return new THREE.ExtrudeGeometry(bodyShape(kind), {
+function bodyGeometry(kind, { detail = 1, inset = 0 } = {}) {
+  const extruded = new THREE.ExtrudeGeometry(bodyShape(kind), {
     depth: CORE_DEPTH,
     bevelEnabled: true,
-    bevelThickness: BEVEL_THICKNESS,
-    bevelSize: BEVEL_SIZE,
+    bevelThickness: BEVEL_THICKNESS - inset,
+    bevelSize: BEVEL_SIZE - inset,
     bevelSegments: detail < 1 ? 3 : 6,
     curveSegments: detail < 1 ? 12 : 28,
   }).translate(0, 0, -CORE_DEPTH / 2);
+  // Cloth shows no facets: share the vertices, so that the normals run smoothly over the rim.
+  extruded.deleteAttribute("uv");
+  extruded.deleteAttribute("normal");
+  const geometry = mergeVertices(extruded, 1e-3);
+  extruded.dispose();
+  geometry.computeVertexNormals();
+  const { position, normal } = geometry.attributes;
+  for (let i = 0; i < position.count; i++) {
+    const z = position.getZ(i);
+    if (Math.abs(z) > FRONT_Z - inset - 1e-3) normal.setXYZ(i, 0, 0, Math.sign(z));
+  }
+  return geometry;
 }
 
 function mulberry32(seed) {
@@ -182,23 +202,31 @@ function createLayer(canvas, pixelRatio, antialias = pixelRatio >= 1) {
   return { renderer, scene, camera, canvas };
 }
 
-function createView(spec, geometry, eyeGeometry) {
-  const bodyMaterial = new THREE.MeshPhysicalMaterial({ color: spec.color, roughness: 0.5, clearcoat: 0.35, clearcoatRoughness: 0.32, transparent: true });
+// With felt, the body is the undercoat between the fibres; without, it is the cloth itself.
+function createView(spec, geometry, eyeGeometry, felt = null) {
+  const bodyColor = new THREE.Color(spec.color).multiplyScalar(felt ? 0.82 : 1);
+  const bodyMaterial = new THREE.MeshStandardMaterial({ color: bodyColor, roughness: 1, transparent: true });
   const eyeMaterial = new THREE.MeshPhysicalMaterial({ color: EYE_INK, roughness: 0.16, clearcoat: 1, clearcoatRoughness: 0.08, transparent: true });
   const root = new THREE.Group();
   const bob = new THREE.Group();
   root.add(bob);
   bob.add(new THREE.Mesh(geometry, bodyMaterial));
+  if (felt) bob.add(felt.mesh);
   const eyes = new THREE.Group();
-  eyes.position.set(0, 2, FRONT_Z - 0.4);
+  eyes.position.set(0, EYE.y, FRONT_Z - 0.4);
   bob.add(eyes);
-  for (const x of [-13, 13]) {
+  for (const x of [-EYE.x, EYE.x]) {
     const eye = new THREE.Mesh(eyeGeometry, eyeMaterial);
     eye.position.x = x;
     eye.scale.z = 0.42;
     eyes.add(eye);
   }
-  return { root, bob, eyes, materials: [bodyMaterial, eyeMaterial] };
+  const dyes = [
+    { material: bodyMaterial, color: bodyColor.clone(), fade: 1 },
+    { material: eyeMaterial, color: new THREE.Color(EYE_INK), fade: 0.9 },
+  ];
+  if (felt) dyes.push({ material: felt.material, color: new THREE.Color(spec.color), fade: 1 });
+  return { root, bob, eyes, felt, dyes };
 }
 
 function springStep(state, key, target, delta, stiffness, damping) {
@@ -297,13 +325,15 @@ export function createSatsBackground(container, userOptions = {}) {
   const runtimeRandom = mulberry32(options.seed * 7 + 3);
   const eyeGeometry = new THREE.CapsuleGeometry(6, 10, 6, 16);
   const sats = SATS.map((spec) => {
-    const geometry = bodyGeometry(spec.shape);
-    const nearView = createView(spec, geometry, eyeGeometry);
+    const geometry = bodyGeometry(spec.shape, { detail: 0.5 });
+    const undercoat = bodyGeometry(spec.shape, { inset: FELT_INSET });
+    const felt = createFelt(undercoat, spec.color, { count: phone ? FELT_FIBRES_PHONE : FELT_FIBRES, random: mulberry32(options.seed) });
+    const nearView = createView(spec, undercoat, eyeGeometry, felt);
     const farView = createView(spec, geometry, eyeGeometry);
     layers.near.scene.add(nearView.root);
     layers.far.scene.add(farView.root);
     return {
-      spec, geometry, nearView, farView, character: CHARACTER[spec.id],
+      spec, geometry, undercoat, nearView, farView, character: CHARACTER[spec.id],
       motion: { x: 0, xV: 0, y: 0, yV: 0, size: 0, sizeV: 0, focus: 0, focusV: 0, presence: 0, presenceV: 0, shyX: 0, shyY: 0, gx: 0, gy: 0, lean: 0 },
       placed: false,
       dock: { state: "free", t: 0, from: null, mode: "fly" },
@@ -313,7 +343,6 @@ export function createSatsBackground(container, userOptions = {}) {
       seat: { u: 0.08 + random() * 0.84, v: 0.25 + random() * 0.6 },
       anchor: null,
       pale: 0,
-      color: new THREE.Color(spec.color),
     };
   });
 
@@ -355,10 +384,10 @@ export function createSatsBackground(container, userOptions = {}) {
     return { members, groups, rows };
   }
   function makeGroup(members, scene) {
-    const bodyMaterial = new THREE.MeshStandardMaterial({ roughness: 0.45, metalness: 0 });
+    const bodyMaterial = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0 });
     const eyeMaterial = new THREE.MeshStandardMaterial({ roughness: 0.2, metalness: 0 });
     const bodies = SATS.map((spec, s) => {
-      const geometry = bodyGeometry(spec.shape, 0.5);
+      const geometry = bodyGeometry(spec.shape, { detail: 0.5 });
       const mesh = new THREE.InstancedMesh(geometry, bodyMaterial, Math.max(1, members.filter((mm) => mm.shape === s).length));
       mesh.frustumCulled = false;
       mesh.count = members.filter((mm) => mm.shape === s).length;
@@ -1193,8 +1222,13 @@ const input = { pointerX: null, pointerY: null, lastScrollY: scrollY, lastActive
     view3d.bob.rotation.z = -0.03 * Math.cos(TAU * (t / (LOOP_SECONDS / 2) + phase)) + motion.lean;
     view3d.eyes.scale.y = 1 - 0.88 * Math.max(blinkClosure(t, blinks), extra.blink || 0);
     view3d.eyes.position.x = motion.gx * 4.5;
-    view3d.eyes.position.y = 2 + motion.gy * 3.5;
-    for (const material of view3d.materials) material.opacity = opacity;
+    view3d.eyes.position.y = EYE.y + motion.gy * 3.5;
+    for (const { material } of view3d.dyes) material.opacity = opacity;
+    if (!view3d.felt) return;
+    view3d.felt.setScale(scale * layers.near.renderer.getPixelRatio());
+    for (const [i, side] of [-1, 1].entries()) {
+      view3d.felt.setEye(i, side * EYE.x + view3d.eyes.position.x, view3d.eyes.position.y, EYE.width, EYE.height * view3d.eyes.scale.y);
+    }
   }
 
   const clock = { time: 0.6, last: performance.now() };
@@ -1530,8 +1564,7 @@ const input = { pointerX: null, pointerY: null, lastScrollY: scrollY, lastActive
     // The sharp view is never over text, so it keeps most of its colour.
     const views = [[sat.nearView, phone ? pale * 0.25 : pale], [sat.farView, pale]];
     for (const [view3d, amount] of views) {
-      view3d.materials[0].color.copy(sat.color).lerp(white, amount);
-      view3d.materials[1].color.copy(eyeInk).lerp(white, amount * 0.9);
+      for (const { material, color, fade } of view3d.dyes) material.color.copy(color).lerp(white, amount * fade);
     }
   }
 
@@ -1904,7 +1937,9 @@ const input = { pointerX: null, pointerY: null, lastScrollY: scrollY, lastActive
       if (useTilt) removeEventListener("deviceorientation", onOrientation);
       for (const sat of sats) {
         sat.geometry.dispose();
-        for (const material of [...sat.nearView.materials, ...sat.farView.materials]) material.dispose();
+        sat.undercoat.dispose();
+        sat.nearView.felt.dispose();
+        for (const { material } of [...sat.nearView.dyes, ...sat.farView.dyes]) material.dispose();
       }
       eyeGeometry.dispose();
       restoreAllPlush();
