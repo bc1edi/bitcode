@@ -1,0 +1,17 @@
+bitcode Desktop, light theme: Ask. Read the card. Say yes.
+Recorded 2026-12-21T22:34:41.999Z · ollama/qwen4:q3_k_m · source commit 26f4f49
+
+A real send of 21 USDT, an RGB asset, on Signet (test network) from one local RGB Lightning Node to another, using a blinded invoice. The balances, invoice and transaction ID are the ones the app showed. Added in editing: camera zooms, an orange focus ring with a slight dim around it, and speed badges.
+Captions are in the VTT files; none are burned in.
+Speeds shown on screen: 16× while the model works, 4× while opening Bitcoin → RGB. Part of the first model wait and the wait for confirmation are cut.
+The last shot is the same app state reopened after the transfer confirmed. It only refreshes and reads; nothing is sent.
+Transaction: 86d0b34647e323bcae91aad68b8b6c24685c6aa28a67847b7a15e1383046039c (settled on both nodes).
+
+[00:00] Test network only.
+[00:01] 1. Ask in plain words.
+[00:13] It checks before it acts.
+[00:21] A proposal for 21 USDT. Nothing is sent yet.
+[00:27] 2. Read the card.
+[00:33] 3. Say yes.
+[00:37] Sent by the node, on Signet.
+[00:41] Settled. Nothing moved without your yes.
