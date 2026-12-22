@@ -7,7 +7,7 @@ Everything derived is generated (`npm run build:brand`, `npm run check:brand`, t
 ## Where tokens land
 | Surface | File (block between `brand:begin` and `brand:end`) | Names |
 |---|---|---|
-| Website (dark) | `site/public/assets/site/base.css`, `site/src/design-contract.json`, from the `web` block of `tokens.json` | `--orange`, `--canvas`, `--ink`, `--body` |
+| Website (light) | `site/public/assets/site/base.css`, `site/src/design-contract.json`, from the `web` block of `tokens.json` | `--orange`, `--canvas`, `--ink`, `--body` |
 | Desktop app | `desktop/ui/styles.css` (dark, light, system) | `--accent`, `--body` (reading text), `--mutedStrong` (secondary), `--sat-*` |
 | /sats web UI | `ui/sats/styles.css` | camelCase, light only |
 | CLI and Node code | `src/design-tokens.mjs` (`TOKEN`, `STAGE`, `SAT`, `BRAND`, `THEME`) | `bitcoinOrange`, `ink`, `body`; `THEME.light/dark` mirror `tokens.json` |
@@ -30,7 +30,7 @@ Names differ per surface for historical reasons; values come from one place. Sec
 | `mockups/` | Static desktop app mockups. |
 
 ## Identity
-- Name: **bitcode**, always lowercase, one word. The org is FAKTOTUM.
+- Name: **bitcode**, always lowercase, one word. The org is bc1edi.
 - Tagline: *Not your code, not your Sats.* The same words in every language, after *not your keys, not your coins*: an agent you cannot run, read and stop yourself is not working for you.
 - The mark is a 4x5 pixel "b": orange body, dark base. Never smooth it, rotate it, add effects or change its proportions.
 - Clear space: one mark pixel on every side. Minimum size: 16 px (mark), 80 px wide (wordmark).
