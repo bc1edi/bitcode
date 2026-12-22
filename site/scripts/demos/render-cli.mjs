@@ -9,22 +9,39 @@ import os from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { BRAND, STAGE, THEME } from '../../../src/design-tokens.mjs';
 
-const MARK = await readFile(new URL('../../../brand/logo/mark.svg', import.meta.url), 'utf8');
+const MARK = await readFile(new URL('../../../brand/logo/mark-on-dark.svg', import.meta.url), 'utf8');
 
-// xterm runs inside the page, so its theme is computed here and passed to page.evaluate.
-const XTERM_THEME = { background: THEME.light.card, foreground: THEME.light.ink, cursor: BRAND.accent, cursorAccent: THEME.light.card, black: THEME.light.ink, white: THEME.light.body, brightBlack: THEME.light.muted, brightWhite: THEME.light.ink };
+// Dark mode CLI walkthroughs: crisp contrast against the light-mode website and Desktop app.
+const XTERM_THEME = {
+  background: THEME.dark.surface,
+  foreground: THEME.dark.text,
+  cursor: BRAND.accent,
+  cursorAccent: THEME.dark.canvas,
+  black: THEME.dark.canvas,
+  red: THEME.dark.down,
+  green: THEME.dark.up,
+  yellow: BRAND.accent,
+  blue: THEME.dark.info,
+  magenta: STAGE.confirming,
+  cyan: STAGE.mempool,
+  white: THEME.dark.text,
+  brightBlack: THEME.dark.muted,
+  brightWhite: THEME.dark.ink,
+};
 const repo = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
 const input = path.resolve(process.argv[2] || '/tmp/bitcode-cli-recordings');
 const tooling = process.env.BITCODE_VIDEO_TOOLS || '/tmp/bitcode-video-tools';
-const { chromium } = await import(path.join(tooling, 'node_modules/playwright/index.mjs'));
-const { Terminal: Headless } = (await import(path.join(tooling, 'node_modules/@xterm/headless/lib-headless/xterm-headless.js'))).default;
+const pwPath = process.env.SITE_PLAYWRIGHT_MODULE ? path.join(process.env.SITE_PLAYWRIGHT_MODULE, 'index.mjs') : path.join(tooling, 'node_modules/playwright/index.mjs');
+const headlessPath = process.env.XTERM_HEADLESS_MODULE || path.join(tooling, 'node_modules/@xterm/headless/lib-headless/xterm-headless.js');
+const xtermDir = existsSync(path.join(repo, 'desktop/node_modules/@xterm/xterm')) ? path.join(repo, 'desktop/node_modules/@xterm/xterm') : path.join(tooling, 'node_modules/@xterm/xterm');
+const { chromium } = await import(pwPath);
+const { Terminal: Headless } = (await import(headlessPath)).default;
 const out = path.join(repo, 'site/public/assets/demos');
 const frames = await mkdtemp(path.join(os.tmpdir(), 'bitcode-cli-frames-'));
 await mkdir(out, { recursive: true });
-const font = (await readFile(path.join(tooling, 'JetBrainsMono.ttf'))).toString('base64');
-const boldFont = (await readFile(path.join(tooling, 'JetBrainsMono-SemiBold.ttf'))).toString('base64');
-const xtermScript = await readFile(path.join(tooling, 'node_modules/@xterm/xterm/lib/xterm.js'), 'utf8');
-const xtermCSS = await readFile(path.join(tooling, 'node_modules/@xterm/xterm/css/xterm.css'), 'utf8');
+const fontWoff2 = (await readFile(path.join(repo, 'site/public/assets/site/jetbrains-mono-latin.woff2'))).toString('base64');
+const xtermScript = await readFile(path.join(xtermDir, 'lib/xterm.js'), 'utf8');
+const xtermCSS = await readFile(path.join(xtermDir, 'css/xterm.css'), 'utf8');
 const esc = value => String(value).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const ids = ['installation', 'configuration', 'features'];
 const only = process.argv[3];
@@ -39,10 +56,42 @@ function timeline(capture) {
     emit('\r\n', .55);
     let previous = 0;
     const captured = segment.capture?.events || [];
-    const exitIndex = segment.interactive ? captured.findIndex(e=>e.data.includes('\x1b[J') && /^\r› \/e(?:x(?:i(?:t)?)?)?[\r\n]/.test(e.data.replace(/\x1b\[[0-?]*[ -/]*[@-~]/g,''))) : -1;
-    // Exclude the initial slash that would open /exit's dropdown, too.
-    for (const event of exitIndex < 0 ? captured : captured.slice(0, Math.max(0,exitIndex-1))) {
-      const delay = Math.min(Math.max(event.time - previous, 0), .8);
+    const stripAnsi = s => s.replace(/\x1b\[[0-?]*[ -/]*[@-~]/g, '');
+    let exitIndex = -1;
+    if (segment.interactive) {
+      // Stop right before the trailing /exit sequence (including the initial `/` that opens its menu
+      // and any ANSI-only cursor frames between `/` and `/e`).
+      const slashIdx = captured.findIndex((e, idx) => idx > 5 && /›\s*\/e/.test(stripAnsi(e.data)));
+      if (slashIdx >= 0) {
+        let cut = slashIdx;
+        while (cut > 0) {
+          const prev = stripAnsi(captured[cut - 1].data);
+          if (
+            prev.trim() === '' ||
+            /›\s*\/(?:\r|\n|$)/.test(prev) ||
+            (prev.includes('/help') && prev.includes('show commands'))
+          ) {
+            cut--;
+          } else {
+            break;
+          }
+        }
+        exitIndex = cut;
+      }
+    }
+    const slice = exitIndex < 0 ? captured : captured.slice(0, exitIndex);
+    let spinnerCount = 0;
+    for (const event of slice) {
+      const plain = stripAnsi(event.data);
+      const isSpinner = /●\s+(?:Looking for|Thinking it through|Weighing the words|Putting ideas)/.test(plain) && !plain.includes('\n');
+      if (isSpinner) {
+        spinnerCount++;
+        if (spinnerCount % 6 !== 1) { previous = event.time; continue; }
+        emit(event.data, .09);
+        previous = event.time;
+        continue;
+      }
+      const delay = Math.min(Math.max(event.time - previous, 0), .5);
       previous = event.time;
       // Preserve escape sequences; they implement the actual dropdown and masking.
       // TUI redraws stay atomic. Ordinary output is revealed in readable chunks.
@@ -61,7 +110,7 @@ function timeline(capture) {
       }
     }
     time += segment.hold || 1.5;
-    cues.push({ start, end: time, text: segment.caption });
+    cues.push({ start, end: time, text: segment.caption, textIt: segment.captionIt || segment.caption });
   }
   time += 2;
   cues.at(-1).end = time;
@@ -69,13 +118,13 @@ function timeline(capture) {
 }
 function markup(capture, vertical) {
   return `<!doctype html><html><head><meta charset="utf-8"><style>
-  @font-face{font-family:JB;src:url(data:font/ttf;base64,${font})} @font-face{font-family:JB;src:url(data:font/ttf;base64,${boldFont});font-weight:600}
+  @font-face{font-family:JB;font-weight:400 600;src:url(data:font/woff2;base64,${fontWoff2}) format('woff2')}
   ${xtermCSS}
-  *{box-sizing:border-box}body{margin:0;width:${vertical ? 1080 : 1920}px;height:${vertical ? 1920 : 1080}px;background:${THEME.light.canvas};color:${THEME.light.ink};font-family:JB,monospace;padding:${vertical ? '220px 60px 310px' : '38px 64px 32px'};display:flex;flex-direction:column}
-  header{display:flex;align-items:center;justify-content:space-between;margin-bottom:22px;gap:30px}.brand{font-size:${vertical ? 34 : 30}px;font-weight:600}.brand{display:flex;align-items:center;gap:.45em}.brand svg{height:.95em;width:auto}.eyebrow{font-size:18px;color:${THEME.light.body};letter-spacing:2px}h1{font:400 ${vertical ? 42 : 36}px/1.25 JB;letter-spacing:-1.7px;margin:0 0 12px}.subtitle{font-size:20px;color:${THEME.light.body};margin-bottom:22px}
-  .window{background:white;border:1px solid ${THEME.light.hairlineStrong};border-radius:12px;overflow:hidden;box-shadow:0 18px 50px -30px #26251e35}.bar{height:48px;background:${THEME.light.surface};border-bottom:1px solid ${THEME.light.hairline};display:flex;align-items:center;justify-content:space-between;padding:0 24px;font-size:17px;color:${THEME.light.body}}.dots{display:flex;gap:8px}.dots i{width:10px;height:10px;border-radius:50%;background:${STAGE.pending}}.dots i:nth-child(2){background:${STAGE.relayed}}.dots i:nth-child(3){background:${STAGE.mempool}}
-  #terminal{padding:${vertical ? '20px 22px' : '16px 24px'};height:${vertical ? 1010 : 730}px}.xterm-viewport::-webkit-scrollbar{width:0}.xterm .xterm-scrollable-element>.scrollbar{display:none!important}.xterm{font-variant-ligatures:none}
-  .caption{font-size:${vertical ? 25 : 23}px;line-height:1.45;min-height:${vertical ? 110 : 54}px;margin-top:23px;color:${THEME.light.body}}.footer{display:flex;justify-content:space-between;gap:24px;margin-top:auto;font-size:${vertical ? 16 : 16}px;color:${THEME.light.body}}.progress{height:3px;background:${THEME.light.hairline};margin:10px 0 15px}.progress div{height:100%;background:${BRAND.accent};width:0}
+  *{box-sizing:border-box}body{margin:0;width:${vertical ? 1080 : 1920}px;height:${vertical ? 1920 : 1080}px;background:${THEME.dark.canvas};color:${THEME.dark.ink};font-family:JB,monospace;padding:${vertical ? '220px 60px 310px' : '38px 64px 32px'};display:flex;flex-direction:column}
+  header{display:flex;align-items:center;justify-content:space-between;margin-bottom:22px;gap:30px}.brand{font-size:${vertical ? 34 : 30}px;font-weight:600;display:flex;align-items:center;gap:.45em;color:${THEME.dark.ink}}.brand svg{height:.95em;width:auto}.eyebrow{font-size:18px;color:${THEME.dark.body};letter-spacing:2px}h1{font:400 ${vertical ? 42 : 36}px/1.25 JB;letter-spacing:-1.7px;margin:0 0 12px;color:${THEME.dark.ink}}.subtitle{font-size:20px;color:${THEME.dark.body};margin-bottom:22px}
+  .window{background:${THEME.dark.surface};border:1px solid ${THEME.dark.hairlineStrong};border-radius:12px;overflow:hidden;box-shadow:0 24px 64px -28px rgba(0,0,0,.75)}.bar{height:48px;background:${THEME.dark.card};border-bottom:1px solid ${THEME.dark.hairline};display:flex;align-items:center;justify-content:space-between;padding:0 24px;font-size:17px;color:${THEME.dark.body}}.dots{display:flex;gap:8px}.dots i{width:10px;height:10px;border-radius:50%;background:${STAGE.pending}}.dots i:nth-child(2){background:${STAGE.relayed}}.dots i:nth-child(3){background:${STAGE.mempool}}
+  #terminal{padding:${vertical ? '20px 22px' : '16px 24px'};height:${vertical ? 1010 : 730}px;background:${THEME.dark.surface}}.xterm-viewport::-webkit-scrollbar{width:0}.xterm .xterm-scrollable-element>.scrollbar{display:none!important}.xterm{font-variant-ligatures:none}
+  .caption{font-size:${vertical ? 25 : 23}px;line-height:1.45;min-height:${vertical ? 110 : 54}px;margin-top:23px;color:${THEME.dark.text}}.footer{display:flex;justify-content:space-between;gap:24px;margin-top:auto;font-size:16px;color:${THEME.dark.body}}.progress{height:3px;background:${THEME.dark.hairline};margin:10px 0 15px}.progress div{height:100%;background:${BRAND.accent};width:0}
   </style></head><body><header><div class="brand">${MARK}bitcode</div><div class="eyebrow">${String(ids.indexOf(capture.id)+1).padStart(2,'0')} / ${capture.id.toUpperCase()}</div></header>
   ${vertical ? `<h1>${esc(capture.title)}</h1><div class="subtitle">${esc(capture.subtitle)}</div>` : ''}
   <div class="window"><div class="bar"><span class="dots"><i></i><i></i><i></i></span><span>bitcode · terminal walkthrough</span><span>v${esc(capture.version)}</span></div><div id="terminal"></div></div>
@@ -209,6 +258,7 @@ try {
     execFileSync('ffmpeg', ['-y','-v','error','-i',path.join(frames,`${id}-poster.png`),'-frames:v','1','-quality','85',path.join(out,`${id}-poster.webp`)]);
     await writeFile(path.join(out,`${id}-transcript.txt`), await transcript(capture));
     await writeFile(path.join(out,`${id}.en.vtt`), 'WEBVTT\n\n'+seq.cues.map(c=>`${stamp(c.start)} --> ${stamp(c.end)}\n${c.text}`).join('\n\n')+'\n');
+    await writeFile(path.join(out,`${id}.it.vtt`), 'WEBVTT\n\n'+seq.cues.map(c=>`${stamp(c.start)} --> ${stamp(c.end)}\n${c.textIt || c.text}`).join('\n\n')+'\n');
     const entry = { id, title:capture.title, subtitle:capture.subtitle, model:capture.model || null, recordedAt:capture.recordedAt, sourceCommit:capture.sourceCommit, workingTreeModified:true, provenance:capture.provenance, transcript:`${id}-transcript.txt`, poster:`${id}-poster.webp`, captions:`${id}.en.vtt`, exports };
     manifest.demos = [...manifest.demos.filter(d=>d.id!==id), entry].sort((a,b)=>ids.indexOf(a.id)-ids.indexOf(b.id));
     manifest.generatedAt = new Date().toISOString();
