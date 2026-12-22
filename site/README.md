@@ -91,13 +91,13 @@ Mobile performance varied between 91 and 96 over repeated runs of the same build
 
 `lighthouse.mjs` and `browser-check.mjs` write their results, screenshots and the axe report to `artifacts/site/` (local only, not tracked). The browser results cover both languages at 320/390/800/1023/1024/1440/1920/2560 px; anchors; the capability rail; the four Sats cards in one row and in one screen; the Desktop/CLI switch driving every paired recording and surviving a reload; keyboard tabs and clipboard; mobile focus and scroll locking; language hash preservation; the hero and workspace loops (poster first, playback after load, pause off screen, in a hidden tab and on the global pause, no video with reduced motion, Save-Data or an initially hidden tab); entrances; load CLS 0; separate demo players; blocked storage; no JavaScript (both recording views visible); zero page errors and zero external requests. The axe WCAG A/AA scan of `/` and `/it/#sats` has zero violations.
 
-The OG images (EN and IT) are dark brand cards: wordmark, the two-line tagline with the orange second line, the tech line and the pixel-B specimen, drawn by `site/scripts/render-og.mjs` from the composition in `site/scripts/share-card.mjs`.
+The link preview (`og-image.jpg` and `og-image-it.jpg`, the same picture) is the felt cover cropped around the logo and the four Sats. `site/scripts/render-og.mjs` cuts it with ffmpeg from the cover, which stays out of git.
 
 The optional browser tools are development-only. Point `SITE_PLAYWRIGHT_MODULE` to an installed Playwright module and `SITE_CHROMIUM` to Chromium; use `SITE_AXE` for a different axe-core path, and `SITE_URL` for a different local server. Run:
 
 ```sh
 npm run test:site:browser
-node scripts/site/render-og.mjs
+node site/scripts/render-og.mjs brand/social/x/Gemini_Generated_Image_ec1b07e353e677ce.jpeg
 ```
 
 To reproduce the four Lighthouse runs, set `SITE_LIGHTHOUSE_CLI` to an installed `lighthouse/cli/index.js` and `CHROME_PATH` to Chromium, then run `node scripts/site/lighthouse.mjs`. The runner executes audits sequentially and fails if any category is below 95. No test tooling is imported by the website.

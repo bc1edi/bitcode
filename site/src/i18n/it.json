@@ -404,7 +404,7 @@
   "ui.genesisHint": "Digita /genesis",
   "ui.genesisSubmit": "Esegui",
   "ui.openNav": "Apri la navigazione",
-  "meta.ogAlt": "Script, il Sat arancione di bitcode, esulta accanto alla tagline «Not your code, not your Sats.» e al logo bitcode su sfondo scuro.",
+  "meta.ogAlt": "Il logo bitcode_ in feltro sopra i quattro Sats, blu, arancione, verde e viola, in un paesaggio di colline in feltro con un pianeta.",
   "terminal.bitcoin.output": "bitcode  agent · ollama/qwen4:q3_k_m · mainnet\n› /btc:fees Reply in at most 50 words. No tables.\nR E A S O N I N G\n   READING   {}\n    ✓ network mainnet\n      fastest 2 · 30min 1 · 1h 1 · economy 1 · min 1 (sat/vB)\n● Done · 23s · ↓ 65 tokens · 16 tok/s · 18 GB GPU",
   "terminal.lightning.output": "$ node bitcode.mjs -m ollama/gemma4:e4b --profile bitcoin --read-only -p \"Decode this Signet BOLT11 invoice\"\n⚡ bitcode  agent · ollama/gemma4:e4b  · signet  ● ready\n    ✓ bolt11 invoice (signet)\n      amount 21000 sats\n      created 2026-12-21T16:46:00.000Z · expires in 3600s · min_final_cltv 42\n      payment_hash 8e4e6f9f8a6aaef9ab9c58b2ec7bcd57969163f7a0bf81fe2edc2a2c2c9192fd\nAmount: 21000 sats\nExpires: 3600s",
   "terminal.liquid.output": "$ node bitcode.mjs -m ollama/gemma4:e4b --profile bitcoin --read-only -p \"Look up Liquid USDt asset ce091c998b83...\"\n⚡ bitcode  agent · ollama/gemma4:e4b  · signet  ● ready\n    ✓ liquid asset ce091c998b83c78bb71a632313ba3760f1763d9cfcffae02258ffa9865a37bd2\n      name Tether USD · ticker USDt\n      precision 8 · issuance tx abb4080d91849e933ee2ed65da6b436f7c385cf363fb4aa08399f1e27c58ff3d\nThe asset is Tether USD (USDt), with ID `ce091c998b83c78bb71a632313ba3760f1763d9cfcffae02258ffa9865a37bd2`.",
