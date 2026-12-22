@@ -1,0 +1,149 @@
+
+/* Live 3D Sats behind the page, and the layout that goes with them. */
+.sats-bg { position: fixed; inset: 0; z-index: -1; pointer-events: none; contain: strict; }
+body { background: transparent; }
+.hero { background: transparent; }
+.hero-bg { z-index: -2; }
+.reasoning, .local-models { background: color-mix(in srgb, var(--canvas-soft) 72%, transparent); }
+@media print { .sats-bg { display: none; } }
+/* The 3D Sats land in the card slots: keep the slot empty while the layer runs. */
+html.sats-3d .sat-card-head img { opacity: 0; }
+
+/* Depth shows through cards: translucent surfaces with a blur behind them.
+   80% surface keeps body text >= 6.3:1 and muted text >= 5.5:1 over the most
+   saturated crowd colour; without backdrop-filter the cards stay solid. */
+@supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  html.sats-3d .sat-card,
+  html.sats-3d .cap,
+  html.sats-3d .local-card {
+    background-color: color-mix(in srgb, var(--surface) 80%, transparent);
+    -webkit-backdrop-filter: blur(14px) saturate(1.05);
+    backdrop-filter: blur(14px) saturate(1.05);
+  }
+  html.sats-3d .sat-card {
+    background-image: radial-gradient(ellipse 90% 60% at 50% 0%, color-mix(in srgb, var(--sat) 14%, transparent), transparent 70%);
+  }
+  html.sats-3d .local-card { background-color: color-mix(in srgb, var(--canvas) 80%, transparent); }
+}
+
+@media (max-width: 700px) {
+  html { scroll-padding-top: 80px; }
+
+  /* Tap targets: 44 px for standalone links and controls. */
+  .language-switch a { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; }
+  .site-header .brand, .site-footer .brand { min-height: 44px; display: inline-flex; align-items: center; }
+  .release { min-height: 44px; display: inline-flex; align-items: center; }
+  .view-switch button, .fan-dots button, .fan-card-foot .text-link { min-height: 44px; }
+  .text-link, .terminal-bottom a, .model-example > a, .footer-links a { display: inline-flex; align-items: center; min-height: 44px; }
+  .terminal-bottom { align-items: center; }
+  .model-example > a + p { margin-top: -6px; }
+
+  /* Long pages read better with a slightly tighter rhythm. */
+  .section { padding-block: 64px; }
+  .section-heading { margin-bottom: 32px; }
+}
+
+@media (max-width: 380px) {
+  .container { padding-inline: 16px; }
+}
+
+.demo-slot { margin: 0; min-width: 0; }
+.demo-slot figcaption { margin-top: 14px; color: var(--muted); font: .75rem/1.6 var(--mono); }
+.demo-chip {
+  display: inline-flex; align-items: center; min-height: 28px; padding: 2px 10px; border-radius: 999px;
+  border: 1px solid var(--hairline); color: var(--body); font: .75rem/1.2 var(--mono);
+}
+
+/* Phones play the 9:16 cut. */
+@media (max-width: 700px) {
+  .demo-slot .recording-player--portrait { max-width: 340px; margin-inline: auto; }
+  .demo-slot .recording-player--portrait video { aspect-ratio: 9 / 16; }
+}
+
+/* Demo steps: a compact row of three on wide screens, a tight list on phones. */
+#demo .demo-explain-title + .demo-explain-lead { margin-bottom: 18px; }
+#demo .demo-steps { gap: 12px; margin-bottom: 18px; counter-reset: none; }
+#demo .demo-steps li { gap: 12px; align-items: baseline; }
+#demo .demo-steps .step-index { align-self: flex-start; font-size: .6875rem; padding: 3px 5px; border-radius: 4px; }
+#demo .demo-steps h4 { font-size: 1rem; line-height: 1.35; letter-spacing: -.02em; margin: 0 0 2px; }
+#demo .demo-steps p { font-size: .875rem; line-height: 1.5; }
+@media (min-width: 1200px) {
+  #demo .demo-steps { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+  #demo .demo-steps li {
+    flex-direction: column; gap: 8px; padding-top: 12px;
+    border-top: 1px solid var(--hairline);
+  }
+}
+
+/* Recorded walkthrough cards: one soft Sat tint per card, so the cards recede
+   and the video frame carries the contrast. */
+.fan-card[data-fan-card="0"] { --card-tint: var(--sat-node); }
+.fan-card[data-fan-card="1"] { --card-tint: var(--sat-merkle); }
+.fan-card[data-fan-card="2"] { --card-tint: var(--sat-hash); }
+.fan-card[data-fan-card="3"] { --card-tint: var(--sat-script); }
+.fan-card[data-fan-card] .fan-card-shell {
+  border-color: color-mix(in srgb, var(--card-tint, var(--hairline)) 28%, var(--hairline));
+  background: color-mix(in srgb, var(--card-tint, var(--canvas)) 7%, var(--canvas));
+}
+.fan-card[data-fan-card] .demo-story-media {
+  background: color-mix(in srgb, var(--card-tint, var(--surface)) 12%, var(--canvas));
+  border-bottom-color: color-mix(in srgb, var(--card-tint, var(--hairline)) 22%, var(--hairline));
+}
+.fan-card[data-fan-card] .demo-story-copy { background: transparent; }
+.fan-card[data-fan-card] .fan-card-foot { border-top-color: color-mix(in srgb, var(--card-tint, var(--hairline)) 22%, var(--hairline)); }
+
+/* Phones: every multi-card group is its own horizontal swipe rail.
+   The page scrolls vertically section by section; cards move sideways inside
+   their section. Native overflow scroll, so it also works without JS. */
+.rail-dots { display: none; }
+@media (max-width: 699px) {
+  [data-rail] {
+    position: relative;
+    display: flex !important; gap: 12px; overflow-x: auto; overscroll-behavior-x: contain;
+    scroll-snap-type: x mandatory; scrollbar-width: none;
+    margin-inline: -24px; padding: 4px 24px 8px; scroll-padding-inline: 24px;
+  }
+  [data-rail]::-webkit-scrollbar { display: none; }
+  [data-rail] { align-items: flex-start; }
+  [data-rail] > * { flex: 0 0 min(80vw, 320px); min-width: 0; margin: 0; scroll-snap-align: start; }
+  [data-rail]:focus-visible { outline: 2px solid var(--orange); outline-offset: 2px; border-radius: var(--radius-lg); }
+
+  .rail-dots {
+    display: flex; align-items: center; gap: 6px; margin-top: 12px;
+    font: .75rem/1 var(--mono); color: var(--body);
+  }
+  .rail-dots i { width: 6px; height: 6px; border-radius: 50%; background: var(--surface-strong); transition: width .2s ease, background-color .2s ease; }
+  .rail-dots i[data-on] { width: 16px; border-radius: 3px; background: var(--orange); }
+
+  /* Smaller cards. */
+  [data-rail] > .sat-card { padding: 18px; }
+  [data-rail] > .sat-card h3 { font-size: 1.45rem; }
+  .sat-usage[data-rail] { margin-top: 12px; }
+  .sat-usage[data-rail] > div { padding: 18px; }
+  .stage-grid[data-rail] > .stage { display: block; padding: 18px 16px; }
+  .mode-grid[data-rail] > .mode-card,
+  .desktop-grid[data-rail] > .desktop-item {
+    padding: 16px; border: 1px solid var(--surface-strong); border-radius: var(--radius-lg);
+    background: color-mix(in srgb, var(--surface) 80%, transparent);
+  }
+  .desktop-grid[data-rail] { margin-top: 28px; }
+  .desktop-grid[data-rail] > .desktop-item { flex-basis: min(66vw, 260px); }
+  .desktop-item p { line-height: 1.6; }
+  [data-rail] > .local-card { padding: 18px; }
+}
+@supports ((-webkit-backdrop-filter: blur(1px)) or (backdrop-filter: blur(1px))) {
+  @media (max-width: 699px) {
+    .mode-grid[data-rail] > .mode-card, .desktop-grid[data-rail] > .desktop-item, .sat-usage[data-rail] > div, .stage-grid[data-rail] > .stage {
+      -webkit-backdrop-filter: blur(14px) saturate(1.05); backdrop-filter: blur(14px) saturate(1.05);
+    }
+  }
+}
+@media (max-width: 480px) {
+  [data-rail] { margin-inline: -20px; padding-inline: 20px; scroll-padding-inline: 20px; }
+}
+@media (max-width: 379px) {
+  [data-rail] { margin-inline: -16px; padding-inline: 16px; scroll-padding-inline: 16px; }
+}
+@media (max-width: 699px) and (prefers-reduced-motion: reduce) {
+  .rail-dots i { transition: none; }
+}
