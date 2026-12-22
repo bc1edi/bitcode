@@ -11,6 +11,7 @@ import { discoverNodes } from './discovery.mjs';
 import { installExplorer } from './explorer.mjs';
 import { validateRead, compactRead } from './read-rpc.mjs';
 import { electrumRequest } from './electrum.mjs';
+import { addressActivity, parseAddress } from './address.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const resources = fs.existsSync(path.join(here, 'node-resources')) ? path.join(here, 'node-resources') : here;
@@ -252,7 +253,20 @@ export function createNodeService({ home, run = execute, fetchImpl = fetch, admi
     if (!target) throw nodeError('NODE_ID_REQUIRED', `Pass id as one of: ${instances.map(x => x.id).join(', ') || 'none configured'}.`);
     return { node: target.id, network: target.network, method, result: compactRead(method, await coreRequest(target, method, checked, fetchImpl)) };
   }
-  return { read, discover: () => discoverNodes({ extraDatadirs: store.list().map(i => i.datadir) }), environment, plan, install, connect, status, control, update, doctor, commands, connection, recover, list: () => store.list().map(publicInstance), dependencies: (input = {}) => elevated({ action: 'dependencies', profile: packagesProfile(options(input, home)) }) };
+  async function address({ address: value, id, limit } = {}) {
+    const parsed = parseAddress(value);
+    const candidates = store.list().filter(x => (x.network === 'mainnet') === parsed.isMainnet);
+    const family = parsed.isMainnet ? 'mainnet' : 'test-network';
+    if (!candidates.length) throw nodeError('NO_NODE_FOR_ADDRESS', `This is a ${family} address and no ${family} node is configured.`);
+    const target = candidates.length === 1 ? candidates[0] : candidates.find(x => x.id === id || x.network === id);
+    if (!target) throw nodeError('NODE_ID_REQUIRED', `This is a ${family} address. Pass id as one of: ${candidates.map(x => x.id).join(', ')}.`);
+    const activity = await addressActivity({ ...parsed, limit }, {
+      electrum: (method, params) => electrumRequest(target, method, params, { timeout: 30_000 }),
+      call: (method, params) => coreRequest(target, method, params, fetchImpl),
+    });
+    return { node: target.id, network: target.network, ...activity };
+  }
+  return { read, address, discover: () => discoverNodes({ extraDatadirs: store.list().map(i => i.datadir) }), environment, plan, install, connect, status, control, update, doctor, commands, connection, recover, list: () => store.list().map(publicInstance), dependencies: (input = {}) => elevated({ action: 'dependencies', profile: packagesProfile(options(input, home)) }) };
 }
 export async function electrumTip(i) {
   const tip = await electrumRequest(i, 'blockchain.headers.subscribe');
