@@ -21,6 +21,7 @@ tools:
   - btc_tx
   - btc_address
   - btc_block
+  - node_address
   - liquid_fees
   - liquid_mempool
   - liquid_tx
