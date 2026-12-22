@@ -1,30 +1,5 @@
-
-/* Live 3D Sats behind the page, and the layout that goes with them. */
-.sats-bg { position: fixed; inset: 0; z-index: -1; pointer-events: none; contain: strict; }
+/* Layout shared by every section: tap targets, swipe rails on phones, the demo and the walkthrough cards. */
 body { background: transparent; }
-.hero { background: transparent; }
-.hero-bg { z-index: -2; }
-.reasoning, .local-models { background: color-mix(in srgb, var(--canvas-soft) 72%, transparent); }
-@media print { .sats-bg { display: none; } }
-/* The 3D Sats land in the card slots: keep the slot empty while the layer runs. */
-html.sats-3d .sat-card-head img { opacity: 0; }
-
-/* Depth shows through cards: translucent surfaces with a blur behind them.
-   80% surface keeps body text >= 6.3:1 and muted text >= 5.5:1 over the most
-   saturated crowd colour; without backdrop-filter the cards stay solid. */
-@supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-  html.sats-3d .sat-card,
-  html.sats-3d .cap,
-  html.sats-3d .local-card {
-    background-color: color-mix(in srgb, var(--surface) 80%, transparent);
-    -webkit-backdrop-filter: blur(14px) saturate(1.05);
-    backdrop-filter: blur(14px) saturate(1.05);
-  }
-  html.sats-3d .sat-card {
-    background-image: radial-gradient(ellipse 90% 60% at 50% 0%, color-mix(in srgb, var(--sat) 14%, transparent), transparent 70%);
-  }
-  html.sats-3d .local-card { background-color: color-mix(in srgb, var(--canvas) 80%, transparent); }
-}
 
 @media (max-width: 700px) {
   html { scroll-padding-top: 80px; }

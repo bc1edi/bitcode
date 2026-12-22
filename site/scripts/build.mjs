@@ -21,14 +21,17 @@ const json=s=>JSON.stringify(s).replaceAll('<','\\u003c');
 const ids=['bitcoin','lightning','liquid','rgb','cashu','local','code','extensions'];
 // Intro: the pixel b assembles from falling, turning pieces coloured through the transaction states,
 // then the outlined wordmark drops in letter by letter behind a pixel mask. Pure SVG + CSS, decorative.
-const wordmark=await read('brand/logo/wordmark.svg');
-const letters=[...wordmark.matchAll(/<path transform="([^"]+)" d="([^"]+)"\/>/g)].map(([,transform,d],i)=>`<g class="intro-letter" style="--i:${i}"><path transform="${transform}" d="${d}"/></g>`).join('');
+const lockup=await read('brand/logo/lockup.svg');
+const lockupWidth=+lockup.match(/viewBox="0 0 (\d+) 500"/)[1];
+const word=lockup.match(/<\/g>(<g fill=.*)<\/svg>/)[1];
+const cursor=word.match(/<rect [^>]+>/)[0];
+const letters=[...lockup.matchAll(/<path transform="([^"]+)" d="([^"]+)"\/>/g)].map(([,transform,d],i)=>`<g class="intro-letter" style="--i:${i}"><path transform="${transform}" d="${d}"/></g>`).join('')+`<g class="intro-letter" style="--i:7">${cursor}</g>`;
 // Each piece: rect, entry offset in mark units and the quarter turns it makes on the way down.
 const pieces=[[0,4,2,1,-1,1],[0,0,1,4,-2,1],[3,2,1,2,2,-1],[1,2,1,1,1,2],[2,1,1,1,-1,-1],[1,0,2,1,1,1]];
 const piecesSvg=pieces.map(([x,y,w,h,dx,turns],i)=>`<rect class="intro-piece${i===0?' intro-piece--ink':''}" style="--i:${i};--dx:${dx};--turns:${turns}" x="${x}" y="${y}" width="${w}" height="${h}"/>`).join('');
 let seed=21;const random=()=>((seed=Math.imul(seed^seed>>>15,seed|1)+0x6d2b79f5|0)>>>0)/4294967296;
-const cells=[];for(let y=100;y<420;y+=40)for(let x=480;x<1448;x+=40)cells.push(`<rect x="${x}" y="${y}" width="40" height="40" style="--d:${Math.round(random()*360)}ms"/>`);
-const intro=`<div class="intro" aria-hidden="true"><svg class="intro-lockup" viewBox="0 0 1448 500"><defs><mask id="intro-pixels" maskUnits="userSpaceOnUse" x="0" y="0" width="1448" height="500">${cells.join('')}</mask></defs><g class="intro-mark" transform="scale(100)" shape-rendering="crispEdges">${piecesSvg}</g><g class="intro-word" mask="url(#intro-pixels)">${letters}</g></svg></div>`;
+const cells=[];for(let y=100;y<460;y+=40)for(let x=480;x<lockupWidth;x+=40)cells.push(`<rect x="${x}" y="${y}" width="40" height="40" style="--d:${Math.round(random()*360)}ms"/>`);
+const intro=`<div class="intro" aria-hidden="true"><svg class="intro-lockup" viewBox="0 0 ${lockupWidth} 500"><defs><mask id="intro-pixels" maskUnits="userSpaceOnUse" x="0" y="0" width="${lockupWidth}" height="500">${cells.join('')}</mask></defs><g class="intro-mark" transform="scale(100)" shape-rendering="crispEdges">${piecesSvg}</g><g class="intro-word" mask="url(#intro-pixels)">${letters}</g></svg></div>`;
 for(const [lang,t] of catalogs){
  const localizedSessions=Object.fromEntries(Object.entries(sessions).map(([id,s])=>{const lines=t[`terminal.${id}.output`].split('\n');if(lines.length!==s.lines.length)throw Error('Recorded line count changed: '+id);return [id,{...s,lines:s.lines.map((line,i)=>({...line,text:lines[i]}))}];}));
  const terminal=(id,mode)=>{
@@ -47,6 +50,7 @@ for(const [lang,t] of catalogs){
  const data={...t,storySessions:ids.map(id=>terminal(id,'sticky')).join(''),installTabs,installPanels:panels,extras,jsonld:json({'@context':'https://schema.org','@type':'SoftwareApplication',name:'bitcode',applicationCategory:'DeveloperApplication',operatingSystem:'Linux, macOS, Windows',softwareVersion:VERSION,description:t['meta.description'],url:'https://bitcode-agent.vercel.app/'+t.path,inLanguage:lang,license:'https://github.com/bc1edi/bitcode/blob/main/LICENSE',downloadUrl:'https://github.com/bc1edi/bitcode'}),siteData:json({lang,ui:Object.fromEntries(Object.entries(t).filter(([k])=>k.startsWith('ui.')).map(([k,v])=>[k.slice(3),v])),sessions:localizedSessions})};
  for(const id of ids)data['session.'+id]=terminal(id,'inline');
  data.intro=intro;
+ data.brandWord=`<svg class="brand-word" viewBox="500 0 ${lockupWidth-500} 500" aria-hidden="true">${word}</svg>`;
  // The 21 USDT demo. Captions are burned into the CLI and phone cuts, so only the wide desktop clip turns a text track on.
  const cut=(name,ext)=>lang==='it'?`${name}-it${ext}`:name+ext;
  const clip=({id,dir,wide,wideCut,phone,label})=>{
@@ -64,11 +68,11 @@ for(const [lang,t] of catalogs){
   data['player.'+id]=`<div class="recording-player" data-tilt><video id="recording-desktop-${id}" controls playsinline preload="none" loading="lazy" poster="${base}${d.files.poster}" width="1920" height="1080" aria-label="${escape(label)}"><source src="${base}${d.files.video}" type="video/mp4"><track kind="captions" src="${base}${id}.en.vtt" srclang="en" label="English" ${lang==='en'?'default':''}><track kind="captions" src="${base}${id}.it.vtt" srclang="it" label="Italiano" ${lang==='it'?'default':''}><p><a href="${base}${d.files.video}">${escape(t['text.149'])}</a>.</p></video><p class="video-message" role="status" aria-live="polite"></p></div><div class="recording-meta"><span>${clock(d.duration)} · ${escape(t['ui.desktopRecording'])}</span><span>${d.recordedAt.slice(0,10)}</span></div>`;
  }
  // A block wrapped in <!--if:KEY-->…<!--endif--> appears only once its data exists (a recording not made yet).
- const html='<!-- Generated by node site/scripts/build.mjs. Edit site/src/index.template.html and site/src/i18n/*.json. -->\n'+template.replace(/<!--if:([\w.-]+)-->([\s\S]*?)<!--endif-->/g,(_,key,block)=>key in data?block:'').replace(/\{\{([\w.-]+)\}\}/g,(_,key)=>{if(!(key in data))throw Error('Unknown template key: '+key);return ['storySessions','installTabs','installPanels','extras','jsonld','siteData','viewSwitch','intro'].includes(key)||key.startsWith('session.')||key.startsWith('player.')||key.startsWith('clip.')?data[key]:escape(data[key]);});
+ const html='<!-- Generated by node site/scripts/build.mjs. Edit site/src/index.template.html and site/src/i18n/*.json. -->\n'+template.replace(/<!--if:([\w.-]+)-->([\s\S]*?)<!--endif-->/g,(_,key,block)=>key in data?block:'').replace(/\{\{([\w.-]+)\}\}/g,(_,key)=>{if(!(key in data))throw Error('Unknown template key: '+key);return ['storySessions','installTabs','installPanels','extras','jsonld','siteData','viewSwitch','intro','brandWord'].includes(key)||key.startsWith('session.')||key.startsWith('player.')||key.startsWith('clip.')?data[key]:escape(data[key]);});
 // Desktop recordings and share images keep their names across re-takes, so each URL carries a content version
 // for browser caches and for link-preview caches (Telegram, WhatsApp, Instagram) keyed by image URL.
  const version=file=>createHash('sha1').update(readFileSync(pub(file.slice(1)))).digest('hex').slice(0,10);
- const versioned=html.replace(/\/assets\/(?:demos\/desktop\/[\w.-]+\.(?:mp4|webm|webp|vtt|txt)|site\/hero-bg\.(?:mp4|webm|webp)|og-image[\w-]*\.jpg)/g,file=>`${file}?v=${version(file)}`).replace(/data-loop-video data-src="([^"]+)"/g,(m,base)=>`${m} data-v="${createHash('sha1').update(['webm','mp4'].map(ext=>version(`${base}.${ext}`)).join('')).digest('hex').slice(0,10)}"`);
+ const versioned=html.replace(/\/assets\/(?:demos\/desktop\/[\w.-]+\.(?:mp4|webm|webp|vtt|txt)|world\/[\w-]+\.(?:avif|webp)|sats-felt\/[\w-]+\.webp|og-image[\w-]*\.jpg)/g,file=>`${file}?v=${version(file)}`).replace(/data-loop-video data-src="([^"]+)"/g,(m,base)=>`${m} data-v="${createHash('sha1').update(['webm','mp4'].map(ext=>version(`${base}.${ext}`)).join('')).digest('hex').slice(0,10)}"`);
  if(/\{\{[\w.-]+\}\}/.test(html))throw Error('Unresolved placeholder');
  const out=lang==='en'?'index.html':'it/index.html';await mkdir(path.dirname(pub(out)),{recursive:true});await writeFile(pub(out),versioned);
  console.log(`Generated site/public/${out} (${keys.length} keys)`);

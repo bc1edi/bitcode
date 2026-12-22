@@ -363,6 +363,7 @@
   "meta.title": "bitcode — Not your code, not your Sats.",
   "meta.description": "L’agente per l’ecosistema Bitcoin: Bitcoin, Lightning, Liquid, Taproot Assets, RGB e Cashu. Il tuo codice, i tuoi strumenti, il modello che scegli — cloud o locale.",
   "ui.language": "Lingua",
+  "ui.chapters": "Capitoli della pagina",
   "ui.genesisOpen": "Mostra il messaggio del blocco genesi",
   "ui.genesisClose": "Chiudi il messaggio genesi",
   "ui.genesisLabel": "Messaggio storico · block 0 · 2009-01-03",
