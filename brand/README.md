@@ -23,7 +23,7 @@ Names differ per surface for historical reasons; values come from one place. Sec
 | `design-system.html` | The design system as one page: logo, Sats, color, type, spacing, components, rules. Light and dark, copy-on-click. Adapted from the original Bitcoin Design System document. Open it directly in a browser. |
 | `tokens/tokens.json` | Colors (light and dark), tx states, Sat colors, fonts, radius. Source. |
 | `tokens/tokens.css` | Generated CSS variables, both themes. |
-| `logo/` | Mark (pixel "b"), wordmark (pixel b + "bitcode" in Inter 600, the original site lockup), terminal lockup, on-dark and mono variants, ASCII. Type is outlined in `glyphs.json`, so no SVG needs a font. |
+| `logo/` | Mark (pixel "b"), header lockup (pixel b + `bitcode_` in JetBrains Mono), wordmark (pixel b + "bitcode" in Inter 600), terminal lockup, on-dark and mono variants, ASCII. Type is outlined in `glyphs.json`, so no SVG needs a font. |
 | `tools/` | `outline-glyphs.py` regenerates `logo/glyphs.json`; only needed if typeface or weight changes. |
 | `mascots/` | Sats: framework, profiles. See `mascots/framework.md`. |
 | `logo/masters/` | Original 2000 px raster masters of the mark (orange and ink variants). |
@@ -34,11 +34,14 @@ Names differ per surface for historical reasons; values come from one place. Sec
 - Tagline: *Not your code, not your Sats.* The same words in every language, after *not your keys, not your coins*: an agent you cannot run, read and stop yourself is not working for you.
 - The mark is a 4x5 pixel "b": orange body, dark base. Never smooth it, rotate it, add effects or change its proportions.
 - Clear space: one mark pixel on every side. Minimum size: 16 px (mark), 80 px wide (wordmark).
-- Wordmark is the primary lockup. The terminal lockup is secondary: terminals, READMEs, badges, never as avatar or header.
+- The primary lockup is `lockup.svg`: the pixel b and `bitcode_` in JetBrains Mono with an orange cursor, as on the brand cover. Use it in headers, on the website and on covers.
+- The Inter wordmark stays valid where it is already in use (desktop app, share images, videos). Never put the two on the same surface.
+- The terminal lockup (`bitcode_` without the pixel b) is for terminals, READMEs and badges. No lockup is an avatar: use the mark.
 
 ## Logo files
 | Use | File |
 |---|---|
+| Headers, website, covers | `lockup.svg`, `lockup-on-dark.svg` |
 | Light background | `mark.svg`, `wordmark.svg` |
 | Light background, restrained (dark body, orange base) | `mark-ink.svg` |
 | Dark background | `mark-on-dark.svg`, `wordmark-on-dark.svg` (orange body, base in the dark theme's ink, white) |

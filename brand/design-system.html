@@ -205,7 +205,7 @@
   <section class="section" id="logo"><div class="wrap">
     <div class="eyebrow">Identity · 01</div>
     <h2>Logo</h2>
-    <p class="lede">A 4×5 pixel <b>b</b>: orange body, base in the theme's ink. On light the base is near-black, on dark it turns white. The rule never adds a color. The wordmark is the original site lockup: the pixel b, then "bitcode" in Inter 600, centered on the mark; the terminal lockup is for CLI, READMEs and badges only.</p>
+    <p class="lede">A 4×5 pixel <b>b</b>: orange body, base in the theme's ink. On light the base is near-black, on dark it turns white. The rule never adds a color. The header lockup is the primary one: the pixel b and "bitcode_" in JetBrains Mono with an orange cursor, for headers, the website and covers. The Inter 600 wordmark stays where it is already in use; the terminal lockup is for CLI, READMEs and badges only.</p>
     <div class="grid logo-grid" id="logo-grid"></div>
     <div class="panel clearspace">
       <div class="box"><img src="logo/mark.svg" alt="" style="padding:20px"></div>
@@ -466,6 +466,7 @@ $('principles-grid').append(...PRINCIPLES.map(([k, v]) => h('div', { style: { pa
 // ---- logo ----
 const LOGOS = [
   ['Mark', 'mark.svg', 'on-light'], ['Mark · on dark', 'mark-on-dark.svg', 'on-dark'], ['Mark · ink', 'mark-ink.svg', 'on-light'],
+  ['Header lockup', 'lockup.svg', 'on-light', true], ['Header lockup · on dark', 'lockup-on-dark.svg', 'on-dark', true],
   ['Wordmark', 'wordmark.svg', 'on-light', true], ['Wordmark · on dark', 'wordmark-on-dark.svg', 'on-dark', true],
   ['Terminal lockup', 'terminal.svg', 'on-light', true], ['Terminal · on dark', 'terminal-on-dark.svg', 'on-dark', true],
   ['Mono black', 'mark-mono-black.svg', 'on-light'], ['Mono white', 'mark-mono-white.svg', 'on-dark']
