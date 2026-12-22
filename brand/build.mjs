@@ -55,6 +55,15 @@ function wordmarkVariant(body, base, text) {
   const t = setText(f, scale, 400 + 48 * k, +baseline.toFixed(2), -0.06);
   return svg(Math.round(t.end + 0.06 * size + 8), 500, mark + group(text, t.svg), false);
 }
+// Lockup: the pixel "b" and `bitcode_` with an orange cursor, measured on the brand cover.
+// It is the site header's logo. Units as above: the mark is 400x500.
+function lockupVariant(body, base, text, cursor) {
+  const mark = `<g transform="scale(100)" shape-rendering="crispEdges">${path(body, B_BODY) + path(base, B_BASE)}</g>`;
+  const f = glyphs.mono, scale = 296 / f.ascender;
+  const t = setText(f, scale, 510, 410, -0.06), advance = f.glyphs[0].advance * scale;
+  const cur = `<rect x="${Math.round(t.end + 8)}" y="404" width="${Math.round(advance * 0.8)}" height="42" rx="6" fill="${cursor}"/>`;
+  return svg(Math.round(t.end + 8 + advance * 0.8), 500, mark + group(text, t.svg) + cur, false);
+}
 function terminalVariant(text, cursor) {
   const f = glyphs.mono, scale = 500 / f.ascender;
   const t = setText(f, scale, 0, 500, -0.04);
@@ -72,6 +81,10 @@ emit('logo/wordmark.svg', wordmarkVariant(accent, markBase, tokens.color.light.i
 emit('logo/wordmark-on-dark.svg', wordmarkVariant(accent, onDarkBase, tokens.color.dark.ink));
 emit('logo/wordmark-mono-black.svg', wordmarkVariant('#000', '#000', '#000'));
 emit('logo/wordmark-mono-white.svg', wordmarkVariant('#fff', '#fff', '#fff'));
+emit('logo/lockup.svg', lockupVariant(accent, markBase, tokens.color.light.ink, accent));
+emit('logo/lockup-on-dark.svg', lockupVariant(accent, onDarkBase, tokens.color.dark.ink, accent));
+emit('logo/lockup-mono-black.svg', lockupVariant('#000', '#000', '#000', '#000'));
+emit('logo/lockup-mono-white.svg', lockupVariant('#fff', '#fff', '#fff', '#fff'));
 emit('logo/terminal.svg', terminalVariant(tokens.color.light.ink, accent));
 emit('logo/terminal-on-dark.svg', terminalVariant('#ffffff', accent));
 emit('logo/terminal-mono-black.svg', terminalVariant('#000', '#000'));
@@ -133,6 +146,7 @@ const W = tokens.web;
 const site = {
   '--orange': tokens.color.accent, '--orange-active': tokens.color.accentActive, '--on-accent': W.color.onAccent,
   '--canvas': W.color.canvas, '--canvas-soft': W.color.canvasSoft, '--surface': W.color.surface, '--surface-strong': W.color.surfaceStrong,
+  '--sky': W.color.sky, '--cream': W.color.cream,
   '--hairline': W.color.hairline, '--ink': W.color.ink, '--body': W.color.body, '--muted': W.color.muted, '--muted-soft': W.color.mutedSoft,
   '--success': W.color.success, '--pending': tx.pending, '--relayed': tx.relayed, '--mempool': tx.mempool,
   '--confirming': tx.confirming, '--confirmed': tx.confirmed,

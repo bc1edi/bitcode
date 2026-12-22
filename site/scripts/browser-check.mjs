@@ -7,7 +7,7 @@ const {chromium}=require(process.env.SITE_PLAYWRIGHT_MODULE||'playwright');
 const base=process.env.SITE_URL||'http://127.0.0.1:4173';
 const output=new URL('../../artifacts/site/',import.meta.url).pathname;
 await mkdir(output,{recursive:true});
-const browser=await chromium.launch({headless:true,executablePath:process.env.SITE_CHROMIUM,args:['--no-sandbox','--autoplay-policy=no-user-gesture-required']});
+const browser=await chromium.launch({headless:true,executablePath:process.env.SITE_CHROMIUM,args:['--no-sandbox','--autoplay-policy=no-user-gesture-required',...(process.env.SITE_CHROMIUM_ARGS||'').split(' ').filter(Boolean)]});
 const checks=[],errors=[],external=[];
 const check=name=>{checks.push(name);console.log('✓ '+name);};
 const watch=page=>{
@@ -16,8 +16,12 @@ const watch=page=>{
  page.on('request',r=>{if(!r.url().startsWith(base)&&!r.url().startsWith('data:'))external.push(r.url());});
 };
 const scrollToElement=(page,selector,ratio)=>page.evaluate(([selector,ratio])=>{const el=document.querySelector(selector);scrollTo({top:scrollY+el.getBoundingClientRect().top-innerHeight*ratio,behavior:'instant'});},[selector,ratio]);
-const heroState=page=>page.evaluate(()=>{const v=document.querySelector('.hero-bg .loop-video');return {video:!!v,paused:v?v.paused:null,state:document.querySelector('.hero-bg').dataset.video||null,src:v?.currentSrc||null};});
-const heroPlaying=page=>page.waitForFunction(()=>document.querySelector('.hero-bg').dataset.video==='playing');
+const loopState=page=>page.evaluate(()=>{const v=document.querySelector('.desktop-shot .loop-video');return {video:!!v,paused:v?v.paused:null,src:v?.currentSrc||null};});
+const loopPlaying=page=>page.waitForFunction(()=>document.querySelector('.desktop-shot').dataset.video==='playing');
+const loopResumed=page=>page.waitForFunction(()=>!document.querySelector('.desktop-shot .loop-video').paused);
+const introGone=page=>page.waitForFunction(()=>!document.querySelector('.intro'),null,{timeout:12000});
+const worldAnimations=page=>page.evaluate(()=>document.getAnimations().map(a=>a.animationName).filter(name=>['backdrop-travel','cloud-drift','felt-breathe'].includes(name)).length);
+const sceneTop=page=>page.locator('.backdrop-scene').evaluate(el=>el.getBoundingClientRect().top);
 let cls=0;
 try {
  const context=await browser.newContext({locale:'en-US',viewport:{width:1440,height:1000},reducedMotion:'reduce'});
@@ -29,16 +33,16 @@ try {
   assert.equal(await page.locator('link[hreflang]').count(),3);
   assert.equal(await page.locator('link[rel=canonical]').getAttribute('href'),'https://bitcode-agent.vercel.app'+path);
   const ld=await page.locator('script[type="application/ld+json"]').textContent();assert.equal(JSON.parse(ld).inLanguage,lang);
-  assert.equal(await page.locator('.hero-app').count(),0,'Hero desktop loop removed');
-  assert.equal(await page.locator('.hero-bg .loop-poster').isVisible(),true);
-  assert.equal((await heroState(page)).video,false,'Reduced motion keeps the poster');
+  assert.equal(await page.locator('.backdrop-picture').evaluate(el=>el.complete&&el.naturalWidth>0),true,'Landscape loaded');
+  assert.equal(await worldAnimations(page),0,'Reduced motion keeps the landscape and the Sats still');
+  assert.equal((await loopState(page)).video,false,'Reduced motion keeps the poster');
   assert.equal(await page.locator('h1').isVisible(),true);
   assert.equal(await page.locator('.hero-actions .button-primary').getAttribute('href'),'#get-started');
-  for(const width of [2560,1920,1440,1024,1023,800,390,320]) {
+  for(const width of [2560,1920,1440,1024,1023,800,390,360,320]) {
    await page.setViewportSize({width,height:1000});await page.waitForTimeout(100);
    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),`${lang} overflow at ${width}`);
   }
-  check(`${lang}: metadata, poster under reduced motion, CTA, no overflow at 320/390/800/1023/1024/1440/1920/2560`);
+  check(`${lang}: metadata, still landscape and poster under reduced motion, CTA, no overflow at 320/360/390/800/1023/1024/1440/1920/2560`);
   await page.setViewportSize({width:1440,height:1000});
   for(const anchor of ['demo','capabilities','sats','get-started']) {
    await page.goto(base+path+'#'+anchor);await page.waitForTimeout(80);
@@ -86,59 +90,59 @@ try {
   check(`${lang}: mobile inline terminals and Sats cards, focus containment, Escape, scroll lock, language hash preservation`);
  }
 
- // Motion allowed: the decorative loop starts after load, stops off screen, hidden or paused.
+ // Motion allowed: the landscape travels with the scroll; the workspace loop stops off screen, hidden or paused.
  const motionContext=await browser.newContext({locale:'en-US',viewport:{width:1440,height:900}});
  const motion=await motionContext.newPage();watch(motion);
  await motion.addInitScript(()=>{window.layoutShifts=[];new PerformanceObserver(list=>list.getEntries().filter(e=>!e.hadRecentInput).forEach(e=>window.layoutShifts.push(e.value))).observe({type:'layout-shift',buffered:true});});
  await motion.goto(base+'/');
  // The intro builds the logo, flies it to the header and removes itself; reduced motion never shows it.
  assert.equal(await motion.locator('.intro').isVisible(),true);
- await motion.waitForFunction(()=>!document.querySelector('.intro'),null,{timeout:4000});
+ await motion.waitForFunction(()=>!document.querySelector('.intro'),null,{timeout:12000});
+ assert.equal(await motion.evaluate(()=>document.documentElement.classList.contains('felt-intro')),false,'The loader leaves nothing behind');
+ assert.equal(await motion.locator('main').evaluate(el=>el.style.opacity+el.style.transform),'');
  assert.equal(await motion.locator('.site-header .brand').evaluate(el=>getComputedStyle(el).opacity),'1');
  assert.equal(await page.locator('.intro').count()===0||!(await page.locator('.intro').isVisible()),true,'Reduced motion skips the intro');
- assert.equal(await motion.locator('.hero-bg .loop-poster').isVisible(),true);
- await heroPlaying(motion);
- let hero=await heroState(motion);assert.match(hero.src,/site\/hero-bg\.mp4\?v=[0-9a-f]{10}$/);
- const t0=await motion.locator('.hero-bg .loop-video').evaluate(v=>v.currentTime);await motion.waitForTimeout(600);
- assert.ok(await motion.locator('.hero-bg .loop-video').evaluate(v=>v.currentTime)>t0,'Hero backdrop loop advances');
- assert.equal(await motion.locator('.hero-bg .loop-video').evaluate(v=>v.loop&&v.muted&&!v.controls&&v.getAttribute('aria-hidden')==='true'),true);
+ const in3d=await motion.evaluate(()=>window.feltWorld?.running===true);
+ assert.ok(await worldAnimations(motion)>=(in3d?3:8),'Clouds drift, Sats breathe, the landscape follows the scroll');
+ const skyTop=await sceneTop(motion);
  await motion.waitForTimeout(900);await motion.screenshot({path:output+'en-hero-desktop.png'});
  cls=await motion.evaluate(()=>window.layoutShifts.reduce((a,b)=>a+b,0));assert.ok(cls<.05,'Load CLS '+cls);
  assert.equal(await motion.locator('#reasoning .section-heading').evaluate(el=>el.classList.contains('is-revealed')),false,'Below-the-fold sections wait for their entrance');
  await scrollToElement(motion,'#reasoning .section-heading',.6);await motion.waitForTimeout(800);
  assert.equal(await motion.locator('#reasoning .section-heading').evaluate(el=>el.classList.contains('is-revealed')&&getComputedStyle(el).opacity==='1'),true);
- assert.equal((await heroState(motion)).paused,true,'Hero loop pauses off screen');
- await motion.evaluate(()=>scrollTo({top:0,behavior:'instant'}));await motion.waitForFunction(()=>!document.querySelector('.hero-bg .loop-video').paused);
+ assert.ok(await sceneTop(motion)<skyTop-100,'Scrolling travels toward the hills');
+ await scrollToElement(motion,'.desktop-shot',.3);await loopPlaying(motion);
+ assert.match((await loopState(motion)).src,/desktop\/workspace\.(?:webm|mp4)\?v=[0-9a-f]{10}$/);
+ assert.equal(await motion.locator('.desktop-shot .loop-video').evaluate(v=>v.loop&&v.muted&&!v.controls&&v.getAttribute('aria-hidden')==='true'),true);
+ await motion.evaluate(()=>scrollTo({top:0,behavior:'instant'}));await motion.waitForFunction(()=>document.querySelector('.desktop-shot .loop-video').paused);
+ await scrollToElement(motion,'.desktop-shot',.3);await loopResumed(motion);
  await motion.evaluate(()=>{Object.defineProperty(document,'hidden',{configurable:true,get:()=>true});document.dispatchEvent(new Event('visibilitychange'));});
- assert.equal((await heroState(motion)).paused,true,'Hero loop pauses in a hidden tab');
- await motion.evaluate(()=>{delete document.hidden;document.dispatchEvent(new Event('visibilitychange'));});await motion.waitForFunction(()=>!document.querySelector('.hero-bg .loop-video').paused);
- // Clicked in place so the hero stays in view; the control lives in the footer.
+ assert.equal((await loopState(motion)).paused,true,'The loop pauses in a hidden tab');
+ await motion.evaluate(()=>{delete document.hidden;document.dispatchEvent(new Event('visibilitychange'));});await loopResumed(motion);
+ // Clicked in place so the loop stays in view; the control lives in the footer.
  await motion.evaluate(()=>document.getElementById('motion-toggle').click());assert.equal(await motion.locator('html').getAttribute('data-motion'),'paused');
- assert.equal((await heroState(motion)).paused,true,'Global pause stops the hero loop');
- await motion.evaluate(()=>document.getElementById('motion-toggle').click());await motion.waitForFunction(()=>!document.querySelector('.hero-bg .loop-video').paused);
- check(`intro builds the logo and clears itself; hero loop: poster first, plays after load, pauses off screen, hidden and on global pause; entrances on scroll; CLS ${cls.toFixed(4)}`);
- await motion.setViewportSize({width:2560,height:1200});await motion.goto(base+'/');await motion.waitForFunction(()=>!document.querySelector('.intro'),null,{timeout:4000});await heroPlaying(motion);
+ assert.equal((await loopState(motion)).paused,true,'Global pause stops the loop');assert.equal(await worldAnimations(motion),0,'Global pause stops the landscape');
+ await motion.evaluate(()=>document.getElementById('motion-toggle').click());await loopResumed(motion);
+ check(`intro builds the logo and clears itself; landscape follows the scroll; workspace loop plays in view, pauses off screen, hidden and on global pause; entrances on scroll; CLS ${cls.toFixed(4)}`);
+ await motion.setViewportSize({width:2560,height:1200});await motion.goto(base+'/');await introGone(motion);
  await motion.waitForTimeout(400);await motion.screenshot({path:output+'en-hero-ultrawide.png'});
- await motion.setViewportSize({width:1440,height:900});await motion.goto(base+'/it/');await motion.waitForFunction(()=>!document.querySelector('.intro'),null,{timeout:4000});await heroPlaying(motion);
+ await motion.setViewportSize({width:1440,height:900});await motion.goto(base+'/it/');await introGone(motion);
  await motion.waitForTimeout(400);await motion.screenshot({path:output+'it-hero-desktop.png'});
- // The workspace loop in the desktop section follows the same rules as the hero.
- await scrollToElement(motion,'.desktop-shot',.3);await motion.waitForFunction(()=>document.querySelector('.desktop-shot').dataset.video==='playing');
- assert.equal((await heroState(motion)).paused,true,'Hero pauses while the workspace loop plays');
  const mobileContext=await browser.newContext({locale:'en-US',viewport:{width:390,height:844},isMobile:true,hasTouch:true,deviceScaleFactor:2});
  const mobile=await mobileContext.newPage();watch(mobile);
- await mobile.goto(base+'/it/');await mobile.waitForFunction(()=>!document.querySelector('.intro'),null,{timeout:4000});await heroPlaying(mobile);
+ await mobile.goto(base+'/it/');await introGone(mobile);await mobile.waitForTimeout(400);
  await mobile.screenshot({path:output+'it-hero-mobile.png'});
- check('desktop loops: hero and workspace, mobile and ultrawide layouts');
+ check('hero on desktop, ultrawide and mobile');
  const lean=await browser.newContext({locale:'en-US',viewport:{width:1440,height:900}});const saver=await lean.newPage();watch(saver);
  await saver.addInitScript(()=>Object.defineProperty(navigator,'connection',{configurable:true,get:()=>({saveData:true})}));
  await saver.goto(base+'/');await saver.waitForLoadState('load');await saver.waitForTimeout(500);
- assert.equal((await heroState(saver)).video,false,'Data saving keeps the poster');
+ await scrollToElement(saver,'.desktop-shot',.3);await saver.waitForTimeout(500);
+ assert.equal((await loopState(saver)).video,false,'Data saving keeps the poster');
  check('data saving keeps the poster and loads no video');
 
  await motion.keyboard.type('/genesis');assert.equal(await motion.locator('#genesis-dialog').evaluate(el=>el.open),true);
  assert.match(await motion.locator('#genesis-dialog').textContent(),/The Times 03\/Jan\/2009/);await motion.keyboard.press('Escape');await motion.waitForFunction(()=>!document.getElementById('genesis-dialog').open);
- assert.equal(await motion.locator('[data-hero-sat], .hero-sat').count(),0,'Hero Sat removed');
- check('genesis by /genesis, dismissible with Escape; hero Sat absent');
+ check('genesis by /genesis, dismissible with Escape');
  // Visibility pause preserves a partially typed command and resumes it.
  await motion.setViewportSize({width:390,height:844});await motion.goto(base+'/#cap-bitcoin');
  const player=motion.locator('#cap-bitcoin [data-session]');
@@ -159,7 +163,7 @@ try {
  check('recorded demos keep their own players: play on request with native controls, pause when hidden');
  // With motion allowed, the active walkthrough in the FanDeck plays muted on its own, alone, and switches on slide.
  await motion.setViewportSize({width:1440,height:900});await motion.goto(base+'/#demos');
- await motion.waitForFunction(()=>!document.querySelector('.intro'),null,{timeout:4000});
+ await motion.waitForFunction(()=>!document.querySelector('.intro'),null,{timeout:12000});
  const autoplaying=()=>motion.evaluate(()=>[...document.querySelectorAll('.recording-player video')].filter(v=>!v.paused).map(v=>({id:v.id,muted:v.muted})));
  await scrollToElement(motion,'[data-fan-stage]',.14);await motion.waitForFunction(()=>!document.getElementById('recording-desktop-first-run').paused);
  assert.deepEqual(await autoplaying(),[{id:'recording-desktop-first-run',muted:true}]);
@@ -178,13 +182,44 @@ try {
   assert.ok(clip.src.includes('/'+file),clip.src);assert.deepEqual(clip.showing,captions?[captions]:[]);
  }
  check('21 USDT demo: right cut and captions per language on desktop and phone');
+ if(in3d){
+  const flat=[0,0,0,1];
+  const world=()=>motion.evaluate(()=>({chapter:feltWorld.state.chapter,flight:feltWorld.state.flight,scroll:scrollY,starts:feltWorld.chapters.map(c=>Math.round(c.start))}));
+  const landed=index=>motion.waitForFunction(i=>feltWorld.state.chapter===i&&!feltWorld.state.inFlight&&Math.abs(scrollY-feltWorld.chapters[i].start)<.6,index,{timeout:6000});
+  await motion.setViewportSize({width:1440,height:900});await motion.goto(base+'/');await introGone(motion);await motion.waitForFunction(()=>window.feltWorld?.running);
+  await motion.mouse.move(700,500);for(let i=0;i<4;i++){await motion.mouse.wheel(0,100);await motion.waitForTimeout(40);}
+  await landed(1);assert.ok(Math.abs((await world()).scroll-(await world()).starts[1])<=2,'A short scroll carries the reader to the next chapter');
+  assert.equal(await motion.locator('.ecosystem').evaluate(el=>el.style.transform),'','Text is flat and sharp while it is read');
+  await motion.keyboard.press('ArrowRight');await landed(2);await motion.keyboard.press('ArrowLeft');await landed(1);
+  const satsChapter=await motion.evaluate(()=>feltWorld.chapters.findIndex(c=>c.element.id==='sats'));
+  await motion.locator('.chapter-rail button').nth(satsChapter).click();await landed(satsChapter);
+  assert.equal(await motion.locator('.chapter-rail [aria-current]').count(),1);
+  await motion.locator('.site-nav a[href="#desktop"], .nav-links a[href="#desktop"]').first().click();await motion.waitForFunction(()=>location.hash==='#desktop'&&Math.abs(document.getElementById('desktop').getBoundingClientRect().top-77)<3,null,{timeout:6000});
+  for(const phone of [false,true]){
+   const context=phone?mobileContext:motionContext,view=await context.newPage();watch(view);
+   await view.goto(base+'/#sats');await introGone(view);await view.waitForFunction(()=>window.feltWorld?.running);await view.waitForTimeout(2300);
+   const box=await view.locator('#sat-node .sat-card-head').boundingBox(),x=box.x+box.width/2,y=box.y+box.height/2,pose=()=>view.evaluate(()=>feltWorld.sats[0].turn.pose.toArray().map(v=>Math.abs(Math.round(v*100)/100)));
+   assert.deepEqual(await pose(),flat);
+   if(phone){const cdp=await context.newCDPSession(view),finger=(type,left)=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints:type==='touchEnd'?[]:[{x:left,y}]});await finger('touchStart',x-50);for(let i=1;i<=12;i++)await finger('touchMove',x-50+i*9);await view.waitForTimeout(120);assert.ok(Math.abs((await pose())[1])>.3,'A finger turns the Sat');await finger('touchEnd');}
+   else{await view.mouse.move(x-50,y);await view.mouse.down();await view.mouse.move(x+60,y,{steps:12});await view.waitForTimeout(120);assert.ok(Math.abs((await pose())[1])>.3,'The mouse turns the Sat');await view.mouse.up();}
+   await view.waitForFunction(()=>feltWorld.sats[0].turn.resting,null,{timeout:9000});assert.deepEqual(await pose(),flat,'Left alone, the Sat faces the reader again');
+   await view.close();
+  }
+  await motion.goto(base+'/#sats');await motion.waitForFunction(()=>window.feltWorld?.running);await motion.waitForTimeout(2300);
+  await motion.evaluate(()=>document.getElementById('motion-toggle').click());
+  assert.equal(await motion.evaluate(()=>feltWorld.running||document.documentElement.classList.contains('felt-3d')),false,'Global pause returns to the still page');
+  assert.ok(await motion.locator('#sats').evaluate(el=>Math.abs(el.getBoundingClientRect().top-77)<40),'The reader keeps the same chapter');
+  assert.equal(await motion.locator('#sat-node .sat-card-head img').evaluate(el=>getComputedStyle(el).opacity),'1');
+  await motion.evaluate(()=>document.getElementById('motion-toggle').click());await motion.waitForFunction(()=>feltWorld.running);
+  check('3D navigation: wheel with snap, arrow keys, chapter rail and links; Sats turn by mouse and finger; global pause');
+ } else console.log('- 3D navigation not checked: this browser has no GPU (see site/README.md)');
  const nojs=await browser.newContext({locale:'en-US',javaScriptEnabled:false,viewport:{width:320,height:844}});
  const staticPage=await nojs.newPage();
  for(const path of ['/','/it/']){
   for(const width of [320,1440]){
    await staticPage.setViewportSize({width,height:900});await staticPage.goto(base+path);
-   assert.equal(await staticPage.locator('h1').isVisible(),true);assert.equal(await staticPage.locator('.hero-bg .loop-poster').isVisible(),true);assert.equal(await staticPage.locator('.hero-app').count(),0);
-   assert.equal(await staticPage.locator('.loop-video').count(),0);assert.equal(await staticPage.locator('.hero-sat').count(),0);
+   assert.equal(await staticPage.locator('h1').isVisible(),true);assert.equal(await staticPage.locator('.backdrop-picture').isVisible(),true);assert.equal(await staticPage.locator('.desktop-shot .loop-poster').isVisible(),true);
+   assert.equal(await staticPage.locator('.loop-video').count(),0);
    assert.equal(await staticPage.locator('#demo [data-view="cli"]').isVisible(),true);assert.equal(await staticPage.locator('#demo [data-view="desktop"]').isVisible(),true);assert.equal(await staticPage.locator('.view-switch').first().isVisible(),false);
    assert.equal(await staticPage.locator('#cap-bitcoin .inline-session').isVisible(),true);assert.equal(await staticPage.locator('#install-qvac').isVisible(),true);
    assert.equal(await staticPage.locator('#sat-merkle .sat-card-head img').isVisible(),true);
@@ -197,7 +232,7 @@ try {
  await privacyPage.addInitScript(()=>{Storage.prototype.getItem=()=>{throw Error('blocked');};Storage.prototype.setItem=()=>{throw Error('blocked');};});
  await privacyPage.goto(base+'/it/#get-started');assert.equal(await privacyPage.locator('[role="tablist"]').count(),1);
  const hiddenContext=await browser.newContext({locale:'en-US'});const hiddenPage=await hiddenContext.newPage();await hiddenPage.addInitScript(()=>Object.defineProperty(document,'hidden',{configurable:true,get:()=>true}));await hiddenPage.goto(base+'/');await hiddenPage.waitForLoadState('load');await hiddenPage.waitForTimeout(300);
- assert.equal((await heroState(hiddenPage)).video,false,'An initially hidden tab loads no video');
+ assert.equal((await loopState(hiddenPage)).video,false,'An initially hidden tab loads no video');
  check('blocked storage keeps tabs working; an initially hidden tab loads no video');
  await page.setViewportSize({width:1440,height:1000});
  for(const path of ['/','/it/#sats']){

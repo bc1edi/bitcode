@@ -1,0 +1,116 @@
+/* The felt world: one tall landscape behind the page. Scrolling travels from its sky down to its hills. */
+.brand { gap: 0; }
+.brand-word { height: 30px; width: auto; fill: var(--ink); margin-left: 6px; }
+.footer-brand .brand-word { height: 20px; margin-left: 4px; }
+
+.backdrop {
+  --scene-width: max(100vw, 100lvh);
+  --scene-height: calc(var(--scene-width) * 16 / 9);
+  --scene-start: min(0px, calc(82lvh - .405 * var(--scene-height)));
+  position: fixed; inset: 0 0 auto; height: 100lvh; z-index: -1; overflow: hidden; pointer-events: none; background: var(--sky);
+}
+body::before { display: none; }
+.backdrop-scene { position: absolute; top: 0; left: calc(50% - var(--scene-width) / 2); width: var(--scene-width); height: var(--scene-height); transform: translateY(var(--scene-start)); }
+.backdrop-scene img { position: absolute; display: block; height: auto; max-width: none; }
+.backdrop-scene .backdrop-picture { inset: 0; width: 100%; height: 100%; }
+@supports (animation-timeline: scroll()) {
+  .backdrop-scene { animation: backdrop-travel auto linear both; animation-timeline: scroll(root); }
+}
+@keyframes backdrop-travel { to { transform: translateY(calc(100lvh - var(--scene-height))); } }
+.backdrop-cloud--peach { left: 7.74%; top: 5.65%; width: 29.96%; animation: cloud-drift 46s ease-in-out -12s infinite alternate; }
+.backdrop-cloud--teal { left: 19.44%; top: 26.82%; width: 14.35%; animation: cloud-drift 34s ease-in-out -20s infinite alternate-reverse; }
+.backdrop-cloud--cream { left: 69.71%; top: 30.84%; width: 10.38%; animation: cloud-drift 38s ease-in-out -7s infinite alternate; }
+@keyframes cloud-drift { from { transform: translateX(-9%); } to { transform: translateX(9%); } }
+@keyframes felt-breathe { from { transform: none; } to { transform: scale(1.007, 1.014); } }
+
+html:not([data-scrolled]) .site-header { background: linear-gradient(color-mix(in srgb, var(--canvas) 92%, transparent) 40%, transparent) no-repeat; border-bottom-color: transparent; backdrop-filter: none; }
+.version { background: color-mix(in srgb, var(--canvas) 70%, transparent); }
+
+/* The promise stands in the clear part of the sky, above the horizon. */
+.hero { background: none; min-height: calc(100svh - 77px); padding-block: 0 24svh; display: grid; align-items: center; }
+.hero-copy { max-width: 900px; padding-block: 16px 0; text-align: center; }
+.hero-copy::before { content: ''; position: absolute; inset: -8% -10%; z-index: -1; background: radial-gradient(closest-side, color-mix(in srgb, var(--canvas) 94%, transparent) 55%, transparent); }
+.hero-note { padding: 6px 14px; border-radius: 999px; background: color-mix(in srgb, var(--canvas) 88%, transparent); }
+.button-secondary { background: var(--canvas); }
+
+/* Below the hero the page is one continuous sheet of mist: the landscape stays a faint tint behind the text,
+   then clears again over the closing hills. */
+.world-page {
+  --mist: color-mix(in srgb, var(--canvas) 86%, transparent);
+  padding-block: 150px 240px; margin-bottom: 40svh;
+  background: linear-gradient(transparent, var(--mist) 150px, var(--mist) calc(100% - 240px), transparent);
+}
+.world-page > .section { padding-block: 104px; }
+.world-page > .recorded-demos { padding-top: 24px; background: none; isolation: isolate; }
+.demo-slot figcaption { color: var(--body); }
+.world-page > .reasoning, .world-page > .local-models, .world-page > .getting-started { border: 0; background: none; }
+.world-page > .getting-started { padding-bottom: 0; }
+.world-page .project-ecosystem { border-bottom: 0; }
+.site-footer { border-top: 0; background: var(--canvas); }
+.site-preferences { width: 100%; padding-inline: max(40px, calc((100% - var(--page-width)) / 2 + 40px)); background: var(--canvas); }
+
+/* Each Sat floats free above what it does. In 3D it can be turned by hand. */
+.sats-grid { gap: 20px; }
+.sat-card { padding: 0 0 6px; border: 0; background: none; }
+.sat-card-head { position: relative; display: block; aspect-ratio: 1 / .92; margin-bottom: 18px; }
+.sat-card-head img { position: absolute; left: 16%; top: 15%; width: 68%; height: auto; pointer-events: none; animation: felt-breathe 4.8s ease-in-out infinite alternate; }
+#sat-script img { animation-delay: -1.3s; }
+#sat-hash img { animation-delay: -2.9s; }
+#sat-merkle img { animation-delay: -4.1s; }
+.sat-index { position: absolute; z-index: 1; left: 4px; top: 6px; }
+.sat-card > :not(.sat-card-head) { padding-inline: 4px; }
+.sat-role::before { border-radius: 3px; }
+.sat-limits li { background: var(--canvas); }
+.sat-usage { gap: 20px; margin-top: 40px; }
+.sat-usage > div { background: var(--canvas); }
+.sat-card:hover { transform: none; }
+
+@media (min-width: 1024px) and (max-width: 1060px) {
+  .nav-links { gap: 12px; }
+}
+@media (max-width: 699px) {
+  .hero { min-height: 0; padding-block: 12px 40svh; }
+  .hero h1 { font-size: clamp(2.75rem, 12.4vw, 4rem); margin-bottom: 18px; }
+  .hero .release { margin-bottom: 14px; }
+  .hero-actions { margin-top: 24px; }
+  .hero-copy::before { inset: -10% -34%; }
+  .world-page { padding-block: 110px 180px; }
+  .world-page > .section { padding-block: 60px; }
+  [data-rail] > .sat-card { padding: 0; }
+}
+@media (max-width: 480px) {
+  .brand-word { height: 25px; }
+  .site-preferences { padding-inline: 20px; }
+  .hero-note { gap: 6px; padding-inline: 12px; font-size: .6875rem; }
+}
+
+/* 3D navigation, only while felt-3d.js runs: chapters fill the screen and the camera flies between them. */
+.felt-canvas, .felt-mist { position: absolute; inset: 0; width: 100%; height: 100%; }
+.felt-mist { height: calc(100% + 200px); background: linear-gradient(var(--canvas) calc(100% - 200px), transparent); opacity: 0; }
+html:not(.felt-3d) :is(.felt-canvas, .felt-mist) { display: none; }
+html.felt-3d { scroll-behavior: auto; scroll-padding-top: 77px; }
+.felt-3d .site-header :is(a, button) { scroll-margin-top: -77px; }
+.felt-3d .backdrop-scene { animation: none; will-change: transform; }
+.felt-3d main { overflow-x: clip; }
+.felt-3d .hero { overflow: visible; }
+.felt-3d .world-page { background: none; padding-block: 30svh 200px; }
+.felt-3d [data-chapter]:not(.hero) { min-height: calc(100svh - 77px); align-content: center; }
+.felt-3d [data-chapter] + [data-chapter] { margin-top: 30svh; }
+.felt-3d [data-reveal] { opacity: 1 !important; transform: none !important; }
+.felt-3d .sat-card-head { cursor: grab; touch-action: pan-y; user-select: none; -webkit-user-select: none; }
+.felt-3d .sat-card-head[data-held] { cursor: grabbing; }
+.felt-3d .sat-card-head img { opacity: 0; animation: none; }
+
+.chapter-rail { position: fixed; z-index: 25; right: 10px; top: 50%; display: grid; transform: translateY(-50%); }
+.chapter-rail button { position: relative; width: 28px; height: 28px; padding: 0; border: 0; background: none; cursor: pointer; }
+.chapter-rail button::before { content: ''; position: absolute; inset: 0; margin: auto; width: 8px; height: 8px; border-radius: 3px; background: var(--muted); transition: height var(--dur-micro), background-color var(--dur-micro); }
+.chapter-rail button[aria-current]::before { height: 20px; background: var(--orange); }
+.chapter-rail span { position: absolute; right: 32px; top: 50%; transform: translateY(-50%); padding: 5px 10px; border: 1px solid var(--hairline); border-radius: 999px; background: var(--canvas); color: var(--ink); font: .75rem/1.3 var(--mono); white-space: nowrap; opacity: 0; pointer-events: none; transition: opacity var(--dur-micro); }
+.chapter-rail button:is(:hover, :focus-visible) span { opacity: 1; }
+.chapter-progress { position: absolute; left: 0; right: 0; bottom: -2px; height: 2px; background: var(--orange); transform: scaleX(0); transform-origin: 0 50%; }
+@media (min-width: 1024px) { .chapter-progress { display: none; } }
+@media (max-width: 1023px) { .chapter-rail { display: none; } }
+@media (max-width: 699px) {
+  .felt-3d .world-page { padding-block: 60svh 160px; }
+  .felt-3d [data-chapter] + [data-chapter] { margin-top: 62svh; }
+}

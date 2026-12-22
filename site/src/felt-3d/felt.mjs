@@ -86,8 +86,8 @@ function ribbon(geometry) {
 }
 
 // Fibres are planted in random order, so drawing only the first ones still covers the body evenly.
-// The Sats never turn round: faces that look away from the page get none.
-function plant(geometry, body, count, random) {
+// The whole body gets them, back included: a Sat can be turned round by hand.
+function plant(geometry, body, count, random, keepsClear) {
   const { position, normal } = body.attributes;
   const index = body.index;
   const vector = () => new THREE.Vector3();
@@ -106,7 +106,6 @@ function plant(geometry, body, count, random) {
   let area = 0;
   for (let face = 0; face < index.count / 3; face++) {
     read(face);
-    if (normals[0].z + normals[1].z + normals[2].z < -0.9) continue;
     area += edge.subVectors(corners[1], corners[0]).cross(other.subVectors(corners[2], corners[0])).length() / 2;
     faces.push(face);
     reachedArea.push(area);
@@ -130,7 +129,11 @@ function plant(geometry, body, count, random) {
     let v = random();
     if (u + v > 1) [u, v] = [1 - u, 1 - v];
     const blend = (list, target) => target.copy(list[0]).multiplyScalar(1 - u - v).addScaledVector(list[1], u).addScaledVector(list[2], v);
-    blend(corners, point).toArray(roots, i * 3);
+    if (keepsClear(blend(corners, point))) {
+      i--;
+      continue;
+    }
+    point.toArray(roots, i * 3);
     blend(normals, grain).normalize().toArray(grains, i * 3);
     seeds.set([random() * 2 - 1, random() * 2 - 1, random() * 2 - 1, random()], i * 4);
   }
@@ -140,10 +143,10 @@ function plant(geometry, body, count, random) {
   return area;
 }
 
-export function createFelt(body, color, { count, random }) {
+export function createFelt(body, color, { count, random, keepsClear }) {
   const geometry = new THREE.InstancedBufferGeometry();
   ribbon(geometry);
-  const area = plant(geometry, body, count, random);
+  const area = plant(geometry, body, count, random, keepsClear);
   geometry.instanceCount = count;
   // The instances reach past the ribbon that three.js would measure for culling.
   body.computeBoundingSphere();
@@ -155,7 +158,7 @@ export function createFelt(body, color, { count, random }) {
     eyePoint: { value: new THREE.Vector3() },
     eyeBoxes: { value: [new THREE.Vector4(1e3, 0, 1, 1), new THREE.Vector4(1e3, 0, 1, 1)] },
   };
-  const material = new THREE.MeshStandardMaterial({ color, roughness: 0.7, envMapIntensity: 1.1, side: THREE.DoubleSide, transparent: true });
+  const material = new THREE.MeshStandardMaterial({ color, roughness: 0.7, envMapIntensity: 1.1, side: THREE.DoubleSide, transparent: true, fog: false });
   // DoubleSide and transparent would otherwise draw every fibre twice.
   material.forceSinglePass = true;
   material.onBeforeCompile = (shader) => {
@@ -173,7 +176,7 @@ export function createFelt(body, color, { count, random }) {
         .replace("#include <color_fragment>", FRAGMENT_COLOR)
         .replace("#include <opaque_fragment>", FRAGMENT_LIGHT);
   };
-  material.customProgramCacheKey = () => "live-sats-felt";
+  material.customProgramCacheKey = () => "felt-sats";
 
   const mesh = new THREE.Mesh(geometry, material);
   mesh.onBeforeRender = (renderer, scene, camera) => {

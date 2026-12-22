@@ -21,19 +21,33 @@ body::before { content: ''; position: fixed; inset: 0; z-index: -1; pointer-even
 
 /* The pixel b assembles once on load, with the transaction lifecycle colours. */
 
-/* Intro (~1.2 s, every load): the pixel b is built from falling, turning pieces that pass through the
+/* Loader, first paint: white, with the shadow of the b already breathing on the floor. felt-3d.js then drops
+   the felt cubes on it; where 3D is off it asks for the flat version below (.intro-flat). Never with reduced
+   motion, and it clears by itself if no script arrives. */
+@media (prefers-reduced-motion: no-preference) {
+  .intro { --floor: calc(50vh + min(31vw, 25vh)); --weight: .25; position: fixed; inset: 0; z-index: 100; display: grid; place-items: center; background: var(--canvas); pointer-events: none; animation: intro-out 300ms ease 8s forwards; }
+  .intro::before { content: ''; position: absolute; left: 50%; top: var(--floor); width: min(50vw, 40vh); aspect-ratio: 7; background: radial-gradient(closest-side, rgb(38 37 30 / .34), transparent); transform: translate(-50%, -20%) scale(calc(.45 + .55 * var(--weight))); animation: intro-shadow 900ms ease-in-out infinite alternate; }
+  .intro-lockup { visibility: hidden; }
+  .felt-intro .intro { background: transparent; animation: none; }
+  .felt-intro .intro::before { animation: none; opacity: calc(.35 + .65 * var(--weight)); }
+  .felt-intro .chapter-rail { opacity: 0; }
+}
+@keyframes intro-shadow { from { opacity: .25; } to { opacity: .7; } }
+
+/* Flat version (~1.2 s, every load): the pixel b is built from falling, turning pieces that pass through the
    transaction states, the wordmark drops in behind a pixel mask, then the lockup flies to the header.
    Never with reduced motion; the runtime removes it at once under the global pause. */
 @media (prefers-reduced-motion: no-preference) {
-  .intro { position: fixed; inset: 0; z-index: 100; display: grid; place-items: center; background: var(--canvas); pointer-events: none; animation: intro-out 300ms ease 1500ms forwards; }
-  .intro-lockup { width: min(56vw, 520px); height: auto; overflow: visible; transform-origin: 0 0; }
-  .intro-piece { fill: var(--orange); transform-box: fill-box; transform-origin: center; animation: intro-drop 330ms steps(6, end) calc(var(--i) * 60ms) both, intro-mine 400ms linear calc(var(--i) * 60ms) both; }
-  .intro-piece--ink { fill: var(--ink); animation-name: intro-drop, intro-mine-ink; }
-  .intro-mark { animation: intro-clear 160ms ease 660ms both; }
-  .intro-word { fill: var(--ink); }
-  .intro-letter { animation: intro-letter 240ms steps(4, end) calc(500ms + var(--i) * 40ms) both; }
-  #intro-pixels rect { fill: white; opacity: 0; animation: intro-pixel 1ms steps(1, end) calc(500ms + var(--d)) forwards; }
-  .site-header .brand { animation: intro-brand 140ms ease 1500ms both; }
+  .intro-flat .intro { animation: intro-out 300ms ease 1500ms forwards; }
+  .intro-flat .intro::before { display: none; }
+  .intro-flat .intro-lockup { visibility: visible; width: min(56vw, 520px); height: auto; overflow: visible; transform-origin: 0 0; }
+  .intro-flat .intro-piece { fill: var(--orange); transform-box: fill-box; transform-origin: center; animation: intro-drop 330ms steps(6, end) calc(var(--i) * 60ms) both, intro-mine 400ms linear calc(var(--i) * 60ms) both; }
+  .intro-flat .intro-piece--ink { fill: var(--ink); animation-name: intro-drop, intro-mine-ink; }
+  .intro-flat .intro-mark { animation: intro-clear 160ms ease 660ms both; }
+  .intro-flat .intro-word { fill: var(--ink); }
+  .intro-flat .intro-letter { animation: intro-letter 240ms steps(4, end) calc(500ms + var(--i) * 40ms) both; }
+  .intro-flat #intro-pixels rect { fill: white; opacity: 0; animation: intro-pixel 1ms steps(1, end) calc(500ms + var(--d)) forwards; }
+  .intro-flat .site-header .brand { animation: intro-brand 140ms ease 1500ms both; }
 }
 @keyframes intro-drop { from { transform: translate(calc(var(--dx) * 100%), -260%) rotate(calc(var(--turns) * 90deg)); } to { transform: none; } }
 @keyframes intro-mine { 0% { fill: var(--pending); } 25% { fill: var(--relayed); } 50% { fill: var(--mempool); } 70% { fill: var(--confirming); } 85% { fill: var(--confirmed); } 100% { fill: var(--orange); } }

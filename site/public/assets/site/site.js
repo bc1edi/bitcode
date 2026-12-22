@@ -173,7 +173,9 @@
       const id = link.hash.replace('#cap-', '');
       if (!cards.some(c => c.dataset.story === id)) return;
       event.preventDefault();
-      document.getElementById('capabilities')?.scrollIntoView({ behavior: paused ? 'instant' : 'smooth', block: 'start' });
+      const deck = document.getElementById('capabilities');
+      if (window.feltWorld?.running) window.feltWorld.travelTo(deck);
+      else deck.scrollIntoView({ behavior: paused ? 'instant' : 'smooth', block: 'start' });
       slideToStory(id);
       history.replaceState(null, '', '#cap-' + id);
     }));
@@ -405,7 +407,7 @@
 
   // Preserve section hashes when switching to the other static language page.
   function languageLinks(){document.querySelectorAll('[data-language]').forEach(link=>{link.href=(link.dataset.language==='it'?'/it/':'/')+location.hash;if(link.dataset.language===data.lang&&link.closest('.language-switch'))link.setAttribute('aria-current','page');});}
-  languageLinks();addEventListener('hashchange',languageLinks);
+  languageLinks();addEventListener('hashchange',languageLinks);addEventListener('chapterchange',languageLinks);
   const banner=document.querySelector('.language-banner');
   if(data.lang==='en'&&navigator.language.toLowerCase().startsWith('it')&&!readPreference('localStorage','bitcode-language-dismissed'))banner.hidden=false;
   banner.querySelector('button').addEventListener('click',()=>{banner.hidden=true;savePreference('localStorage','bitcode-language-dismissed','yes');});
