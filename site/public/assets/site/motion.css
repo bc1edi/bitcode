@@ -12,7 +12,7 @@
 body::before { content: ''; position: fixed; inset: 0; z-index: -1; pointer-events: none; background-image: radial-gradient(circle, color-mix(in srgb, var(--ink) 7%, transparent) 1px, transparent 1px); background-size: 24px 24px; -webkit-mask-image: linear-gradient(black, transparent 70%); mask-image: linear-gradient(black, transparent 70%); }
 
 /* Short, light hovers. */
-.button, .text-link, .nav-link, .copy-button, .site-preferences button, .brand-menu > * { transition: background-color var(--dur-micro), border-color var(--dur-micro), color var(--dur-micro), transform var(--dur-micro) var(--ease-reveal); }
+.button, .text-link, .nav-link, .copy-button, .site-preferences button, .brand-menu > *, .fan-nav-btn, .fan-dots button, .cap-pills button { transition: background-color var(--dur-micro), border-color var(--dur-micro), color var(--dur-micro), transform var(--dur-micro) var(--ease-reveal); }
 .button:hover { transform: translateY(-1px); }
 .cap, .sat-card, .sat-usage > div, .stage, .demo-story-media { transition: border-color var(--dur-micro), transform 240ms var(--ease-reveal), box-shadow 320ms var(--ease-reveal); }
 .cap:not(.story-card):hover, .sat-card:hover, .sat-usage > div:hover, .stage:hover { transform: translateY(-3px); border-color: var(--hairline); }
@@ -44,14 +44,8 @@ body::before { content: ''; position: fixed; inset: 0; z-index: -1; pointer-even
 @keyframes intro-out { 0% { background-color: var(--canvas); } 99% { background-color: transparent; visibility: visible; } 100% { background-color: transparent; visibility: hidden; } }
 @keyframes intro-brand { from { opacity: 0; } to { opacity: 1; } }
 
-/* Hero frame: the lean and the light follow the pointer and the loop; the Sat steps in and bobs. */
-.hero-app, [data-tilt] { transition: transform 600ms var(--ease-reveal), box-shadow 700ms ease, border-color 700ms ease; }
-.hero-sat:not([hidden]) { animation: sat-enter 700ms var(--ease-reveal) 300ms both; }
-.hero-sat:not([hidden]) img { animation: sat-bob 3.2s ease-in-out 1s infinite; }
-.hero-sat:not([hidden]) .hero-sat-line { animation: sat-say 420ms var(--ease-reveal) 900ms both; }
-@keyframes sat-enter { from { opacity: 0; transform: translateY(40px) rotate(-6deg); } to { opacity: 1; transform: none; } }
-@keyframes sat-bob { 50% { transform: translateY(-8px) rotate(2deg); } }
-@keyframes sat-say { from { opacity: 0; transform: translateY(8px) scale(.92); transform-origin: 0 100%; } to { opacity: 1; transform: none; } }
+/* Tilted media frames lean gently toward the pointer. */
+[data-tilt] { transition: transform 600ms var(--ease-reveal), box-shadow 700ms ease, border-color 700ms ease; }
 
 /* Loops: the poster is visible immediately; the video fades in only once it is playing. */
 .loop-video { opacity: 0; transition: opacity 700ms var(--ease-reveal); }
@@ -62,12 +56,6 @@ body::before { content: ''; position: fixed; inset: 0; z-index: -1; pointer-even
 html.reveal [data-reveal]:not(.is-revealed) { opacity: 0; transform: translateY(var(--reveal-shift)); }
 html.reveal [data-reveal] { transition: opacity var(--dur-reveal) var(--ease-reveal) var(--reveal-delay, 0ms), transform var(--dur-reveal) var(--ease-reveal) var(--reveal-delay, 0ms); }
 
-/* Capabilities rail: a quick crossfade between recorded terminals. */
-@media (min-width: 1024px) {
-  .js .session-panel--sticky { transition: opacity 180ms ease, visibility 180ms; }
-  .js .session-panel--sticky figcaption { transform: translateY(6px); transition: transform 220ms var(--ease-reveal); }
-  .js .session-panel--sticky[data-active] figcaption { transform: none; }
-}
 .install-indicator { transition: transform 220ms var(--ease-reveal), width 220ms var(--ease-reveal); }
 .copy-button[data-copied="true"] .icon { animation: copy-tick 220ms var(--ease-reveal); }
 @keyframes copy-tick { from { transform: scale(.7); } to { transform: scale(1); } }

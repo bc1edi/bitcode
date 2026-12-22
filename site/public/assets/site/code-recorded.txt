@@ -1,0 +1,17 @@
+Repository git_log inspection (read-only)
+bitcode 1.0.0 · 2026-12-21T16:51:32.078Z · source commit 8a250827f2a91bb2a487256104de0e9de43f4083
+Command: node bitcode.mjs -m ollama/gemma4:e4b --read-only --no-session -p "Use git_log to show the latest 2 commits in this repo in 2 short lines."
+
+⚡ bitcode  agent · ollama/gemma4:e4b  · signet  ● ready
+
+R E A S O N I N G
+  [READING]  {"limit":2}
+    ✓ 8a25082 2026-12-21 feat(brand): add per-Sat 3D stills, loops, GLB and three.js JSON
+      388a64c 2026-12-21 build(brand): export 3D assets for each Sat on its own
+      
+Here are the latest 2 commits:
+
+```
+8a25082 2026-12-21 feat(brand): add per-Sat 3D stills, loops, GLB and three.js JSON
+388a64c 2026-12-21 build(brand): export 3D assets for each Sat on its own
+```
