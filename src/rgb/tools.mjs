@@ -7,7 +7,7 @@ import { isMutating } from "../runtime.mjs";
 import { prepareProposal } from "../finance/engine.mjs";
 import { createRgbRail } from "../finance/rails/rgb.mjs";
 import { proposalText } from "../finance/review.mjs";
-import { createRgbFormatter, describeRgbSend, prepareRgbSend } from "./format.mjs";
+import { createRgbFormatter, describeRgbSend, formatUnits, prepareRgbSend } from "./format.mjs";
 
 export const rgbServer = config => config?.rgb?.mcpServer || "kaleido";
 
@@ -16,9 +16,43 @@ export const rgbServer = config => config?.rgb?.mcpServer || "kaleido";
 // allocation as unspendable and the receiver's as missing.
 const HOLDINGS = /(list_assets|get_asset_balance|get_balances|list_transfers)$/;
 const isRgbSendTool = tool => /(?:^|_)(?:rln|wdk)_send_asset$/.test(tool.name) || (!/liquid_send_asset$/.test(tool.name) && /send_asset$/.test(tool.name));
+const isRgbListTransfersTool = tool => /(?:^|_)(?:rln|wdk)_list_transfers$/.test(tool.name);
 
-export function rgbTools(tools, config = {}, { root = process.cwd(), getNetworkInfo, fetchImpl, onProposal } = {}) {
+async function listTransfersFallback(nodeUrl, assetId, assetMeta, fetchImpl) {
+  const res = await fetchImpl(`${nodeUrl.replace(/\/$/, "")}/listtransfers`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ asset_filter: { type: "Id", value: assetId } }),
+  });
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  const data = await res.json();
+  const transfers = (data?.transfers ?? []).map(tr => {
+    const raw = tr.requested_assignment?.value ?? tr.assignments?.[0]?.value ?? null;
+    const display = raw != null && assetMeta && Number.isSafeInteger(assetMeta.precision)
+      ? (() => {
+          const val = formatUnits(raw, assetMeta.precision);
+          return val != null ? (assetMeta.ticker ? `${val} ${assetMeta.ticker}` : val) : null;
+        })()
+      : null;
+    return {
+      idx: tr.idx,
+      kind: tr.kind,
+      status: tr.status,
+      amount_raw: raw,
+      ...(display ? { amount_display: display } : {}),
+      assignments_raw: (tr.assignments ?? []).map(a => a?.value).filter(v => v !== undefined),
+      txid: tr.txid ?? null,
+      recipient_id: tr.recipient_id ?? null,
+      created_at: tr.created_at,
+      updated_at: tr.updated_at,
+    };
+  });
+  return JSON.stringify(transfers, null, 2);
+}
+
+export function rgbTools(tools, config = {}, { root = process.cwd(), getNetworkInfo, fetchImpl = globalThis.fetch, onProposal } = {}) {
   const server = rgbServer(config);
+  const nodeUrl = config?.mcp?.[server]?.env?.RLN_NODE_URL || null;
   const format = createRgbFormatter();
   const own = tools.filter(tool => tool.mcpServer === server);
   const refresh = own.find(tool => /refresh_transfers$/.test(tool.name));
@@ -62,7 +96,13 @@ export function rgbTools(tools, config = {}, { root = process.cwd(), getNetworkI
       ...(isMutating(tool) ? { financial: true } : {}),
       run: async (args, options) => {
         if (refresh && HOLDINGS.test(tool.name)) await refresh.run({}, options).catch(() => {});
-        return format(await tool.run(args, options), args);
+        let out = await tool.run(args, options);
+        // kaleido-mcp still calls rln.listTransfers({ asset_id }) while rgb-lightning-node 0.10
+        // and kaleido-sdk expect { asset_filter: { type: 'Id', value: asset_id } }.
+        if (isRgbListTransfersTool(tool) && nodeUrl && fetchImpl && args?.asset_id && typeof out === "string" && out.startsWith("ERROR:") && /reading 'type'|InvalidRequest/i.test(out)) {
+          try { out = await listTransfersFallback(nodeUrl, args.asset_id, format.asset(args.asset_id), fetchImpl); } catch { /* keep original error */ }
+        }
+        return format(out, args);
       },
     };
   });

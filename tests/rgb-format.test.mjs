@@ -85,3 +85,24 @@ test("rgb tools refresh transfers before reporting holdings, not before other ca
   await run("rln_list_assets"); await run("rln_get_address"); await run("rln_create_rgb_invoice");
   assert.deepEqual(calls, ["rln_refresh_transfers", "rln_list_assets", "rln_get_address", "rln_create_rgb_invoice"]);
 });
+
+test("rgbTools reads transfers from the node when the MCP server rejects the request", async () => {
+  const assetId = "rgb:asset";
+  const requests = [];
+  const fetchImpl = async (url, options) => {
+    requests.push({ url, body: JSON.parse(options.body) });
+    return { ok: true, json: async () => ({ transfers: [{ idx: 1, kind: "Send", status: "Settled", requested_assignment: { value: 21_000_000 }, txid: "ab" }] }) };
+  };
+  const mcp = (name, output) => ({ name: "mcp_kaleido_" + name, mcpServer: "kaleido", mutating: false, parameters: { type: "object", properties: {} }, run: async () => output });
+  const tools = output => rgbTools([mcp("rln_list_transfers", output)], { mcp: { kaleido: { env: { RLN_NODE_URL: "http://localhost:3001/" } } } }, { fetchImpl });
+
+  const [broken] = tools("ERROR: Cannot read properties of undefined (reading 'type')");
+  const result = await broken.run({ asset_id: assetId });
+  assert.deepEqual(requests, [{ url: "http://localhost:3001/listtransfers", body: { asset_filter: { type: "Id", value: assetId } } }]);
+  assert.match(result, /Settled/);
+  assert.match(result, /21000000/);
+
+  const [working] = tools("[]");
+  await working.run({ asset_id: assetId });
+  assert.equal(requests.length, 1);
+});
