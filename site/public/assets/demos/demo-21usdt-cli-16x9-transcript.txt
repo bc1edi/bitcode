@@ -1,0 +1,18 @@
+bitcode CLI, dark theme: Ask. Read the card. Say yes.
+Recorded 2026-12-21T22:50:25.120Z · ollama/qwen4:q3_k_m · source commit 26f4f49
+
+A real send of 21 USDT, an RGB asset, on Signet (test network) from one local RGB Lightning Node to another, using a blinded invoice. The balances, invoice and transaction ID are the ones the app showed. Added in editing: camera zooms, an orange focus ring with a slight dim around it, and speed badges.
+English captions are burned in and also in the VTT files.
+Speeds shown on screen: 5× while the invoice is typed, 10× and 8× while the model works, 2.5× while the review command starts. A few segments run at 1.1× to 1.2× without a badge. Leaving the session (/exit, clear) is cut.
+The y key only lets the agent prepare a proposal. The payment starts when the full proposal ID is typed.
+The clip ends at "submitted", which is what the CLI printed.
+Transaction: da2a3bb11b295970c115fb3f64a3d06357a9c574f18140286b93293c870db13f.
+
+[00:00] Same agent, in the terminal. Test network only.
+[00:02] 1. Ask in plain words.
+[00:07] It checks before it acts.
+[00:11] It asks before it prepares the payment.
+[00:15] A proposal for 21 USDT. Nothing is sent yet.
+[00:22] 2. Read the card.
+[00:27] 3. Say yes: type the proposal ID.
+[00:30] Submitted on Signet. Nothing moved without your yes.

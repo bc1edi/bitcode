@@ -1,61 +1,69 @@
 WEBVTT
 
 1
-00:00:00.901 --> 00:00:02.683
+00:00:00.901 --> 00:00:02.677
 Open a project folder.
 
 2
-00:00:02.683 --> 00:00:04.403
+00:00:02.677 --> 00:00:05.064
 Manual mode: every change and command asks first.
 
 3
-00:00:04.403 --> 00:00:09.741
+00:00:05.064 --> 00:00:10.254
 Describe the problem in plain words.
 
 4
-00:00:09.741 --> 00:00:12.639
+00:00:10.254 --> 00:00:17.012
 The agent reads the project inside an isolated sandbox.
 
 5
-00:00:12.639 --> 00:00:17.465
-A command: it runs in the sandbox with no network, only after your yes.
+00:00:17.012 --> 00:00:21.956
+A proposed edit: read the diff, then approve it once.
 
 6
-00:00:17.465 --> 00:00:22.813
+00:00:21.956 --> 00:00:22.834
 Approved once. The agent continues.
 
 7
-00:00:22.813 --> 00:00:27.399
-A proposed edit: read the diff, then approve it once.
+00:00:22.834 --> 00:00:27.301
+A command: it runs in the sandbox with no network, only after your yes.
 
 8
-00:00:27.399 --> 00:00:28.727
+00:00:27.301 --> 00:00:29.809
 Approved once. The agent continues.
 
 9
-00:00:28.727 --> 00:00:33.208
-A command: it runs in the sandbox with no network, only after your yes.
+00:00:29.809 --> 00:00:34.368
+A proposed edit: read the diff, then approve it once.
 
 10
-00:00:33.208 --> 00:00:35.872
+00:00:34.368 --> 00:00:35.215
 Approved once. The agent continues.
 
 11
-00:00:35.872 --> 00:00:44.794
-Ask for the proof.
-
-12
-00:00:44.794 --> 00:00:49.638
+00:00:35.215 --> 00:00:39.646
 A command: it runs in the sandbox with no network, only after your yes.
 
-13
-00:00:49.638 --> 00:00:50.467
+12
+00:00:39.646 --> 00:00:42.444
 Approved once. The agent continues.
 
+13
+00:00:42.444 --> 00:00:47.370
+Ask for the proof.
+
 14
-00:00:50.467 --> 00:00:53.467
-Tests pass. The edit and the test run each waited for a yes.
+00:00:47.370 --> 00:00:52.210
+A command: it runs in the sandbox with no network, only after your yes.
 
 15
-00:00:53.467 --> 00:01:07.067
+00:00:52.210 --> 00:00:52.974
+Approved once. The agent continues.
+
+16
+00:00:52.974 --> 00:00:55.974
+Tests pass. The edit and the test run each waited for a yes.
+
+17
+00:00:55.974 --> 00:01:10.767
 The Changes panel shows exactly what changed on disk.

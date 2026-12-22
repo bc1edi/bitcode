@@ -1,33 +1,33 @@
 WEBVTT
 
 1
-00:00:02.476 --> 00:00:07.368
+00:00:02.463 --> 00:00:07.155
 An RGB session: bitcode first checks that the node runs on a test network.
 
 2
-00:00:07.368 --> 00:00:19.609
+00:00:07.155 --> 00:00:15.980
 Ask in plain words. Reading balances needs no approval.
 
 3
-00:00:19.609 --> 00:00:28.917
+00:00:15.980 --> 00:00:23.372
 The receiving test node issues an invoice, here in the app’s terminal.
 
 4
-00:00:28.917 --> 00:00:41.954
-Paste it into the chat and say how much to send.
+00:00:23.372 --> 00:00:35.873
+Paste it into the chat and ask the agent to prepare the transfer.
 
 5
-00:00:41.954 --> 00:00:50.579
-Nothing is signed yet: the card spells out amount, asset, recipient and network.
+00:00:35.873 --> 00:00:38.873
+The agent only prepares a proposal: it never signs or broadcasts funds.
 
 6
-00:00:50.579 --> 00:00:56.214
-Approved once. The node sends on the test network.
+00:00:38.873 --> 00:00:50.834
+Open the Bitcoin area and switch to the RGB tab to review and confirm.
 
 7
-00:00:56.214 --> 00:01:01.247
-The receiver settles the transfer.
+00:00:50.834 --> 00:00:56.713
+Nothing is signed yet: the review card spells out amount, asset, recipient and network.
 
 8
-00:01:01.247 --> 00:01:21.267
-The RGB tab, read through Tether WDK: the send is in flight, 78 USDT of change still incoming.
+00:00:56.713 --> 00:01:03.367
+Confirmed by you. The node submits the transfer on Signet.

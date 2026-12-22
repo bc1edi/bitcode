@@ -16,8 +16,8 @@ const watch=page=>{
  page.on('request',r=>{if(!r.url().startsWith(base)&&!r.url().startsWith('data:'))external.push(r.url());});
 };
 const scrollToElement=(page,selector,ratio)=>page.evaluate(([selector,ratio])=>{const el=document.querySelector(selector);scrollTo({top:scrollY+el.getBoundingClientRect().top-innerHeight*ratio,behavior:'instant'});},[selector,ratio]);
-const heroState=page=>page.evaluate(()=>{const v=document.querySelector('.hero-app .loop-video');return {video:!!v,paused:v?v.paused:null,state:document.querySelector('.hero-app').dataset.video||null,src:v?.currentSrc||null};});
-const heroPlaying=page=>page.waitForFunction(()=>document.querySelector('.hero-app').dataset.video==='playing');
+const heroState=page=>page.evaluate(()=>{const v=document.querySelector('.hero-bg .loop-video');return {video:!!v,paused:v?v.paused:null,state:document.querySelector('.hero-bg').dataset.video||null,src:v?.currentSrc||null};});
+const heroPlaying=page=>page.waitForFunction(()=>document.querySelector('.hero-bg').dataset.video==='playing');
 let cls=0;
 try {
  const context=await browser.newContext({locale:'en-US',viewport:{width:1440,height:1000},reducedMotion:'reduce'});
@@ -29,7 +29,8 @@ try {
   assert.equal(await page.locator('link[hreflang]').count(),3);
   assert.equal(await page.locator('link[rel=canonical]').getAttribute('href'),'https://bitcode-agent.vercel.app'+path);
   const ld=await page.locator('script[type="application/ld+json"]').textContent();assert.equal(JSON.parse(ld).inLanguage,lang);
-  assert.equal(await page.locator('.hero-app .loop-poster').isVisible(),true);
+  assert.equal(await page.locator('.hero-app').count(),0,'Hero desktop loop removed');
+  assert.equal(await page.locator('.hero-bg .loop-poster').isVisible(),true);
   assert.equal((await heroState(page)).video,false,'Reduced motion keeps the poster');
   assert.equal(await page.locator('h1').isVisible(),true);
   assert.equal(await page.locator('.hero-actions .button-primary').getAttribute('href'),'#get-started');
@@ -44,10 +45,10 @@ try {
    const top=await page.locator('#'+anchor).evaluate(el=>el.getBoundingClientRect().top);assert.ok(top>=40&&top<200,`${path}#${anchor}: ${top}`);
   }
   await page.goto(base+path+'#capabilities');await page.waitForTimeout(100);
-  assert.equal(await page.locator('[data-panel][data-active]').getAttribute('data-panel'),'bitcoin');
-  await scrollToElement(page,'#cap-rgb h3',.45);await page.waitForTimeout(100);
-  assert.equal(await page.locator('[data-panel][data-active]').getAttribute('data-panel'),'rgb');
-  assert.match(await page.locator('[data-panel="rgb"] figcaption').textContent(),lang==='it'?/nessun node/:/no node/);
+  assert.equal(await page.locator('#cap-bitcoin').evaluate(el=>el.classList.contains('is-active')),true);
+  await page.locator('[data-cap-pill="rgb"]').click();await page.waitForTimeout(250);
+  assert.equal(await page.locator('#cap-rgb').evaluate(el=>el.classList.contains('is-active')),true);
+  assert.match(await page.locator('#cap-rgb [data-panel="rgb"] figcaption').textContent(),/USDT/);
   await page.screenshot({path:output+lang+'-rail-rgb-desktop.png'});
   await page.goto(base+path+'#sats');await page.waitForTimeout(150);
   const satBoxes=await page.locator('.sat-card').evaluateAll(cards=>cards.map(card=>card.getBoundingClientRect()));
@@ -71,7 +72,6 @@ try {
   await page.locator('[data-copy="install-command"]').click();assert.match(await page.evaluate(()=>navigator.clipboard.readText()),/git clone/);
   check(`${lang}: anchors, capability rail, Sats in one row, Desktop/CLI switch remembered, keyboard tabs and clipboard`);
   await page.setViewportSize({width:390,height:844});await page.goto(base+path+'#capabilities');
-  assert.equal(await page.locator('.story-sticky').isVisible(),false);
   assert.equal(await page.locator('#cap-bitcoin .inline-session').isVisible(),true);
   await page.goto(base+path+'#sats');
   for(const sat of ['node','script','hash','merkle'])assert.equal(await page.locator(`#sat-${sat} .sat-card-head img`).isVisible(),true);
@@ -96,37 +96,37 @@ try {
  await motion.waitForFunction(()=>!document.querySelector('.intro'),null,{timeout:4000});
  assert.equal(await motion.locator('.site-header .brand').evaluate(el=>getComputedStyle(el).opacity),'1');
  assert.equal(await page.locator('.intro').count()===0||!(await page.locator('.intro').isVisible()),true,'Reduced motion skips the intro');
- assert.equal(await motion.locator('.hero-app .loop-poster').isVisible(),true);
+ assert.equal(await motion.locator('.hero-bg .loop-poster').isVisible(),true);
  await heroPlaying(motion);
- let hero=await heroState(motion);assert.match(hero.src,/desktop\/hero\.webm\?v=[0-9a-f]{10}$/);
- const t0=await motion.locator('.hero-app .loop-video').evaluate(v=>v.currentTime);await motion.waitForTimeout(600);
- assert.ok(await motion.locator('.hero-app .loop-video').evaluate(v=>v.currentTime)>t0,'Hero loop advances');
- assert.equal(await motion.locator('.hero-app .loop-video').evaluate(v=>v.loop&&v.muted&&!v.controls&&v.getAttribute('aria-hidden')==='true'),true);
+ let hero=await heroState(motion);assert.match(hero.src,/site\/hero-bg\.mp4\?v=[0-9a-f]{10}$/);
+ const t0=await motion.locator('.hero-bg .loop-video').evaluate(v=>v.currentTime);await motion.waitForTimeout(600);
+ assert.ok(await motion.locator('.hero-bg .loop-video').evaluate(v=>v.currentTime)>t0,'Hero backdrop loop advances');
+ assert.equal(await motion.locator('.hero-bg .loop-video').evaluate(v=>v.loop&&v.muted&&!v.controls&&v.getAttribute('aria-hidden')==='true'),true);
  await motion.waitForTimeout(900);await motion.screenshot({path:output+'en-hero-desktop.png'});
  cls=await motion.evaluate(()=>window.layoutShifts.reduce((a,b)=>a+b,0));assert.ok(cls<.05,'Load CLS '+cls);
  assert.equal(await motion.locator('#reasoning .section-heading').evaluate(el=>el.classList.contains('is-revealed')),false,'Below-the-fold sections wait for their entrance');
  await scrollToElement(motion,'#reasoning .section-heading',.6);await motion.waitForTimeout(800);
  assert.equal(await motion.locator('#reasoning .section-heading').evaluate(el=>el.classList.contains('is-revealed')&&getComputedStyle(el).opacity==='1'),true);
  assert.equal((await heroState(motion)).paused,true,'Hero loop pauses off screen');
- await motion.evaluate(()=>scrollTo({top:0,behavior:'instant'}));await motion.waitForFunction(()=>!document.querySelector('.hero-app .loop-video').paused);
+ await motion.evaluate(()=>scrollTo({top:0,behavior:'instant'}));await motion.waitForFunction(()=>!document.querySelector('.hero-bg .loop-video').paused);
  await motion.evaluate(()=>{Object.defineProperty(document,'hidden',{configurable:true,get:()=>true});document.dispatchEvent(new Event('visibilitychange'));});
  assert.equal((await heroState(motion)).paused,true,'Hero loop pauses in a hidden tab');
- await motion.evaluate(()=>{delete document.hidden;document.dispatchEvent(new Event('visibilitychange'));});await motion.waitForFunction(()=>!document.querySelector('.hero-app .loop-video').paused);
+ await motion.evaluate(()=>{delete document.hidden;document.dispatchEvent(new Event('visibilitychange'));});await motion.waitForFunction(()=>!document.querySelector('.hero-bg .loop-video').paused);
  // Clicked in place so the hero stays in view; the control lives in the footer.
  await motion.evaluate(()=>document.getElementById('motion-toggle').click());assert.equal(await motion.locator('html').getAttribute('data-motion'),'paused');
  assert.equal((await heroState(motion)).paused,true,'Global pause stops the hero loop');
- await motion.evaluate(()=>document.getElementById('motion-toggle').click());await motion.waitForFunction(()=>!document.querySelector('.hero-app .loop-video').paused);
+ await motion.evaluate(()=>document.getElementById('motion-toggle').click());await motion.waitForFunction(()=>!document.querySelector('.hero-bg .loop-video').paused);
  check(`intro builds the logo and clears itself; hero loop: poster first, plays after load, pauses off screen, hidden and on global pause; entrances on scroll; CLS ${cls.toFixed(4)}`);
- await motion.setViewportSize({width:2560,height:1200});await motion.goto(base+'/');await heroPlaying(motion);
- await motion.waitForTimeout(800);await motion.screenshot({path:output+'en-hero-ultrawide.png'});
- await motion.setViewportSize({width:1440,height:900});await motion.goto(base+'/it/');await heroPlaying(motion);
- await motion.waitForTimeout(800);await motion.screenshot({path:output+'it-hero-desktop.png'});
+ await motion.setViewportSize({width:2560,height:1200});await motion.goto(base+'/');await motion.waitForFunction(()=>!document.querySelector('.intro'),null,{timeout:4000});await heroPlaying(motion);
+ await motion.waitForTimeout(400);await motion.screenshot({path:output+'en-hero-ultrawide.png'});
+ await motion.setViewportSize({width:1440,height:900});await motion.goto(base+'/it/');await motion.waitForFunction(()=>!document.querySelector('.intro'),null,{timeout:4000});await heroPlaying(motion);
+ await motion.waitForTimeout(400);await motion.screenshot({path:output+'it-hero-desktop.png'});
  // The workspace loop in the desktop section follows the same rules as the hero.
  await scrollToElement(motion,'.desktop-shot',.3);await motion.waitForFunction(()=>document.querySelector('.desktop-shot').dataset.video==='playing');
  assert.equal((await heroState(motion)).paused,true,'Hero pauses while the workspace loop plays');
  const mobileContext=await browser.newContext({locale:'en-US',viewport:{width:390,height:844},isMobile:true,hasTouch:true,deviceScaleFactor:2});
  const mobile=await mobileContext.newPage();watch(mobile);
- await mobile.goto(base+'/it/');await heroPlaying(mobile);
+ await mobile.goto(base+'/it/');await mobile.waitForFunction(()=>!document.querySelector('.intro'),null,{timeout:4000});await heroPlaying(mobile);
  await mobile.screenshot({path:output+'it-hero-mobile.png'});
  check('desktop loops: hero and workspace, mobile and ultrawide layouts');
  const lean=await browser.newContext({locale:'en-US',viewport:{width:1440,height:900}});const saver=await lean.newPage();watch(saver);
@@ -137,11 +137,8 @@ try {
 
  await motion.keyboard.type('/genesis');assert.equal(await motion.locator('#genesis-dialog').evaluate(el=>el.open),true);
  assert.match(await motion.locator('#genesis-dialog').textContent(),/The Times 03\/Jan\/2009/);await motion.keyboard.press('Escape');await motion.waitForFunction(()=>!document.getElementById('genesis-dialog').open);
- // A different Sat greets each visit beside the hero recording.
- const greeted=[];for(let i=0;i<3;i++){await motion.goto(base+'/');await motion.waitForFunction(()=>!document.querySelector('[data-hero-sat]').hidden);greeted.push(await motion.locator('[data-hero-sat]').getAttribute('data-sat'));}
- assert.ok(greeted.every((id,i)=>i===0||id!==greeted[i-1]),'Hero Sat changes on every reload: '+greeted);
- assert.ok((await motion.locator('.hero-sat-line').textContent()).length>10);
- check('genesis by /genesis, dismissible with Escape; a different hero Sat on every reload');
+ assert.equal(await motion.locator('[data-hero-sat], .hero-sat').count(),0,'Hero Sat removed');
+ check('genesis by /genesis, dismissible with Escape; hero Sat absent');
  // Visibility pause preserves a partially typed command and resumes it.
  await motion.setViewportSize({width:390,height:844});await motion.goto(base+'/#cap-bitcoin');
  const player=motion.locator('#cap-bitcoin [data-session]');
@@ -160,23 +157,34 @@ try {
  const firstVideo=page.locator('.recording-player video').first();await page.locator('.video-start').first().click();await page.waitForFunction(()=>!document.querySelector('.recording-player video').paused);assert.equal(await firstVideo.evaluate(el=>el.controls),true);
  await page.evaluate(()=>{Object.defineProperty(document,'hidden',{configurable:true,get:()=>true});document.dispatchEvent(new Event('visibilitychange'));});assert.equal(await firstVideo.evaluate(el=>el.paused),true);await page.evaluate(()=>{delete document.hidden;document.dispatchEvent(new Event('visibilitychange'));});
  check('recorded demos keep their own players: play on request with native controls, pause when hidden');
- // With motion allowed, the walkthrough in view plays muted on its own, alone, and stops when it leaves.
+ // With motion allowed, the active walkthrough in the FanDeck plays muted on its own, alone, and switches on slide.
  await motion.setViewportSize({width:1440,height:900});await motion.goto(base+'/#demos');
+ await motion.waitForFunction(()=>!document.querySelector('.intro'),null,{timeout:4000});
  const autoplaying=()=>motion.evaluate(()=>[...document.querySelectorAll('.recording-player video')].filter(v=>!v.paused).map(v=>({id:v.id,muted:v.muted})));
- await scrollToElement(motion,'#recording-desktop-first-run',.25);await motion.waitForFunction(()=>!document.getElementById('recording-desktop-first-run').paused);
+ await scrollToElement(motion,'[data-fan-stage]',.14);await motion.waitForFunction(()=>!document.getElementById('recording-desktop-first-run').paused);
  assert.deepEqual(await autoplaying(),[{id:'recording-desktop-first-run',muted:true}]);
- await scrollToElement(motion,'#recording-desktop-configuration',.25);await motion.waitForFunction(()=>!document.getElementById('recording-desktop-configuration').paused);
- assert.deepEqual((await autoplaying()).map(v=>v.id),['recording-desktop-configuration'],'Only the clip in view plays');
- await motion.locator('#recording-desktop-configuration').evaluate(v=>v.pause());await scrollToElement(motion,'#get-started',.2);await scrollToElement(motion,'#recording-desktop-configuration',.25);await motion.waitForTimeout(500);
+ await motion.screenshot({path:output+'en-demos-fandeck.png'});
+ await motion.locator('[data-fan-next]').click();await motion.waitForFunction(()=>document.querySelector('[data-fan-card="1"]').dataset.fanActive==='true'&&!document.getElementById('recording-desktop-configuration').paused);
+ assert.deepEqual((await autoplaying()).map(v=>v.id),['recording-desktop-configuration'],'Only the active FanDeck clip plays');
+ await motion.waitForTimeout(450);await motion.screenshot({path:output+'en-demos-fandeck-slide2.png'});
+ await motion.locator('#recording-desktop-configuration').evaluate(v=>v.pause());await scrollToElement(motion,'#get-started',.2);await scrollToElement(motion,'[data-fan-stage]',.14);await motion.waitForTimeout(500);
  assert.equal(await motion.locator('#recording-desktop-configuration').evaluate(v=>v.paused),true,'A pause by the viewer is respected');
- check('walkthroughs autoplay muted in view, one at a time, and respect a manual pause');
+ check('FanDeck walkthroughs autoplay muted on the active card, switch cleanly, and respect a manual pause');
+ // The demo plays the clip cut for the screen and the language.
+ for(const [path,width,file,captions] of [['/',1440,'demo-21usdt-desktop-16x9.mp4','en'],['/it/',1440,'demo-21usdt-desktop-16x9.mp4','it'],['/',390,'demo-21usdt-9x16.mp4',null],['/it/',390,'demo-21usdt-9x16-it.mp4',null]]){
+  await motion.setViewportSize({width,height:844});await motion.goto(base+path+'#demo');await scrollToElement(motion,'#recording-demo-desktop',.15);
+  await motion.waitForFunction(()=>document.getElementById('recording-demo-desktop').currentTime>0);
+  const clip=await motion.locator('#recording-demo-desktop').evaluate(v=>({src:v.currentSrc,showing:[...v.textTracks].filter(track=>track.mode==='showing').map(track=>track.language)}));
+  assert.ok(clip.src.includes('/'+file),clip.src);assert.deepEqual(clip.showing,captions?[captions]:[]);
+ }
+ check('21 USDT demo: right cut and captions per language on desktop and phone');
  const nojs=await browser.newContext({locale:'en-US',javaScriptEnabled:false,viewport:{width:320,height:844}});
  const staticPage=await nojs.newPage();
  for(const path of ['/','/it/']){
   for(const width of [320,1440]){
    await staticPage.setViewportSize({width,height:900});await staticPage.goto(base+path);
-   assert.equal(await staticPage.locator('h1').isVisible(),true);assert.equal(await staticPage.locator('.hero-app .loop-poster').isVisible(),true);
-   assert.equal(await staticPage.locator('.loop-video').count(),0);assert.equal(await staticPage.locator('.hero-sat').isVisible(),false);
+   assert.equal(await staticPage.locator('h1').isVisible(),true);assert.equal(await staticPage.locator('.hero-bg .loop-poster').isVisible(),true);assert.equal(await staticPage.locator('.hero-app').count(),0);
+   assert.equal(await staticPage.locator('.loop-video').count(),0);assert.equal(await staticPage.locator('.hero-sat').count(),0);
    assert.equal(await staticPage.locator('#demo [data-view="cli"]').isVisible(),true);assert.equal(await staticPage.locator('#demo [data-view="desktop"]').isVisible(),true);assert.equal(await staticPage.locator('.view-switch').first().isVisible(),false);
    assert.equal(await staticPage.locator('#cap-bitcoin .inline-session').isVisible(),true);assert.equal(await staticPage.locator('#install-qvac').isVisible(),true);
    assert.equal(await staticPage.locator('#sat-merkle .sat-card-head img').isVisible(),true);

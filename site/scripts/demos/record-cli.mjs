@@ -17,7 +17,7 @@ await mkdir(state);
 const base = { version: JSON.parse(await readFile(path.join(repo, 'package.json'))).version, recordedAt: new Date().toISOString(), sourceCommit: execFileSync('git', ['rev-parse', 'HEAD'], { cwd: repo, encoding: 'utf8' }).trim(), workingTreeModified: true };
 const sanitize = text => text.replaceAll(project, '~/bitcode').replaceAll(state, '~/.bitcode').replaceAll(workspace, '~/demo');
 async function capture(argv, steps = [], timeout = 60, extraEnv = {}) {
-  const request = { argv, cwd: project, steps, timeout, env: { BITCODE_HOME: state, BITCODE_MODEL: '', OPENAI_API_KEY: '', ANTHROPIC_API_KEY: '', OPENROUTER_API_KEY: '', GROQ_API_KEY: '', ...extraEnv } };
+  const request = { argv, cwd: project, steps, timeout, env: { BITCODE_HOME: state, BITCODE_UI: 'line', BITCODE_MODEL: '', OPENAI_API_KEY: '', ANTHROPIC_API_KEY: '', OPENROUTER_API_KEY: '', GROQ_API_KEY: '', ...extraEnv } };
   const result = await new Promise((resolve, reject) => {
     const child = execFile('python3', [path.join(repo, 'site/scripts/demos/capture-pty.py')], { timeout: (timeout + 10) * 1000, maxBuffer: 16 * 1024 * 1024 }, (error, stdout, stderr) => error ? reject(new Error(stderr || error.message)) : resolve(JSON.parse(stdout)));
     child.stdin.end(JSON.stringify(request));
@@ -30,38 +30,41 @@ async function save(id, data) { await writeFile(path.join(output, `${id}.json`),
 // A clone from the public URL is an instructional command, not a claimed network capture.
 // The install actually runs against this exact working-tree snapshot, including login.
 const install = await capture(['npm', 'ci', '--ignore-scripts', '--no-audit', '--no-fund'], [], 180);
+const LOCAL_MODEL = 'ollama/qwen4:q3_k_m';
 if (process.argv[3] !== 'features') {
 const version = await capture([process.execPath, 'bitcode.mjs', '--version']);
 const doctor = await capture([process.execPath, 'bitcode.mjs', 'doctor']);
 await save('installation', {
   title: 'Install. Open your terminal.', subtitle: 'Node.js 22+ · Git · Bash',
-  note: 'CLI walkthrough · waits shortened',
+  note: 'CLI walkthrough (dark) · waits shortened',
   provenance: 'Clone and cd are instructional command animations. npm ci, doctor and --version output were captured from the current working-tree snapshot in a temporary directory. No remote clone is claimed. --ignore-scripts skips optional wallet builds.',
   segments: [
-    { command: 'git clone https://github.com/bc1edi/bitcode.git', caption: 'Get the source. Node.js 22+, Git and Bash are required.', instructional: true },
-    { command: 'cd bitcode', caption: 'Enter the project directory.', instructional: true },
-    { command: 'npm ci --ignore-scripts --no-audit --no-fund', caption: 'Install the core agent. Optional wallet builds are skipped.', capture: install },
-    { command: 'node bitcode.mjs doctor', caption: 'Check providers, tools and optional dependencies.', capture: doctor, hold: 3 },
-    { command: 'node bitcode.mjs --version', caption: 'bitcode is installed. Next, choose your provider.', capture: version, hold: 3 },
+    { command: 'git clone https://github.com/bc1edi/bitcode.git', caption: 'Get the source. Node.js 22+, Git and Bash are required.', captionIt: 'Scarica il sorgente. Servono Node.js 22+, Git e Bash.', instructional: true },
+    { command: 'cd bitcode', caption: 'Enter the project directory.', captionIt: 'Entra nella cartella del progetto.', instructional: true },
+    { command: 'npm ci --ignore-scripts --no-audit --no-fund', caption: 'Install the core agent. Optional wallet builds are skipped.', captionIt: 'Installa l’agente core. Le build wallet opzionali vengono saltate.', capture: install },
+    { command: 'node bitcode.mjs doctor', caption: 'Check providers, sandbox, tools and local model fit.', captionIt: 'Controlla provider, sandbox, strumenti e modelli locali adatti.', capture: doctor, hold: 3 },
+    { command: 'node bitcode.mjs --version', caption: 'bitcode is installed. Next, verify your local model.', captionIt: 'bitcode è installato. Ora verifica il tuo modello locale.', capture: version, hold: 3 },
   ],
 });
-const login = await capture([process.execPath, 'bitcode.mjs', 'login', 'openai'], [{ waitFor: 'enter API key', type: 'example-key-not-a-credential', enter: true }]);
-const settings = await capture([process.execPath, 'bitcode.mjs', '-m', 'openai/gpt-6-astra'], [
+const localEval = await capture(['npm', 'run', 'eval:local', '--', '--provider', 'ollama', '--model', 'qwen4:q3_k_m'], [], 300);
+const evalOut = localEval.events.map(e => e.data).join('');
+if (!evalOut.includes('PASS') || !evalOut.includes('4/4')) throw new Error('Local eval did not pass 4/4:\n' + evalOut);
+const settings = await capture([process.execPath, 'bitcode.mjs', '-m', LOCAL_MODEL], [
   { waitFor: 'Ctrl+D to quit.', type: '/setting', enter: true },
   { pause: 2, type: '/exit', enter: true },
 ]);
 await save('configuration', {
-  title: 'Choose a model. Make it yours.', subtitle: 'API key setup · masked input', note: 'Example key · no API request',
-  provenance: 'Actual login and /setting output, using an explicitly fake example key in disposable BITCODE_HOME. No provider request, authentication validation or GPT model execution occurred. Home paths are normalized. Login stores a key; -m selects the model for this session.',
+  title: 'Verify your local model.', subtitle: 'Ollama · qwen4:q3_k_m · 4/4 evals', model: LOCAL_MODEL, note: 'Real local eval · loopback Ollama only',
+  provenance: 'Real npm run eval:local against loopback Ollama (qwen4:q3_k_m) and real /setting output in disposable BITCODE_HOME. All four tasks (tool_call_schema, argument_discipline, short_coding, finance_proposal) passed 4/4 locally with zero cloud requests. Home paths are normalized.',
   segments: [
-    { command: 'node bitcode.mjs login openai', caption: 'Enter your API key at the masked prompt.', capture: login, hold: 2 },
-    { command: 'node bitcode.mjs -m openai/gpt-6-astra', caption: 'Select a model. /setting shows the saved key and active model.', capture: settings, interactive: true, hold: 2 },
+    { command: 'npm run eval:local -- --provider ollama --model qwen4:q3_k_m', caption: 'Benchmark your local model on tool calls, coding edits and proposal-only finance.', captionIt: 'Verifica il modello locale su tool call, modifiche al codice e finanza proposal-only.', capture: localEval, hold: 3 },
+    { command: 'node bitcode.mjs -m ollama/qwen4:q3_k_m', caption: 'Select the verified model. /setting confirms the active local session.', captionIt: 'Seleziona il modello verificato. /setting conferma la sessione locale attiva.', capture: settings, interactive: true, hold: 2.5 },
   ],
 });
 }
-// Use a real available local model and actual public mainnet fee data.
-await writeFile(path.join(state, 'config.json'), JSON.stringify({ model: 'ollama/qwen3.8:27b', bitcoin: { network: 'mainnet' }, agent: { maxSteps: 6 } }));
-const fees = await capture([process.execPath, 'bitcode.mjs', '--read-only'], [
+// Use the verified local model (ollama/qwen4:q3_k_m) and actual public mainnet fee data.
+await writeFile(path.join(state, 'config.json'), JSON.stringify({ model: LOCAL_MODEL, profile: 'bitcoin', bitcoin: { network: 'mainnet' }, agent: { maxSteps: 6 }, providers: { ollama: { maxOutputTokens: 8192 } } }));
+const fees = await capture([process.execPath, 'bitcode.mjs', '--profile', 'bitcoin', '--read-only'], [
   { waitFor: 'Ctrl+D to quit.', type: '/btc:fees', enter: true },
   // Bundled commands accept arguments: first Enter completes the menu entry,
   // second Enter submits it, just like a human using the actual TUI.
@@ -74,8 +77,8 @@ const raw = fees.events.map(e => e.data).join('');
 await writeFile(path.join(output, 'features-attempt.json'), JSON.stringify(fees, null, 2));
 if (!raw.includes('fastest') || raw.includes('ERROR:') || raw.includes('error:')) throw new Error('Fee demo lacks successful tool evidence');
 await save('features', {
-  title: 'One command. A useful answer.', subtitle: 'Bitcoin fees · read-only', model: 'ollama/qwen3.8:27b', note: 'Real CLI output · recorded mainnet snapshot',
-  provenance: 'Actual bitcode interactive CLI /btc:fees with ollama/qwen3.8:27b, mainnet and --read-only. Provider ID is the configured local tag, not independent model attestation. Tool output and assistant text are unmodified except normalized home paths. Waits shortened in the video.',
-  segments: [{ command: 'node bitcode.mjs --read-only', caption: 'Run /btc:fees. The agent reads public data and explains the result.', capture: fees, interactive: true, hold: 4 }],
+  title: 'One command. A useful answer.', subtitle: 'Bitcoin fees · read-only · local model', model: LOCAL_MODEL, note: 'Real CLI output · ollama/qwen4:q3_k_m',
+  provenance: 'Actual bitcode interactive CLI /btc:fees with ollama/qwen4:q3_k_m, --profile bitcoin, mainnet and --read-only. Tool output and assistant text are unmodified except normalized home paths. Waits shortened in the video.',
+  segments: [{ command: 'node bitcode.mjs --profile bitcoin --read-only', caption: 'Run /btc:fees. The local model reads public data and explains the result.', captionIt: 'Esegui /btc:fees. Il modello locale legge i dati pubblici e spiega il risultato.', capture: fees, interactive: true, hold: 4 }],
 });
 console.log('Raw captures:', output);

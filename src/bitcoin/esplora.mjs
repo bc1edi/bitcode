@@ -6,6 +6,8 @@ export function esplora(baseURL) {
   const g = (p, json = true) => httpGet(`${baseURL}${p}`, { json });
   return {
     feesRecommended: () => g("/v1/fees/recommended"),
+    feeEstimates: () => g("/fee-estimates"),
+    asset: (assetId) => g(`/asset/${assetId}`),
     mempool: () => g("/mempool"),
     mempoolRecent: () => g("/mempool/recent"),
     tipHeight: () => g("/blocks/tip/height", false),

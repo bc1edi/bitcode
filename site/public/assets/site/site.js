@@ -50,7 +50,7 @@
     allowed() {
       const mode = this.element.dataset.player;
       return !paused && !document.hidden && this.visible &&
-        (mode === 'hero' ? true : mode === 'sticky' ? desktop.matches && this.element.dataset.session === activeStory : !desktop.matches);
+        (mode === 'hero' ? true : this.element.dataset.session === activeStory);
     }
     update() {
       clearTimeout(this.timer);
@@ -90,8 +90,10 @@
   const refreshPlayers = () => players.forEach(player => player.update());
 
   const cards = [...document.querySelectorAll('[data-story]')];
-  const headings = cards.map(card => card.querySelector('h3'));
-  const rail = document.querySelector('.story-sticky');
+  const capDeck = document.querySelector('[data-cap-deck]');
+  const capSlider = capDeck?.querySelector('[data-cap-slider]');
+  const capControls = capDeck?.querySelector('[data-cap-controls]');
+  const capPills = [...(capDeck?.querySelectorAll('[data-cap-pill]') || [])];
   const navLinks = [...document.querySelectorAll('.nav-link[href^="#"]')];
   const navSections = navLinks.map(link => document.querySelector(link.hash));
   const tabs = [...document.querySelectorAll('[data-install-tab]')];
@@ -99,30 +101,172 @@
   const tabList = document.querySelector('.install-tabs');
   const clamp = value => Math.max(0, Math.min(1,value));
 
+  function setActiveStory(id) {
+    if (!id) return;
+    const changed = id !== activeStory;
+    activeStory = id;
+    cards.forEach(card => card.classList.toggle('is-active', card.dataset.story === activeStory));
+    capPills.forEach(pill => pill.setAttribute('aria-pressed', String(pill.dataset.capPill === activeStory)));
+    if (changed) refreshPlayers();
+  }
+  function slideToStory(id, behavior = 'smooth') {
+    const card = cards.find(c => c.dataset.story === id);
+    if (!card || !capSlider) return;
+    setActiveStory(id);
+    capSlider.scrollTo({ left: Math.max(0, card.offsetLeft - capSlider.offsetLeft), behavior: paused ? 'instant' : behavior });
+  }
+  if (capDeck && capSlider) {
+    if (capControls) capControls.hidden = false;
+    let scrollTimer = 0;
+    const syncNearestCard = () => {
+      const left = capSlider.scrollLeft + capSlider.offsetLeft;
+      let best = cards[0], bestDist = Infinity;
+      cards.forEach(card => { const d = Math.abs(card.offsetLeft - left); if (d < bestDist) { bestDist = d; best = card; } });
+      if (best) setActiveStory(best.dataset.story);
+    };
+    capSlider.addEventListener('scroll', () => { clearTimeout(scrollTimer); scrollTimer = setTimeout(syncNearestCard, 80); }, { passive: true });
+    capPills.forEach(pill => pill.addEventListener('click', () => slideToStory(pill.dataset.capPill)));
+    capDeck.querySelector('[data-cap-prev]')?.addEventListener('click', () => {
+      const idx = cards.findIndex(c => c.dataset.story === activeStory);
+      slideToStory(cards[(idx - 1 + cards.length) % cards.length].dataset.story);
+    });
+    capDeck.querySelector('[data-cap-next]')?.addEventListener('click', () => {
+      const idx = cards.findIndex(c => c.dataset.story === activeStory);
+      slideToStory(cards[(idx + 1) % cards.length].dataset.story);
+    });
+    cards.forEach(card => card.addEventListener('click', event => {
+      if (card.dataset.story !== activeStory && !event.target.closest('a,button')) slideToStory(card.dataset.story);
+    }));
+    capSlider.addEventListener('keydown', e => {
+      if (e.target.closest('a,button')) return;
+      const idx = cards.findIndex(c => c.dataset.story === activeStory);
+      if (e.key === 'ArrowRight') { e.preventDefault(); slideToStory(cards[Math.min(cards.length - 1, idx + 1)].dataset.story); }
+      else if (e.key === 'ArrowLeft') { e.preventDefault(); slideToStory(cards[Math.max(0, idx - 1)].dataset.story); }
+    });
+    // Pointer drag on fine pointers for desktop horizontal swiping.
+    let capDrag = null;
+    capSlider.addEventListener('pointerdown', e => {
+      if (e.pointerType !== 'mouse' || e.button !== 0 || e.target.closest('a,button')) return;
+      capDrag = { id: e.pointerId, x: e.clientX, left: capSlider.scrollLeft, moved: false };
+    });
+    capSlider.addEventListener('pointermove', e => {
+      if (!capDrag || e.pointerId !== capDrag.id) return;
+      const dx = e.clientX - capDrag.x;
+      if (!capDrag.moved && Math.abs(dx) > 6) {
+        capDrag.moved = true;
+        capSlider.dataset.dragging = 'true';
+        try { capSlider.setPointerCapture(e.pointerId); } catch {}
+      }
+      if (capDrag.moved) capSlider.scrollLeft = capDrag.left - dx;
+    });
+    const endCapDrag = e => {
+      if (!capDrag || e.pointerId !== capDrag.id) return;
+      const moved = capDrag.moved;
+      capDrag = null;
+      delete capSlider.dataset.dragging;
+      if (moved) syncNearestCard();
+    };
+    capSlider.addEventListener('pointerup', endCapDrag);
+    capSlider.addEventListener('pointercancel', endCapDrag);
+    // Protocol stack links (#cap-bitcoin, #cap-rgb, etc.) scroll to the deck and slide to that card.
+    document.querySelectorAll('a[href^="#cap-"]').forEach(link => link.addEventListener('click', event => {
+      const id = link.hash.replace('#cap-', '');
+      if (!cards.some(c => c.dataset.story === id)) return;
+      event.preventDefault();
+      document.getElementById('capabilities')?.scrollIntoView({ behavior: paused ? 'instant' : 'smooth', block: 'start' });
+      slideToStory(id);
+      history.replaceState(null, '', '#cap-' + id);
+    }));
+    if (location.hash.startsWith('#cap-')) {
+      const id = location.hash.replace('#cap-', '');
+      if (cards.some(c => c.dataset.story === id)) requestAnimationFrame(() => slideToStory(id, 'instant'));
+    }
+    setActiveStory(activeStory);
+  }
+
+  // A deep link (#section) jumps before the carousels and the
+  // 3D layers have settled, so it lands in the wrong place. Re-apply it a few
+  // times while layout settles, unless the reader has already scrolled.
+  let stopSettling = () => {};
+  function settleHashAnchor() {
+    stopSettling();
+    const id = decodeURIComponent(location.hash.slice(1));
+    const target = id && !id.startsWith('cap-') && document.getElementById(id);
+    if (!target) return;
+    let touched = false;
+    const stop = () => { touched = true; };
+    stopSettling = stop;
+    const events = ['wheel', 'touchstart', 'keydown', 'pointerdown'];
+    events.forEach(type => addEventListener(type, stop, { passive: true, once: true }));
+    const align = () => { if (!touched) target.scrollIntoView({ block: 'start', behavior: 'instant' }); };
+    requestAnimationFrame(align);
+    [350, 900, 1800].forEach(delay => setTimeout(align, delay));
+    document.fonts.ready.then(align);
+    addEventListener('load', align, { once: true });
+    setTimeout(() => events.forEach(type => removeEventListener(type, stop)), 2500);
+  }
+  settleHashAnchor();
+  addEventListener('hashchange', settleHashAnchor);
+
+  // Phone rails: each multi-card group swipes sideways inside its own section.
+  // Native overflow scroll does the work; this adds the dots and a keyboard stop
+  // for rails that have nothing focusable inside.
+  const phoneRails = matchMedia('(max-width: 699px)');
+  const focusableInside = 'a[href], button, input, select, textarea, [tabindex]';
+  const rails = [...document.querySelectorAll('[data-rail]')].map(rail => {
+    const items = [...rail.children];
+    const dots = document.createElement('div');
+    dots.className = 'rail-dots'; dots.setAttribute('aria-hidden', 'true');
+    dots.append(...items.map(() => document.createElement('i')));
+    rail.after(dots);
+    const label = rail.getAttribute('aria-label') || rail.closest('section')?.querySelector('h2')?.textContent.trim() || '';
+    return { rail, items, dots: [...dots.children], label, needsStop: !rail.querySelector(focusableInside), isList: /^(OL|UL)$/.test(rail.tagName), index: -1 };
+  });
+  function syncRail(entry) {
+    const { rail, items } = entry;
+    const max = rail.scrollWidth - rail.clientWidth;
+    const step = items.length > 1 ? items[1].offsetLeft - items[0].offsetLeft : 1;
+    const index = max <= 0 ? 0 : rail.scrollLeft >= max - 2 ? items.length - 1 : Math.round(rail.scrollLeft / step);
+    if (index === entry.index) return;
+    entry.index = index;
+    entry.dots.forEach((dot, i) => dot.toggleAttribute('data-on', i === index));
+  }
+  function setupRails() {
+    rails.forEach(entry => {
+      if (entry.needsStop) {
+        if (phoneRails.matches) {
+          entry.rail.tabIndex = 0;
+          if (!entry.isList) { entry.rail.setAttribute('role', 'region'); entry.rail.setAttribute('aria-label', entry.label); }
+        } else {
+          entry.rail.removeAttribute('tabindex');
+          if (!entry.isList) { entry.rail.removeAttribute('role'); entry.rail.removeAttribute('aria-label'); }
+        }
+      }
+      entry.index = -1; syncRail(entry);
+    });
+  }
+  rails.forEach(entry => {
+    let pending = 0;
+    entry.rail.addEventListener('scroll', () => { if (!pending) pending = requestAnimationFrame(() => { pending = 0; syncRail(entry); }); }, { passive: true });
+    entry.rail.addEventListener('focusin', event => {
+      const item = entry.items.find(candidate => candidate.contains(event.target));
+      if (item && phoneRails.matches) item.scrollIntoView({ block: 'nearest', inline: 'start', behavior: paused ? 'instant' : 'smooth' });
+    });
+  });
+  phoneRails.addEventListener('change', setupRails);
+  setupRails();
+
   // One scroll listener and one resize listener feed one RAF. Read geometry first.
   // Scroll/resize style writes are exclusively CSS custom properties.
   function updateFrame() {
     frame = 0;
     const vh = innerHeight;
-    const headingTops = headings.map(el => el.getBoundingClientRect().top);
     const navTops = navSections.map(el => el.getBoundingClientRect().top);
     const tabRect = selectedTab.getBoundingClientRect();
     const listRect = tabList.getBoundingClientRect();
-    let nextStory = 0;
-    headingTops.forEach((top,i) => { if (top <= vh * .5) nextStory = i; });
     root.toggleAttribute('data-scrolled', scrollY > 8);
-    rail.style.setProperty('--rail-release',Math.min(0,headingTops[headingTops.length-1] - vh*.2)+'px');
     tabList.style.setProperty('--tab-x',Math.round(tabRect.left-listRect.left)+'px');
     tabList.style.setProperty('--tab-width',Math.round(tabRect.width)+'px');
-    const nextId = cards[nextStory].dataset.story;
-    if (nextId !== activeStory || !document.querySelector('[data-panel][data-active]')) {
-      activeStory = nextId;
-      cards.forEach(card => card.classList.toggle('is-active',card.dataset.story===activeStory));
-      document.querySelectorAll('[data-panel]').forEach(panel => {
-        const active=panel.dataset.panel===activeStory; panel.toggleAttribute('data-active',active); panel.inert=!active;
-      });
-      refreshPlayers();
-    }
     let activeNav = -1;
     navTops.forEach((top,i) => { if (top < vh * .45 && (activeNav < 0 || top > navTops[activeNav])) activeNav = i; });
     navLinks.forEach((link,i) => i === activeNav ? link.setAttribute('aria-current','location') : link.removeAttribute('aria-current'));
@@ -166,7 +310,10 @@
     video.disablePictureInPicture = true; video.tabIndex = -1;
     video.setAttribute('aria-hidden', 'true'); video.setAttribute('muted', ''); video.setAttribute('playsinline', '');
     video.poster = base + '.webp' + (loop.figure.dataset.v ? '?v=' + loop.figure.dataset.v : '');
-    [['webm', 'video/webm'], ['mp4', 'video/mp4']].forEach(([extension, type]) => {
+    const formats = loop.figure.dataset.prefer === 'mp4'
+      ? [['mp4', 'video/mp4'], ['webm', 'video/webm']]
+      : [['webm', 'video/webm'], ['mp4', 'video/mp4']];
+    formats.forEach(([extension, type]) => {
       const source = document.createElement('source'); source.src = base + '.' + extension + (loop.figure.dataset.v ? '?v=' + loop.figure.dataset.v : ''); source.type = type; video.appendChild(source);
     });
     video.addEventListener('playing', () => { loop.figure.dataset.video = 'playing'; });
@@ -193,31 +340,6 @@
   }
   if (!pageLoaded) addEventListener('load', () => { pageLoaded = true; updateLoops(); }, { once: true });
   compact.addEventListener('change', () => loops.forEach(loop => { removeLoopVideo(loop); updateLoop(loop); }));
-
-  // A different Sat greets each visit beside the recording (decorative; the page reads the same without it).
-  const heroSat=document.querySelector('[data-hero-sat]');
-  if(heroSat){
-   const last=readPreference('localStorage','bitcode-hero-sat');
-   const choices=data.heroSats.filter(sat=>sat.id!==last);
-   const sat=choices[Math.floor(Math.random()*choices.length)];
-   savePreference('localStorage','bitcode-hero-sat',sat.id);
-   heroSat.dataset.sat=sat.id;heroSat.querySelector('img').src=sat.src;heroSat.querySelector('.hero-sat-line').textContent=sat.line;
-   heroSat.querySelector('img').addEventListener('load',()=>{heroSat.hidden=false;},{once:true});
-  }
-
-  // The recording sits in a tilted frame that leans a few degrees toward the pointer; its light
-  // turns from orange (the card waits) to green once the loop reaches the approval.
-  const stage=document.querySelector('[data-hero-stage]');
-  const heroLoop=loops.find(loop=>stage?.contains(loop.figure));
-  const APPROVED_AT=5.6;
-  if(stage&&matchMedia('(pointer: fine)').matches){
-   stage.addEventListener('pointermove',event=>{
-    if(paused)return;const r=stage.getBoundingClientRect();
-    stage.style.setProperty('--lean-x',((event.clientX-r.left)/r.width-.5).toFixed(3));stage.style.setProperty('--lean-y',((event.clientY-r.top)/r.height-.5).toFixed(3));
-   },{passive:true});
-   stage.addEventListener('pointerleave',()=>{stage.style.setProperty('--lean-x','0');stage.style.setProperty('--lean-y','0');});
-  }
-  if(heroLoop)heroLoop.figure.addEventListener('timeupdate',event=>{stage.dataset.phase=event.target.currentTime>=APPROVED_AT?'approved':'card';},true);
 
   let onMotionChange=()=>{};
   function setMotion(value) {
@@ -309,13 +431,30 @@
   // leaves, when the tab is hidden or on the global pause; never with reduced motion or data saving.
   // A pause by the viewer is respected until they press play again. Native controls stay available.
   const videos=[...document.querySelectorAll('.recording-player video')];
+  // The phone cut of the demo is a different edit: its own poster, caption timing and burned-in captions.
+  if(matchMedia('(max-width: 700px)').matches)videos.filter(video=>video.dataset.phonePoster).forEach(video=>{
+    video.width=1080;video.height=1920;video.poster=video.dataset.phonePoster;
+    video.querySelectorAll('track').forEach(track=>{track.default=false;track.track.mode='disabled';track.src=track.dataset.phoneSrc;});
+  });
   const autoplayAllowed=()=>!paused&&!saveData&&!document.hidden;
   const visibility=new Map();
   const userPaused=new WeakSet();
   let autoPausing=false;
   const autoPause=video=>{autoPausing=true;video.pause();autoPausing=false;};
+  const liveRatio=el=>{
+    const r=el.getBoundingClientRect();
+    if(r.width<=0||r.height<=0)return 0;
+    const vw=Math.max(0,Math.min(r.right,innerWidth)-Math.max(r.left,0));
+    const vh=Math.max(0,Math.min(r.bottom,innerHeight)-Math.max(r.top,0));
+    return (vw*vh)/(r.width*r.height);
+  };
   function updateAutoplay(){
-    const candidate=videos.filter(video=>(visibility.get(video)||0)>=.5&&!userPaused.has(video)&&!video.ended&&video.getClientRects().length).sort((a,b)=>visibility.get(b)-visibility.get(a))[0];
+    const candidate=videos.filter(video=>{
+      const fanCard=video.closest('[data-fan-card]');
+      if(fanCard&&fanCard.dataset.fanActive!=='true')return false;
+      const ratio=fanCard?Math.max(visibility.get(video)||0,liveRatio(video)):(visibility.get(video)||0);
+      return ratio>=.5&&!userPaused.has(video)&&!video.ended&&video.getClientRects().length;
+    }).sort((a,b)=>(visibility.get(b)||liveRatio(b))-(visibility.get(a)||liveRatio(a)))[0];
     videos.forEach(video=>{if(video!==candidate&&!video.paused&&video.muted)autoPause(video);});
     if(!candidate||!autoplayAllowed()||!candidate.paused&&!candidate.muted)return;
     if(videos.some(video=>!video.paused&&!video.muted))return;
@@ -359,15 +498,192 @@
   // Without JavaScript both views stay visible, each labelled.
   const views = [...document.querySelectorAll('[data-view]')];
   const viewButtons = [...document.querySelectorAll('[data-view-tab]')];
+  let measureFanDeck = () => {};
   function showView(name) {
     views.forEach(view => { view.hidden = view.dataset.view !== name && !!view.closest('[data-views]')?.querySelector('[data-view-tab]'); });
     viewButtons.forEach(button => button.setAttribute('aria-pressed', String(button.dataset.viewTab === name)));
     views.filter(view => view.hidden).forEach(view => view.querySelectorAll('video').forEach(video => video.pause()));
-    queueFrame();updateAutoplay();
+    measureFanDeck();queueFrame();updateAutoplay();
   }
   document.querySelectorAll('.view-switch').forEach(group => { group.hidden = false; });
   viewButtons.forEach(button => button.addEventListener('click', () => { showView(button.dataset.viewTab); savePreference('localStorage', 'bitcode-view', button.dataset.viewTab); }));
   showView(readPreference('localStorage', 'bitcode-view') === 'cli' ? 'cli' : 'desktop');
+
+  // Horizontal FanDeck carousel for recorded walkthroughs: drag, inertia, magnetic snap, horizontal wheel & keyboard.
+  const fanDeck=document.querySelector('[data-fan-deck]');
+  if(fanDeck){
+    const fanStage=fanDeck.querySelector('[data-fan-stage]');
+    const fanCards=[...fanDeck.querySelectorAll('[data-fan-card]')];
+    const fanDots=[...fanDeck.querySelectorAll('[data-fan-dot]')];
+    const fanControls=fanDeck.querySelector('[data-fan-controls]');
+    const fanWingL=fanDeck.querySelector('[data-fan-wing="left"]');
+    const fanWingR=fanDeck.querySelector('[data-fan-wing="right"]');
+    const fanVeils=fanCards.map(c=>c.querySelector('[data-fan-veil]'));
+    const fanRims=fanCards.map(c=>c.querySelector('[data-fan-rim]'));
+    const count=fanCards.length;
+    const wrapIdx=i=>((i%count)+count)%count;
+    const shortestDelta=(from,to)=>{
+      let d=wrapIdx(to)-wrapIdx(Math.round(from));
+      if(d>count/2)d-=count;
+      if(d<-count/2)d+=count;
+      return d;
+    };
+    let pos=0,vel=0,targetPos=null,activeIdx=0,fanRaf=0,cardW=640,stageW=1200;
+    const drag={active:false,pointerId:null,startX:0,startY:0,lastX:0,lastTime:0,axis:null,moved:false,clickedCard:null};
+
+    if(fanControls)fanControls.hidden=false;
+
+    const syncActive=idx=>{
+      activeIdx=idx;
+      fanCards.forEach((card,i)=>{
+        const isActive=i===idx;
+        card.dataset.fanActive=String(isActive);
+        if(!isActive)card.querySelectorAll('video').forEach(v=>{if(!v.paused)autoPause(v);});
+      });
+      fanDots.forEach((dot,i)=>dot.setAttribute('aria-pressed',String(i===idx)));
+      updateAutoplay();
+    };
+
+    const renderFan=()=>{
+      const spread=Math.min(cardW*.54,Math.max(150,stageW*.29));
+      for(let i=0;i<count;i++){
+        const card=fanCards[i];
+        let d=i-pos;
+        while(d>count/2)d-=count;
+        while(d<-count/2)d+=count;
+        const absD=Math.abs(d);
+        const x=d*spread;
+        const y=absD*absD*10;
+        const rot=5.5*d;
+        const scale=Math.max(.64,1-.16*absD);
+        const op=absD<=1?1:Math.max(0,1-(absD-1)/.82);
+        card.style.transform=`translate3d(calc(-50% + ${x.toFixed(1)}px), calc(-50% + ${y.toFixed(1)}px), 0) rotate(${rot.toFixed(2)}deg) scale(${scale.toFixed(4)})`;
+        card.style.opacity=op.toFixed(3);
+        card.style.zIndex=String(absD>=1.7?1:Math.round((4-absD)*10));
+        if(fanVeils[i])fanVeils[i].style.opacity=Math.min(.38,absD*.32).toFixed(3);
+        if(fanRims[i])fanRims[i].style.opacity=Math.max(0,1-2.5*absD).toFixed(3);
+      }
+      const wingX=1.78*spread;
+      if(fanWingL){fanWingL.style.transform=`translate3d(calc(-50% - ${wingX.toFixed(1)}px), calc(-50% + 34px), 0) rotate(-10.5deg) scale(.69)`;fanWingL.style.opacity='.72';}
+      if(fanWingR){fanWingR.style.transform=`translate3d(calc(-50% + ${wingX.toFixed(1)}px), calc(-50% + 34px), 0) rotate(10.5deg) scale(.69)`;fanWingR.style.opacity='.72';}
+      const nearest=wrapIdx(Math.round(pos));
+      if(nearest!==activeIdx)syncActive(nearest);
+    };
+
+    const tickFan=()=>{
+      fanRaf=0;
+      if(!drag.active){
+        if(targetPos!==null){
+          const diff=targetPos-pos;
+          if(Math.abs(diff)<.004||paused){pos=targetPos;targetPos=null;vel=0;}
+          else{pos+=diff*.16;vel=0;}
+        }else{
+          pos+=vel;
+          vel*=.91;
+          if(Math.abs(vel)<.14){
+            const snap=Math.round(pos);
+            vel+=(snap-pos)*.09;
+            vel*=.76;
+          }
+          if(Math.abs(vel)<.0006){
+            const snap=Math.round(pos);
+            if(Math.abs(snap-pos)<.008){pos=snap;vel=0;}
+          }
+        }
+      }
+      renderFan();
+      if(drag.active||targetPos!==null||Math.abs(vel)>=.0006||Math.abs(Math.round(pos)-pos)>=.008){
+        fanRaf=requestAnimationFrame(tickFan);
+      }else{
+        updateAutoplay();
+      }
+    };
+    const kickFan=()=>{if(!fanRaf)fanRaf=requestAnimationFrame(tickFan);};
+
+    const goToCard=idx=>{
+      const d=shortestDelta(pos,idx);
+      const next=Math.round(pos)+d;
+      vel=0;
+      if(paused||reduced.matches){pos=next;targetPos=null;renderFan();syncActive(wrapIdx(next));}
+      else{targetPos=next;kickFan();}
+    };
+
+    measureFanDeck=()=>{
+      stageW=fanStage.clientWidth||innerWidth;
+      cardW=fanCards[0]?.offsetWidth||Math.min(640,stageW-48);
+      const maxH=Math.max(420,...fanCards.map(c=>c.offsetHeight||0));
+      fanStage.style.setProperty('--fan-card-h',maxH+'px');
+      fanStage.style.setProperty('--fan-stage-h',(maxH+72)+'px');
+      renderFan();
+    };
+
+    fanStage.addEventListener('pointerdown',e=>{
+      if(e.pointerType==='mouse'&&e.button!==0)return;
+      if(e.target.closest('button,a,.view-switch'))return;
+      drag.active=true;drag.pointerId=e.pointerId;
+      drag.startX=drag.lastX=e.clientX;drag.startY=e.clientY;
+      drag.lastTime=performance.now();drag.axis=null;drag.moved=false;
+      drag.clickedCard=e.target.closest('[data-fan-card]');
+      targetPos=null;vel=0;
+    });
+    fanStage.addEventListener('pointermove',e=>{
+      if(!drag.active||e.pointerId!==drag.pointerId)return;
+      const dx=e.clientX-drag.startX,dy=e.clientY-drag.startY;
+      if(drag.axis===null){
+        if(Math.abs(dx)<=8&&Math.abs(dy)<=8)return;
+        if(Math.abs(dx)>1.2*Math.abs(dy)){
+          drag.axis='h';drag.moved=true;
+          fanStage.dataset.dragging='true';
+          try{fanStage.setPointerCapture(e.pointerId);}catch{}
+        }else{
+          drag.axis='v';drag.active=false;return;
+        }
+      }
+      if(drag.axis!=='h')return;
+      const now=performance.now(),step=e.clientX-drag.lastX,dt=Math.max(1,now-drag.lastTime);
+      const factor=Math.max(220,cardW*.62);
+      pos-=step/factor;
+      vel=-(step/factor)/dt*16;
+      drag.lastX=e.clientX;drag.lastTime=now;
+      kickFan();
+    });
+    const endDrag=e=>{
+      if(!drag.active||e.pointerId!==drag.pointerId)return;
+      const wasHorizontal=drag.axis==='h';
+      const clicked=drag.clickedCard;
+      const moved=drag.moved;
+      drag.active=false;drag.axis=null;drag.pointerId=null;drag.clickedCard=null;
+      delete fanStage.dataset.dragging;
+      if(wasHorizontal){vel*=1.1;kickFan();}
+      else if(!moved&&clicked&&clicked.dataset.fanActive!=='true'){goToCard(Number(clicked.dataset.fanCard));}
+    };
+    fanStage.addEventListener('pointerup',endDrag);
+    fanStage.addEventListener('pointercancel',endDrag);
+    fanStage.addEventListener('wheel',e=>{
+      const horiz=Math.abs(e.deltaX)>Math.abs(e.deltaY)?e.deltaX:e.shiftKey?e.deltaY:0;
+      if(Math.abs(horiz)<=2)return;
+      e.preventDefault();
+      targetPos=null;
+      pos+=horiz*.0028;
+      vel=horiz*.0009;
+      kickFan();
+    },{passive:false});
+    fanStage.addEventListener('keydown',e=>{
+      if(e.target.closest('video,button,a'))return;
+      if(e.key==='ArrowRight'){e.preventDefault();goToCard(activeIdx+1);}
+      else if(e.key==='ArrowLeft'){e.preventDefault();goToCard(activeIdx-1);}
+    });
+
+    fanDeck.querySelector('[data-fan-prev]')?.addEventListener('click',()=>goToCard(activeIdx-1));
+    fanDeck.querySelector('[data-fan-next]')?.addEventListener('click',()=>goToCard(activeIdx+1));
+    fanDots.forEach(dot=>dot.addEventListener('click',()=>goToCard(Number(dot.dataset.fanDot))));
+
+    addEventListener('resize',measureFanDeck,{passive:true});
+    document.fonts.ready.then(measureFanDeck);
+    if('ResizeObserver' in window){const ro=new ResizeObserver(measureFanDeck);fanCards.forEach(c=>ro.observe(c));}
+    syncActive(0);
+    measureFanDeck();
+  }
 
   // A fine-pointer-only logo menu; Shift keeps the browser's native menu.
   const brandMenu=document.querySelector('.brand-menu');let menuOrigin=null;

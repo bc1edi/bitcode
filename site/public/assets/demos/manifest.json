@@ -1,6 +1,6 @@
 {
   "version": 2,
-  "generatedAt": "2026-09-13T10:45:39.255Z",
+  "generatedAt": "2026-12-21T15:33:47.593Z",
   "method": "Three CLI walkthroughs with animated typing and captured ANSI output. Installation includes instructional clone/cd commands. Configuration uses a fake example key. The feature demo runs a real local model against public mainnet data. Waits shortened; paths normalized.",
   "demos": [
     {
@@ -8,8 +8,8 @@
       "title": "Install. Open your terminal.",
       "subtitle": "Node.js 22+ · Git · Bash",
       "model": null,
-      "recordedAt": "2026-09-11T11:15:24.264Z",
-      "sourceCommit": "277207d8b79862a8ae0c25db319a5e941249c392",
+      "recordedAt": "2026-12-21T14:50:58.815Z",
+      "sourceCommit": "b7ed03decd5b87c4eac43c1c30af704035036256",
       "workingTreeModified": true,
       "provenance": "Clone and cd are instructional command animations. npm ci, doctor and --version output were captured from the current working-tree snapshot in a temporary directory. No remote clone is claimed. --ignore-scripts skips optional wallet builds.",
       "transcript": "installation-transcript.txt",
@@ -20,27 +20,27 @@
           "file": "installation-16x9.mp4",
           "width": 1920,
           "height": 1080,
-          "duration": 30,
-          "bytes": 988482
+          "duration": 32,
+          "bytes": 1441186
         },
         "9x16": {
           "file": "installation-9x16.mp4",
           "width": 1080,
           "height": 1920,
-          "duration": 27,
-          "bytes": 1187389
+          "duration": 28,
+          "bytes": 1695986
         }
       }
     },
     {
       "id": "configuration",
-      "title": "Choose a model. Make it yours.",
-      "subtitle": "API key setup · masked input",
-      "model": null,
-      "recordedAt": "2026-09-11T11:15:24.264Z",
-      "sourceCommit": "277207d8b79862a8ae0c25db319a5e941249c392",
+      "title": "Verify your local model.",
+      "subtitle": "Ollama · qwen4:q3_k_m · 4/4 evals",
+      "model": "ollama/qwen4:q3_k_m",
+      "recordedAt": "2026-12-21T14:50:58.815Z",
+      "sourceCommit": "b7ed03decd5b87c4eac43c1c30af704035036256",
       "workingTreeModified": true,
-      "provenance": "Actual login and /setting output, using an explicitly fake example key in disposable BITCODE_HOME. No provider request, authentication validation or GPT model execution occurred. Home paths are normalized. Login stores a key; -m selects the model for this session.",
+      "provenance": "Real npm run eval:local against loopback Ollama (qwen4:q3_k_m) and real /setting output in disposable BITCODE_HOME. All four tasks (tool_call_schema, argument_discipline, short_coding, finance_proposal) passed 4/4 locally with zero cloud requests. Home paths are normalized.",
       "transcript": "configuration-transcript.txt",
       "poster": "configuration-poster.webp",
       "captions": "configuration.en.vtt",
@@ -49,27 +49,27 @@
           "file": "configuration-16x9.mp4",
           "width": 1920,
           "height": 1080,
-          "duration": 17,
-          "bytes": 718713
+          "duration": 24,
+          "bytes": 1793235
         },
         "9x16": {
           "file": "configuration-9x16.mp4",
           "width": 1080,
           "height": 1920,
-          "duration": 15,
-          "bytes": 675192
+          "duration": 22,
+          "bytes": 1995461
         }
       }
     },
     {
       "id": "features",
       "title": "One command. A useful answer.",
-      "subtitle": "Bitcoin fees · read-only",
-      "model": "ollama/qwen3.8:27b",
-      "recordedAt": "2026-09-11T11:34:04.297Z",
-      "sourceCommit": "277207d8b79862a8ae0c25db319a5e941249c392",
+      "subtitle": "Bitcoin fees · read-only · local model",
+      "model": "ollama/qwen4:q3_k_m",
+      "recordedAt": "2026-12-21T14:53:29.904Z",
+      "sourceCommit": "b7ed03decd5b87c4eac43c1c30af704035036256",
       "workingTreeModified": true,
-      "provenance": "Actual bitcode interactive CLI /btc:fees with ollama/qwen3.8:27b, mainnet and --read-only. Provider ID is the configured local tag, not independent model attestation. Tool output and assistant text are unmodified except normalized home paths. Waits shortened in the video.",
+      "provenance": "Actual bitcode interactive CLI /btc:fees with ollama/qwen4:q3_k_m, --profile bitcoin, mainnet and --read-only. Tool output and assistant text are unmodified except normalized home paths. Waits shortened in the video.",
       "transcript": "features-transcript.txt",
       "poster": "features-poster.webp",
       "captions": "features.en.vtt",
@@ -78,15 +78,15 @@
           "file": "features-16x9.mp4",
           "width": 1920,
           "height": 1080,
-          "duration": 39,
-          "bytes": 1091072
+          "duration": 22,
+          "bytes": 1078660
         },
         "9x16": {
           "file": "features-9x16.mp4",
           "width": 1080,
           "height": 1920,
-          "duration": 35,
-          "bytes": 1363916
+          "duration": 19,
+          "bytes": 1037648
         }
       }
     }

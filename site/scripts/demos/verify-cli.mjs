@@ -69,7 +69,6 @@ try {
     assert.equal(await page.evaluate(()=>[...document.querySelectorAll('video')].filter(v=>!v.paused).length),1);
     await page.locator(selector).evaluate(v=>v.pause());
   }
-  await page.waitForFunction(()=>document.querySelector('#hero-cli-output').textContent.includes('/btc:fees'));
   await page.setViewportSize({width:390,height:844});await page.goto(url);
   await page.locator('.menu-toggle').click();assert.equal(await page.locator('.menu-toggle').getAttribute('aria-expanded'),'true');
   await page.keyboard.press('Escape');assert.equal(await page.locator('.menu-toggle').getAttribute('aria-expanded'),'false');

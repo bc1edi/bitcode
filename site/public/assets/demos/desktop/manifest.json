@@ -6,12 +6,12 @@
       "title": "Your models, your limits.",
       "model": null,
       "loop": false,
-      "recordedAt": "2026-10-24T12:15:24.308Z",
-      "sourceCommit": "0c559c6aaec172a891656860f1eaab22e400d2dc",
-      "workingTreeModified": false,
-      "duration": 34,
+      "recordedAt": "2026-12-21T14:36:01.755Z",
+      "sourceCommit": "b7ed03decd5b87c4eac43c1c30af704035036256",
+      "workingTreeModified": true,
+      "duration": 37.6,
       "speeds": [],
-      "provenance": "Real bitcode Desktop build with a disposable configuration. No model runs in this walkthrough; the model list comes from the Ollama server running on the recording machine. Input is scripted with Playwright; the pointer is an overlay.",
+      "provenance": "Real bitcode Desktop build in light mode with a disposable configuration. No model runs in this walkthrough; the model list comes from the Ollama server running on the recording machine (qwen4:q3_k_m and gemma4:e4b). Input is scripted with Playwright; the pointer is an overlay.",
       "files": {
         "video": "configuration-16x9.mp4",
         "poster": "configuration-poster.webp",
@@ -22,43 +22,19 @@
         "transcript": "configuration-transcript.txt"
       }
     },
-    "demo": {
-      "scenario": "rgb",
-      "title": "Send an RGB asset. Confirm it yourself.",
-      "model": "qvac/bitcode-rgb-4b",
-      "loop": false,
-      "recordedAt": "2026-10-24T13:22:07.316Z",
-      "sourceCommit": "fcb91e877efa7e5b22e4f9579aeabc011c6bf6a3",
-      "workingTreeModified": false,
-      "duration": 61.6,
-      "speeds": [
-        8,
-        4
-      ],
-      "provenance": "Real bitcode Desktop build in an RGB session against two local RGB Lightning Nodes on a test network (the sender through kaleido-mcp, the receiver through the kaleido CLI in the app’s terminal). Real local model through QVAC; the payment is a real test-network transfer. Input is scripted with Playwright; the pointer is an overlay. Model thinking time and chain waits play back faster where the badge is shown.",
-      "files": {
-        "video": "demo-16x9.mp4",
-        "poster": "demo-poster.webp",
-        "captions": [
-          "demo.en.vtt",
-          "demo.it.vtt"
-        ],
-        "transcript": "demo-transcript.txt"
-      }
-    },
     "features": {
       "scenario": "features",
       "title": "Every change waits for you.",
-      "model": "ollama/qwen3.6:35b-a3b",
+      "model": "ollama/qwen4:q3_k_m",
       "loop": false,
-      "recordedAt": "2026-10-24T12:18:14.052Z",
-      "sourceCommit": "0c559c6aaec172a891656860f1eaab22e400d2dc",
-      "workingTreeModified": false,
-      "duration": 67.1,
+      "recordedAt": "2026-12-21T14:44:31.672Z",
+      "sourceCommit": "b7ed03decd5b87c4eac43c1c30af704035036256",
+      "workingTreeModified": true,
+      "duration": 70.8,
       "speeds": [
         8
       ],
-      "provenance": "Real bitcode Desktop build, real local model through Ollama, real bubblewrap worker and a disposable copy of a small demo project. Input is scripted with Playwright; the pointer is an overlay. Model thinking time plays back faster where the badge is shown.",
+      "provenance": "Real bitcode Desktop build in light mode, real local model ollama/qwen4:q3_k_m through Ollama, real bubblewrap worker and a disposable copy of a small demo project. Input is scripted with Playwright; the pointer is an overlay. Model thinking time plays back faster where the badge is shown.",
       "files": {
         "video": "features-16x9.mp4",
         "poster": "features-poster.webp",
@@ -72,16 +48,16 @@
     "first-run": {
       "scenario": "first-run",
       "title": "Open it. Pick a local model.",
-      "model": "ollama/qwen3.6:35b-a3b",
+      "model": "ollama/gemma4:e4b",
       "loop": false,
-      "recordedAt": "2026-10-24T12:16:31.865Z",
-      "sourceCommit": "0c559c6aaec172a891656860f1eaab22e400d2dc",
-      "workingTreeModified": false,
-      "duration": 32.4,
+      "recordedAt": "2026-12-21T14:37:48.136Z",
+      "sourceCommit": "b7ed03decd5b87c4eac43c1c30af704035036256",
+      "workingTreeModified": true,
+      "duration": 36,
       "speeds": [
         8
       ],
-      "provenance": "Real bitcode Desktop build on its first launch with an empty, disposable configuration. The model list comes from the Ollama server running on the recording machine; the answer comes from that local model. Input is scripted with Playwright; the pointer is an overlay. Model thinking time plays back faster where the badge is shown.",
+      "provenance": "Real bitcode Desktop build in light mode on its first launch with an empty, disposable configuration. The model list comes from the Ollama server running on the recording machine; the answer comes from ollama/gemma4:e4b. Input is scripted with Playwright; the pointer is an overlay. Model thinking time plays back faster where the badge is shown.",
       "files": {
         "video": "first-run-16x9.mp4",
         "poster": "first-run-poster.webp",
@@ -93,19 +69,18 @@
       }
     },
     "hero": {
-      "scenario": "rgb",
-      "title": "Send an RGB asset. Confirm it yourself.",
-      "model": "qvac/bitcode-rgb-4b",
+      "scenario": "features",
+      "title": "Every change waits for you.",
+      "model": "ollama/qwen4:q3_k_m",
       "loop": true,
-      "recordedAt": "2026-10-24T13:22:07.316Z",
-      "sourceCommit": "fcb91e877efa7e5b22e4f9579aeabc011c6bf6a3",
-      "workingTreeModified": false,
-      "duration": 7.7,
+      "recordedAt": "2026-12-21T14:44:31.672Z",
+      "sourceCommit": "b7ed03decd5b87c4eac43c1c30af704035036256",
+      "workingTreeModified": true,
+      "duration": 5,
       "speeds": [
-        8,
-        4
+        8
       ],
-      "provenance": "Real bitcode Desktop build in an RGB session against two local RGB Lightning Nodes on a test network (the sender through kaleido-mcp, the receiver through the kaleido CLI in the app’s terminal). Real local model through QVAC; the payment is a real test-network transfer. Input is scripted with Playwright; the pointer is an overlay. Model thinking time and chain waits play back faster where the badge is shown.",
+      "provenance": "Real bitcode Desktop build in light mode, real local model ollama/qwen4:q3_k_m through Ollama, real bubblewrap worker and a disposable copy of a small demo project. Input is scripted with Playwright; the pointer is an overlay. Model thinking time plays back faster where the badge is shown.",
       "files": {
         "video": "hero.mp4",
         "webm": "hero.webm",
@@ -115,17 +90,16 @@
     "rgb": {
       "scenario": "rgb",
       "title": "Send an RGB asset. Confirm it yourself.",
-      "model": "qvac/bitcode-rgb-4b",
+      "model": "ollama/qwen4:q3_k_m",
       "loop": false,
-      "recordedAt": "2026-10-24T13:22:07.316Z",
-      "sourceCommit": "fcb91e877efa7e5b22e4f9579aeabc011c6bf6a3",
-      "workingTreeModified": false,
-      "duration": 81.3,
+      "recordedAt": "2026-12-21T15:19:46.079Z",
+      "sourceCommit": "b7ed03decd5b87c4eac43c1c30af704035036256",
+      "workingTreeModified": true,
+      "duration": 63.4,
       "speeds": [
-        8,
-        4
+        8
       ],
-      "provenance": "Real bitcode Desktop build in an RGB session against two local RGB Lightning Nodes on a test network (the sender through kaleido-mcp, the receiver through the kaleido CLI in the app’s terminal). Real local model through QVAC; the payment is a real test-network transfer. Input is scripted with Playwright; the pointer is an overlay. Model thinking time and chain waits play back faster where the badge is shown.",
+      "provenance": "Real bitcode Desktop build in light mode in an RGB session against two local RGB Lightning Nodes on a test network (the sender through kaleido-mcp, the receiver through the kaleido CLI in the app’s terminal). Real local model ollama/qwen4:q3_k_m through Ollama; the agent prepares a proposal-only transfer and the human confirms execution in the RGB tab. Input is scripted with Playwright; the pointer is an overlay. Model thinking time and chain waits play back faster where the badge is shown.",
       "files": {
         "video": "rgb-16x9.mp4",
         "poster": "rgb-poster.webp",
@@ -141,12 +115,12 @@
       "title": "The workbench around the chat.",
       "model": null,
       "loop": true,
-      "recordedAt": "2026-10-24T12:23:20.994Z",
-      "sourceCommit": "0c559c6aaec172a891656860f1eaab22e400d2dc",
-      "workingTreeModified": false,
-      "duration": 15.1,
+      "recordedAt": "2026-12-21T14:32:35.900Z",
+      "sourceCommit": "b7ed03decd5b87c4eac43c1c30af704035036256",
+      "workingTreeModified": true,
+      "duration": 16.1,
       "speeds": [],
-      "provenance": "Real bitcode Desktop build with a disposable configuration and project copy; the terminal is the app’s own PTY. Input is scripted with Playwright; the pointer is an overlay.",
+      "provenance": "Real bitcode Desktop build in light mode with a disposable configuration and project copy; the terminal is the app’s own PTY. Input is scripted with Playwright; the pointer is an overlay.",
       "files": {
         "video": "workspace.mp4",
         "webm": "workspace.webm",

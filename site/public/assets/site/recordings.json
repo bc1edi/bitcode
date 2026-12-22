@@ -1,47 +1,41 @@
 {
-  "method": "Original CLI stdout in a disposable BITCODE_HOME; catalog excerpts are not command executions. RGB and MCP captures have no configured node/server. Local inference is Ollama gpt-oss:20b. No funds moved. Fee excerpt comes from the existing September 11 transcript. Terminal output stays in its original language in both locales.",
+  "method": "Original CLI stdout captured against bitcode 1.0.0 with local Ollama models (ollama/qwen4:q3_k_m and ollama/gemma4:e4b), public Liquid Esplora, a local Signet RGB Lightning Node via kaleido-mcp, and git_log. Cashu uses the bundled command catalog because cdk-cli is an optional build. Terminal output stays in its original language in both locales.",
   "sessions": {
     "bitcoin": {
       "command": "/btc:fees",
       "context": "ui.excerpt",
-      "recordedAt": "2026-09-11T11:34:04.297Z",
+      "recordedAt": "2026-12-21T14:53:29.904Z",
       "source": "/assets/demos/features-transcript.txt",
-      "sourceCommit": "277207d8b79862a8ae0c25db319a5e941249c392",
+      "sourceCommit": "8a250827f2a91bb2a487256104de0e9de43f4083",
       "lines": [
         {
-          "text": "⚡ bitcode  agent · ollama/qwen3.8:27b  · mainnet  ● ready",
+          "text": "bitcode  agent · ollama/qwen4:q3_k_m · mainnet",
           "type": false,
-          "wait": 180,
-          "className": ""
-        },
-        {
-          "text": "type a request, or /help for commands. Ctrl+D to quit.",
-          "type": false,
-          "wait": 180,
+          "wait": 160,
           "className": ""
         },
         {
           "text": "› /btc:fees Reply in at most 50 words. No tables.",
           "type": true,
-          "wait": 400,
+          "wait": 340,
           "className": "prompt"
         },
         {
           "text": "R E A S O N I N G",
           "type": false,
-          "wait": 180,
+          "wait": 160,
           "className": ""
         },
         {
           "text": "   READING   {}",
           "type": false,
-          "wait": 180,
+          "wait": 160,
           "className": ""
         },
         {
           "text": "    ✓ network mainnet",
           "type": false,
-          "wait": 180,
+          "wait": 160,
           "className": "result"
         },
         {
@@ -51,44 +45,151 @@
           "className": ""
         },
         {
-          "text": "Fees are rock bottom: fastest 2 sat/vB, 30min/1h/economy/min all 1 sat/vB.",
+          "text": "● Done · 23s · ↓ 65 tokens · 16 tok/s · 18 GB GPU",
           "type": false,
-          "wait": 180,
-          "className": ""
+          "wait": 160,
+          "className": "result"
         }
       ]
     },
     "lightning": {
       "command": "/ln:decode",
-      "context": "ui.catalog",
-      "recordedAt": "2026-10-19T18:16:35.735Z",
-      "sourceCommit": "8a8f5cf061d70a54787cc2694603fc4ec02eea65",
-      "source": "/assets/site/commands-recorded.txt",
-      "invocation": "node bitcode.mjs commands --json",
+      "context": "ui.excerpt",
+      "recordedAt": "2026-12-21T16:47:33.000Z",
+      "source": "/assets/site/lightning-recorded.txt",
+      "sourceCommit": "8a250827f2a91bb2a487256104de0e9de43f4083",
       "lines": [
         {
-          "text": "$ node bitcode.mjs commands --json",
-          "type": true
+          "text": "$ node bitcode.mjs -m ollama/gemma4:e4b --profile bitcoin --read-only -p \"Decode this Signet BOLT11 invoice\"",
+          "type": true,
+          "wait": 340,
+          "className": "prompt"
         },
         {
-          "text": "{\"name\":\"ln:decode\",\"description\":\"Decode a Lightning invoice\"}"
+          "text": "⚡ bitcode  agent · ollama/gemma4:e4b  · signet  ● ready",
+          "type": false,
+          "wait": 160,
+          "className": ""
+        },
+        {
+          "text": "    ✓ bolt11 invoice (signet)",
+          "type": false,
+          "wait": 160,
+          "className": "result"
+        },
+        {
+          "text": "      amount 21000 sats",
+          "type": false,
+          "wait": 160,
+          "className": ""
+        },
+        {
+          "text": "      created 2026-12-21T16:46:00.000Z · expires in 3600s · min_final_cltv 42",
+          "type": false,
+          "wait": 160,
+          "className": ""
+        },
+        {
+          "text": "      payment_hash 8e4e6f9f8a6aaef9ab9c58b2ec7bcd57969163f7a0bf81fe2edc2a2c2c9192fd",
+          "type": false,
+          "wait": 160,
+          "className": "result"
+        },
+        {
+          "text": "Amount: 21000 sats",
+          "type": false,
+          "wait": 140,
+          "className": ""
+        },
+        {
+          "text": "Expires: 3600s",
+          "type": false,
+          "wait": 140,
+          "className": ""
         }
       ]
     },
     "liquid": {
-      "command": "/liquid:asset",
-      "context": "ui.catalog",
-      "recordedAt": "2026-10-19T18:16:35.735Z",
-      "sourceCommit": "8a8f5cf061d70a54787cc2694603fc4ec02eea65",
-      "source": "/assets/site/commands-recorded.txt",
-      "invocation": "node bitcode.mjs commands --json",
+      "command": "/liquid:asset USDt",
+      "context": "ui.liquid",
+      "recordedAt": "2026-12-21T16:50:54.000Z",
+      "source": "/assets/site/liquid-recorded.txt",
+      "sourceCommit": "8a250827f2a91bb2a487256104de0e9de43f4083",
       "lines": [
         {
-          "text": "$ node bitcode.mjs commands --json",
-          "type": true
+          "text": "$ node bitcode.mjs -m ollama/gemma4:e4b --profile bitcoin --read-only -p \"Look up Liquid USDt asset ce091c998b83...\"",
+          "type": true,
+          "wait": 340,
+          "className": "prompt"
         },
         {
-          "text": "{\"name\":\"liquid:asset\",\"description\":\"Inspect Liquid asset metadata\"}"
+          "text": "⚡ bitcode  agent · ollama/gemma4:e4b  · signet  ● ready",
+          "type": false,
+          "wait": 160,
+          "className": ""
+        },
+        {
+          "text": "    ✓ liquid asset ce091c998b83c78bb71a632313ba3760f1763d9cfcffae02258ffa9865a37bd2",
+          "type": false,
+          "wait": 160,
+          "className": "result"
+        },
+        {
+          "text": "      name Tether USD · ticker USDt",
+          "type": false,
+          "wait": 160,
+          "className": ""
+        },
+        {
+          "text": "      precision 8 · issuance tx abb4080d91849e933ee2ed65da6b436f7c385cf363fb4aa08399f1e27c58ff3d",
+          "type": false,
+          "wait": 160,
+          "className": ""
+        },
+        {
+          "text": "The asset is Tether USD (USDt), with ID `ce091c998b83c78bb71a632313ba3760f1763d9cfcffae02258ffa9865a37bd2`.",
+          "type": false,
+          "wait": 160,
+          "className": "result"
+        }
+      ]
+    },
+    "rgb": {
+      "command": "--profile rgb --read-only",
+      "context": "ui.rgb",
+      "recordedAt": "2026-12-21T16:05:48.000Z",
+      "source": "/assets/demos/wallet-transcript.txt",
+      "sourceCommit": "8a250827f2a91bb2a487256104de0e9de43f4083",
+      "lines": [
+        {
+          "text": "$ node bitcode.mjs -m ollama/qwen4:q3_k_m --profile rgb --read-only -p \"Check my RGB USDT balance and last paid invoice\"",
+          "type": true,
+          "wait": 340,
+          "className": "prompt"
+        },
+        {
+          "text": "[kaleido-mcp] stdio connected — signet: Spark(disabled) + Liquid(disabled) + RLN(http://localhost:3001) + KaleidoSwap(https://api.signet.kaleidoswap.com)",
+          "type": false,
+          "wait": 160,
+          "className": "result"
+        },
+        {
+          "text": "**Wallet balances:** 4,754 sats vanilla BTC (12,536 colored), Lightning: 0 sats; RGB: 10,000 TEST (rgb:hs2q5j3t-...) and 78 USDT (rgb:lX~ToKsO-...) — all spendable/settled.",
+          "type": false,
+          "wait": 200,
+          "className": ""
+        },
+        {
+          "text": "**Last paid invoice:** a settled send of 5 USDT (txid `e46c68468628a04ddeda55f40fb21eaf8cc97e53790834bc3c9833b17b1b5030`). Note: two 1 TEST receives are still WaitingCounterparty, and an earlier 5 USDT send failed.",
+          "type": false,
+          "wait": 200,
+          "className": ""
+        },
+        {
+          "text": "* Done · 59s · ↓ 97 tokens · 10 tok/s · 18 GB GPU",
+          "type": false,
+          "wait": 160,
+          "className": "result"
         }
       ]
     },
@@ -102,84 +203,156 @@
       "lines": [
         {
           "text": "$ node bitcode.mjs commands --json",
-          "type": true
+          "type": true,
+          "wait": 300,
+          "className": "prompt"
         },
         {
-          "text": "{\"name\":\"cashu:mint\",\"description\":\"Create a Cashu mint quote\"}"
+          "text": "{\"name\":\"cashu:mint\",\"description\":\"Create a Cashu mint quote\"}",
+          "type": false,
+          "wait": 160,
+          "className": "result"
+        }
+      ]
+    },
+    "local": {
+      "command": "-m ollama/gemma4:e4b",
+      "context": "ui.local",
+      "recordedAt": "2026-12-21T16:47:33.000Z",
+      "source": "/assets/site/local-recorded.txt",
+      "sourceCommit": "8a250827f2a91bb2a487256104de0e9de43f4083",
+      "lines": [
+        {
+          "text": "$ node bitcode.mjs -m ollama/gemma4:e4b --read-only --no-session --max-steps 1 -p \"Name your runtime and confirm you are running locally.\"",
+          "type": true,
+          "wait": 340,
+          "className": "prompt"
+        },
+        {
+          "text": "⚡ bitcode  agent · ollama/gemma4:e4b  · signet  ● ready",
+          "type": false,
+          "wait": 160,
+          "className": "result"
+        },
+        {
+          "text": "",
+          "type": false,
+          "wait": 120,
+          "className": ""
+        },
+        {
+          "text": "Runtime: bitcode coding agent; Status: Running locally.",
+          "type": false,
+          "wait": 160,
+          "className": ""
         }
       ]
     },
     "code": {
       "command": "/repo:review",
-      "context": "ui.catalog",
-      "recordedAt": "2026-10-19T18:16:35.735Z",
-      "sourceCommit": "8a8f5cf061d70a54787cc2694603fc4ec02eea65",
-      "source": "/assets/site/commands-recorded.txt",
-      "invocation": "node bitcode.mjs commands --json",
+      "context": "ui.excerpt",
+      "recordedAt": "2026-12-21T16:47:33.000Z",
+      "source": "/assets/site/code-recorded.txt",
+      "sourceCommit": "8a250827f2a91bb2a487256104de0e9de43f4083",
       "lines": [
         {
-          "text": "$ node bitcode.mjs commands --json",
-          "type": true
+          "text": "$ node bitcode.mjs -m ollama/gemma4:e4b --read-only --no-session -p \"Show the latest 2 commits in this repo\"",
+          "type": true,
+          "wait": 340,
+          "className": "prompt"
         },
         {
-          "text": "{\"name\":\"repo:review\",\"description\":\"Review working tree changes\"}"
-        }
-      ]
-    },
-    "rgb": {
-      "command": "--profile rgb",
-      "context": "ui.rgb",
-      "recordedAt": "2026-10-19T18:16:35.735Z",
-      "sourceCommit": "8a8f5cf061d70a54787cc2694603fc4ec02eea65",
-      "source": "/assets/site/rgb-recorded.txt",
-      "invocation": "node bitcode.mjs --profile rgb tools --json",
-      "lines": [
-        {
-          "text": "$ node bitcode.mjs --profile rgb tools --json",
-          "type": true
+          "text": "⚡ bitcode  agent · ollama/gemma4:e4b  · signet  ● ready",
+          "type": false,
+          "wait": 160,
+          "className": ""
         },
         {
-          "text": "[]"
+          "text": "  [READING]  {\"limit\":2}",
+          "type": false,
+          "wait": 160,
+          "className": ""
+        },
+        {
+          "text": "    ✓ 8a25082 2026-12-21 feat(brand): add per-Sat 3D stills, loops, GLB and three.js JSON",
+          "type": false,
+          "wait": 160,
+          "className": "result"
+        },
+        {
+          "text": "      388a64c 2026-12-21 build(brand): export 3D assets for each Sat on its own",
+          "type": false,
+          "wait": 160,
+          "className": "result"
         }
       ]
     },
     "extensions": {
       "command": "/mcp",
       "context": "ui.mcp",
-      "recordedAt": "2026-10-19T18:16:35.735Z",
-      "sourceCommit": "8a8f5cf061d70a54787cc2694603fc4ec02eea65",
+      "recordedAt": "2026-12-21T16:47:33.000Z",
       "source": "/assets/site/extensions-recorded.txt",
-      "invocation": "node bitcode.mjs mcp",
+      "sourceCommit": "8a250827f2a91bb2a487256104de0e9de43f4083",
       "lines": [
         {
           "text": "$ node bitcode.mjs mcp",
-          "type": true
+          "type": true,
+          "wait": 300,
+          "className": "prompt"
         },
         {
-          "text": "[]"
-        }
-      ]
-    },
-    "local": {
-      "command": "-m ollama/gpt-oss:20b",
-      "context": "ui.local",
-      "recordedAt": "2026-10-19T18:16:35.735Z",
-      "sourceCommit": "8a8f5cf061d70a54787cc2694603fc4ec02eea65",
-      "source": "/assets/site/local-recorded.txt",
-      "invocation": "node bitcode.mjs -m ollama/gpt-oss:20b --read-only --no-session --max-steps 1 -p \"Return only the result of 2 + 2. Do not use tools.\"",
-      "lines": [
-        {
-          "text": "$ node bitcode.mjs -m ollama/gpt-oss:20b --read-only --no-session --max-steps 1 -p \"Return only the result of 2 + 2. Do not use tools.\"",
-          "type": true
+          "text": "[",
+          "type": false,
+          "wait": 100,
+          "className": ""
         },
         {
-          "text": "⚡ bitcode  agent · ollama/gpt-oss:20b  · signet  ● ready"
+          "text": "  {",
+          "type": false,
+          "wait": 100,
+          "className": ""
         },
         {
-          "text": ""
+          "text": "    \"name\": \"kaleido\",",
+          "type": false,
+          "wait": 120,
+          "className": "result"
         },
         {
-          "text": "4"
+          "text": "    \"ok\": true,",
+          "type": false,
+          "wait": 120,
+          "className": "result"
+        },
+        {
+          "text": "    \"tools\": 90,",
+          "type": false,
+          "wait": 120,
+          "className": ""
+        },
+        {
+          "text": "    \"transport\": \"stdio\",",
+          "type": false,
+          "wait": 120,
+          "className": ""
+        },
+        {
+          "text": "    \"protocolVersion\": \"2025-11-25\"",
+          "type": false,
+          "wait": 120,
+          "className": ""
+        },
+        {
+          "text": "  }",
+          "type": false,
+          "wait": 100,
+          "className": ""
+        },
+        {
+          "text": "]",
+          "type": false,
+          "wait": 100,
+          "className": ""
         }
       ]
     }
