@@ -22,7 +22,7 @@ for(const [i,lang] of ['en','it'].entries()){
  const ld=JSON.parse(html.match(/<script type="application\/ld\+json">(.*?)<\/script>/s)[1]);
  assert.equal(ld['@type'],'SoftwareApplication');assert.equal(ld.inLanguage,lang);assert.equal(ld.url,'https://bitcode-agent.vercel.app/'+(lang==='it'?'it/':''));
  for(const hreflang of ['en','it','x-default'])assert.match(html,new RegExp(`rel="alternate" hreflang="${hreflang}"`));
- assert.equal((html.match(/<script(?:\s|>)/g)||[]).length,4,'JSON-LD, static data, the runtime and the live Sats only');
+ assert.equal((html.match(/<script(?:\s|>)/g)||[]).length,4,'JSON-LD, static data and the runtime only');
  for(const match of html.matchAll(/(?<![\w-])(?:src|poster)="(\/assets\/[^"?]+)(?:\?v=[0-9a-f]{10})?"/g))assert.ok((await stat(new URL(pub+match[1].slice(1),root))).isFile(),match[1]);
  const players=5+Object.values(desktop.demos).filter(d=>!d.loop).length;
  assert.equal((html.match(/preload="none" loading="lazy"/g)||[]).length,players);
@@ -30,7 +30,9 @@ for(const [i,lang] of ['en','it'].entries()){
  assert.equal((html.match(/<video\b/g)||[]).length,players,"Only recorded walkthroughs are video elements; loops are added by the runtime");
  for(const match of html.matchAll(/srcset="([^"]+)"/g))for(const candidate of match[1].split(',').map(c=>c.trim().split(/\s+/)[0].split('?')[0]))assert.ok((await stat(new URL(pub+candidate.slice(1),root))).isFile(),candidate);
  const loops=[...html.matchAll(/data-loop-video data-src="([^"]+)" data-v="[0-9a-f]{10}"/g)].map(m=>m[1]);
- assert.deepEqual(loops,['/assets/site/hero-bg','/assets/demos/desktop/workspace'],"Hero background and desktop section declare their loops");
+ assert.deepEqual(loops,['/assets/demos/desktop/workspace'],"The desktop section declares its loop");
+ assert.match(html,/<img class="backdrop-picture" [^>]*alt=""/,"The landscape behind the page is decorative");
+ for(const match of html.matchAll(/\/assets\/world\/backdrop-\d+\.(?:avif|webp)/g))assert.ok((await stat(new URL(pub+match[0].slice(1),root))).size<300*1024,match[0]+' over 300 KB');
  for(const base of loops)for(const ext of ["webm","mp4","webp"])assert.ok((await stat(new URL(pub+base.slice(1)+"."+ext,root))).isFile(),base+"."+ext);
  assert.match(html,/<img class="loop-poster" src="\/assets\/demos\/desktop\/workspace\.webp\?v=[0-9a-f]{10}"[^>]+alt="[^"]+"/,"Desktop workspace poster is a real image with alternative text");
  assert.equal((html.match(/class="view-switch"/g)||[]).length,4,"Desktop/CLI switch on the demo and the three paired walkthroughs");
@@ -46,7 +48,7 @@ for(const [id,d] of Object.entries(desktop.demos)){
 const contract=JSON.parse(await read('site/src/design-contract.json'));
 const css=await read(pub+'assets/site/base.css');const tokens=Object.fromEntries([...css.match(/:root\s*\{(.*?)\}/s)[1].matchAll(/(--[\w-]+):\s*([^;]+);/g)].map(m=>[m[1],m[2]]));
 assert.deepEqual(tokens,contract.tokens,'Original design tokens changed');
-for(const file of ['site/public/assets/site/base.css','site/public/assets/site/motion.css','site/public/assets/site/site.js','site/scripts/render-og.mjs','site/src/index.template.html']){
+for(const file of ['site/public/assets/site/base.css','site/public/assets/site/motion.css','site/public/assets/site/layout.css','site/public/assets/site/world.css','site/public/assets/site/site.js','site/scripts/render-og.mjs','site/src/index.template.html']){
  const source=await read(file);
  const newColors=[...source.matchAll(/#[a-fA-F0-9]{3,8}\b/g)].map(m=>m[0].toLowerCase()).filter(color=>!contract.colors.includes(color));
  assert.deepEqual(newColors,[],`Colors outside the original palette in ${file}`);
