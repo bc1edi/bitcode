@@ -167,7 +167,13 @@ export function createRuns(ctx) {
       aborter: new AbortController(), egress: new Set(), kind, readOnly,
     };
     runs.set(r.runId, r);
-    s.messages = [...(s.messages || []), { role: 'user', content: prompt }]; s.updatedAt = now(); ctx.persistSession(s);
+    const unsaved = { messages: s.messages, updatedAt: s.updatedAt };
+    try {
+      s.messages = [...(s.messages || []), { role: 'user', content: prompt }]; s.updatedAt = now(); ctx.persistSession(s);
+    } catch (e) {
+      runs.delete(r.runId); Object.assign(s, unsaved);
+      throw Object.assign(e, { phase: 'save' });
+    }
     sessionEvent(sessionId, 'messages', { messages: ctx.transcript(s.messages) });
     emit('run', publicRun(r));
     (async () => {
