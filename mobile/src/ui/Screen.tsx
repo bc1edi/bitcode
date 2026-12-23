@@ -39,7 +39,7 @@ export function AppBar({ title, subtitle, onBack, leading, trailing }: AppBarPro
           </Text>
         ) : null}
       </View>
-      {trailing}
+      {trailing ?? <View style={styles.edge} />}
     </View>
   );
 }
