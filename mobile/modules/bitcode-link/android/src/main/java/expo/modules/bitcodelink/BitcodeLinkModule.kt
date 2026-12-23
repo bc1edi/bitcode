@@ -160,7 +160,7 @@ class BitcodeLinkModule : Module() {
       val activity = appContext.currentActivity ?: return@withContext
       val permission = Manifest.permission.POST_NOTIFICATIONS
       if (activity.checkSelfPermission(permission) == PackageManager.PERMISSION_GRANTED) return@withContext
-      // The answer needs no handling: every notification checks the permission before it is shown.
+      // The answer needs no handling: the activity resumes, and the service shows its notification again.
       activity.requestPermissions(arrayOf(permission), PERMISSION_REQUEST)
     }
   }

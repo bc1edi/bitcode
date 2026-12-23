@@ -56,7 +56,10 @@ internal class LinkHub private constructor(private val context: Context) : LinkP
 
   fun setAppVisible(isVisible: Boolean) {
     isAppVisible = isVisible
-    if (isVisible) engine.onAppVisible()
+    if (!isVisible) return
+    engine.onAppVisible()
+    // The permission may have been granted while the service was already running.
+    refreshServiceNotification()
   }
 
   fun serviceStarted(started: LinkService) {
@@ -69,8 +72,12 @@ internal class LinkHub private constructor(private val context: Context) : LinkP
 
   override fun onStatus(status: LinkStatus) {
     listener?.onStatus(status)
-    val texts = engine.streamOptions?.texts
-    if (service != null && texts != null) notifications.updateStatus(texts, status.phase == "connected")
+    refreshServiceNotification()
+  }
+
+  private fun refreshServiceNotification() {
+    val texts = engine.streamOptions?.texts ?: return
+    if (service != null) notifications.updateStatus(texts, engine.status.phase == "connected")
   }
 
   override fun onStreamEvent(event: SseEvent) {
