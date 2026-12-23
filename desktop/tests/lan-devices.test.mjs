@@ -162,11 +162,16 @@ test('a revocation that cannot be written keeps the block and is saved by the ne
   const { devices, file, link, login } = start(), a = link(), b = link(), { token } = login(a);
   const saved = readFileSync(file, 'utf8');
   rmSync(file); mkdirSync(file);
+  assert.deepEqual(devices.unsavedRevocations(), []);
   assert.throws(() => devices.revoke(a.deviceId), refused('UNAVAILABLE'));
+  assert.deepEqual(devices.unsavedRevocations(), [{ deviceId: a.deviceId, name: 'Xiaomi 17' }]);
+  assert.throws(() => devices.revoke(a.deviceId), refused('UNAVAILABLE'));
+  assert.equal(devices.unsavedRevocations().length, 1);
   assert.equal(devices.authenticate(token), null);
   assert.throws(() => devices.challenge({ deviceId: a.deviceId }), refused('DEVICE_NOT_LINKED'));
   rmSync(file, { recursive: true }); writeFileSync(file, saved);
   login(b);
+  assert.deepEqual(devices.unsavedRevocations(), []);
   assert.deepEqual(start({ file }).devices.list().map(device => device.deviceId), [b.deviceId]);
 });
 
