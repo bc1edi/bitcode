@@ -20,7 +20,7 @@ const ERRORS = {
   INTERNAL: [500, 'Unexpected error'], RUN_UNAVAILABLE: [503, 'The agent cannot start'], UNAVAILABLE: [503, 'Temporarily unavailable'],
 };
 const MINUTE = 60_000, MAX_FAILURES = 5, MAX_ADDRESSES = 1000, REQUESTS_PER_PHONE = 120, OPEN_ANSWERS_PER_PHONE = 8;
-const KIB = 1024, MAX_BUFFERED_BYTES = 1024 * KIB, MAX_DISCARDED_BYTES = 1024 * KIB, CLOSE_GRACE_MS = 1000;
+const KIB = 1024, MAX_BUFFERED_BYTES = 1024 * KIB, MAX_DISCARDED_BYTES = 1024 * KIB, CLOSE_GRACE_MS = 1000, ANSWER_CHUNK_BYTES = 64 * KIB;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/, CHAT_ID = /^[A-Za-z0-9_-]{1,80}$/, PROJECT_ID = /^p_[0-9a-f]{16}$/;
 const PARAMETERS = { chatId: CHAT_ID, runId: UUID };
 
@@ -136,16 +136,24 @@ function discardBody(req) {
   req.resume();
 }
 
-export function createDeviceHttp({ devices, api, minAppVersion = MIN_APP_VERSION, isPrivate = isPrivateIPv4, now = Date.now, desktopVersion = VERSION, bodyTimeoutMs = 10_000, answerTimeoutMs = 30_000 }) {
+export function createDeviceHttp({ devices, api, minAppVersion = MIN_APP_VERSION, isPrivate = isPrivateIPv4, now = Date.now, desktopVersion = VERSION, bodyTimeoutMs = 10_000, answerTimeoutMs = 30_000, answerTotalMs = 5 * MINUTE }) {
   const addressLimits = createAddressLimits(now), phoneSlots = new Map(), openAnswers = new Map(), connections = new Map(), streams = new Map();
 
   function answer(res, status, body, headers = {}) {
     if (res.headersSent || res.destroyed) return;
     const bytes = Buffer.from(JSON.stringify(body));
     res.writeHead(status, { 'content-type': 'application/json; charset=utf-8', 'content-length': bytes.length, ...headers });
-    res.end(bytes);
-    const unread = setTimeout(() => res.destroy(), answerTimeoutMs);
-    unread.unref(); res.once('close', () => clearTimeout(unread));
+    // Sent in pieces, because only a piece that has left the process shows that the phone is still reading.
+    const unread = setTimeout(() => res.destroy(), answerTimeoutMs).unref(), total = setTimeout(() => res.destroy(), answerTotalMs).unref();
+    res.once('close', () => { clearTimeout(unread); clearTimeout(total); });
+    const sendFrom = start => {
+      if (res.destroyed) return;
+      unread.refresh();
+      const end = start + ANSWER_CHUNK_BYTES;
+      if (end >= bytes.length) res.end(bytes.subarray(start));
+      else res.write(bytes.subarray(start, end), error => { if (!error) sendFrom(end); });
+    };
+    sendFrom(0);
   }
   function refuse(res, error) {
     const code = Object.hasOwn(ERRORS, error?.code ?? '') ? error.code : 'INTERNAL', [status, message] = ERRORS[code], body = { code, message }, headers = {};

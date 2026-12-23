@@ -25,8 +25,8 @@ export function lanErrorText(message) {
 
 // ---------- list ----------
 let list = { state: 'loading', phones: [] };
-// Main hides a blocked phone from the list, so this window remembers which revocations still have to reach the disk.
-const unsavedRevocations = new Map();
+// Blocked phones are not in the list: main reports apart those whose revocation still has to reach the disk.
+let unsavedRevocations = [];
 let onStatus = () => {};
 
 async function readList() {
@@ -35,7 +35,7 @@ async function readList() {
 }
 export async function refreshPhones() {
   const [status, next] = await Promise.all([api('phones.status'), readList()]);
-  S.lan = status; list = next;
+  S.lan = status; list = next; unsavedRevocations = status.unsavedRevocations;
   onStatus(); drawList();
 }
 // Phones reconnect while the user types in the page: only this block is replaced, and focus stays on the same control.
@@ -49,10 +49,10 @@ function drawList() {
 const revoke = async ({ deviceId, name }) => {
   try {
     await api('phones.revoke', { deviceId });
-    unsavedRevocations.delete(deviceId); toast(withName('ph_revoked', name));
+    toast(withName('ph_revoked', name));
   } catch (error) {
-    if (error.code === 'UNAVAILABLE') unsavedRevocations.set(deviceId, name);
-    else { if (error.code === 'DEVICE_NOT_LINKED') unsavedRevocations.delete(deviceId); throw error; }
+    // The refreshed page shows the warning for a revocation that is not saved.
+    if (error.code !== 'UNAVAILABLE') throw error;
   } finally { await refreshPhones(); }
 };
 const askRevoke = guard(async phone => {
@@ -70,7 +70,7 @@ const phoneRow = phone => h('li', {},
 
 function listContent() {
   const { state, phones } = list, isFull = phones.length >= MAX_PHONES;
-  const unsaved = [...unsavedRevocations].map(([deviceId, name]) => alertCard(null, withName('ph_unsaved', name),
+  const unsaved = unsavedRevocations.map(({ deviceId, name }) => alertCard(null, withName('ph_unsaved', name),
     button(h, { label: t('ph_retry'), size: 'sm', 'data-key': `retry-${deviceId}`, onClick: guard(() => revoke({ deviceId, name })) })));
   if (state === 'loading') return [h('p', { class: 'status' }, '…')];
   if (state === 'damaged') return [unsaved, alertCard(t('ph_damaged'), t('ph_damagedText'),
