@@ -58,13 +58,17 @@ export function createRuns(ctx) {
   };
 
   const setState = (r, state, extra = {}) => {
+    if (r.endedAt) return;
     if (['error', 'interrupted'].includes(state)) {
       const details = runError({ message: extra.error || 'Execution interrupted', code: extra.errorCode, statusCode: extra.errorStatus }, state === 'interrupted' ? 'WORKER_EXIT' : 'UNCLASSIFIED_ERROR');
       extra = { ...extra, ...details, error: redactor.text(details.error) };
     }
     if (extra.error) extra = { ...extra, error: redactor.text(extra.error) };
     Object.assign(r, { state }, extra);
-    if (['success', 'error', 'cancelled', 'interrupted'].includes(state) && !r.endedAt) { r.endedAt = now(); r.probe?.stop(); recordUsage(r); }
+    if (['success', 'error', 'cancelled', 'interrupted'].includes(state)) {
+      r.endedAt = now(); r.probe?.stop(); recordUsage(r);
+      r.aborter.abort(); // closes the run's pending requests and lease waits
+    }
     emit('run', publicRun(r));
   };
 

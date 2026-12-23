@@ -48,3 +48,32 @@ for (const mode of ['assisted', 'unattended']) {
     } finally { c.shutdown(); }
   });
 }
+
+test('a worker that fails with an open request closes it and keeps the run finished', async () => {
+  const { c, root, workers } = setup();
+  try {
+    const { s } = await sessionIn(c, root, 'manual');
+    await c.invoke('chat.submit', { sessionId: s.sessionId, text: 'work' }, 'ui:1');
+    await until(() => workers.length);
+    workers[0].request('mutation.acquire', { tool: 'bash', args: { command: 'touch a' } });
+    await new Promise(resolve => setTimeout(resolve, 20));
+    assert.equal((await c.invoke('approval.list', {})).length, 1);
+    workers[0].onExit(Object.assign(new Error('worker crashed'), { code: 'WORKER_EXIT' }));
+    await new Promise(resolve => setTimeout(resolve, 20));
+    assert.deepEqual(await c.invoke('approval.list', {}), []);
+    assert.equal((await c.invoke('run.list'))[0].state, 'interrupted');
+  } finally { c.shutdown(); }
+});
+
+test('the first final state of a run wins', async () => {
+  const { c, root, workers } = setup();
+  try {
+    const { s } = await sessionIn(c, root);
+    await c.invoke('chat.submit', { sessionId: s.sessionId, text: 'work' }, 'ui:1');
+    await until(() => workers.length);
+    workers[0].onMessage({ type: 'failure', message: 'model gave up' });
+    const [finished] = await c.invoke('run.list');
+    workers[0].onMessage({ type: 'done', answer: 'late' });
+    assert.deepEqual((await c.invoke('run.list'))[0], finished);
+  } finally { c.shutdown(); }
+});
