@@ -1,0 +1,152 @@
+[
+  {
+    "code": "INVALID_JSON",
+    "status": 400,
+    "action": "stop"
+  },
+  {
+    "code": "INVALID_REQUEST",
+    "status": 400,
+    "action": "stop"
+  },
+  {
+    "code": "COMMAND_NOT_ALLOWED",
+    "status": 400,
+    "action": "tell_user"
+  },
+  {
+    "code": "APP_TOO_OLD",
+    "status": 400,
+    "action": "update_app"
+  },
+  {
+    "code": "SIGNATURE_INVALID",
+    "status": 401,
+    "action": "stop"
+  },
+  {
+    "code": "CHALLENGE_INVALID",
+    "status": 401,
+    "action": "new_challenge"
+  },
+  {
+    "code": "TOKEN_INVALID",
+    "status": 401,
+    "action": "new_session"
+  },
+  {
+    "code": "ORIGIN_FORBIDDEN",
+    "status": 403,
+    "action": "stop"
+  },
+  {
+    "code": "PRIVATE_NETWORK_ONLY",
+    "status": 403,
+    "action": "tell_user"
+  },
+  {
+    "code": "PAIRING_CODE_INVALID",
+    "status": 403,
+    "action": "scan_again"
+  },
+  {
+    "code": "DEVICE_NOT_LINKED",
+    "status": 403,
+    "action": "unlink"
+  },
+  {
+    "code": "CHAT_READ_ONLY",
+    "status": 403,
+    "action": "tell_user"
+  },
+  {
+    "code": "MODE_NOT_ALLOWED",
+    "status": 403,
+    "action": "stop"
+  },
+  {
+    "code": "ROUTE_NOT_FOUND",
+    "status": 404,
+    "action": "update_desktop"
+  },
+  {
+    "code": "PAIRING_NOT_FOUND",
+    "status": 404,
+    "action": "try_session"
+  },
+  {
+    "code": "PROJECT_NOT_FOUND",
+    "status": 404,
+    "action": "reread"
+  },
+  {
+    "code": "CHAT_NOT_FOUND",
+    "status": 404,
+    "action": "reread"
+  },
+  {
+    "code": "RUN_NOT_FOUND",
+    "status": 404,
+    "action": "reread"
+  },
+  {
+    "code": "METHOD_NOT_ALLOWED",
+    "status": 405,
+    "action": "stop"
+  },
+  {
+    "code": "PAIRING_CODE_USED",
+    "status": 409,
+    "action": "try_session"
+  },
+  {
+    "code": "CHAT_BUSY",
+    "status": 409,
+    "action": "wait_idle"
+  },
+  {
+    "code": "OUTCOME_UNKNOWN",
+    "status": 409,
+    "action": "ask_resend"
+  },
+  {
+    "code": "PAIRING_CODE_EXPIRED",
+    "status": 410,
+    "action": "scan_again"
+  },
+  {
+    "code": "TOO_LARGE",
+    "status": 413,
+    "action": "tell_user"
+  },
+  {
+    "code": "UNSUPPORTED_MEDIA_TYPE",
+    "status": 415,
+    "action": "stop"
+  },
+  {
+    "code": "REQUEST_ID_REUSED",
+    "status": 422,
+    "action": "stop"
+  },
+  {
+    "code": "RATE_LIMITED",
+    "status": 429,
+    "action": "retry_later"
+  },
+  {
+    "code": "INTERNAL",
+    "status": 500,
+    "action": "retry_later"
+  },
+  {
+    "code": "RUN_UNAVAILABLE",
+    "status": 503,
+    "action": "tell_user"
+  },
+  {
+    "code": "UNAVAILABLE",
+    "status": 503,
+    "action": "retry_later"
+  }
+]

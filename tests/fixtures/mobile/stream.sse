@@ -1,0 +1,58 @@
+event: hello
+data: {"protocol":1,"desktopVersion":"1.2.0","pingMs":25000}
+
+id: 9f2c4e6a8b0d1f35.41
+event: resync
+data: {}
+
+id: 9f2c4e6a8b0d1f35.42
+event: messages.changed
+data: {"chatId":"2026-12-23T19-40-11-204Z-a1b2c3"}
+
+id: 9f2c4e6a8b0d1f35.43
+event: chat.updated
+data: {"chat":{"chatId":"2026-12-23T19-40-11-204Z-a1b2c3","projectId":"p_0f3a9c5d7e1b2a48","name":"Fix the login test","mode":"assisted","state":"queued","runId":"2f6b8f0e-7f6a-4a53-8b7e-3a0a5a1f9c11","pending":[],"canSend":true,"updatedAt":1798056001000,"lastRun":{"runId":"6c1d3a52-0f0e-4d1b-9a55-1c2b3d4e5f60","outcome":"success","endedAt":1798056000000}}}
+
+id: 9f2c4e6a8b0d1f35.44
+event: chat.updated
+data: {"chat":{"chatId":"2026-12-23T19-40-11-204Z-a1b2c3","projectId":"p_0f3a9c5d7e1b2a48","name":"Fix the login test","mode":"assisted","state":"running","runId":"2f6b8f0e-7f6a-4a53-8b7e-3a0a5a1f9c11","pending":[],"canSend":true,"updatedAt":1798056001000,"lastRun":{"runId":"6c1d3a52-0f0e-4d1b-9a55-1c2b3d4e5f60","outcome":"success","endedAt":1798056000000}}}
+
+id: 9f2c4e6a8b0d1f35.45
+event: message.delta
+data: {"chatId":"2026-12-23T19-40-11-204Z-a1b2c3","runId":"2f6b8f0e-7f6a-4a53-8b7e-3a0a5a1f9c11","text":"I will "}
+
+id: 9f2c4e6a8b0d1f35.46
+event: message.delta
+data: {"chatId":"2026-12-23T19-40-11-204Z-a1b2c3","runId":"2f6b8f0e-7f6a-4a53-8b7e-3a0a5a1f9c11","text":"run "}
+
+id: 9f2c4e6a8b0d1f35.47
+event: message.delta
+data: {"chatId":"2026-12-23T19-40-11-204Z-a1b2c3","runId":"2f6b8f0e-7f6a-4a53-8b7e-3a0a5a1f9c11","text":"the tests."}
+
+id: 9f2c4e6a8b0d1f35.48
+event: chat.updated
+data: {"chat":{"chatId":"2026-12-23T19-40-11-204Z-a1b2c3","projectId":"p_0f3a9c5d7e1b2a48","name":"Fix the login test","mode":"assisted","state":"awaiting_approval","runId":"2f6b8f0e-7f6a-4a53-8b7e-3a0a5a1f9c11","pending":[{"kind":"command","count":1}],"canSend":true,"updatedAt":1798056001000,"lastRun":{"runId":"6c1d3a52-0f0e-4d1b-9a55-1c2b3d4e5f60","outcome":"success","endedAt":1798056000000}}}
+
+event: ping
+data: {}
+
+id: 9f2c4e6a8b0d1f35.49
+event: chat.updated
+data: {"chat":{"chatId":"2026-12-23T19-40-11-204Z-a1b2c3","projectId":"p_0f3a9c5d7e1b2a48","name":"Fix the login test","mode":"assisted","state":"running","runId":"2f6b8f0e-7f6a-4a53-8b7e-3a0a5a1f9c11","pending":[],"canSend":true,"updatedAt":1798056001000,"lastRun":{"runId":"6c1d3a52-0f0e-4d1b-9a55-1c2b3d4e5f60","outcome":"success","endedAt":1798056000000}}}
+
+id: 9f2c4e6a8b0d1f35.50
+event: messages.changed
+data: {"chatId":"2026-12-23T19-40-11-204Z-a1b2c3"}
+
+id: 9f2c4e6a8b0d1f35.51
+event: message.delta
+data: {"chatId":"2026-12-23T19-40-11-204Z-a1b2c3","runId":"2f6b8f0e-7f6a-4a53-8b7e-3a0a5a1f9c11","text":"All tests pass."}
+
+id: 9f2c4e6a8b0d1f35.52
+event: messages.changed
+data: {"chatId":"2026-12-23T19-40-11-204Z-a1b2c3"}
+
+id: 9f2c4e6a8b0d1f35.53
+event: chat.updated
+data: {"chat":{"chatId":"2026-12-23T19-40-11-204Z-a1b2c3","projectId":"p_0f3a9c5d7e1b2a48","name":"Fix the login test","mode":"assisted","state":"idle","runId":null,"pending":[],"canSend":true,"updatedAt":1798056060000,"lastRun":{"runId":"2f6b8f0e-7f6a-4a53-8b7e-3a0a5a1f9c11","outcome":"success","endedAt":1798056060000}}}
+

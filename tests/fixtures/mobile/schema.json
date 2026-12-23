@@ -1,0 +1,1317 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "bitcode mobile protocol, version 1",
+  "definitions": {
+    "Bytes16": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_-]{21}[AQgw]$"
+    },
+    "Bytes32": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_-]{42}[AEIMQUYcgkosw048]$"
+    },
+    "PublicKey": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_-]{121}[AQgw]$"
+    },
+    "Signature": {
+      "type": "string",
+      "minLength": 11,
+      "maxLength": 96,
+      "pattern": "^([A-Za-z0-9_-]{4})*([A-Za-z0-9_-][AQgw]|[A-Za-z0-9_-]{2}[AEIMQUYcgkosw048])?$"
+    },
+    "DeviceId": {
+      "type": "string",
+      "pattern": "^d_[0-9a-f]{32}$"
+    },
+    "ProjectId": {
+      "type": "string",
+      "pattern": "^p_[0-9a-f]{16}$"
+    },
+    "ChatId": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_-]{1,80}$"
+    },
+    "Uuid": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+    },
+    "Cursor": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{16}\\.(0|[1-9][0-9]{0,15})$"
+    },
+    "Version": {
+      "type": "string",
+      "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$"
+    },
+    "Time": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "PrivateHost": {
+      "type": "string",
+      "pattern": "^(10\\.(25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])|192\\.168|172\\.(1[6-9]|2[0-9]|3[01]))\\.(25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])\\.(25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])$"
+    },
+    "Qr": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "t",
+        "v",
+        "h",
+        "p",
+        "f",
+        "c"
+      ],
+      "properties": {
+        "t": {
+          "const": "bitcode"
+        },
+        "v": {
+          "const": 1
+        },
+        "h": {
+          "type": "array",
+          "maxItems": 4,
+          "items": {
+            "$ref": "#/definitions/PrivateHost"
+          },
+          "minItems": 1
+        },
+        "p": {
+          "type": "integer",
+          "minimum": 1024,
+          "maximum": 65535
+        },
+        "f": {
+          "$ref": "#/definitions/Bytes32"
+        },
+        "c": {
+          "$ref": "#/definitions/Bytes16"
+        }
+      }
+    },
+    "PairRequest": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "code",
+        "publicKey",
+        "deviceName",
+        "signature"
+      ],
+      "properties": {
+        "code": {
+          "$ref": "#/definitions/Bytes16"
+        },
+        "publicKey": {
+          "$ref": "#/definitions/PublicKey"
+        },
+        "deviceName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "\\S"
+        },
+        "signature": {
+          "$ref": "#/definitions/Signature"
+        }
+      }
+    },
+    "PairResponse": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "pairingId",
+        "state",
+        "expiresInMs",
+        "pollAfterMs"
+      ],
+      "properties": {
+        "pairingId": {
+          "$ref": "#/definitions/Bytes16"
+        },
+        "state": {
+          "const": "waiting"
+        },
+        "expiresInMs": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "pollAfterMs": {
+          "type": "integer",
+          "minimum": 1000,
+          "maximum": 10000
+        }
+      }
+    },
+    "PairStatusRequest": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "pairingId"
+      ],
+      "properties": {
+        "pairingId": {
+          "$ref": "#/definitions/Bytes16"
+        }
+      }
+    },
+    "PairStatusResponse": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "state",
+            "expiresInMs",
+            "pollAfterMs"
+          ],
+          "properties": {
+            "state": {
+              "const": "waiting"
+            },
+            "expiresInMs": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "pollAfterMs": {
+              "type": "integer",
+              "minimum": 1000,
+              "maximum": 10000
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "state",
+            "deviceId"
+          ],
+          "properties": {
+            "state": {
+              "const": "approved"
+            },
+            "deviceId": {
+              "$ref": "#/definitions/DeviceId"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "state"
+          ],
+          "properties": {
+            "state": {
+              "enum": [
+                "denied",
+                "expired"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "ChallengeRequest": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "deviceId"
+      ],
+      "properties": {
+        "deviceId": {
+          "$ref": "#/definitions/DeviceId"
+        }
+      }
+    },
+    "ChallengeResponse": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "challenge",
+        "expiresAt",
+        "expiresInMs"
+      ],
+      "properties": {
+        "challenge": {
+          "$ref": "#/definitions/Bytes32"
+        },
+        "expiresAt": {
+          "$ref": "#/definitions/Time"
+        },
+        "expiresInMs": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "SessionRequest": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "deviceId",
+        "challenge",
+        "signature"
+      ],
+      "properties": {
+        "deviceId": {
+          "$ref": "#/definitions/DeviceId"
+        },
+        "challenge": {
+          "$ref": "#/definitions/Bytes32"
+        },
+        "signature": {
+          "$ref": "#/definitions/Signature"
+        }
+      }
+    },
+    "SessionResponse": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "token",
+        "expiresInMs",
+        "desktopVersion"
+      ],
+      "properties": {
+        "token": {
+          "$ref": "#/definitions/Bytes32"
+        },
+        "expiresInMs": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "desktopVersion": {
+          "$ref": "#/definitions/Version"
+        }
+      }
+    },
+    "Project": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "projectId",
+        "name"
+      ],
+      "properties": {
+        "projectId": {
+          "$ref": "#/definitions/ProjectId"
+        },
+        "name": {
+          "type": "string",
+          "maxLength": 255
+        }
+      }
+    },
+    "ProjectsResponse": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "projects",
+        "truncated"
+      ],
+      "properties": {
+        "projects": {
+          "type": "array",
+          "maxItems": 200,
+          "items": {
+            "$ref": "#/definitions/Project"
+          }
+        },
+        "truncated": {
+          "type": "boolean"
+        }
+      }
+    },
+    "Pending": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kind",
+        "count"
+      ],
+      "properties": {
+        "kind": {
+          "enum": [
+            "patch",
+            "command",
+            "network",
+            "egress",
+            "payment",
+            "install",
+            "other"
+          ]
+        },
+        "count": {
+          "type": "integer",
+          "minimum": 1
+        }
+      }
+    },
+    "LastRun": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "runId",
+        "outcome",
+        "endedAt"
+      ],
+      "properties": {
+        "runId": {
+          "$ref": "#/definitions/Uuid"
+        },
+        "outcome": {
+          "enum": [
+            "success",
+            "error",
+            "cancelled",
+            "interrupted"
+          ]
+        },
+        "endedAt": {
+          "$ref": "#/definitions/Time"
+        }
+      }
+    },
+    "Chat": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "chatId",
+            "projectId",
+            "name",
+            "mode",
+            "state",
+            "runId",
+            "pending",
+            "canSend",
+            "updatedAt",
+            "lastRun"
+          ],
+          "properties": {
+            "chatId": {
+              "$ref": "#/definitions/ChatId"
+            },
+            "projectId": {
+              "$ref": "#/definitions/ProjectId"
+            },
+            "name": {
+              "type": "string",
+              "maxLength": 80
+            },
+            "mode": {
+              "enum": [
+                "manual",
+                "assisted"
+              ]
+            },
+            "state": {
+              "const": "idle"
+            },
+            "runId": {
+              "type": "null"
+            },
+            "pending": {
+              "type": "array",
+              "maxItems": 0
+            },
+            "canSend": {
+              "const": true
+            },
+            "updatedAt": {
+              "$ref": "#/definitions/Time"
+            },
+            "lastRun": {
+              "anyOf": [
+                {
+                  "$ref": "#/definitions/LastRun"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "chatId",
+            "projectId",
+            "name",
+            "mode",
+            "state",
+            "runId",
+            "pending",
+            "canSend",
+            "updatedAt",
+            "lastRun"
+          ],
+          "properties": {
+            "chatId": {
+              "$ref": "#/definitions/ChatId"
+            },
+            "projectId": {
+              "$ref": "#/definitions/ProjectId"
+            },
+            "name": {
+              "type": "string",
+              "maxLength": 80
+            },
+            "mode": {
+              "const": "unattended"
+            },
+            "state": {
+              "const": "idle"
+            },
+            "runId": {
+              "type": "null"
+            },
+            "pending": {
+              "type": "array",
+              "maxItems": 0
+            },
+            "canSend": {
+              "const": false
+            },
+            "updatedAt": {
+              "$ref": "#/definitions/Time"
+            },
+            "lastRun": {
+              "anyOf": [
+                {
+                  "$ref": "#/definitions/LastRun"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "chatId",
+            "projectId",
+            "name",
+            "mode",
+            "state",
+            "runId",
+            "pending",
+            "canSend",
+            "updatedAt",
+            "lastRun"
+          ],
+          "properties": {
+            "chatId": {
+              "$ref": "#/definitions/ChatId"
+            },
+            "projectId": {
+              "$ref": "#/definitions/ProjectId"
+            },
+            "name": {
+              "type": "string",
+              "maxLength": 80
+            },
+            "mode": {
+              "enum": [
+                "manual",
+                "assisted"
+              ]
+            },
+            "state": {
+              "enum": [
+                "queued",
+                "running"
+              ]
+            },
+            "runId": {
+              "$ref": "#/definitions/Uuid"
+            },
+            "pending": {
+              "type": "array",
+              "maxItems": 0
+            },
+            "canSend": {
+              "const": true
+            },
+            "updatedAt": {
+              "$ref": "#/definitions/Time"
+            },
+            "lastRun": {
+              "anyOf": [
+                {
+                  "$ref": "#/definitions/LastRun"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "chatId",
+            "projectId",
+            "name",
+            "mode",
+            "state",
+            "runId",
+            "pending",
+            "canSend",
+            "updatedAt",
+            "lastRun"
+          ],
+          "properties": {
+            "chatId": {
+              "$ref": "#/definitions/ChatId"
+            },
+            "projectId": {
+              "$ref": "#/definitions/ProjectId"
+            },
+            "name": {
+              "type": "string",
+              "maxLength": 80
+            },
+            "mode": {
+              "const": "unattended"
+            },
+            "state": {
+              "enum": [
+                "queued",
+                "running"
+              ]
+            },
+            "runId": {
+              "$ref": "#/definitions/Uuid"
+            },
+            "pending": {
+              "type": "array",
+              "maxItems": 0
+            },
+            "canSend": {
+              "const": false
+            },
+            "updatedAt": {
+              "$ref": "#/definitions/Time"
+            },
+            "lastRun": {
+              "anyOf": [
+                {
+                  "$ref": "#/definitions/LastRun"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "chatId",
+            "projectId",
+            "name",
+            "mode",
+            "state",
+            "runId",
+            "pending",
+            "canSend",
+            "updatedAt",
+            "lastRun"
+          ],
+          "properties": {
+            "chatId": {
+              "$ref": "#/definitions/ChatId"
+            },
+            "projectId": {
+              "$ref": "#/definitions/ProjectId"
+            },
+            "name": {
+              "type": "string",
+              "maxLength": 80
+            },
+            "mode": {
+              "enum": [
+                "manual",
+                "assisted"
+              ]
+            },
+            "state": {
+              "const": "awaiting_approval"
+            },
+            "runId": {
+              "$ref": "#/definitions/Uuid"
+            },
+            "pending": {
+              "type": "array",
+              "maxItems": 7,
+              "items": {
+                "$ref": "#/definitions/Pending"
+              },
+              "minItems": 1
+            },
+            "canSend": {
+              "const": true
+            },
+            "updatedAt": {
+              "$ref": "#/definitions/Time"
+            },
+            "lastRun": {
+              "anyOf": [
+                {
+                  "$ref": "#/definitions/LastRun"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "chatId",
+            "projectId",
+            "name",
+            "mode",
+            "state",
+            "runId",
+            "pending",
+            "canSend",
+            "updatedAt",
+            "lastRun"
+          ],
+          "properties": {
+            "chatId": {
+              "$ref": "#/definitions/ChatId"
+            },
+            "projectId": {
+              "$ref": "#/definitions/ProjectId"
+            },
+            "name": {
+              "type": "string",
+              "maxLength": 80
+            },
+            "mode": {
+              "const": "unattended"
+            },
+            "state": {
+              "const": "awaiting_approval"
+            },
+            "runId": {
+              "$ref": "#/definitions/Uuid"
+            },
+            "pending": {
+              "type": "array",
+              "maxItems": 7,
+              "items": {
+                "$ref": "#/definitions/Pending"
+              },
+              "minItems": 1
+            },
+            "canSend": {
+              "const": false
+            },
+            "updatedAt": {
+              "$ref": "#/definitions/Time"
+            },
+            "lastRun": {
+              "anyOf": [
+                {
+                  "$ref": "#/definitions/LastRun"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "ChatsResponse": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "cursor",
+        "chats",
+        "truncated"
+      ],
+      "properties": {
+        "cursor": {
+          "$ref": "#/definitions/Cursor"
+        },
+        "chats": {
+          "type": "array",
+          "maxItems": 100,
+          "items": {
+            "$ref": "#/definitions/Chat"
+          }
+        },
+        "truncated": {
+          "type": "boolean"
+        }
+      }
+    },
+    "CreateChatRequest": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "requestId",
+        "projectId",
+        "mode"
+      ],
+      "properties": {
+        "requestId": {
+          "$ref": "#/definitions/Uuid"
+        },
+        "projectId": {
+          "$ref": "#/definitions/ProjectId"
+        },
+        "mode": {
+          "enum": [
+            "manual",
+            "assisted"
+          ]
+        }
+      }
+    },
+    "CreateChatResponse": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "duplicate",
+        "chat"
+      ],
+      "properties": {
+        "duplicate": {
+          "type": "boolean"
+        },
+        "chat": {
+          "$ref": "#/definitions/Chat"
+        }
+      }
+    },
+    "Message": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "role",
+        "text",
+        "truncated"
+      ],
+      "properties": {
+        "role": {
+          "enum": [
+            "user",
+            "assistant"
+          ]
+        },
+        "text": {
+          "type": "string",
+          "maxLength": 50000
+        },
+        "truncated": {
+          "type": "boolean"
+        }
+      }
+    },
+    "Partial": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "runId",
+        "text",
+        "truncated"
+      ],
+      "properties": {
+        "runId": {
+          "$ref": "#/definitions/Uuid"
+        },
+        "text": {
+          "type": "string",
+          "maxLength": 50000
+        },
+        "truncated": {
+          "type": "boolean"
+        }
+      }
+    },
+    "ChatResponse": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "cursor",
+        "chat",
+        "messages",
+        "hasOlder",
+        "partial"
+      ],
+      "properties": {
+        "cursor": {
+          "$ref": "#/definitions/Cursor"
+        },
+        "chat": {
+          "$ref": "#/definitions/Chat"
+        },
+        "messages": {
+          "type": "array",
+          "maxItems": 200,
+          "items": {
+            "$ref": "#/definitions/Message"
+          }
+        },
+        "hasOlder": {
+          "type": "boolean"
+        },
+        "partial": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/Partial"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    },
+    "SendMessageRequest": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "requestId",
+        "text"
+      ],
+      "properties": {
+        "requestId": {
+          "$ref": "#/definitions/Uuid"
+        },
+        "text": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32768,
+          "pattern": "\\S"
+        }
+      }
+    },
+    "SendMessageResponse": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "duplicate",
+        "chatId",
+        "runId"
+      ],
+      "properties": {
+        "duplicate": {
+          "type": "boolean"
+        },
+        "chatId": {
+          "$ref": "#/definitions/ChatId"
+        },
+        "runId": {
+          "$ref": "#/definitions/Uuid"
+        }
+      }
+    },
+    "CancelRunRequest": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [],
+      "properties": {}
+    },
+    "CancelRunResponse": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "runId",
+        "state"
+      ],
+      "properties": {
+        "runId": {
+          "$ref": "#/definitions/Uuid"
+        },
+        "state": {
+          "enum": [
+            "stopping",
+            "finished"
+          ]
+        }
+      }
+    },
+    "ErrorResponse": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "error"
+          ],
+          "properties": {
+            "error": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "code",
+                "message"
+              ],
+              "properties": {
+                "code": {
+                  "enum": [
+                    "INVALID_JSON",
+                    "INVALID_REQUEST",
+                    "COMMAND_NOT_ALLOWED",
+                    "SIGNATURE_INVALID",
+                    "CHALLENGE_INVALID",
+                    "TOKEN_INVALID",
+                    "ORIGIN_FORBIDDEN",
+                    "PRIVATE_NETWORK_ONLY",
+                    "PAIRING_CODE_INVALID",
+                    "DEVICE_NOT_LINKED",
+                    "CHAT_READ_ONLY",
+                    "MODE_NOT_ALLOWED",
+                    "ROUTE_NOT_FOUND",
+                    "PAIRING_NOT_FOUND",
+                    "PROJECT_NOT_FOUND",
+                    "CHAT_NOT_FOUND",
+                    "RUN_NOT_FOUND",
+                    "METHOD_NOT_ALLOWED",
+                    "PAIRING_CODE_USED",
+                    "CHAT_BUSY",
+                    "OUTCOME_UNKNOWN",
+                    "PAIRING_CODE_EXPIRED",
+                    "TOO_LARGE",
+                    "UNSUPPORTED_MEDIA_TYPE",
+                    "REQUEST_ID_REUSED",
+                    "INTERNAL",
+                    "RUN_UNAVAILABLE",
+                    "UNAVAILABLE"
+                  ]
+                },
+                "message": {
+                  "type": "string",
+                  "maxLength": 200
+                }
+              }
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "error"
+          ],
+          "properties": {
+            "error": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "code",
+                "message",
+                "retryAfterMs"
+              ],
+              "properties": {
+                "code": {
+                  "const": "RATE_LIMITED"
+                },
+                "message": {
+                  "type": "string",
+                  "maxLength": 200
+                },
+                "retryAfterMs": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "error"
+          ],
+          "properties": {
+            "error": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "code",
+                "message",
+                "minAppVersion"
+              ],
+              "properties": {
+                "code": {
+                  "const": "APP_TOO_OLD"
+                },
+                "message": {
+                  "type": "string",
+                  "maxLength": 200
+                },
+                "minAppVersion": {
+                  "$ref": "#/definitions/Version"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    "Event": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "event",
+            "data"
+          ],
+          "properties": {
+            "event": {
+              "const": "hello"
+            },
+            "data": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "protocol",
+                "desktopVersion",
+                "pingMs"
+              ],
+              "properties": {
+                "protocol": {
+                  "const": 1
+                },
+                "desktopVersion": {
+                  "$ref": "#/definitions/Version"
+                },
+                "pingMs": {
+                  "type": "integer",
+                  "minimum": 5000,
+                  "maximum": 30000
+                }
+              }
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "event",
+            "data"
+          ],
+          "properties": {
+            "event": {
+              "const": "ping"
+            },
+            "data": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [],
+              "properties": {}
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "event",
+            "data"
+          ],
+          "properties": {
+            "event": {
+              "const": "closing"
+            },
+            "data": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "reason"
+              ],
+              "properties": {
+                "reason": {
+                  "enum": [
+                    "token_expired",
+                    "revoked",
+                    "replaced",
+                    "shutdown"
+                  ]
+                }
+              }
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "id",
+            "event",
+            "data"
+          ],
+          "properties": {
+            "id": {
+              "$ref": "#/definitions/Cursor"
+            },
+            "event": {
+              "const": "resync"
+            },
+            "data": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [],
+              "properties": {}
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "id",
+            "event",
+            "data"
+          ],
+          "properties": {
+            "id": {
+              "$ref": "#/definitions/Cursor"
+            },
+            "event": {
+              "const": "chat.updated"
+            },
+            "data": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "chat"
+              ],
+              "properties": {
+                "chat": {
+                  "$ref": "#/definitions/Chat"
+                }
+              }
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "id",
+            "event",
+            "data"
+          ],
+          "properties": {
+            "id": {
+              "$ref": "#/definitions/Cursor"
+            },
+            "event": {
+              "const": "chat.removed"
+            },
+            "data": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "chatId"
+              ],
+              "properties": {
+                "chatId": {
+                  "$ref": "#/definitions/ChatId"
+                }
+              }
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "id",
+            "event",
+            "data"
+          ],
+          "properties": {
+            "id": {
+              "$ref": "#/definitions/Cursor"
+            },
+            "event": {
+              "const": "messages.changed"
+            },
+            "data": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "chatId"
+              ],
+              "properties": {
+                "chatId": {
+                  "$ref": "#/definitions/ChatId"
+                }
+              }
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "id",
+            "event",
+            "data"
+          ],
+          "properties": {
+            "id": {
+              "$ref": "#/definitions/Cursor"
+            },
+            "event": {
+              "const": "message.delta"
+            },
+            "data": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "chatId",
+                "runId",
+                "text"
+              ],
+              "properties": {
+                "chatId": {
+                  "$ref": "#/definitions/ChatId"
+                },
+                "runId": {
+                  "$ref": "#/definitions/Uuid"
+                },
+                "text": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 16384
+                }
+              }
+            }
+          }
+        }
+      ]
+    }
+  }
+}
