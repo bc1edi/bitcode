@@ -4,7 +4,7 @@ import { createMemoryProbe } from '../../../src/local-memory.mjs';
 import { isLocalProvider, isLoopbackProvider, describeLocalModel, localSetupHint } from '../../../src/local-models.mjs';
 import { providerModels } from '../../../src/model-catalog.mjs';
 import { findSat } from '../../../src/sats.mjs';
-import { loadSkills, readSkillResource } from '../../../src/context.mjs';
+import { COMPACT_SYSTEM, loadSkills, readSkillResource } from '../../../src/context.mjs';
 import { MCP_CATALOG } from '../catalog.mjs';
 import { atomicJSON, fail } from '../primitives.mjs';
 import { runError } from '../run-errors.mjs';
@@ -94,7 +94,7 @@ export function createModels(ctx) {
       provider: target.provider, model: target.model, apiKey: target.apiKey, system, messages, tools, signal: r.aborter.signal,
       onDelta: text => {
         sessionEvent(r.sessionId, 'message.delta', { runId: r.runId, agentId: agent, text: redactor.text(text) });
-        const kept = ctx.collectAnswer(r, agent, text);
+        const kept = system === COMPACT_SYSTEM ? '' : ctx.collectAnswer(r, agent, text);
         if (kept) ctx.chatSignal({ type: 'delta', chatId: r.sessionId, runId: r.runId, text: redactor.text(kept) });
       },
       onReasoning: text => sessionEvent(r.sessionId, 'reasoning.delta', { runId: r.runId, agentId: agent, text: redactor.text(text) }),

@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import Ajv from 'ajv';
 import { setup, sessionIn, until } from './helpers.mjs';
+import { compactContext } from '../../src/context.mjs';
 
 const schema = JSON.parse(readFileSync(new URL('../../tests/fixtures/mobile/schema.json', import.meta.url), 'utf8'));
 const ajv = new Ajv({ strict: true }).addSchema(schema, 'mobile');
@@ -75,5 +76,22 @@ test('the partial answer holds only the text of the main agent', async () => {
     assert.equal(partial.truncated, true);
     workers[0].onMessage({ type: 'checkpoint', messages: [{ role: 'user', content: 'go' }] });
     assert.equal(c.deviceRead({ transcript: s.sessionId }).partial, null);
+  } finally { c.shutdown(); }
+});
+
+test('the summary written by automatic compaction is not part of the answer', async () => {
+  const { c, root, workers } = setup({ callModelImpl: async ({ onDelta }) => { onDelta('internal summary'); return { text: 'internal summary', toolCalls: [] }; } });
+  try {
+    const { s } = await sessionIn(c, root);
+    await c.invoke('chat.submit', { sessionId: s.sessionId, text: 'go' }, 'ui:1');
+    await until(() => workers.length);
+    const signals = [];
+    c.onChatSignal(signal => signals.push(signal.type));
+    await compactContext({
+      messages: [1, 2, 3, 4].flatMap(n => [{ role: 'user', content: `q${n}` }, { role: 'assistant', content: `a${n}` }]),
+      target: {}, callModelImpl: ({ system, messages, tools }) => workers[0].request('model.request', { agent: 'bitcode', system, messages, tools }).then(r => r.result),
+    });
+    assert.equal(c.deviceRead({ transcript: s.sessionId }).partial, null);
+    assert.ok(!signals.includes('delta'));
   } finally { c.shutdown(); }
 });
