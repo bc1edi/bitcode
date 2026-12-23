@@ -19,7 +19,7 @@ function fakeController() {
   return {
     chats,
     subscribed: () => !!listener,
-    deviceRead: ({ chatId }) => chats.get(chatId) || null,
+    deviceRead: ({ chatId, visible }) => chats.get(chatId ?? visible) || null,
     onChatSignal: fn => { listener = fn; return () => { listener = null; }; },
     signal: signal => listener?.(signal),
   };
@@ -146,5 +146,19 @@ test('an unchanged chat is not sent twice', () => {
   controller.signal({ type: 'updated', chatId: CHAT });
   controller.signal({ type: 'updated', chatId: 'hidden' });
   assert.deepEqual(phone.names(), ['hello', 'resync', 'chat.updated']);
+  hub.dispose();
+});
+
+test('a chat that stops being visible sends no more text', t => {
+  t.mock.timers.enable({ apis: ['setInterval', 'setTimeout'] });
+  const { controller, hub } = setup();
+  const phone = connect(hub, { chatId: CHAT });
+  const delta = text => controller.signal({ type: 'delta', chatId: CHAT, runId: 'r', text });
+  delta('held');
+  controller.chats.delete(CHAT);
+  controller.signal({ type: 'removed', chatId: CHAT });
+  delta('after');
+  t.mock.timers.tick(STREAM_LIMITS.deltaDelayMs);
+  assert.deepEqual(phone.names(), ['hello', 'resync', 'chat.removed']);
   hub.dispose();
 });

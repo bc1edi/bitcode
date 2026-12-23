@@ -101,16 +101,19 @@ function lanStatus() {
     url: lan.server ? `https://${c.host || addresses[0]}:${c.port}/` : null };
 }
 function linkedPhones() {
-  if (phones) return phones;
+  // A running server keeps the certificate it was started with.
+  if (phones && lan.server) return phones;
   const dir = path.join(home, 'desktop');
   // The phone protocol writes the certificate fingerprint as base64url of the SHA-256.
   const fingerprint = Buffer.from(ensureCertificate(dir).fingerprint.replaceAll(':', ''), 'hex').toString('base64url');
+  if (phones?.fingerprint === fingerprint) return phones;
   // The phone picks its own name, so the notification does not repeat it; the number is shown only in the window.
   const alertPairing = createPairingAlert(() => notify(words().phone, words().phoneBody));
   const devices = createDevices({ file: path.join(dir, 'lan-devices.json'), fingerprint, now: Date.now, onChange: () => { send('lan', { type: 'phones' }); alertPairing(devices.pending()); } });
-  const requests = createRequestLog({ file: path.join(dir, 'lan-requests.jsonl'), now: Date.now });
+  // The request journal outlives the certificate: two instances must never write the same file.
+  const requests = phones?.requests || createRequestLog({ file: path.join(dir, 'lan-requests.jsonl'), now: Date.now });
   devices.onRevoke(deviceId => { lan.api?.hub.closeDevice(deviceId, 'revoked'); requests.forget(deviceId); });
-  return (phones = { devices, requests });
+  return (phones = { devices, requests, fingerprint });
 }
 // An unreadable list still needs the server, so that phones get UNAVAILABLE and keep their data.
 function hasLinkedPhones() { try { return linkedPhones().devices.list().length > 0; } catch { return true; } }

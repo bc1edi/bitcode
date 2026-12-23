@@ -134,7 +134,7 @@ export function createController({
     ...projectsArea.methods,
   };
 
-  async function invoke(method, params = {}, origin) {
+  async function invoke(method, params = {}, origin, { isActive } = {}) {
     const fn = methods[method];
     if (!fn) throw fail('NOT_FOUND', `Unknown method ${method}`);
     if (origin === 'device') {
@@ -150,7 +150,7 @@ export function createController({
     if (JSON.stringify(params).length > ({ 'buffer.save': 16, 'audio.transcribe': 12 }[method] || 1) * 1024 * 1024) {
       throw fail('INVALID_PARAMS', 'Payload too large');
     }
-    return origin === 'device' ? device.invoke(method, params) : fn(params, origin);
+    return origin === 'device' ? device.invoke(method, params, { isActive }) : fn(params, origin);
   }
   ctx.invoke = invoke;
 
