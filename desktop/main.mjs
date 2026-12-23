@@ -390,7 +390,7 @@ const mainMethods = {
   'lan.status': () => lanStatus(),
   'lan.configure': params => configureLan(params),
   // Linking phones is reachable from these windows only: no other origin can call a main-process method.
-  'phones.status': () => ({ ...lanStatus(), pending: phones?.devices.pending() || null }),
+  'phones.status': () => ({ ...lanStatus(), pending: phones?.devices.pending() || null, unsavedRevocations: phones?.devices.unsavedRevocations() || [] }),
   'phones.pair.open': () => openPhonePairing(),
   'phones.pair.close': () => { linkedPhones().devices.closePairing(); return true; },
   'phones.pair.resolve': async ({ pairingId, approve }) => {

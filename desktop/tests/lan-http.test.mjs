@@ -351,3 +351,24 @@ test('a phone that does not read its answers holds a limited number of them, for
   for (const socket of sockets) socket.resume();
   await until(() => sockets.every(socket => socket.closed || socket.destroyed), 8000);
 });
+
+test('a slow phone gets a long answer while the data moves, up to an overall limit', async t => {
+  const size = 32 * 1024 * 1024, receiveSlowly = async options => {
+    const target = await serve(t, options), { path: url, headers } = get('/chats', link(target.devices).login()), started = Date.now();
+    target.api.reply = async () => ({ status: 200, body: { text: 'x'.repeat(size) } });
+    return new Promise(resolve => {
+      const socket = net.connect(target.port, '127.0.0.1'); let received = 0, sincePause = 0;
+      const finish = () => { socket.destroy(); resolve({ received, elapsed: Date.now() - started }); };
+      socket.on('error', () => {}).on('close', finish).on('data', chunk => {
+        received += chunk.length; sincePause += chunk.length;
+        if (received >= size) return finish();
+        if (sincePause >= 1024 * 1024) { sincePause = 0; socket.pause(); setTimeout(() => socket.resume(), 50); }
+      });
+      socket.write(`GET ${url} HTTP/1.1\r\nHost: x\r\n${Object.entries(headers).map(([name, value]) => `${name}: ${value}\r\n`).join('')}\r\n`);
+    });
+  };
+  const whole = await receiveSlowly({ answerTimeoutMs: 500 });
+  assert.ok(whole.received >= size && whole.elapsed > 1000, JSON.stringify(whole));
+  const cut = await receiveSlowly({ answerTimeoutMs: 500, answerTotalMs: 700 });
+  assert.ok(cut.received < size, JSON.stringify(cut));
+});

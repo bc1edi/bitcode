@@ -344,8 +344,11 @@ A limit exceeded by a phone or an address returns `RATE_LIMITED` with `retryAfte
 | Messages | 20 per minute per phone |
 | Opening the stream | 30 per minute per phone |
 | Time to send the headers, and then the body | 10 seconds each |
+| Open connections | 64 per address and 256 in total |
+| Answers not fully received, without the stream | 8 per phone |
+| Time to receive an answer, without the stream | 30 seconds without progress, 5 minutes in total |
 
-A failure is any answer with a status from 400 to 499, except 429 and `APP_TOO_OLD`. A success does not clear earlier failures. All limits per minute count the last 60 seconds, and counters are in memory. The table of addresses holds at most 1,000 entries. A request that is too slow is closed without an answer. `CHAT_BUSY` and duplicates count as messages.
+A failure is any answer with a status from 400 to 499, except 429 and `APP_TOO_OLD`. A success does not clear earlier failures. All limits per minute count the last 60 seconds, and counters are in memory. The table of addresses holds at most 1,000 entries. A request that is too slow is closed without an answer, and so is a connection over the limit. An answer that takes too long is cut off. `CHAT_BUSY` and duplicates count as messages.
 
 ## Errors
 

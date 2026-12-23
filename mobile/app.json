@@ -12,6 +12,7 @@
     "android": {
       "package": "io.github.bc1edi.bitcode",
       "allowBackup": false,
+      "versionCode": 10100,
       "blockedPermissions": [
         "android.permission.SYSTEM_ALERT_WINDOW",
         "android.permission.READ_EXTERNAL_STORAGE",
