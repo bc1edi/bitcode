@@ -86,7 +86,7 @@ export function createLanHandler({ invoke, passwordHash, page, script, now = Dat
   return { handler, revokeAll: () => tokens.clear() };
 }
 
-const HEADERS_MS = 10_000;
+const HEADERS_MS = 10_000, MAX_CONNECTIONS = 256, MAX_CONNECTIONS_PER_ADDRESS = 64;
 const isDeviceRequest = url => /^\/api\/v\d+(?:[/?]|$)/.test(url);
 
 export function startLanServer({ host, port, tls, devices = null, deviceApi = null, minAppVersion, desktopVersion, isPrivate, headersTimeoutMs = HEADERS_MS, ...options }) {
@@ -94,16 +94,25 @@ export function startLanServer({ host, port, tls, devices = null, deviceApi = nu
   const phones = devices && deviceApi ? createDeviceHttp({ devices, api: deviceApi, minAppVersion, desktopVersion, isPrivate, now: options.now }) : null;
   const server = https.createServer({ key: tls.key, cert: tls.cert, minVersion: 'TLSv1.2', handshakeTimeout: headersTimeoutMs, headersTimeout: headersTimeoutMs, connectionsCheckingInterval: Math.min(1000, headersTimeoutMs) },
     (req, res) => phones && isDeviceRequest(req.url) ? phones.handle(req, res) : handler(req, res));
-  // A request too slow to send its headers is closed without an answer; the other cases keep Node's default one.
+  // Raw sockets, tracked from before the TLS handshake: closeAllConnections() knows only those that completed it.
+  const sockets = new Map();
+  server.maxConnections = MAX_CONNECTIONS;
+  server.on('connection', socket => {
+    const address = socket.remoteAddress;
+    if ([...sockets.values()].filter(other => other === address).length >= MAX_CONNECTIONS_PER_ADDRESS) return socket.destroy();
+    sockets.set(socket, address); socket.once('close', () => sockets.delete(socket));
+  });
+  // Only malformed HTTP gets an answer. Timeouts and failed handshakes must end here, because Node leaves the socket to this listener.
   server.on('clientError', (error, socket) => {
-    if (error.code === 'ERR_HTTP_REQUEST_TIMEOUT' || error.code === 'ECONNRESET' || !socket.writable) return socket.destroy();
+    if (!error.code?.startsWith('HPE_') || !socket.writable) return socket.destroy();
     socket.end(`HTTP/1.1 ${error.code === 'HPE_HEADER_OVERFLOW' ? '431 Request Header Fields Too Large' : '400 Bad Request'}\r\nConnection: close\r\n\r\n`);
   });
   async function close() {
     revokeAll();
     const stopped = new Promise(resolve => server.close(() => resolve()));
     devices?.endSessions(); await phones?.close();
-    server.closeAllConnections?.(); await stopped;
+    for (const socket of sockets.keys()) socket.destroy();
+    await stopped;
   }
   return new Promise((resolve, reject) => {
     const refuseStart = error => { phones?.close(); reject(error); };

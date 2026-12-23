@@ -3,10 +3,11 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import https from 'node:https';
 import { mkdtempSync } from 'node:fs';
+import net from 'node:net';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { checkPassword, ensureCertificate, hashPassword, startLanServer } from '../core/lan.mjs';
-import { setup, sessionIn } from './helpers.mjs';
+import { setup, sessionIn, until } from './helpers.mjs';
 
 const request = (port, method, url, { body, cookie } = {}) => new Promise((resolve, reject) => {
   const req = https.request({ host: '127.0.0.1', port, method, path: url, rejectUnauthorized: false, headers: { 'content-type': 'application/json', ...(cookie ? { cookie } : {}) } }, res => {
@@ -47,4 +48,37 @@ test('LAN server: login, cookie, chat list and send; approvals and commands refu
     assert.equal((await request(port, 'POST', '/api/logout', { cookie })).status, 200);
     assert.equal((await request(port, 'GET', '/api/sessions', { cookie })).status, 401);
   } finally { await lan.close(); c.shutdown(); }
+});
+
+async function startPage(t, options = {}) {
+  const tls = ensureCertificate(mkdtempSync(path.join(tmpdir(), 'bitcode-lan-')));
+  const lan = await startLanServer({ host: '127.0.0.1', port: 0, tls, passwordHash: hashPassword('correct horse battery'), page: '<p>ok</p>', script: '', invoke: async () => [], ...options });
+  t.after(() => Promise.race([lan.close(), new Promise(resolve => setTimeout(resolve, 1000))]));
+  return { lan, port: lan.server.address().port };
+}
+function openSilent(t, port, count = 1) {
+  const sockets = Array.from({ length: count }, () => net.connect(port, '127.0.0.1').on('error', () => {}).resume());
+  t.after(() => { for (const socket of sockets) socket.destroy(); });
+  return sockets;
+}
+const connected = sockets => until(() => sockets.every(socket => !socket.connecting));
+
+test('a connection that never starts TLS is closed at the deadline and does not hold up the shutdown', async t => {
+  const quick = await startPage(t, { headersTimeoutMs: 200 }), late = openSilent(t, quick.port, 3);
+  await until(() => late.every(socket => socket.closed), 3000);
+  const slow = await startPage(t), silent = openSilent(t, slow.port, 3); await connected(silent);
+  await request(slow.port, 'GET', '/');
+  let stopped = false; slow.lan.close().then(() => { stopped = true; });
+  await until(() => stopped, 3000); await until(() => silent.every(socket => socket.closed));
+});
+
+test('connections are limited for each address and in total', async t => {
+  const { lan, port } = await startPage(t), sockets = openSilent(t, port, 80);
+  await until(() => sockets.filter(socket => socket.closed).length === 16);
+  assert.equal(await new Promise(resolve => lan.server.getConnections((error, count) => resolve(count))), 64);
+  assert.equal(lan.server.maxConnections, 256);
+  sockets.forEach(socket => socket.destroy());
+  await until(() => sockets.every(socket => socket.closed));
+  await new Promise(resolve => setTimeout(resolve, 50));
+  assert.equal((await request(port, 'GET', '/')).status, 200);
 });
