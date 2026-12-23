@@ -29,7 +29,7 @@ Only the last two rows import Android classes. The rest is tested on the JVM.
 - Notifications appear only while the app is not on screen and `background` is on. JavaScript must not show its own.
 - `onNotificationOpened` waits for a listener, so a tap that starts the app is not lost.
 - `setHosts`, `watchChat` and the sealed file calls reject on invalid input. File names may use letters, digits, `.`, `_` and `-`, up to 64 characters, and cannot start with a dot.
-- The content is hidden in the recent apps view until `setContentHidden(false)`. Before Android 13 this also blocks screenshots.
+- The preview saved for the recent apps view is blank until `setContentHidden(false)`. Android still shows the live window when the user goes to that view straight from the app. Before Android 13 the setting also blocks screenshots.
 
 ## Limits
 
