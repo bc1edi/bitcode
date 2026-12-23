@@ -242,9 +242,9 @@ function watchRenderer(w) {
     const step = policy.next(reason);
     if (step === 'reload') return setTimeout(() => { if (!w.isDestroyed()) w.webContents.reload(); }, 100);
     if (step !== 'stop') return;
-    const w = words();
-    const { response } = await dialog.showMessageBox({ type: 'error', buttons: [w.reload, w.quit], defaultId: 0, cancelId: 1,
-      message: w.crashTitle, detail: w.crashDetail(reason) });
+    const text = words();
+    const { response } = await dialog.showMessageBox({ type: 'error', buttons: [text.reload, text.quit], defaultId: 0, cancelId: 1,
+      message: text.crashTitle, detail: text.crashDetail(reason) });
     if (response === 0 && !w.isDestroyed()) { policy.reset(); w.webContents.reload(); } else quit();
   });
 }
