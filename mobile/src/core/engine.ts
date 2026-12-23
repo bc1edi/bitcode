@@ -1,0 +1,266 @@
+import { isPrivateIpv4 } from './address.ts';
+import { Core, emptyData, failed, success } from './core.ts';
+import type { Platform } from './core.ts';
+import { notificationTexts } from './notifications.ts';
+import { Outbox } from './outbox.ts';
+import { Pairing } from './pairing.ts';
+import { MAX_AGE_MS } from './queue.ts';
+import { upsertChat } from './reducer.ts';
+import { DEFAULT_SETTINGS } from './store.ts';
+import type { CachedList, CachedMessages, SavedQueue, SavedSettings } from './store.ts';
+import { Sync } from './sync.ts';
+import type { BitcodeActions, Chat, NewChatMode, Result, Settings } from './types.ts';
+import type { LinkStatus } from '../../modules/bitcode-link/src/BitcodeLink.types.ts';
+
+export const LOCK_AFTER_MS = 5 * 60 * 1000;
+const MAX_HOSTS = 4;
+/** Failures after which a new chat is asked again with the same request id. */
+const CREATE_UNDECIDED = ['UNREACHABLE', 'CERTIFICATE_CHANGED', 'RATE_LIMITED', 'UNAVAILABLE', 'INTERNAL', 'TOKEN_INVALID'];
+
+export function createEngine(platform: Platform) {
+  const core = new Core(platform);
+  const { link, auth } = platform;
+  let backgroundAt: number | null = null;
+  let subscriptions: { remove(): void }[] = [];
+  let loaded: Promise<void> | null = null;
+
+  const sync: Sync = new Sync(core, {
+    chatSeen: (chat) => outbox.chatSeen(chat),
+    chatGone: (chatId) => outbox.drop(chatId),
+    connected: () => outbox.pumpAll(),
+  });
+  const outbox = new Outbox(core, (chatId) => {
+    if (core.data.openChatId === chatId) void sync.readOpen();
+  });
+  const pairing = new Pairing(core, adoptLink);
+
+  async function startStream(): Promise<void> {
+    const { language, background } = core.data.settings;
+    const texts = notificationTexts(language, platform.systemLanguage());
+    await link.startStream({ background, texts }).catch(() => undefined);
+  }
+
+  function onStatus(status: LinkStatus): void {
+    if (!core.data.linked) return;
+    core.update({ link: status });
+    if (status.reason === 'not_linked') void core.onRemoved();
+    else if (status.phase === 'connected') outbox.pumpAll();
+  }
+
+  async function forget(removedByComputer: boolean): Promise<void> {
+    if (!core.data.linked) return;
+    core.epoch += 1;
+    core.cancelTimers();
+    sync.reset();
+    outbox.reset();
+    const { settings, appLockAvailable } = core.data;
+    core.update({ ...emptyData(), ready: true, settings, appLockAvailable, removedByComputer });
+    await link.stopStream().catch(() => undefined);
+    await core.store.wipe();
+    // The settings hold nothing about the computer, so they are written again after the wipe.
+    await core.saveSettings();
+  }
+  core.onRemoved = () => forget(true);
+
+  async function adoptLink(): Promise<void> {
+    const info = await link.getLink();
+    if (!info) return;
+    core.update({
+      linked: true,
+      removedByComputer: false,
+      halted: null,
+      hosts: info.hosts,
+      port: info.port,
+      link: link.getStatus(),
+    });
+    await core.saveSettings();
+    await startStream();
+    await sync.catchUp();
+  }
+
+  async function load(): Promise<void> {
+    await link.setContentHidden(true).catch(() => undefined);
+    const [saved, info, appLockAvailable] = await Promise.all([
+      core.store.read<SavedSettings>('settings'),
+      link.getLink().catch(() => null),
+      auth.available().catch(() => false),
+    ]);
+    const settings = { ...DEFAULT_SETTINGS, ...saved?.settings };
+    core.update({ settings, appLockAvailable, removedByComputer: saved?.removedByComputer ?? false });
+    if (!info) {
+      core.update({ ready: true });
+      return;
+    }
+    const [list, messages, queue] = await Promise.all([
+      core.store.read<CachedList>('list'),
+      core.store.read<CachedMessages[]>('messages'),
+      core.store.read<SavedQueue>('queue'),
+    ]);
+    // A send that was interrupted with the app is repeated with the same id.
+    for (const { items } of Object.values(queue?.queues ?? {})) {
+      for (const item of items) if (item.state === 'sending') item.state = 'waiting';
+    }
+    core.update({
+      linked: true,
+      removedByComputer: false,
+      locked: settings.appLock && appLockAvailable,
+      hosts: info.hosts,
+      port: info.port,
+      link: link.getStatus(),
+      chats: list?.chats ?? [],
+      chatsTruncated: list?.truncated ?? false,
+      lastSyncAt: list?.lastSyncAt ?? null,
+      cachedMessages: messages ?? [],
+      queues: queue?.queues ?? {},
+      creating: queue?.creating ?? null,
+      ready: true,
+    });
+    if (core.data.link.reason === 'not_linked') return core.onRemoved();
+    await startStream();
+    void sync.catchUp();
+  }
+
+  async function createChat(input: { projectId: string; mode: NewChatMode }): Promise<Result<Chat>> {
+    const previous = core.data.creating;
+    const reuse =
+      previous?.projectId === input.projectId &&
+      previous.mode === input.mode &&
+      platform.now() - previous.firstAttemptAt <= MAX_AGE_MS;
+    const creating = reuse ? previous : { ...input, requestId: platform.uuid(), firstAttemptAt: platform.now() };
+    core.update({ creating });
+    if (!(await core.saveQueue())) return failed('STORAGE_FAILED');
+    const { requestId, projectId, mode } = creating;
+    const result = await core.call<{ chat: Chat }>('POST', '/chats', { requestId, projectId, mode });
+    if (result.ok) {
+      core.update({ creating: null, chats: upsertChat(core.data.chats, result.value.chat) });
+      core.saveList();
+      await core.saveQueue();
+      return success(result.value.chat);
+    }
+    const { code } = result.failure;
+    if (!CREATE_UNDECIDED.includes(code)) {
+      core.update({ creating: null });
+      await core.saveQueue();
+      if (code === 'OUTCOME_UNKNOWN' || code === 'CHAT_NOT_FOUND') void sync.readList();
+      if (code === 'PROJECT_NOT_FOUND') void sync.readProjects();
+    }
+    return result;
+  }
+
+  async function updateSettings(change: Partial<Settings>): Promise<Result> {
+    if (change.appLock && !core.data.appLockAvailable) return failed('APP_LOCK_UNAVAILABLE');
+    const previous = core.data.settings;
+    const settings = { ...previous, ...change };
+    core.update({ settings });
+    // Before the first link there may be nowhere to seal them: then they last until the app closes.
+    if (!(await core.saveSettings()) && core.data.linked) {
+      core.update({ settings: previous });
+      return failed('STORAGE_FAILED');
+    }
+    const restart = settings.background !== previous.background || settings.language !== previous.language;
+    if (core.data.linked && restart) await startStream();
+    return success(undefined);
+  }
+
+  async function setHost(host: string): Promise<Result> {
+    const address = host.trim();
+    if (!isPrivateIpv4(address)) return failed('PRIVATE_NETWORK_ONLY');
+    if (!core.data.linked) return failed('NOT_LINKED');
+    const hosts = [address, ...core.data.hosts.filter((other) => other !== address)].slice(0, MAX_HOSTS);
+    await link.setHosts(hosts);
+    core.update({ hosts, halted: null });
+    link.reconnect();
+    return sync.refresh();
+  }
+
+  /** Lifts a stop asked by the computer, since either side may have been updated. */
+  async function retryNow(): Promise<void> {
+    core.update({ halted: null });
+    await startStream();
+    link.reconnect();
+  }
+
+  /** Called when the app goes to the background and when it comes back. */
+  async function appState(active: boolean): Promise<void> {
+    if (!core.data.linked) return;
+    if (!active) {
+      backgroundAt ??= platform.now();
+      if (!core.data.settings.background) await link.stopStream().catch(() => undefined);
+      else await link.watchChat(null).catch(() => undefined);
+      return;
+    }
+    if (backgroundAt === null) return;
+    const away = platform.now() - backgroundAt;
+    backgroundAt = null;
+    // Lock before anything is awaited, so the content is not shown first.
+    if (away >= LOCK_AFTER_MS && core.data.appLockAvailable && core.data.settings.appLock) core.update({ locked: true });
+    core.update({ appLockAvailable: await auth.available().catch(() => false) });
+    if (!core.data.appLockAvailable) core.update({ locked: false });
+    sync.markStale();
+    await retryNow();
+    if (core.data.openChatId) await link.watchChat(core.data.openChatId).catch(() => undefined);
+    await sync.catchUp();
+    outbox.pumpAll();
+  }
+
+  const actions: BitcodeActions = {
+    pair: (qrText) => pairing.start(qrText),
+    cancelPairing: () => pairing.cancel(),
+    unlink: () => forget(false),
+    setHost,
+    reconnect: () => {
+      sync.markStale();
+      void retryNow().then(() => sync.catchUp());
+    },
+    refresh: () => sync.refresh(),
+    openChat: (chatId) => sync.open(chatId),
+    closeChat: () => sync.close(),
+    createChat,
+    send: (chatId, text) => outbox.send(chatId, text),
+    resend: (chatId, requestId) => outbox.resend(chatId, requestId),
+    deleteQueued: (chatId, requestId) => outbox.remove(chatId, requestId),
+    stop: async (chatId) => {
+      const { open, chats } = core.data;
+      const chat = open?.chat.chatId === chatId ? open.chat : chats.find((other) => other.chatId === chatId);
+      if (!chat?.runId) return failed('RUN_NOT_FOUND');
+      const path = `/runs/${encodeURIComponent(chat.runId)}/cancel`;
+      const result = await core.call<{ state: 'stopping' | 'finished' }>('POST', path, {});
+      if (!result.ok) {
+        if (result.failure.code === 'RUN_NOT_FOUND') void sync.refresh();
+        return result;
+      }
+      return success(result.value.state);
+    },
+    updateSettings,
+    unlock: async () => {
+      const unlocked = await auth.authenticate().catch(() => false);
+      if (unlocked) core.update({ locked: false });
+      return unlocked;
+    },
+  };
+
+  return {
+    getState: core.getState,
+    subscribe: core.subscribe,
+    actions,
+    appState,
+    /** Listens to the native side and loads the saved data; safe to call again after stop. */
+    start(): Promise<void> {
+      if (!subscriptions.length) {
+        subscriptions = [
+          link.addListener('onStatus', onStatus),
+          link.addListener('onStreamEvent', (event) => {
+            if (core.data.linked) sync.handle(event);
+          }),
+        ];
+      }
+      loaded ??= load();
+      return loaded;
+    },
+    stop(): void {
+      subscriptions.splice(0).forEach((subscription) => subscription.remove());
+    },
+  };
+}
+
+export type Engine = ReturnType<typeof createEngine>;
