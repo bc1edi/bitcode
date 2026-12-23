@@ -1,0 +1,50 @@
+# bitcode-link
+
+Local Expo module that connects the phone to bitcode Desktop. It implements the client side of [docs/mobile-protocol.md](../../../docs/mobile-protocol.md). The interface is in `src/BitcodeLink.types.ts` and has no Android types, so an iPhone version can implement it in Swift.
+
+```ts
+import link from '../modules/bitcode-link';
+```
+
+## Files
+
+| File | Content |
+| --- | --- |
+| `Protocol.kt` | Signed statements, base64url, private addresses, event ids |
+| `SseReader.kt`, `ReconnectPolicy.kt`, `ChatNotices.kt` | Event parser, waits and status reasons, notification rules |
+| `DesktopHttp.kt` | HTTPS with the pinned certificate |
+| `SessionKeeper.kt`, `Pairing.kt`, `LinkStore.kt`, `LinkEngine.kt` | Session, linking, saved link, stream and revocation |
+| `AndroidStorage.kt` | Keystore keys and encrypted files |
+| `LinkHub.kt`, `LinkService.kt`, `LinkNotifications.kt`, `BitcodeLinkModule.kt` | Android service, notifications and Expo bindings |
+
+Only the last two rows import Android classes. The rest is tested on the JVM.
+
+## What JavaScript has to know
+
+- `getStatus().phase` is `offline` while the module retries by itself. It is `blocked` when the user has to do something, although the module keeps trying for `certificate_changed` and `desktop_too_old`.
+- When the computer removes the phone, the module deletes the key and the encrypted files at once. It reports `blocked` with `not_linked`, also after a restart, and `getLink` still answers until JavaScript calls `unlink`. A `writeSealed` that arrives in between is deleted by `unlink`.
+- `onStreamEvent` delivers every event except `ping`. After `watchChat` resolves, events come only from the new stream, starting with its `hello`.
+- An event can arrive twice, because the stream resumes from the last id given to `setResumeId`. The module forgets that id at every `resync`.
+- `startStream` does nothing without a link. The first time `background` is on, it asks for the notification permission. If the user refuses, the service still runs and Android shows no notifications.
+- Notifications appear only while the app is not on screen and `background` is on. JavaScript must not show its own.
+- `onNotificationOpened` waits for a listener, so a tap that starts the app is not lost.
+- `setHosts`, `watchChat` and the sealed file calls reject on invalid input. File names may use letters, digits, `.`, `_` and `-`, up to 64 characters, and cannot start with a dot.
+- The content is hidden in the recent apps view until `setContentHidden(false)`. Before Android 13 this also blocks screenshots.
+
+## Limits
+
+An answer can have 8 MiB and a stream line 256 KiB. Connecting to an address takes at most 4 seconds, and an answer 30.
+
+The module holds no wake lock. While the processor sleeps, a wait between two attempts can last longer than planned. After a phone restart the stream starts when the user opens the app.
+
+Apps that target Android 17 (API 37) need a permission to reach the local network. The app targets API 36, so raising the target means adding that permission.
+
+## Tests
+
+```sh
+cd mobile
+npx expo prebuild --platform android --no-install
+cd android && ./gradlew :bitcode-link:testDebugUnitTest
+```
+
+The tests read the examples in `tests/fixtures/mobile` and run the engine against a local HTTPS server.
