@@ -82,3 +82,9 @@ test('connections are limited for each address and in total', async t => {
   await new Promise(resolve => setTimeout(resolve, 50));
   assert.equal((await request(port, 'GET', '/')).status, 200);
 });
+
+test('a request target that is not a valid URL gets an answer', async t => {
+  const { port } = await startPage(t);
+  assert.equal((await request(port, 'GET', '//')).status, 400);
+  assert.equal((await request(port, 'GET', '/')).status, 200);
+});

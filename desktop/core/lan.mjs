@@ -52,6 +52,7 @@ export function createLanHandler({ invoke, passwordHash, page, script, now = Dat
   const handler = async (req, res) => {
     for (const [k, v] of Object.entries(SECURITY)) res.setHeader(k, v);
     if (!passwordHash) return json(res, 404, { error: 'Not found' });
+    if (!URL.canParse(req.url, 'https://lan.invalid')) return json(res, 400, { error: 'Invalid address' });
     const url = new URL(req.url, 'https://lan.invalid'), ip = req.socket?.remoteAddress || '?';
     try {
       if (req.method === 'GET' && url.pathname === '/') { res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' }); return res.end(page); }
