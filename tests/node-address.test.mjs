@@ -50,6 +50,7 @@ test('the script hash follows the Electrum protocol example', () => {
 
 test('the latest transaction comes from the mainnet node even when a signet node exists', async t => {
   const { service, electrum } = await setup(t, [{ tx_hash: id('a'), height: 100 }, { tx_hash: id('b'), height: 200 }], {
+    [id('a')]: { confirmations: 103, blocktime: 1793300000, vsize: 200, vin: [{ prevout: other(0.002) }], vout: outputs([own(0.0001)]) },
     [id('b')]: { confirmations: 3, blocktime: 1793305206, vsize: 200, vin: [{ prevout: other(0.002) }], vout: outputs([own(0.0006), other(0.00139)]) },
   });
   const answer = await nodeToolCall(service, 'node_address', { address: MAINNET });
@@ -59,7 +60,18 @@ test('the latest transaction comes from the mainnet node even when a signet node
   assert.equal(answer.transactions.length, 1); assert.equal(latest.txid, id('b')); assert.equal(latest.blockHeight, 200);
   assert.equal(latest.direction, 'received'); assert.equal(latest.netSats, 60_000); assert.equal(latest.feeSats, 1000); assert.equal(latest.feeRateSatVb, 5);
   assert.equal(latest.timeUtc, '2026-10-29T20:20:06Z');
+  assert.deepEqual(answer.olderTransactions, [{ txid: id('a'), timeUtc: '2026-10-29T18:53:20Z', direction: 'received', netBtc: '0.00010000', receivedFrom: ['bc1qother'] }]);
+  assert.equal(answer.notShown, 0);
   assert.doesNotMatch(JSON.stringify(answer), /secret/);
+});
+
+test('older transactions stop at the maximum and the rest is counted', async t => {
+  const tx = { confirmations: 1, blocktime: 1793305206, vsize: 100, vin: [{ prevout: own(1) }], vout: outputs([other(0.4), own(0.5)]) };
+  const history = Array.from({ length: 12 }, (_, n) => ({ tx_hash: n.toString(16).padStart(64, '0'), height: n + 1 }));
+  const { service } = await setup(t, history, Object.fromEntries(history.map(entry => [entry.tx_hash, tx])));
+  const answer = await nodeToolCall(service, 'node_address', { address: MAINNET, limit: 3 });
+  assert.equal(answer.transactions.length, 3); assert.equal(answer.olderTransactions.length, 7); assert.equal(answer.notShown, 2);
+  assert.deepEqual(answer.olderTransactions[0].sentTo, ['bc1qother']);
 });
 
 test('a mempool payment is newest and its inputs are read from the parent transaction', async t => {

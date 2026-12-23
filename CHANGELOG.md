@@ -1,5 +1,43 @@
 # Changelog
 
+## [1.1.0] - Unreleased
+
+### Personal Bitcoin node
+
+- `node_address` reads the balance and latest transactions of an address from
+  your own node. It needs electrs and `txindex`; without electrs it returns
+  `ELECTRS_NOT_READY`.
+- `node_rpc` calls nine allowlisted, read-only chain methods of Bitcoin Core.
+  The RPC cookie stays in the node service.
+- `node_address` covers the ten latest transactions: the ones asked for in full,
+  the others in brief with their senders or recipients.
+- The Hash Sat can use both tools and the Node Sat can use `node_address`.
+- Block and transaction times are returned as UTC text.
+
+### Desktop
+
+- Drag the borders of the sidebar and the right panel to resize them. The
+  widths are saved, and the content and the terminal adapt to them.
+- Approval requests show a diff with line numbers. Toasts stack, and
+  confirmations use a dialog or a 1.2 second hold.
+- The Bitcoin and Node pages show status badges, sync progress and a chart of
+  the confirmed balance when the full history is available.
+- Prepared RGB proposals have a Review button.
+- In narrow windows the sidebar becomes a drawer.
+- Generic error codes in toasts are translated.
+
+### Fixes
+
+- RGB transfers are read directly from the node when the MCP call fails.
+- Liquid fee estimates and asset lookups work again.
+- Updated the MCP client, `cross-spawn`, `fast-uri` and `zod` to versions
+  without known vulnerabilities.
+
+### Website
+
+- New landing page with live 3D felt Sats, 3D navigation and a recorded
+  21 USDT demo in English and Italian.
+
 ## [1.0.0] - 2026-12-06
 
 ### Safety
