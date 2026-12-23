@@ -278,6 +278,8 @@ class LinkEngineTest {
     Thread.sleep(200)
     assertEquals(listOf("/events", "/events?chat=chat-1"), computer.paths().filter { it.startsWith("/events") })
     assertEquals(1, computer.sessions.get())
+    assertEquals(listOf("connecting", "connected"), platform.statuses.map { it.phase }.dropWhile { it != "connecting" })
+    assertTrue(platform.logs.none { it.startsWith("stream lost") })
   }
 
   @Test

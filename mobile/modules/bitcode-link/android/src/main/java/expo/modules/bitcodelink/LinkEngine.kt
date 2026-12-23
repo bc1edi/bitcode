@@ -7,7 +7,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
@@ -254,9 +256,12 @@ internal class LinkEngine(
       platform.log("stream ended")
       return policy.afterEnd(immediately = false)
     } catch (e: IOException) {
+      // The read of a replaced stream fails like a lost one: only the current follower may go on.
+      currentCoroutineContext().ensureActive()
       platform.log("stream lost ${e.javaClass.simpleName}")
       return policy.afterEnd(immediately = false)
     } catch (e: LinkFailure) {
+      currentCoroutineContext().ensureActive()
       log("GET", "/events", "${e.status} ${e.code}", startedAt)
       if (e.code == "DEVICE_NOT_LINKED") {
         eraseIfCurrent(link)
