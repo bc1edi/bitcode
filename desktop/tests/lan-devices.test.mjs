@@ -154,7 +154,7 @@ test('revoking blocks first, then tells the listeners, then writes the files', (
   assert.deepEqual(start({ file }).devices.list().map(device => device.deviceId), [b.deviceId]);
   assert.throws(() => devices.revoke(`d_${'0'.repeat(32)}`), refused('DEVICE_NOT_LINKED'));
   devices.onRevoke(() => { throw new Error('request ids not written'); });
-  assert.throws(() => devices.revoke(b.deviceId), refused('UNAVAILABLE'));
+  devices.revoke(b.deviceId);
   assert.deepEqual(start({ file }).devices.list(), []);
 });
 

@@ -19,7 +19,7 @@ const ERRORS = {
   REQUEST_ID_REUSED: [422, 'Request id already used for another request'], RATE_LIMITED: [429, 'Too many requests'],
   INTERNAL: [500, 'Unexpected error'], RUN_UNAVAILABLE: [503, 'The agent cannot start'], UNAVAILABLE: [503, 'Temporarily unavailable'],
 };
-const MINUTE = 60_000, MAX_FAILURES = 5, MAX_ADDRESSES = 1000, REQUESTS_PER_PHONE = 120;
+const MINUTE = 60_000, MAX_FAILURES = 5, MAX_ADDRESSES = 1000, REQUESTS_PER_PHONE = 120, OPEN_ANSWERS_PER_PHONE = 8;
 const KIB = 1024, MAX_BUFFERED_BYTES = 1024 * KIB, MAX_DISCARDED_BYTES = 1024 * KIB, CLOSE_GRACE_MS = 1000;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/, CHAT_ID = /^[A-Za-z0-9_-]{1,80}$/, PROJECT_ID = /^p_[0-9a-f]{16}$/;
 const PARAMETERS = { chatId: CHAT_ID, runId: UUID };
@@ -136,14 +136,16 @@ function discardBody(req) {
   req.resume();
 }
 
-export function createDeviceHttp({ devices, api, minAppVersion = MIN_APP_VERSION, isPrivate = isPrivateIPv4, now = Date.now, desktopVersion = VERSION, bodyTimeoutMs = 10_000 }) {
-  const addressLimits = createAddressLimits(now), phoneSlots = new Map(), connections = new Map(), streams = new Map();
+export function createDeviceHttp({ devices, api, minAppVersion = MIN_APP_VERSION, isPrivate = isPrivateIPv4, now = Date.now, desktopVersion = VERSION, bodyTimeoutMs = 10_000, answerTimeoutMs = 30_000 }) {
+  const addressLimits = createAddressLimits(now), phoneSlots = new Map(), openAnswers = new Map(), connections = new Map(), streams = new Map();
 
   function answer(res, status, body, headers = {}) {
     if (res.headersSent || res.destroyed) return;
     const bytes = Buffer.from(JSON.stringify(body));
     res.writeHead(status, { 'content-type': 'application/json; charset=utf-8', 'content-length': bytes.length, ...headers });
     res.end(bytes);
+    const unread = setTimeout(() => res.destroy(), answerTimeoutMs);
+    unread.unref(); res.once('close', () => clearTimeout(unread));
   }
   function refuse(res, error) {
     const code = Object.hasOwn(ERRORS, error?.code ?? '') ? error.code : 'INTERNAL', [status, message] = ERRORS[code], body = { code, message }, headers = {};
@@ -188,6 +190,13 @@ export function createDeviceHttp({ devices, api, minAppVersion = MIN_APP_VERSION
     take('all', REQUESTS_PER_PHONE);
     if (perMinute) take(route, perMinute);
   }
+  // A chat can take megabytes: a phone that asks without reading must not fill the memory with its answers.
+  function reserveAnswer(deviceId, res) {
+    const open = openAnswers.get(deviceId) || 0;
+    if (open >= OPEN_ANSWERS_PER_PHONE) throw Object.assign(fail('RATE_LIMITED'), { retryAfterMs: 1000 });
+    openAnswers.set(deviceId, open + 1);
+    res.once('close', () => { const left = openAnswers.get(deviceId) - 1; if (left) openAnswers.set(deviceId, left); else openAnswers.delete(deviceId); });
+  }
   function openStream(req, res, { deviceId, tokenExpiresAt }, chatId) {
     if (!api.hub) throw fail('UNAVAILABLE');
     const start = () => { if (!res.headersSent) { res.writeHead(200, { 'content-type': 'text/event-stream; charset=utf-8', connection: 'close' }); res.flushHeaders(); } };
@@ -218,6 +227,7 @@ export function createDeviceHttp({ devices, api, minAppVersion = MIN_APP_VERSION
     const { deviceId } = phone, isActive = () => devices.authenticate(token)?.deviceId === deviceId;
     rememberConnection(deviceId, req.socket);
     takePhoneSlots(deviceId, route);
+    if (!route.stream) reserveAnswer(deviceId, res);
     const body = route.maxBytes ? await readJSON(req, route.maxBytes) : undefined;
     for (const [name, value] of Object.entries(params)) requireValid(PARAMETERS[name].test(value));
     const query = checkQuery(route, search);

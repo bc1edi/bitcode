@@ -332,3 +332,22 @@ test('headers that do not arrive in time are closed without an answer', async ()
     assert.equal(received, '');
   } finally { await lan.close(); }
 });
+
+test('a phone that does not read its answers holds a limited number of them, for a limited time', async t => {
+  const target = await serve(t, { answerTimeoutMs: 1500 }), { api, devices } = target, token = link(devices).login(), text = 'x'.repeat(16 * 1024 * 1024);
+  api.reply = async () => ({ status: 200, body: { text } });
+  const { path: url, headers } = get('/chats', token), head = Object.entries({ Host: 'x', ...headers }).map(([name, value]) => `${name}: ${value}\r\n`).join('');
+  const sockets = Array.from({ length: 12 }, () => { const socket = net.connect(target.port, '127.0.0.1'); socket.on('error', () => {}).pause(); socket.write(`GET ${url} HTTP/1.1\r\n${head}\r\n`); return socket; });
+  t.after(() => { for (const socket of sockets) socket.destroy(); });
+  await until(() => api.calls.length >= 8); await new Promise(resolve => setTimeout(resolve, 200));
+  assert.equal(api.calls.length, 8);
+  const refused = await send(target, get('/projects', token));
+  assert.deepEqual([refused.code, refused.headers['retry-after']], ['RATE_LIMITED', '1']);
+  const stream = openEvents(target, token); await until(() => stream.text.includes('hello'));
+  api.reply = async () => ({ status: 200, body: {} });
+  await new Promise(resolve => setTimeout(resolve, 1600));
+  assert.equal((await send(target, get('/projects', token))).status, 200);
+  assert.equal(stream.ended, false);
+  for (const socket of sockets) socket.resume();
+  await until(() => sockets.every(socket => socket.closed || socket.destroyed), 8000);
+});
