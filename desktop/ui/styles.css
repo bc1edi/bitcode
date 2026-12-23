@@ -941,6 +941,39 @@ html.mini .ksplit { display: none; }
 .kfade-x[data-overflow="start"] { -webkit-mask-image: linear-gradient(to left, #000 calc(100% - var(--kfade)), transparent); mask-image: linear-gradient(to left, #000 calc(100% - var(--kfade)), transparent); }
 .kfade-x[data-overflow="both"] { -webkit-mask-image: linear-gradient(to right, transparent, #000 var(--kfade), #000 calc(100% - var(--kfade)), transparent); mask-image: linear-gradient(to right, transparent, #000 var(--kfade), #000 calc(100% - var(--kfade)), transparent); }
 
+/* ==================== remote access: linked phones (phones.js) ==================== */
+.phone-lead { max-width: 640px; margin: 0 0 16px; color: var(--mutedStrong); font-size: 13px; }
+#phones { display: grid; gap: 12px; max-width: 760px; }
+.phones { margin: 0; padding: 0; list-style: none; border-radius: 12px; background: var(--card); }
+.phones li { display: flex; align-items: center; gap: 16px; padding: 12px 16px; }
+.phones li + li { border-top: 1px solid var(--hairline); }
+.phone-id { flex: 1; min-width: 0; }
+.phone-name { display: block; color: var(--ink); font-weight: 600; overflow-wrap: anywhere; }
+.phone-dates { display: flex; flex-wrap: wrap; gap: 0 16px; color: var(--mutedStrong); font-size: 12px; font-variant-numeric: tabular-nums; }
+.phone-note { margin: 0; color: var(--mutedStrong); font-size: 12px; line-height: 1.5; }
+.phone-alert { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 16px; padding: 14px 16px; }
+.phone-alert > div { flex: 1 1 280px; min-width: 0; overflow-wrap: anywhere; }
+.phone-alert b { color: var(--ink); }
+.phone-alert p { margin: 0; } .phone-alert b + p, .phone-alert p + p { margin-top: 4px; } .phone-alert .mono { font-size: 12px; }
+.phone-link { width: min(400px, calc(100vw - 32px)); max-height: calc(100vh - 32px); overflow: auto; }
+/* In a short window the text scrolls and the buttons stay in view. */
+.phone-link .kconfirm-actions { position: sticky; bottom: -20px; margin: 8px 0 -20px; padding: 12px 0 20px; background: var(--surface); }
+.phone-link .kconfirm-title { outline: none; box-shadow: none; }
+/* Fixed colours in both themes: a camera needs dark modules on a light ground. */
+.phone-qr { --qr-ink: #000; --qr-paper: #fff; width: fit-content; max-width: 100%; margin: 16px auto 12px; overflow: hidden; border-radius: 12px; background: var(--qr-paper); }
+.phone-qr svg { display: block; max-width: 100%; height: auto; fill: var(--qr-ink); }
+.phone-countdown { margin: 12px 0 0; color: var(--ink); font-size: 13px; text-align: center; }
+.phone-qr ~ .phone-note { margin-top: 4px; text-align: center; }
+.phone-number { display: flex; justify-content: center; gap: .35em; margin: 20px 0; color: var(--ink); font-size: 44px; font-weight: 600; line-height: 1; letter-spacing: .04em; }
+.phone-link .kappr-details { margin: 0 0 12px; }
+.phone-problem { margin: 8px 0 0; color: color-mix(in srgb, var(--down) 70%, var(--ink)); font-size: 13px; }
+.phone-problem:empty { display: none; }
+.lan-error { color: color-mix(in srgb, var(--down) 70%, var(--ink)); font-size: 13px; }
+.lan-page { max-width: 760px; margin-top: 28px; }
+.lan-page summary { width: fit-content; border-radius: 4px; color: var(--mutedStrong); font-size: 13px; font-weight: 600; cursor: pointer; }
+.lan-page > .status { max-width: 640px; margin: 8px 0 16px; }
+.lan-fingerprint { font-size: 11px; word-break: break-all; }
+
 /* ==================== layout: text reflow by pane width (container queries) ====================
    Each pane reflows on its own width, so dragging a splitter and resizing the window behave the same. */
 .sidebar { container: side / inline-size; }

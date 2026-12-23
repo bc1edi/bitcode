@@ -1,26 +1,41 @@
-// Remote access page: SSH and the LAN server.
+// Remote access page: SSH, the linked phones and the LAN server.
 import { t } from './i18n.js';
 import { sat } from './marks.js';
 import { word } from '../../src/work-meter.mjs';
-import { $, api, guard, h, toast } from './dom.js';
+import { $, api, fill, guard, h, toast } from './dom.js';
 import { save } from './editor.js';
+import { lanErrorText, phonesSection } from './phones.js';
 import { renderCenter } from './shell.js';
 import { S } from './state.js';
 import { openRemoteTerminal } from './terminal.js';
 
+let isPasswordPageOpen = null;
+function serverState() {
+  const l = S.lan, configure = guard(async () => { S.lan = await api('lan.configure', {}); renderCenter(); });
+  if (l.running) return h('span', { class: 'chip ok' }, t('wb_lanRunning'));
+  if (l.error) return [h('span', { class: 'lan-error' }, lanErrorText(l.error)), h('button', { class: 'btn sm', onClick: configure }, t('ph_retry'))];
+  return h('span', { class: 'chip' }, l.passwordSet ? t('wb_lanStopped') : t('wb_lanStartsWithPhone'));
+}
+function passwordPage() {
+  const l = S.lan, pass = h('input', { type: 'password', autocomplete: 'new-password', placeholder: t('wb_lanPasswordPh'), 'aria-label': t('wb_lanPassword') });
+  return h('details', { class: 'lan-page', open: isPasswordPageOpen ?? l.passwordSet, onToggle: e => { isPasswordPageOpen = e.currentTarget.open; } },
+    h('summary', {}, t('wb_lanPage')),
+    h('p', { class: 'status' }, t('wb_lanHint')),
+    h('div', { class: 'form' },
+      h('label', {}, t('wb_lanPassword')), h('span', { class: 'row' }, pass, h('button', { class: 'btn sm', onClick: guard(async () => { S.lan = await api('lan.configure', { password: pass.value }); pass.value = ''; renderCenter(); toast(t('wb_saved')); }) }, t('save'))),
+      l.url && l.passwordSet ? [h('label', {}, t('wb_lanUrl')), h('span', { class: 'mono' }, l.url)] : null,
+      l.fingerprint ? [h('label', {}, t('wb_lanFingerprint')), h('div', {}, h('span', { class: 'mono lan-fingerprint' }, l.fingerprint), h('p', { class: 'status' }, t('wb_lanFingerprintHint')))] : null));
+}
 export function lanSection() {
   if (S.lan === undefined) { S.lan = null; api('lan.status').then(x => { S.lan = x; if (S.view === 'remote') renderCenter(); }).catch(() => {}); }
   const l = S.lan; if (!l) return h('p', { class: 'status' }, '…');
-  const pass = h('input', { type: 'password', autocomplete: 'new-password', placeholder: t('wb_lanPasswordPh') });
-  return [h('div', { class: 'section' }, t('wb_modeLan')),
+  return [phonesSection(() => fill($('lan-state'), serverState())),
+    h('div', { class: 'section' }, t('wb_lanServer')),
     h('div', { class: 'form' },
-      h('label', {}, t('wb_lanState')), h('span', {}, l.running ? h('span', { class: 'chip ok' }, t('wb_lanRunning')) : h('span', { class: 'chip warn' }, l.error || (l.passwordSet ? t('wb_lanStopped') : t('wb_lanNeedsPassword')))),
-      l.url ? [h('label', {}, t('wb_lanUrl')), h('span', { class: 'mono' }, l.url)] : null,
-      l.fingerprint ? [h('label', { title: t('wb_lanFingerprintHint') }, t('wb_lanFingerprint')), h('span', { class: 'mono', style: 'font-size:11px;word-break:break-all' }, l.fingerprint)] : null,
-      h('label', {}, t('wb_lanAddress')), h('select', { onChange: guard(async e => { S.lan = await api('lan.configure', { host: e.target.value }); renderCenter(); }) }, l.addresses.map(a => h('option', { value: a, selected: a === l.host }, a))),
-      h('label', {}, t('wb_lanPort')), h('input', { type: 'number', min: 1024, max: 65535, value: l.port, onChange: guard(async e => { S.lan = await api('lan.configure', { port: Number(e.target.value) }); renderCenter(); }) }),
-      h('label', {}, t('wb_lanPassword')), h('span', { class: 'row' }, pass, h('button', { class: 'btn sm', onClick: guard(async () => { S.lan = await api('lan.configure', { password: pass.value }); pass.value = ''; renderCenter(); toast(t('wb_saved')); }) }, t('save')))),
-    h('p', { class: 'status' }, t('wb_lanHint'))];
+      h('label', {}, t('wb_lanState')), h('span', { id: 'lan-state', class: 'row', role: 'status' }, serverState()),
+      h('label', { for: 'lan-host' }, t('wb_lanAddress')), h('select', { id: 'lan-host', disabled: !l.addresses.length, onChange: guard(async e => { S.lan = await api('lan.configure', { host: e.target.value }); renderCenter(); }) }, l.addresses.map(a => h('option', { value: a, selected: a === l.host }, a))),
+      h('label', { for: 'lan-port' }, t('wb_lanPort')), h('input', { id: 'lan-port', type: 'number', min: 1024, max: 65535, value: l.port, onChange: guard(async e => { S.lan = await api('lan.configure', { port: Number(e.target.value) }); renderCenter(); }) })),
+    passwordPage()];
 }
 export function remotePage() {
   if (S.remote === undefined) { S.remote = null; api('remote.status').then(r => { S.remote = r; if (S.view === 'remote') renderCenter(); }).catch(e => toast(e.message, true)); }
