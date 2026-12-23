@@ -64,7 +64,7 @@ test('a half-written last line is dropped, any other damage makes the log unavai
     writeFileSync(file, `${line}\n${good}`);
     const damaged = open();
     assert.throws(() => damaged.begin(DEVICE, ID, 'h'), { code: 'UNAVAILABLE' });
-    assert.throws(() => damaged.forget(DEVICE), { code: 'UNAVAILABLE' });
+    assert.throws(() => damaged.forget(OTHER), { code: 'UNAVAILABLE' });
     writeFileSync(file, good); assert.equal(damaged.begin(DEVICE, ID, 'h').state, 'done');
   }
 });
@@ -88,4 +88,16 @@ test('forgetting a phone removes its ids from the file and nothing else', () => 
   log.finish(DEVICE, ID, {});
   assert.ok(!readFileSync(file, 'utf8').includes(DEVICE));
   assert.equal(open().begin(OTHER, ID, 'h').state, 'unknown'); assert.equal(open().begin(DEVICE, ID, 'h').state, 'new');
+});
+
+test('ids of a phone revoked while the file was unreadable go away once it can be read', () => {
+  const { file, open, log } = start();
+  log.begin(DEVICE, ID, 'h'); log.begin(OTHER, ID, 'h');
+  const good = readFileSync(file, 'utf8'), damaged = open();
+  writeFileSync(file, '{\n');
+  assert.throws(() => damaged.forget(DEVICE), { code: 'UNAVAILABLE' });
+  writeFileSync(file, good);
+  assert.equal(damaged.begin(OTHER, idNumber(1), 'h').state, 'new');
+  assert.ok(!readFileSync(file, 'utf8').includes(DEVICE));
+  assert.equal(open().begin(OTHER, ID, 'h').state, 'unknown');
 });

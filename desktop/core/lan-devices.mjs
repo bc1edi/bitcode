@@ -196,15 +196,15 @@ export function createDevices({ file, fingerprint, now = Date.now, onChange = ()
   }
 
   // Order required by the protocol: block in memory, close the connections, then write the files.
-  // A failed write does not lift the block: the error only says that the revocation is not on disk yet.
+  // UNAVAILABLE means only that the list of phones is not written: the block stays, but a restart would link the phone again.
   function revoke(deviceId) {
     if (typeof deviceId !== 'string' || !DEVICE_ID.test(deviceId)) throw fail('INVALID_PARAMS');
     let known = blocked.has(deviceId);
     if (!known) { try { known = linkedDevices().some(device => device.deviceId === deviceId); } catch { known = true; } }
     if (!known) throw fail('DEVICE_NOT_LINKED');
     blocked.add(deviceId); challenges.delete(deviceId); dropToken(deviceId);
+    for (const listener of revokeListeners) { try { listener(deviceId); } catch {} }
     let saved = true;
-    for (const listener of revokeListeners) { try { listener(deviceId); } catch { saved = false; } }
     try { linkedDevices(); persist(devices); } catch { saved = false; }
     changed();
     if (!saved) throw fail('UNAVAILABLE', 'The phone is blocked, but the revocation is not saved');

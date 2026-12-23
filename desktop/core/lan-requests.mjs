@@ -9,6 +9,7 @@ const keyOf = (deviceId, requestId) => `${deviceId} ${requestId}`;
 const isText = value => typeof value === 'string' && value.length > 0;
 
 export function createRequestLog({ file, now = Date.now }) {
+  const forgotten = new Set();
   let records = null, lines = 0, mustRewrite = false;
 
   const writeLines = (target, flags, entries) => {
@@ -45,6 +46,10 @@ export function createRequestLog({ file, now = Date.now }) {
     }
     return { found, lines: complete.length, torn: unfinished !== '' };
   }
+  function removeDevice(deviceId) {
+    for (const [key, record] of records) if (record.deviceId === deviceId) { records.delete(key); mustRewrite = true; }
+    forgotten.delete(deviceId);
+  }
   function load() {
     if (records) return;
     try {
@@ -55,6 +60,7 @@ export function createRequestLog({ file, now = Date.now }) {
       const journal = replay(text);
       records = journal.found; lines = journal.lines; mustRewrite = journal.torn;
       dropExpired();
+      for (const deviceId of forgotten) removeDevice(deviceId);
     } catch { records = null; throw fail('UNAVAILABLE'); }
   }
 
@@ -84,8 +90,8 @@ export function createRequestLog({ file, now = Date.now }) {
       try { save({ op: 'removed', deviceId, requestId }); } catch {}
     },
     forget(deviceId) {
-      load();
-      for (const [key, record] of records) if (record.deviceId === deviceId) records.delete(key);
+      // Kept for the first successful read, in case the file is unreadable now.
+      forgotten.add(deviceId); load(); removeDevice(deviceId);
       try { rewrite(); } catch { mustRewrite = true; throw fail('UNAVAILABLE'); }
     },
   };
