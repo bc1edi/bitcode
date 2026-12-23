@@ -5,6 +5,7 @@ A test server for the phone app. It runs the LAN modules of `desktop/core` with 
 ```sh
 npm ci --ignore-scripts                          # repository root
 npm --prefix desktop ci --ignore-scripts         # only to draw the QR code
+(cd mobile && npm ci --legacy-peer-deps)         # only for the tests of the app
 node scripts/mobile/fake-desktop.mjs --emulator  # phone app in the Android emulator
 node scripts/mobile/fake-desktop.mjs --host 192.168.1.20   # phone on the same network
 ```
