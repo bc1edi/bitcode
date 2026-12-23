@@ -88,3 +88,14 @@ test('a request target that is not a valid URL gets an answer', async t => {
   assert.equal((await request(port, 'GET', '//')).status, 400);
   assert.equal((await request(port, 'GET', '/')).status, 200);
 });
+
+test('password attempts sent together are limited like the others', async t => {
+  const { port } = await startPage(t), answers = [], attempts = Array.from({ length: 12 }, () => {
+    const req = https.request({ host: '127.0.0.1', port, method: 'POST', path: '/api/login', rejectUnauthorized: false, agent: false, headers: { 'content-length': 19 } }, res => { answers.push(res.statusCode); res.resume(); });
+    req.on('error', () => answers.push(null)); req.write('{"password":'); return req;
+  });
+  await new Promise(resolve => setTimeout(resolve, 300));
+  for (const req of attempts) req.end('"nope"}');
+  await until(() => answers.length === 12, 5000);
+  assert.deepEqual([answers.filter(status => status === 401).length, answers.filter(status => status === 429).length], [5, 7]);
+});

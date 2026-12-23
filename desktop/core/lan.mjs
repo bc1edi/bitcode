@@ -58,9 +58,12 @@ export function createLanHandler({ invoke, passwordHash, page, script, now = Dat
       if (req.method === 'GET' && url.pathname === '/') { res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' }); return res.end(page); }
       if (req.method === 'GET' && url.pathname === '/app.js') { res.writeHead(200, { 'content-type': 'text/javascript; charset=utf-8', 'cache-control': 'no-store' }); return res.end(script); }
       if (req.method === 'POST' && url.pathname === '/api/login') {
-        const f = failures.get(ip) || { n: 0, until: 0 };
-        if (f.until > now()) return json(res, 429, { error: 'Too many attempts: wait a minute' });
+        const isBlocked = () => (failures.get(ip)?.until || 0) > now(), refuse = () => json(res, 429, { error: 'Too many attempts: wait a minute' });
+        if (isBlocked()) return refuse();
         const { password } = await readBody(req);
+        // Attempts sent together all pass the first check, so the block and the count are read again next to the comparison.
+        if (isBlocked()) return refuse();
+        const f = failures.get(ip) || { n: 0, until: 0 };
         if (!checkPassword(password, passwordHash)) { f.n++; if (f.n >= 5) { f.until = now() + 60_000; f.n = 0; } failures.set(ip, f); return json(res, 401, { error: 'Wrong password' }); }
         failures.delete(ip);
         const token = randomBytes(32).toString('hex'); tokens.set(token, now());
