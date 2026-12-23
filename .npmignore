@@ -22,6 +22,8 @@ site/
 docs/archive/
 *.tgz
 desktop/
+mobile/
+scripts/mobile/
 .claude/
 allegati/
 design/

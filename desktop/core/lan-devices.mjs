@@ -52,14 +52,15 @@ function fingerprintText(value) {
 export function createDevices({ file, fingerprint, now = Date.now, onChange = () => {} }) {
   const certificate = fingerprintText(fingerprint);
   const blocked = new Set(), challenges = new Map(), sessions = new Map(), tokenOwners = new Map();
-  const pairings = new Map(), revokeListeners = new Set();
+  const pairings = new Map(), revokeListeners = new Set(), unsavedRevocations = new Map();
   let devices = null, code = null;
 
   const changed = () => { try { onChange(); } catch {} };
   const persist = next => {
     const kept = next.filter(device => !blocked.has(device.deviceId));
     try { atomicJSON(file, { version: 1, fingerprint: certificate, devices: kept }); } catch { throw fail('UNAVAILABLE'); }
-    devices = kept;
+    // The written list has no blocked phone, so every earlier revocation is saved too.
+    devices = kept; unsavedRevocations.clear();
   };
   function readDevices() {
     let text;
@@ -202,10 +203,11 @@ export function createDevices({ file, fingerprint, now = Date.now, onChange = ()
     let known = blocked.has(deviceId);
     if (!known) { try { known = linkedDevices().some(device => device.deviceId === deviceId); } catch { known = true; } }
     if (!known) throw fail('DEVICE_NOT_LINKED');
+    const name = devices?.find(device => device.deviceId === deviceId)?.name || unsavedRevocations.get(deviceId) || deviceId;
     blocked.add(deviceId); challenges.delete(deviceId); dropToken(deviceId);
     for (const listener of revokeListeners) { try { listener(deviceId); } catch {} }
     let saved = true;
-    try { linkedDevices(); persist(devices); } catch { saved = false; }
+    try { linkedDevices(); persist(devices); } catch { saved = false; unsavedRevocations.set(deviceId, name); }
     changed();
     if (!saved) throw fail('UNAVAILABLE', 'The phone is blocked, but the revocation is not saved');
   }
@@ -213,6 +215,7 @@ export function createDevices({ file, fingerprint, now = Date.now, onChange = ()
   return {
     openPairing, closePairing, pending, resolvePairing, revoke, pair, pairStatus, challenge, session, authenticate,
     list: () => linkedDevices().map(({ deviceId, name, linkedAt, lastAccessAt }) => ({ deviceId, name, linkedAt, lastAccessAt })),
+    unsavedRevocations: () => [...unsavedRevocations].map(([deviceId, name]) => ({ deviceId, name })),
     onRevoke: listener => { revokeListeners.add(listener); return () => revokeListeners.delete(listener); },
     endSessions: () => { challenges.clear(); sessions.clear(); tokenOwners.clear(); },
   };
