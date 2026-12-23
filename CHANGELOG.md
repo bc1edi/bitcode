@@ -9,6 +9,8 @@
   `ELECTRS_NOT_READY`.
 - `node_rpc` calls nine allowlisted, read-only chain methods of Bitcoin Core.
   The RPC cookie stays in the node service.
+- `node_address` covers the ten latest transactions: the ones asked for in full,
+  the others in brief with their senders or recipients.
 - The Hash Sat can use both tools and the Node Sat can use `node_address`.
 - Block and transaction times are returned as UTC text.
 
