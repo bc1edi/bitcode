@@ -99,3 +99,15 @@ test('password attempts sent together are limited like the others', async t => {
   await until(() => answers.length === 12, 5000);
   assert.deepEqual([answers.filter(status => status === 401).length, answers.filter(status => status === 429).length], [5, 7]);
 });
+
+test('a page request whose body never arrives is closed', async t => {
+  const { port } = await startPage(t, { bodyTimeoutMs: 200 });
+  for (const url of ['/api/login', '/nothing']) {
+    let closed = false;
+    const req = https.request({ host: '127.0.0.1', port, method: 'POST', path: url, rejectUnauthorized: false, agent: false, headers: { 'content-length': 50 } }, res => res.resume());
+    t.after(() => req.destroy());
+    req.on('error', () => {}).on('socket', socket => socket.on('close', () => { closed = true; })); req.write('{');
+    await until(() => closed, 3000);
+  }
+  assert.equal((await request(port, 'GET', '/')).status, 200);
+});

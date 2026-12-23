@@ -37,7 +37,7 @@ const SECURITY = { 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-r
   'content-security-policy': "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self'; img-src 'self' data:; frame-ancestors 'none'; base-uri 'none'; form-action 'self'" };
 const json = (res, status, body, headers = {}) => { res.writeHead(status, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', ...headers }); res.end(JSON.stringify(body)); };
 
-export function createLanHandler({ invoke, passwordHash, page, script, now = Date.now, sessionMs = 12 * 3600_000 }) {
+export function createLanHandler({ invoke, passwordHash, page, script, now = Date.now, sessionMs = 12 * 3600_000, bodyTimeoutMs = 10_000 }) {
   const tokens = new Map(), failures = new Map();
   const authed = req => {
     const token = /(?:^|;\s*)bc_lan=([a-f0-9]{64})/.exec(req.headers.cookie || '')?.[1], at = token && tokens.get(token);
@@ -50,6 +50,8 @@ export function createLanHandler({ invoke, passwordHash, page, script, now = Dat
     req.on('end', () => { try { resolve(chunks.length ? JSON.parse(Buffer.concat(chunks).toString('utf8')) : {}); } catch { reject(Object.assign(new Error('Invalid JSON'), { status: 400 })); } });
   });
   const handler = async (req, res) => {
+    const slowBody = setTimeout(() => { if (!req.complete) req.socket.destroy(); }, bodyTimeoutMs);
+    slowBody.unref(); req.once('close', () => clearTimeout(slowBody));
     for (const [k, v] of Object.entries(SECURITY)) res.setHeader(k, v);
     if (!passwordHash) return json(res, 404, { error: 'Not found' });
     if (!URL.canParse(req.url, 'https://lan.invalid')) return json(res, 400, { error: 'Invalid address' });
