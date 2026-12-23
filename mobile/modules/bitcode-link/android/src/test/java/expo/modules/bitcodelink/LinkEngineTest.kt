@@ -25,8 +25,9 @@ class LinkEngineTest {
   private val platform = RecordingPlatform()
   private var engine = newEngine()
 
-  private fun newEngine() = LinkEngine(
-    keys, state, sealed, DesktopHttp("1.2.0", connectTimeoutMs = 500, isAllowedHost = ::isTestHost), platform,
+  private fun newEngine(silenceMs: Long = 60_000) = LinkEngine(
+    keys, state, sealed,
+    DesktopHttp("1.2.0", connectTimeoutMs = 500, streamOpenTimeoutMs = 1_000, silenceMs = silenceMs, isAllowedHost = ::isTestHost), platform,
     { System.nanoTime() / 1_000_000 }, ::isTestHost
   )
 
@@ -223,6 +224,33 @@ class LinkEngineTest {
     eventually("offline") { engine.status == LinkStatus("offline", "unreachable") }
     assertEquals("secret", sealed.read("list"))
     assertEquals(1, keys.aliases().size)
+  }
+
+  @Test
+  fun aQuietStreamOutlivesTheTimeAllowedToOpenIt() = runBlocking {
+    computer.pauseMs = 2_500
+    computer.streams += event(42, "chat.removed", """{"chatId":"chat-1"}""")
+    link()
+    engine.startStream(inForeground)
+    eventually("late event") { platform.events.any { it.name == "chat.removed" } }
+    assertEquals(1, streams().size)
+  }
+
+  @Test
+  fun aSilentStreamIsReopened() = runBlocking {
+    engine = newEngine(silenceMs = 500)
+    link()
+    engine.startStream(inForeground)
+    eventually("second stream") { streams().size == 2 }
+  }
+
+  @Test
+  fun aStreamThatNeverAnswersIsRetried() = runBlocking {
+    computer.isMute = true
+    link()
+    engine.startStream(inForeground)
+    eventually("second try") { streams().size == 2 }
+    assertTrue(platform.statuses.none { it.phase == "connected" })
   }
 
   @Test

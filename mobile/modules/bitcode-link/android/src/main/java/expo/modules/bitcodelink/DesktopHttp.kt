@@ -18,6 +18,7 @@ import javax.net.ssl.X509ExtendedTrustManager
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import okhttp3.Call
 import okhttp3.Callback
 import okhttp3.ConnectionPool
@@ -66,6 +67,7 @@ internal class OpenStream(private val call: Call, private val response: Response
 internal class DesktopHttp(
   private val appVersion: String,
   private val connectTimeoutMs: Long = 4_000,
+  private val streamOpenTimeoutMs: Long = 10_000,
   private val silenceMs: Long = 60_000,
   private val isAllowedHost: (String) -> Boolean = ::isPrivateIPv4
 ) {
@@ -76,7 +78,7 @@ internal class DesktopHttp(
   @Volatile private var lastHost: String? = null
 
   suspend fun call(link: Link, method: String, path: String, body: String?, token: String?): Reply {
-    val answer = connect(link, REQUEST_TIMEOUT_MS) {
+    val answer = connect(link, readTimeoutMs = REQUEST_TIMEOUT_MS, answerTimeoutMs = null) {
       url("$it$path")
       method(method, body?.toRequestBody(JSON))
       token?.let { value -> header("Authorization", "Bearer $value") }
@@ -90,7 +92,7 @@ internal class DesktopHttp(
 
   /** An open event stream. The caller closes it; a silence of [silenceMs] fails its reads. */
   suspend fun openStream(link: Link, chatId: String?, token: String, lastEventId: String?): OpenStream {
-    val answer = connect(link, STREAM_OPEN_TIMEOUT_MS) {
+    val answer = connect(link, readTimeoutMs = silenceMs, answerTimeoutMs = streamOpenTimeoutMs) {
       url("$it/events" + (chatId?.let { id -> "?chat=$id" } ?: ""))
       header("Accept", "text/event-stream")
       header("Authorization", "Bearer $token")
@@ -98,7 +100,6 @@ internal class DesktopHttp(
     }
     val response = answer.response
     if (response.code == 200 && response.header("Content-Type").orEmpty().startsWith("text/event-stream")) {
-      response.body!!.source().timeout().timeout(silenceMs, TimeUnit.MILLISECONDS)
       return OpenStream(answer.call, response)
     }
     try {
@@ -109,8 +110,11 @@ internal class DesktopHttp(
     throw LinkFailure(response.code, ROUTE_NOT_FOUND)
   }
 
-  /** Tries the known addresses in order. It moves on only when nothing was sent, so no request runs twice. */
-  private suspend fun connect(link: Link, readTimeoutMs: Long, build: Request.Builder.(String) -> Unit): Answer {
+  /**
+   * Tries the known addresses in order. It moves on only when nothing was sent, so no request runs twice.
+   * [readTimeoutMs] stays on the socket for the whole answer, so a stream limits the wait for its headers with [answerTimeoutMs].
+   */
+  private suspend fun connect(link: Link, readTimeoutMs: Long, answerTimeoutMs: Long?, build: Request.Builder.(String) -> Unit): Answer {
     var foundOther = false
     for (host in link.hosts.sortedByDescending { it == lastHost }) {
       if (!isAllowedHost(host)) continue
@@ -127,7 +131,9 @@ internal class DesktopHttp(
         .build()
       try {
         val call = client.newCall(request)
-        return Answer(call, call.await()).also { lastHost = host }
+        val response = if (answerTimeoutMs == null) call.await() else withTimeoutOrNull(answerTimeoutMs) { call.await() }
+        if (response != null) return Answer(call, response).also { lastHost = host }
+        if (wasSent.get()) throw LinkFailure(0, LinkFailure.UNREACHABLE)
       } catch (e: IOException) {
         if (wasSent.get()) throw LinkFailure(0, LinkFailure.UNREACHABLE)
         if (e.isOtherCertificate()) foundOther = true
@@ -192,7 +198,6 @@ internal class DesktopHttp(
 
   private companion object {
     const val REQUEST_TIMEOUT_MS = 30_000L
-    const val STREAM_OPEN_TIMEOUT_MS = 10_000L
     // A chat has at most 1,000,000 characters, and JSON can take six bytes for one of them.
     const val MAX_REPLY_BYTES = 8L * 1024 * 1024
     const val ROUTE_NOT_FOUND = "ROUTE_NOT_FOUND"

@@ -6,6 +6,7 @@ import java.security.Signature
 import java.security.spec.ECGenParameterSpec
 import java.util.concurrent.ConcurrentLinkedQueue
 import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
 import okhttp3.Protocol
 import okhttp3.mockwebserver.Dispatcher
@@ -63,6 +64,9 @@ internal class FakeComputer : Dispatcher() {
   @Volatile var pairStatus = """{"state":"approved","deviceId":"d_1"}"""
   @Volatile var pairError: Pair<Int, String>? = null
   @Volatile var isLinked = true
+  @Volatile var isMute = false
+  /** Pause between the hello of a stream and the rest of it. */
+  @Volatile var pauseMs = 0L
   @Volatile var token = ""
   @Volatile var chats = """{"cursor":"9f2c4e6a8b0d1f35.41","chats":[],"truncated":false}"""
   val server = MockWebServer().apply {
@@ -93,9 +97,10 @@ internal class FakeComputer : Dispatcher() {
 
   private fun data(path: String): MockResponse = when (path) {
     "/chats" -> json(chats)
-    "/events" -> {
+    "/events" -> if (isMute) MockResponse().setSocketPolicy(SocketPolicy.NO_RESPONSE) else {
       val text = HELLO + streams.poll().orEmpty()
       val response = MockResponse().setHeader("Content-Type", "text/event-stream; charset=utf-8").setBody(text)
+      if (pauseMs > 0) response.throttleBody(HELLO.length.toLong(), pauseMs, TimeUnit.MILLISECONDS)
       // A length that never arrives keeps the connection open.
       if (text.contains("event: closing")) response.setSocketPolicy(SocketPolicy.DISCONNECT_AT_END)
       else response.setHeader("Content-Length", 1_000_000)
