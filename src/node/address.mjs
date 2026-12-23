@@ -53,6 +53,13 @@ async function describe(txid, height, scriptHex, call) {
   };
 }
 
+const addresses = outputs => outputs && [...new Set(outputs.map(output => output.address).filter(Boolean))];
+
+const brief = ({ txid, timeUtc, direction, netBtc, inputs, outputs }, address) => ({
+  txid, timeUtc, direction, netBtc,
+  ...(direction === 'received' ? { receivedFrom: addresses(inputs) } : direction === 'sent' ? { sentTo: addresses(outputs).filter(item => item !== address) } : {}),
+});
+
 export async function addressActivity({ address, script, limit = 1 }, { electrum, call }) {
   if (!Number.isInteger(limit) || limit < 1 || limit > MAX_TRANSACTIONS) throw nodeError('INVALID_LIMIT', `limit must be an integer from 1 to ${MAX_TRANSACTIONS}`);
   const hash = scriptHash(script);
@@ -60,13 +67,15 @@ export async function addressActivity({ address, script, limit = 1 }, { electrum
   // Electrum reports unconfirmed transactions with height 0 or -1; they are the newest ones.
   const age = entry => (entry.height > 0 ? entry.height : Infinity);
   const newestFirst = history.map((entry, position) => ({ entry, position }))
-    .sort((a, b) => (age(a.entry) === age(b.entry) ? b.position - a.position : age(b.entry) - age(a.entry))).slice(0, limit);
+    .sort((a, b) => (age(a.entry) === age(b.entry) ? b.position - a.position : age(b.entry) - age(a.entry))).slice(0, MAX_TRANSACTIONS);
   const scriptHex = Buffer.from(script).toString('hex');
   const transactions = [];
   for (const { entry } of newestFirst) transactions.push(await describe(entry.tx_hash, entry.height, scriptHex, call));
   return {
     address, transactionCount: history.length,
     confirmedBalanceBtc: toBtc(balance.confirmed), unconfirmedBalanceBtc: toBtc(balance.unconfirmed),
-    order: 'newest first', transactions,
+    order: 'newest first', transactions: transactions.slice(0, limit),
+    olderTransactions: transactions.slice(limit).map(transaction => brief(transaction, address)),
+    notShown: history.length - transactions.length,
   };
 }
