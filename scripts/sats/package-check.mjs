@@ -25,7 +25,7 @@ try {
   for (const name of ['sats', 'sat-runtime', 'sat-workspace', 'sat-permissions', 'sat-events', 'sat-computer']) assert.ok(files.has(`src/${name}.mjs`));
   for (const f of ["content/agents/node.md", "content/agents/script.md", "content/agents/hash.md", "content/agents/merkle.md", "ui/sats/fonts/Inter-LICENSE.txt", "ui/sats/fonts/JetBrainsMono-OFL.txt", "src/subagents.mjs", "assets/sats/manifest.json"]) assert.ok(files.has(f), f);
   for (const f of ['src/node/node-helper.py', 'src/node/model.mjs', 'src/node/builder-keys/fingerprints.json', 'src/node/assets/theme.css', 'content/skills/bitcoin-fullnode/SKILL.md']) assert.ok(files.has(f), f);
-  assert.equal([...files].some(f => /^(?:allegati|design|desktop|artifacts)\//.test(f) || f.includes('/node_modules/') || f.includes('/__pycache__/')), false, 'Local development files must not ship');
+  assert.equal([...files].some(f => /^(?:allegati|design|desktop|mobile|scripts\/mobile|artifacts)\//.test(f) || f.includes('/node_modules/') || f.includes('/__pycache__/')), false, 'Local development files must not ship');
   assert.equal([...files].some(f => f.includes("assets/sats/sources/") || f.includes("/masters/") || f.endsWith("/working.gif") || f.startsWith("bitcode sats/")), false);
   run("tar", ["-xzf", path.join(temp, archive.filename), "-C", temp]);
   const pkg = path.join(temp, "package");
