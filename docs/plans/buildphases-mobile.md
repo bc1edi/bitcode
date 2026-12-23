@@ -144,7 +144,7 @@ Branch di integrazione: `feat/mobile-desktop-link`.
 | Agente | Competenza | Modello | File che può modificare |
 | --- | --- | --- | --- |
 | A1 | Sicurezza e protocollo | `opus` | `desktop/core/lan.mjs`, nuovo `desktop/core/lan-devices.mjs` |
-| A2 | Sviluppo Desktop | `sonnet` | Nuovi `desktop/core/lan-api.mjs` e `desktop/core/lan-events.mjs`, `desktop/core/controller.mjs`, `desktop/core/controller/constants.mjs`, `desktop/main.mjs` |
+| A2 | Sviluppo Desktop | `sonnet` | Nuovi `desktop/core/lan-api.mjs` e `desktop/core/lan-events.mjs`, `desktop/core/controller.mjs`, `constants.mjs`, `runs.mjs`, `sessions.mjs`, `projects.mjs` e `models.mjs` in `desktop/core/controller/`, `desktop/main.mjs`, `desktop/ui/composer.js` e `desktop/ui/workbench.js` per il nome delle chat, `desktop/tests/controller*.test.mjs` |
 | A3 | Interfaccia | `opus` | `desktop/ui/remote.js`, `desktop/ui/i18n.js`, `desktop/ui/styles.css` |
 | A4 | Test e build | `sonnet` | `desktop/tests/lan*.test.mjs` |
 | A5 | Revisione di sicurezza | `opus` | Nessuno |
@@ -275,7 +275,7 @@ Ogni voce avrà un piano proprio.
 
 ## Punti in cui serve Edi
 
-1. Ok al contratto alla fine di M0.
+1. Ok al contratto alla fine di M0. Edi ha chiesto il 23/12/2026 di proseguire fino alla fine delle fasi senza fermarsi qui.
 2. Ok a ogni push, PR e merge.
 3. Telefono collegato via USB per la wave C.
 4. Creazione e custodia della chiave di firma.
@@ -302,7 +302,7 @@ Per le fasi successive basta sostituire il nome della fase e il branch.
 
 | Fase | Stato | Prove |
 | --- | --- | --- |
-| M0: contratto e prova nativa | Da iniziare | |
+| M0: contratto e prova nativa | Contratto congelato il 23/12/2026, prova nativa in corso | Due revisioni indipendenti, `tests/mobile-protocol.test.mjs` 13 su 13 |
 | Wave A: Desktop | Da iniziare | |
 | Wave B: app | Da iniziare | |
 | Wave C: integrazione | Da iniziare | |
