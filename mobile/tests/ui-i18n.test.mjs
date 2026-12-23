@@ -36,7 +36,8 @@ test('times are short and relative to today', () => {
   assert.equal(at(2026, 11, 23, 8, 4), '08:04');
   assert.equal(at(2026, 11, 22, 23, 59), 'ieri');
   assert.equal(at(2026, 11, 20, 12), 'domenica');
-  assert.match(at(2026, 10, 2, 12), /^2 nov 2026$/);
+  assert.equal(at(2026, 10, 2, 12), '2 nov');
+  assert.equal(at(2025, 10, 2, 12), '2 nov 2025');
   assert.equal(shortMoment(new Date(2026, 11, 22, 7, 30).getTime(), now, 'en', 'yesterday', true), 'yesterday, 07:30');
   assert.equal(countdown(119_001), '2:00');
   assert.equal(countdown(-5), '0:00');

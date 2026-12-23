@@ -62,9 +62,9 @@ export default function NewChat({ onBack, onCreated }: NewChatProps) {
         }
       />
       <View style={[styles.footer, { paddingBottom: insets.bottom + space.base, borderColor: theme.line }]}>
-        {problem || !isConnected ? (
-          <Text variant="small" tone={problem ? 'danger' : 'secondary'} accessibilityLiveRegion="polite">
-            {problem ?? t('new_offline')}
+        {problem ? (
+          <Text variant="small" tone="danger" accessibilityLiveRegion="polite">
+            {problem}
           </Text>
         ) : null}
         <Button variant="primary" label={t('new_create')} busy={isBusy} disabled={!project || !isConnected} onPress={() => void create()} />

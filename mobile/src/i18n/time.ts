@@ -12,7 +12,7 @@ export function shortMoment(time: number, now: number, locale: Locale, yesterday
   const day =
     days === 1
       ? yesterday
-      : date.toLocaleDateString(locale === 'it' ? 'it-IT' : 'en-GB', days < 7 ? { weekday: 'long' } : { day: 'numeric', month: 'short', year: 'numeric' });
+      : date.toLocaleDateString(locale === 'it' ? 'it-IT' : 'en-GB', days < 7 ? { weekday: 'long' } : { day: 'numeric', month: 'short', ...(date.getFullYear() === new Date(now).getFullYear() ? null : { year: 'numeric' }) });
   return withTime ? `${day}, ${clock}` : day;
 }
 
