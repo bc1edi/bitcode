@@ -1,0 +1,26 @@
+import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
+import type { ReactNode } from 'react';
+import { AppState } from 'react-native';
+import { BitcodeContext } from './context.ts';
+import { createEngine } from './engine.ts';
+import type { LinkPort } from './link.ts';
+import { devicePlatform } from './platform.ts';
+
+export function BitcodeProvider({ link, children }: { link: LinkPort; children: ReactNode }) {
+  const [engine] = useState(() => createEngine(devicePlatform(link)));
+  const state = useSyncExternalStore(engine.subscribe, engine.getState);
+
+  useEffect(() => {
+    void engine.start();
+    const subscription = AppState.addEventListener('change', (next) => {
+      if (next === 'active' || next === 'background') void engine.appState(next === 'active');
+    });
+    return () => {
+      subscription.remove();
+      engine.stop();
+    };
+  }, [engine]);
+
+  const value = useMemo(() => ({ state, actions: engine.actions }), [state, engine]);
+  return <BitcodeContext.Provider value={value}>{children}</BitcodeContext.Provider>;
+}
