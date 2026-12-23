@@ -34,7 +34,7 @@ export function remotePage() {
           e.currentTarget.disabled = true; toast(t('wb_askingHash'));
           S.hashAdvice = await api('remote.advice', { facts: { lang: document.documentElement.lang, sshdListening: r.sshd, lanAddresses: r.addresses.length, savedSshHosts: r.hosts.length, localOnly: !!S.settings?.localOnly, lanServerAvailable: true, lanPasswordSet: !!S.lan?.passwordSet, desktopApprovesPayments: true } });
           renderCenter();
-        }) }, sat('hash', { size: 18 }), ` ${t('wb_askHash')}`)),
+        }) }, h('span', { class: 'klabel' }, sat('hash', { size: 18 }), t('wb_askHash')))),
       S.hashAdvice ? h('div', { class: 'card', style: 'margin-top:12px' }, h('div', { class: 'row' }, sat('hash', { size: 28 }), h('b', {}, `Hash: ${t({ off: 'wb_modeOff', ssh: 'wb_modeSsh', lan: 'wb_modeLan' }[S.hashAdvice.mode])}`), h('span', { class: 'spacer' }), h('span', { class: 'status num' }, S.hashAdvice.model)),
         h('ul', {}, S.hashAdvice.reasons.map(x => h('li', {}, x))), S.hashAdvice.risks.length ? [h('p', { class: 'status' }, t('wb_risks')), h('ul', {}, S.hashAdvice.risks.map(x => h('li', {}, x)))] : null,
         h('button', { class: 'btn sm primary', disabled: S.settings?.remoteMode === S.hashAdvice.mode, onClick: guard(async () => { S.settings = await api('settings.set', { key: 'remoteMode', value: S.hashAdvice.mode }); S.lan = await api('lan.status'); renderCenter(); toast(t('wb_saved')); }) }, t('wb_applyHash'))) : null,
