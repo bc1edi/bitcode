@@ -73,6 +73,15 @@ export const HUMAN_METHODS = [
   'schedule.runNow', 'mcp.add', 'mcp.remove', 'run.revert', 'audio.transcribe', 'remote.advice',
 ];
 
+export const CHAT_NAME_LENGTH = 80;
+
+// Lengths are UTF-16 code units; a surrogate pair is never split.
+export const truncateText = (text, limit) => {
+  if (text.length <= limit) return text;
+  const last = text.charCodeAt(limit - 1);
+  return text.slice(0, last >= 0xd800 && last <= 0xdbff ? limit - 1 : limit);
+};
+
 export const projectIdFor = root => `p_${hash(realpathSync(root)).slice(0, 16)}`;
 
 export const fileVersion = file => {

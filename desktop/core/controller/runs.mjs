@@ -301,7 +301,7 @@ export function createRuns(ctx) {
     const every = ['hourly', 'daily', 'weekly'].includes(x?.every) ? x.every : null, at = /^([01]\d|2[0-3]):[0-5]\d$/.test(x?.at || '') ? x.at : '09:00';
     if (!every || typeof x.prompt !== 'string' || !x.prompt.trim() || x.prompt.length > 20_000 || typeof x.projectId !== 'string') throw fail('INVALID_PARAMS', 'Invalid scheduled task');
     return {
-      id: typeof x.id === 'string' && x.id ? x.id.slice(0, 64) : randomUUID(), projectId: x.projectId, name: String(x.name || x.prompt).slice(0, 80),
+      id: typeof x.id === 'string' && x.id ? x.id.slice(0, 64) : randomUUID(), projectId: x.projectId, name: ctx.chatName(x.name || x.prompt),
       prompt: x.prompt, every, at, weekday: Number.isInteger(x.weekday) && x.weekday >= 0 && x.weekday <= 6 ? x.weekday : 1,
       model: typeof x.model === 'string' && x.model ? x.model : null, enabled: x.enabled !== false,
     };
@@ -314,7 +314,7 @@ export function createRuns(ctx) {
     let add = (t.weekday - d.getDay() + 7) % 7; if (add === 0 && d.getTime() <= from) add = 7; d.setDate(d.getDate() + add); return d.getTime();
   };
   async function runSchedule(t) {
-    const s = { sessionId: newSessionId(), projectId: t.projectId, name: `⏰ ${t.name}`.slice(0, 80), mode: 'manual', model: t.model, satModels: {}, keep: false, updatedAt: now(), messages: [], satId: '', scheduled: t.id };
+    const s = { sessionId: newSessionId(), projectId: t.projectId, name: ctx.chatName(`⏰ ${t.name}`), mode: 'manual', model: t.model, satModels: {}, keep: false, updatedAt: now(), messages: [], satId: '', scheduled: t.id };
     sessions.set(s.sessionId, s); ctx.persistSession(s); emit('session', { sessionId: s.sessionId, type: 'created', data: ctx.sessionMeta(s) });
     t.lastRunAt = now(); t.nextRunAt = t.enabled ? nextRun(t, now()) : null; saveSchedules();
     const started = await startRun({ sessionId: s.sessionId, prompt: t.prompt });

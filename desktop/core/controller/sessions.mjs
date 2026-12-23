@@ -3,11 +3,13 @@ import path from 'node:path';
 import { saveSession, loadSession, sessionsDir, newSessionId } from '../../../src/session.mjs';
 import { fail } from '../primitives.mjs';
 import * as G from '../git.mjs';
-import { BURN_WORD, MODES, RETENTION_MS, SATS } from './constants.mjs';
+import { BURN_WORD, CHAT_NAME_LENGTH, MODES, RETENTION_MS, SATS, truncateText } from './constants.mjs';
 
 /** Create the sessions lifecycle, retention, mode, fork/move, and compaction controller area. */
 export function createSessions(ctx) {
   const { home, now, projects, sessions, runs, sandbox, redactor, saveMeta, project, session } = ctx;
+
+  const chatName = (text, limit = CHAT_NAME_LENGTH) => truncateText(ctx.redactKnownKeys(String(text)), limit);
 
   function persistSession(s) {
     const p = projects.get(s.projectId);
@@ -58,11 +60,11 @@ export function createSessions(ctx) {
   }
 
   const methods = {
-    'session.create': async ({ projectId, name, mode = 'assisted', model, satId = '' }) => {
+    'session.create': async ({ projectId, name, nameLimit, mode = 'assisted', model, satId = '' }) => {
       project(projectId); if (!MODES.includes(mode)) throw fail('INVALID_PARAMS', 'Unknown mode');
       if (mode === 'unattended') { const problem = G.worktreeError(await G.worktreeReadiness(project(projectId).root)); if (problem) throw problem; }
       if (satId !== '' && !SATS.includes(satId)) throw fail('INVALID_PARAMS', 'Unknown Sat');
-      const s = { sessionId: newSessionId(), projectId, name: (name || 'New session').slice(0, 80), mode, model: model || null, satModels: {}, keep: false, updatedAt: now(), messages: [] };
+      const s = { sessionId: newSessionId(), projectId, name: chatName(name || 'New session', Number.isInteger(nameLimit) && nameLimit > 0 ? Math.min(nameLimit, CHAT_NAME_LENGTH) : CHAT_NAME_LENGTH), mode, model: model || null, satModels: {}, keep: false, updatedAt: now(), messages: [] };
       s.satId = satId;
       sessions.set(s.sessionId, s); persistSession(s); return sessionMeta(s);
     },
@@ -78,7 +80,7 @@ export function createSessions(ctx) {
         if (sessionMeta(s).active) throw fail('BUSY', 'Wait for the active run');
         s.satId = satId;
       }
-      if (typeof name === 'string') s.name = name.slice(0, 80);
+      if (typeof name === 'string') s.name = chatName(name);
       if (typeof keep === 'boolean') s.keep = keep;
       if (typeof archived === 'boolean') s.archived = archived;
       if (typeof goal === 'string') s.goal = goal.trim().slice(0, 2000);
@@ -120,7 +122,7 @@ export function createSessions(ctx) {
     },
     'session.fork': ({ sessionId }) => {
       const src = session(sessionId), messages = structuredClone(loadMessages(src));
-      const s = { ...structuredClone({ ...src, messages: undefined }), sessionId: newSessionId(), name: `${src.name} · copia`.slice(0, 80), keep: false, archived: false, updatedAt: now(), messages };
+      const s = { ...structuredClone({ ...src, messages: undefined }), sessionId: newSessionId(), name: chatName(`${src.name} · copia`), keep: false, archived: false, updatedAt: now(), messages };
       sessions.set(s.sessionId, s); persistSession(s); return sessionMeta(s);
     },
     'session.move': ({ sessionId, projectId }) => {
@@ -133,9 +135,9 @@ export function createSessions(ctx) {
       const s = session(sessionId), turns = loadMessages(s).filter(m => m.role === 'user').slice(0, 3).map(m => String(m.content).slice(0, 2000));
       if (!turns.length) throw fail('INVALID_PARAMS', 'The chat has no messages yet');
       const title = (await ctx.askModel(s, 'Write a short title (at most 6 words, no quotes, no trailing period) in the language of the conversation. Return only the title.', redactor.text(turns.join('\n---\n'))))
-        .split('\n')[0].replace(/^["'«#\s]+|["'»\s.]+$/g, '').slice(0, 80);
+        .split('\n')[0].replace(/^["'«#\s]+|["'»\s.]+$/g, '');
       if (!title) throw fail('MODEL_EMPTY', 'Empty title');
-      s.name = title; persistSession(s); return sessionMeta(s);
+      s.name = chatName(title); persistSession(s); return sessionMeta(s);
     },
     // Keeps the last two user turns; the full transcript before compaction stays in the export.
     'session.compact': async ({ sessionId }) => {
@@ -154,5 +156,5 @@ export function createSessions(ctx) {
     },
   };
 
-  return { persistSession, transcript, sessionMeta, loadMessages, idle, prune, methods };
+  return { persistSession, chatName, transcript, sessionMeta, loadMessages, idle, prune, methods };
 }

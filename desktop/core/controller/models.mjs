@@ -32,6 +32,14 @@ export function createModels(ctx) {
     return { ...t, locality: isLoopbackProvider(t.provider) ? 'local' : 'cloud' };
   };
 
+  // The redactor learns a key when it is first used; names are built before any model call, so teach it every configured one.
+  const redactKnownKeys = text => {
+    for (const [name, provider] of Object.entries(allProviders(config()))) {
+      redactor.add(secrets.get(name) || (provider.keyEnv && process.env[provider.keyEnv]) || provider.apiKey);
+    }
+    return redactor.text(text);
+  };
+
   // Default: explicit desktop setting, then the CLI config/env, then the best
   // local model this machine is serving and can hold in memory.
   const defaultSpec = () => settings.model || config().model || process.env.BITCODE_MODEL || autoLocal || undefined;
@@ -212,5 +220,5 @@ export function createModels(ctx) {
     },
   };
 
-  return { askModel, resolveTarget, pickAutoLocal, refreshAutoLocal, describeModel, defaultSpec, modelRequest, methods };
+  return { askModel, redactKnownKeys, resolveTarget, pickAutoLocal, refreshAutoLocal, describeModel, defaultSpec, modelRequest, methods };
 }
