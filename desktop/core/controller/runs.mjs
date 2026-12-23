@@ -170,13 +170,17 @@ export function createRuns(ctx) {
       let release;
       try {
         release = await queue.acquire(r.aborter.signal);
+        const stoppedBeforeWorker = () => r.aborter.signal.aborted || r.endedAt;
+        if (stoppedBeforeWorker()) return;
         setState(r, 'starting');
         // Read-only runs (/plan) cannot change files, so they read the project folder itself, uncommitted work included.
         if (config.mode === 'unattended' && !readOnly) {
           const wt = await G.addWorktree(p.root, path.join(dir, 'worktrees', r.runId));
+          if (stoppedBeforeWorker()) { await G.removeWorktree(p.root, wt.dir); return; }
           r.worktree = wt; r.root = wt.dir;
           worktrees.set(r.runId, { runId: r.runId, projectId: p.projectId, sessionId, dir: wt.dir, base: wt.base, createdAt: now() }); saveMeta();
         }
+        if (stoppedBeforeWorker()) return;
         await new Promise(resolve => {
           r.worker = spawnWorker({
             appDir, root: r.root, runId: r.runId,
