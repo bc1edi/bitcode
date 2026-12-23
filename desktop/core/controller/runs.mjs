@@ -137,11 +137,12 @@ export function createRuns(ctx) {
   }
 
   // ---- runs (§8, §9) ----
-  async function startRun({ sessionId, prompt, agent, kind = 'chat', readOnly = false, systemExtra = '', fromDevice = false }) {
+  async function startRun({ sessionId, prompt, agent, kind = 'chat', readOnly = false, systemExtra = '', fromDevice = false, isActive }) {
     const s = session(sessionId), p = project(s.projectId);
     agent ??= kind === 'plan' ? undefined : s.satId;
     // Checked again after the asynchronous preparation, in the same synchronous step that registers the run.
     const assertStartable = () => {
+      if (isActive && !isActive()) throw fail('TOKEN_INVALID', 'Session no longer valid');
       if (sessions.get(sessionId) !== s || !projects.has(p.projectId)) throw fail('NOT_FOUND', 'Unknown session');
       if (fromDevice && s.archived) throw fail('NOT_FOUND', 'Unknown session');
       if (fromDevice && s.mode === 'unattended') throw fail('CHAT_READ_ONLY', 'Unattended chats are read-only on a phone');

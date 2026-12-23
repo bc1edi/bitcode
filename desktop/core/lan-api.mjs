@@ -44,7 +44,8 @@ export function createDeviceApi({ controller, requests, hub }) {
 
   const command = (isActive, method, params) => {
     if (!isActive()) throw fail('TOKEN_INVALID', 'Session no longer valid');
-    return controller.invoke(method, params, 'device');
+    // Preparing a run can take a while: the controller asks again just before registering it.
+    return controller.invoke(method, params, 'device', { isActive });
   };
 
   const createChat = async (body, isActive) => {

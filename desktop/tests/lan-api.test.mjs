@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, mkdirSync, rmSync } from 'node:fs';
 import path from 'node:path';
 import Ajv from 'ajv';
-import { setup as controllerSetup, until } from './helpers.mjs';
+import { setup as controllerSetup, until, config } from './helpers.mjs';
 import { createDeviceApi } from '../core/lan-api.mjs';
 import { createEventHub } from '../core/lan-events.mjs';
 import { sessionsDir } from '../../src/session.mjs';
@@ -150,5 +150,29 @@ test('fields outside the contract are refused before anything runs', async () =>
     await assert.rejects(phone.call('POST /approvals', { body: {} }), { code: 'ROUTE_NOT_FOUND' });
     assert.equal(phone.requests.records.size, 0);
     assert.deepEqual(await phone.c.invoke('session.list', {}), []);
+  } finally { phone.close(); }
+});
+
+test('a phone revoked while a run is being prepared does not start it', async () => {
+  let hold = false, release, active = true;
+  const phone = await setup({
+    config: { ...config, mcp: { kaleido: { command: '/bin/false', env: { RLN_NODE_URL: 'http://127.0.0.1:3001' } } } },
+    rgbFetch: async () => {
+      if (hold) await new Promise(resolve => { release = resolve; });
+      return { ok: true, json: async () => ({ network: 'Regtest', height: 1 }) };
+    },
+    rgbMcpTools: async () => ({ tools: [], servers: [{ name: 'kaleido', ok: true }] }),
+  });
+  try {
+    const { chatId } = (await phone.create()).body.chat;
+    await phone.c.invoke('chat.submit', { sessionId: chatId, text: '/profile rgb' }, 'ui:1');
+    hold = true;
+    const sent = phone.send(chatId, 2, 'pay', { isActive: () => active });
+    await until(() => release);
+    active = false;
+    release();
+    await assert.rejects(sent, { code: 'TOKEN_INVALID' });
+    assert.deepEqual(await phone.c.invoke('run.list'), []);
+    assert.equal(phone.requests.records.size, 1);
   } finally { phone.close(); }
 });

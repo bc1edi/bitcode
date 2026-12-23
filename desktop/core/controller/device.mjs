@@ -117,7 +117,7 @@ export function createDeviceArea(ctx) {
       emit('session', { sessionId: meta.sessionId, type: 'created', data: meta });
       return meta;
     },
-    'chat.submit': async params => {
+    'chat.submit': async (params, { isActive }) => {
       onlyKeys(params, ['sessionId', 'text']);
       const { sessionId, text } = params;
       if (typeof text !== 'string' || !text.trim()) throw fail('INVALID_PARAMS', 'Empty message');
@@ -125,7 +125,7 @@ export function createDeviceArea(ctx) {
       const s = visibleChat(sessionId);
       if (!s) throw fail('NOT_FOUND', 'Unknown session');
       ctx.loadMessages(s);
-      return { command: false, run: await ctx.startRun({ sessionId, prompt: text, fromDevice: true }) };
+      return { command: false, run: await ctx.startRun({ sessionId, prompt: text, fromDevice: true, isActive }) };
     },
     'run.cancel': params => {
       onlyKeys(params, ['runId']);
@@ -135,9 +135,9 @@ export function createDeviceArea(ctx) {
     },
   };
 
-  const invoke = async (method, params) => {
+  const invoke = async (method, params, options) => {
     if (!DEVICE_METHODS.has(method)) throw fail('FORBIDDEN_ORIGIN');
-    return commands[method](params);
+    return commands[method](params, options);
   };
 
   return { invoke, read, collectAnswer, visibleChat };
