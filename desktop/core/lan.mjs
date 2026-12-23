@@ -2,11 +2,13 @@
 // password, for chatting from a phone. It exposes only listing, reading and
 // sending chat messages; approvals, payments, settings and files stay on the
 // desktop window, and the controller refuses every other human-only method.
+// Linked phones use /api/v1 instead (docs/mobile-protocol.md); without a password only those routes exist.
 import https from 'node:https';
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync } from 'node:fs';
 import { randomBytes, scryptSync, timingSafeEqual, X509Certificate } from 'node:crypto';
 import path from 'node:path';
+import { createDeviceHttp } from './lan-http.mjs';
 
 export const hashPassword = password => {
   if (typeof password !== 'string' || password.length < 10) throw Object.assign(new Error('Password must be at least 10 characters'), { code: 'INVALID_PARAMS' });
@@ -49,6 +51,7 @@ export function createLanHandler({ invoke, passwordHash, page, script, now = Dat
   });
   const handler = async (req, res) => {
     for (const [k, v] of Object.entries(SECURITY)) res.setHeader(k, v);
+    if (!passwordHash) return json(res, 404, { error: 'Not found' });
     const url = new URL(req.url, 'https://lan.invalid'), ip = req.socket?.remoteAddress || '?';
     try {
       if (req.method === 'GET' && url.pathname === '/') { res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' }); return res.end(page); }
@@ -83,11 +86,28 @@ export function createLanHandler({ invoke, passwordHash, page, script, now = Dat
   return { handler, revokeAll: () => tokens.clear() };
 }
 
-export function startLanServer({ host, port, tls, ...options }) {
+const HEADERS_MS = 10_000;
+const isDeviceRequest = url => /^\/api\/v\d+(?:[/?]|$)/.test(url);
+
+export function startLanServer({ host, port, tls, devices = null, deviceApi = null, minAppVersion, desktopVersion, isPrivate, headersTimeoutMs = HEADERS_MS, ...options }) {
   const { handler, revokeAll } = createLanHandler(options);
-  const server = https.createServer({ key: tls.key, cert: tls.cert, minVersion: 'TLSv1.2' }, handler);
+  const phones = devices && deviceApi ? createDeviceHttp({ devices, api: deviceApi, minAppVersion, desktopVersion, isPrivate, now: options.now }) : null;
+  const server = https.createServer({ key: tls.key, cert: tls.cert, minVersion: 'TLSv1.2', handshakeTimeout: headersTimeoutMs, headersTimeout: headersTimeoutMs, connectionsCheckingInterval: Math.min(1000, headersTimeoutMs) },
+    (req, res) => phones && isDeviceRequest(req.url) ? phones.handle(req, res) : handler(req, res));
+  // A request too slow to send its headers is closed without an answer; the other cases keep Node's default one.
+  server.on('clientError', (error, socket) => {
+    if (error.code === 'ERR_HTTP_REQUEST_TIMEOUT' || error.code === 'ECONNRESET' || !socket.writable) return socket.destroy();
+    socket.end(`HTTP/1.1 ${error.code === 'HPE_HEADER_OVERFLOW' ? '431 Request Header Fields Too Large' : '400 Bad Request'}\r\nConnection: close\r\n\r\n`);
+  });
+  async function close() {
+    revokeAll();
+    const stopped = new Promise(resolve => server.close(() => resolve()));
+    devices?.endSessions(); await phones?.close();
+    server.closeAllConnections?.(); await stopped;
+  }
   return new Promise((resolve, reject) => {
-    server.once('error', reject);
-    server.listen(port, host, () => resolve({ server, revokeAll, close: () => new Promise(r => { revokeAll(); server.close(() => r()); server.closeAllConnections?.(); }) }));
+    const refuseStart = error => { phones?.close(); reject(error); };
+    server.once('error', refuseStart);
+    server.listen(port, host, () => { server.off('error', refuseStart); server.on('error', () => {}); resolve({ server, revokeAll, close }); });
   });
 }

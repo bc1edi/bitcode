@@ -3,13 +3,16 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import crypto, { generateKeyPairSync, sign } from 'node:crypto';
 import http from 'node:http';
+import https from 'node:https';
 import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { syncBuiltinESMExports } from 'node:module';
 import net from 'node:net';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import tls from 'node:tls';
 import { createDevices } from '../core/lan-devices.mjs';
 import { createDeviceHttp } from '../core/lan-http.mjs';
+import { ensureCertificate, hashPassword, startLanServer } from '../core/lan.mjs';
 import { until } from './helpers.mjs';
 
 const load = name => JSON.parse(readFileSync(new URL(`../../tests/fixtures/mobile/${name}`, import.meta.url), 'utf8'));
@@ -22,7 +25,7 @@ const temporary = () => mkdtempSync(path.join(tmpdir(), 'bitcode-lan-http-'));
 function send(target, { method = 'GET', path: url, headers = {}, body, rawBody, agent, localAddress }) {
   return new Promise((resolve, reject) => {
     const payload = rawBody ?? (body === undefined ? undefined : JSON.stringify(body));
-    const req = http.request({ host: '127.0.0.1', port: target.port, method, path: url, headers, agent: agent ?? false, localAddress }, res => {
+    const req = (target.secure ? https : http).request({ host: '127.0.0.1', port: target.port, method, path: url, headers, agent: agent ?? false, localAddress, rejectUnauthorized: false }, res => {
       let text = ''; res.setEncoding('utf8'); res.on('data', chunk => { text += chunk; }); res.on('error', reject);
       res.on('end', () => { let parsed = text; try { parsed = JSON.parse(text); } catch {} resolve({ status: res.statusCode, headers: res.headers, body: parsed, code: parsed?.error?.code }); });
     });
@@ -66,7 +69,7 @@ function link(devices, fingerprint = signing.certificateFingerprint) {
 function openEvents(target, token, { chat, headers, agent } = {}) {
   const stream = { text: '', status: null, ended: false };
   const request = get(`/events${chat ? `?chat=${chat}` : ''}`, token, headers);
-  stream.req = http.request({ host: '127.0.0.1', port: target.port, path: request.path, headers: request.headers, agent: agent ?? false }, res => {
+  stream.req = (target.secure ? https : http).request({ host: '127.0.0.1', port: target.port, path: request.path, headers: request.headers, agent: agent ?? false, rejectUnauthorized: false }, res => {
     stream.status = res.statusCode; stream.headers = res.headers;
     res.setEncoding('utf8'); res.on('data', chunk => { stream.text += chunk; }); res.on('error', () => {}); res.on('close', () => { stream.ended = true; });
   });
@@ -294,4 +297,38 @@ test('codes, tokens, signatures and text never reach logs or error messages', as
   const everything = [...printed, ...answers.map(answer => JSON.stringify([answer.headers, answer.body]))].join('\n');
   for (const secret of [code, token, challenge.challenge, session.signature, pairBody.signature, text, SECRET]) assert.ok(!everything.includes(secret));
   assert.deepEqual(printed, []);
+});
+
+test('the HTTPS server: phones without a password, password page apart, closing on shutdown', async t => {
+  const dir = temporary(), certificate = ensureCertificate(dir), api = fakeApi(), devices = createDevices({ file: path.join(dir, 'lan-devices.json'), fingerprint: certificate.fingerprint });
+  const fingerprint = Buffer.from(certificate.fingerprint.replaceAll(':', ''), 'hex').toString('base64url'), phone = link(devices, fingerprint);
+  const options = { host: '127.0.0.1', port: 0, tls: certificate, page: '<p>ok</p>', script: '', invoke: async () => [], devices, deviceApi: api, isPrivate: () => true };
+  const open = await startLanServer(options), target = { secure: true, port: open.server.address().port };
+  const token = phone.login();
+  for (const url of ['/', '/app.js', '/api/sessions', '/x/../api/v1/chats']) assert.equal((await send(target, { path: url, headers: get('', token).headers })).status, 404, url);
+  assert.equal((await send(target, { method: 'POST', path: '/api/login', headers: JSON_TYPE, body: { password: 'undefined' } })).status, 404);
+  assert.equal((await send(target, get('/chats', token))).status, 200);
+  const stream = openEvents(target, token); await until(() => stream.text.includes('hello'));
+  await open.close();
+  await until(() => stream.ended); assert.match(stream.text, /"reason":"shutdown"/); assert.equal(devices.authenticate(token), null);
+
+  const both = await startLanServer({ ...options, passwordHash: hashPassword('correct horse battery') }), web = { secure: true, port: both.server.address().port };
+  try {
+    const login = await send(web, { method: 'POST', path: '/api/login', headers: JSON_TYPE, body: { password: 'correct horse battery' } }), cookie = login.headers['set-cookie'][0].split(';')[0], next = phone.login();
+    assert.equal((await send(web, { path: '/api/sessions', headers: { cookie } })).status, 200);
+    assert.equal((await send(web, { path: '/api/v1/chats', headers: { ...APP, cookie } })).code, 'TOKEN_INVALID');
+    assert.equal((await send(web, { path: '/api/sessions', headers: get('', next).headers })).status, 401);
+    assert.equal((await send(web, { path: '/api/v2/chats', headers: { ...APP, cookie } })).code, 'ROUTE_NOT_FOUND');
+  } finally { await both.close(); }
+
+  const outside = await startLanServer({ ...options, isPrivate: undefined });
+  try { assert.equal((await send({ secure: true, port: outside.server.address().port }, get('/chats', token))).code, 'PRIVATE_NETWORK_ONLY'); } finally { await outside.close(); }
+});
+
+test('headers that do not arrive in time are closed without an answer', async () => {
+  const lan = await startLanServer({ host: '127.0.0.1', port: 0, tls: ensureCertificate(temporary()), page: '', script: '', invoke: async () => [], headersTimeoutMs: 300 });
+  try {
+    const received = await new Promise(resolve => { const socket = tls.connect({ port: lan.server.address().port, host: '127.0.0.1', rejectUnauthorized: false }, () => socket.write('GET /api/v1/chats HTTP/1.1\r\nHost: x\r\n')); let text = ''; socket.on('data', chunk => { text += chunk; }); socket.on('error', () => {}); socket.on('close', () => resolve(text)); });
+    assert.equal(received, '');
+  } finally { await lan.close(); }
 });
