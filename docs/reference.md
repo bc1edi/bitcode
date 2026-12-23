@@ -449,7 +449,7 @@ close the local server; Ctrl+C during a task requests cancellation.
 It cannot be combined with `--resume` or `--continue`. Interactive command history
 and an explicit `/session save` remain available.
 
-See [the Sats guide](docs/sats.md) and [validation evidence](docs/sats-validation.md)
+See [the Sats guide](sats.md) and [validation evidence](sats-validation.md)
 for the exact policies, event boundary, asset measurements and test coverage.
 
 ## MCP
@@ -568,3 +568,28 @@ Protocol references used for this update: [OpenAI model guidance](https://develo
 [reasoning state](https://developers.openai.com/api/docs/guides/reasoning),
 [MCP SDK v2 client](https://ts.sdk.modelcontextprotocol.io/v2/get-started/first-client.html),
 [MCP protocol negotiation](https://ts.sdk.modelcontextprotocol.io/v2/protocol-versions.html).
+
+## Repository layout
+
+| Folder | What |
+|---|---|
+| `src/` | CLI source (`bitcode.mjs` is the entry point) |
+| `content/` | Markdown the CLI loads at runtime: `agents/`, `commands/`, `sats/` |
+| `ui/sats/`, `assets/sats/` | The `/sats` web view and the Sats images it serves |
+| `desktop/` | Electron desktop app |
+| `integrations/`, `deps/` | QVAC and Kaleido integrations; Cashu `cdk` submodule |
+| `brand/` | Design system: tokens, logo, Sats profiles ([brand/README.md](../brand/README.md)) |
+| `site/` | Website: `src/` template and i18n, `public/` what Vercel serves, `scripts/` build and checks |
+| `docs/` | Reference and Sats docs; `docs/archive/` holds completed plans |
+| `scripts/`, `tests/` | Build helpers (Cashu, Wavelength, lint, Sats assets) and the test suite |
+
+## Glossary
+
+| Term | Meaning |
+|---|---|
+| RGB | assets issued on Bitcoin, validated client-side and transferred on-chain or over Lightning |
+| QVAC | Tether's local AI runtime, used here as an OpenAI-compatible server |
+| Cashu | ecash protocol for private payments backed by a Lightning mint |
+| Wavelength | Lightning Labs toolkit for self-custodial Bitcoin, Lightning and Ark payments without running a node |
+| Signet / Mutinynet | Bitcoin test networks: coins with no value |
+| MCP | Model Context Protocol, the standard way to plug external tools into an agent |

@@ -7,222 +7,142 @@
 
 **Not your code, not your Sats.**
 
-[![CI](https://github.com/bc1edi/bitcode/actions/workflows/ci.yml/badge.svg)](https://github.com/bc1edi/bitcode/actions/workflows/ci.yml)
-[![Licenza: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
-![Node.js 22+](https://img.shields.io/badge/node-22%2B-339933)
+bitcode è un agente di programmazione per il terminale e per il desktop Linux.
+Modifica il tuo progetto, esegue comandi e legge il tuo nodo Bitcoin, con modelli
+cloud o con modelli che girano sul tuo computer. Ogni pagamento lo approvi tu, e i
+limiti di spesa sono imposti dal codice.
 
-[Sito](https://bitcode-agent.vercel.app/it/) · [Riferimento completo (EN)](docs/reference.md) · [English](README.md)
+![L'app desktop di bitcode chiede di approvare la modifica di un file](site/public/assets/desktop/desktop-preview.webp)
 
+## Scarica l'app desktop
 
-> **IMPORTANTE: Solo fondi di test / spesa su mainnet disattivata in attesa di revisione di sicurezza esterna.** Tutte le operazioni finanziarie funzionano esclusivamente su reti di test.
+Prendi il file per il tuo sistema dall'[ultima release](https://github.com/bc1edi/bitcode/releases/latest):
 
-bitcode è un agente di programmazione per il terminale che sa lavorare anche con
-Bitcoin, Lightning e asset RGB. Funziona con modelli cloud o interamente locali e
-tratta il denaro diversamente dal codice: per impostazione predefinita lavora su
-reti di test, ogni pagamento richiede la tua approvazione esplicita e i limiti di
-spesa sono imposti dal codice, non dal prompt. Un'app desktop per Linux offre lo
-stesso agente in un ambiente di lavoro completo.
+| Sistema | x64 | arm64 |
+|---|---|---|
+| Debian, Ubuntu | `_amd64.deb` | `_arm64.deb` |
+| Fedora e altri sistemi RPM | `.x86_64.rpm` | `.aarch64.rpm` |
+| Altri Linux, senza installazione | `-x86_64.AppImage` | `-arm64.AppImage` |
 
-![bitcode desktop](site/public/assets/desktop/desktop-preview.webp)
+Su Debian o Ubuntu, dalla cartella dei download:
 
-## Avvio rapido
+```bash
+sudo apt install ./bitcode-desktop_*_amd64.deb
+bitcode-desktop
+```
+
+Il `.deb` installa anche il comando `bitcode`, a meno che `/usr/bin/bitcode` non
+appartenga già a un altro programma. Ogni release include `SHA256SUMS` per
+controllare il file scaricato.
+
+## Usalo nel terminale
+
+Servono Node.js 22 o successivo e Bash.
 
 ```bash
 git clone https://github.com/bc1edi/bitcode.git && cd bitcode
 npm ci --ignore-scripts
-node bitcode.mjs login                       # scegli un provider e inserisci la chiave API
+node bitcode.mjs login                       # scegli un provider, inserisci la chiave API
 node bitcode.mjs                             # sessione interattiva
-node bitcode.mjs -p "fix the failing test"   # comando singolo
+node bitcode.mjs -p "fix the failing test"   # una richiesta, poi esce
 ```
 
-Nessuna chiave API? Usa un modello locale: `node bitcode.mjs -m ollama/gpt-oss:20b`.
+Un modello locale non richiede chiavi API: `node bitcode.mjs -m ollama/gpt-oss:20b`.
+Esegui `npm link --ignore-scripts` per avere il comando `bitcode` usato qui sotto.
 
-## Installazione
+## Cosa sa fare
 
-Richiede Node.js **22+** e Bash. Non serve alcuna build.
+### Codice
 
-`npm ci --ignore-scripts` installa solo l'agente di programmazione. I binari
-opzionali dei wallet Cashu e Wavelength si compilano a parte, quando servono:
+Legge e modifica file, esegue comandi, usa Git e si collega ai
+[server MCP](docs/reference.md#mcp). `/plan` analizza senza cambiare nulla,
+`/diff` mostra l'ultimo turno e `/undo` lo annulla. L'app desktop aggiunge un
+editor, un terminale e schede di approvazione che mostrano ogni modifica riga per
+riga.
+
+### Il tuo nodo Bitcoin
 
 ```bash
-npm run build:cdk          # Cashu (cdk-cli): toolchain Rust + submodule deps/cdk
-npm run build:wavelength   # scarica la release fissata di waved/wavecli
-npm link --ignore-scripts  # rende disponibile il comando globale `bitcode`
-bitcode doctor             # mostra cosa è configurato e cosa manca
+bitcode node install
 ```
 
-Stato e chiavi stanno in `~/.bitcode`, con file leggibili solo dal proprietario;
-imposta `BITCODE_HOME` per usare un'altra cartella. Tutte le opzioni sono in
-[install and run](docs/reference.md#install-and-run).
+Apre una procedura guidata per Bitcoin Core, con un explorer locale opzionale.
+Puoi anche collegare un nodo che hai già. Poi chiedi in chat il saldo e le ultime
+transazioni di un indirizzo: la risposta arriva dal tuo nodo, in sola lettura. Per
+cercare gli indirizzi servono electrs e `txindex`. Vedi
+[installazione del nodo](docs/fullnode.md).
 
-## Modelli e provider
+### Pagamenti e asset RGB
 
-Scegli un modello con `-m <provider>/<modello>`, oppure cambialo durante la
-sessione con `/model` e `/models`.
-
-| Provider | Esecuzione | Chiave |
-|---|---|---|
-| `anthropic` | cloud | `ANTHROPIC_API_KEY` |
-| `openai` | cloud (Responses API) | `OPENAI_API_KEY` |
-| `openrouter` | cloud | `OPENROUTER_API_KEY` |
-| `groq` | cloud | `GROQ_API_KEY` |
-| `ollama` | locale | nessuna |
-| `lmstudio` | locale | nessuna |
-| `qvac` | locale | nessuna |
-
-I modelli locali vengono rilevati all'avvio: `/models` elenca quelli installati
-sul tuo computer con finestra di contesto, capacità (immagini, cache) e
-consigli hardware da `npm run eval:local`. Puoi aggiungere qualsiasi endpoint
-compatibile con OpenAI in `~/.bitcode/config.json`. Le sessioni Anthropic
-usano il prompt caching (`cache_control`), le sessioni lunghe si compattano in
-automatico dopo il salvataggio e la CLI accetta `@immagine.png` sui modelli con
-visione. Dettagli in [models and providers](docs/reference.md#models-and-providers).
-
-### Inferenza locale con QVAC
+bitcode prepara pagamenti Bitcoin, Lightning, Cashu e RGB su reti di test. Tu
+controlli importo, commissione e destinatario, poi confermi.
 
 ```bash
-npm --prefix integrations/qvac ci
-npm --prefix integrations/qvac start          # server su 127.0.0.1:11435
-node bitcode.mjs -m qvac/bitcode-local
+bitcode finance policy 20000 50000 1000 40000   # per pagamento, al giorno, commissione, riserva (sat)
+bitcode finance status
+bitcode --profile rgb                           # assistente per il wallet RGB
 ```
 
-Vedi [configurazione di QVAC e dei modelli](integrations/qvac/README.md).
+Vedi [proposte di pagamento](docs/reference.md#financial-proposals-test-networks-only)
+e [installazione del nodo RGB](integrations/kaleido/README.md).
 
-## Strumenti
+### Sats
 
-Gli strumenti sono raggruppati in profili. Si cambiano con `--profile` o `/profile`.
-
-| Profilo | Cosa può fare l'agente |
-|---|---|
-| `code` (predefinito) | file, shell e processi gestiti, Git, lettura web, pianificazione, skill, subagenti, server MCP |
-| `bitcoin` | aggiunge query su chain e mempool, wallet BIP84, Lightning/tapd, Cashu, Liquid (sola lettura), Wavelength (sola lettura) |
-| `rgb` | gestisce un RGB Lightning Node tramite `kaleido-mcp`: saldi, fatture, trasferimenti |
-
-Puoi estenderlo con [server MCP](docs/reference.md#mcp), skill locali, comandi
-slash personalizzati in `content/commands/` e [plugin](docs/reference.md#plugins).
-L'elenco completo è in [tools](docs/reference.md#tools).
-
-### Asset RGB
-
-```bash
-node bitcode.mjs -m qvac/bitcode-rgb-4b --profile rgb
-```
-
-Controlla i saldi, crea fatture e invia asset RGB in linguaggio naturale, con
-fondi di test su Signet (Mutinynet). Vedi [configurazione del nodo](integrations/kaleido/README.md).
-
-## Sicurezza e approvazioni
-
-- Pagamenti solo su reti di test: il motore finanziario unico (`bitcode finance`)
-  accetta Bitcoin (signet, testnet, testnet4), Lightning (signet/Mutinynet,
-  testnet, regtest), mint Cashu di test verificate e nodi RGB di test verificati.
-- Strumenti di spesa solo preparatori: `wallet_send`, `ln_invoice_pay`,
-  `cashu_send`, `cashu_melt` e `send_asset` (RGB) preparano solo una proposta
-  vincolata. Le esecuzioni a comando singolo non approvano mai un pagamento.
-- Limiti imposti nel codice: `bitcode finance policy` fissa i limiti per
-  pagamento, giornaliero, commissioni e riserva in satoshi; i trasferimenti RGB
-  convertono gli importi in unità base esatte con `BigInt` dentro bitcode.
-  `bitcode finance execute` e la card del Desktop mostrano gli stessi campi e
-  richiedono conferma umana a uso singolo con lock tra processi e audit durevole.
-- Checkpoint sicuri e redazione: `/diff` e `/undo` (CLI e Desktop) escludono
-  `.bitcode`, stato finanziario e cartelle di segreti, così un rollback del
-  codice non ripristina mai approvazioni né budget. I risultati degli strumenti
-  redigono chiavi, frasi di recupero, credenziali e token bearer Cashu.
-- Shell isolata ed egress controllato: in `full-auto` la shell gira dentro
-  Bubblewrap senza ereditare chiavi API. `web_search` è opzionale e sempre
-  disattivato in `--finance` e `localOnly`, e il rilevatore anti-loop ferma in
-  modo pulito i cicli ripetuti dei modelli piccoli.
-
-I comandi shell e i plugin di cui ti fidi possono comunque accedere al tuo
-computer: il controllo sui pagamenti è una regola degli strumenti, non un
-sandbox del sistema operativo. Vedi [ARCHITECTURE.md](ARCHITECTURE.md),
-[docs/security-audit-1.0.md](docs/security-audit-1.0.md) e
-[financial proposals](docs/reference.md#financial-proposals-test-networks-only).
-
-## App desktop (Linux)
-
-CLI e Desktop condividono ora un solo numero di versione (`npm run check:version`)
-verso la release 1.0. Vedi il [registro dei collaudi 1.0](docs/releases/1.0.md).
-
-Lo stesso agente e lo stesso registro condiviso di strumenti file girano in un
-ambiente Electron: progetti, editor, Git, terminale, worker isolato con
-Bubblewrap, attach da CLI (`bitcode attach` su socket Unix `0600`), controllo
-aggiornamenti verificato con checksum e firma (mai silenzioso) e review card su
-reti di test per Bitcoin, Lightning, Cashu e RGB.
-
-```bash
-npm run dist:desktop              # crea il pacchetto .deb
-npm run dist:desktop:all          # crea .deb, .rpm e AppImage (amd64/arm64 in CI)
-sudo apt install ./desktop/release/bitcode-desktop_*_amd64.deb
-bitcode-desktop                   # oppure: bitcode desktop
-```
-
-Il pacchetto (amd64) installa anche la CLI come `/usr/bin/bitcode`, a meno che
-quel percorso non appartenga già a un altro `bitcode`. L'app resta nella barra
-di sistema, può avviarsi al login e blocca la sospensione solo mentre un agente
-è al lavoro. Vedi [desktop/](desktop/) e il [piano](docs/archive/desktop-plan.md).
-
-## Sats
-
-Quattro subagenti specializzati, ognuno con un ruolo fisso e un elenco di
-strumenti consentiti imposto dal codice:
+I Sats sono quattro subagenti con un ruolo fisso. Ognuno può usare solo gli
+strumenti del proprio elenco.
 
 | Sat | Ruolo |
 |---|---|
-| Node | ricerca e contesto, query di sola lettura sulla chain |
+| Node | ricerca e lettura della blockchain |
 | Script | implementazione |
 | Hash | analisi di sicurezza |
-| Merkle | revisione |
+| Merkle | coordinamento e revisione |
 
-```text
-/sats                       elenca i Sats
-/sat merkle                 usa un Sat per i messaggi successivi
-node bitcode.mjs --sats     apre il companion animato
-```
+Scegline uno con `/sat merkle`. Il resto è in [docs/sats.md](docs/sats.md).
 
-Vedi [docs/sats.md](docs/sats.md).
+## Modelli
 
-## Glossario
+Scegli un modello con `-m <provider>/<modello>` o con `/models` durante una sessione.
 
-| Termine | Significato |
+| Dove gira | Provider |
 |---|---|
-| **RGB** | asset emessi su Bitcoin, validati lato client e trasferiti on-chain o via Lightning |
-| **QVAC** | il runtime di IA locale di Tether, usato qui come server compatibile con OpenAI |
-| **Cashu** | protocollo di ecash per pagamenti privati, garantito da una mint Lightning |
-| **Wavelength** | toolkit di Lightning Labs per pagamenti Bitcoin, Lightning e Ark self-custodial senza gestire un nodo |
-| **Signet / Mutinynet** | reti di test di Bitcoin: monete senza valore |
-| **MCP** | Model Context Protocol, lo standard per collegare strumenti esterni a un agente |
+| Sul tuo computer | `ollama`, `lmstudio`, [`qvac`](integrations/qvac/README.md) |
+| Nel cloud | `anthropic`, `openai`, `openrouter`, `groq`, `kimi`, `kimi-code` |
 
-## Struttura del repository
+Puoi aggiungere qualsiasi [endpoint compatibile con OpenAI](docs/reference.md#models-and-providers).
+I modelli locali piccoli sbagliano di più, per esempio quando devono capire da
+dove arrivano dei fondi. Per questi lavori usane uno più grande, e controlla
+indirizzi e importi.
 
-| Cartella | Contenuto |
-|---|---|
-| `src/` | Sorgente della CLI (`bitcode.mjs` è il punto di ingresso) |
-| `content/` | Markdown caricato a runtime dalla CLI: `agents/`, `commands/`, `sats/` |
-| `ui/sats/`, `assets/sats/` | La vista web `/sats` e le immagini dei Sats che serve |
-| `desktop/` | App desktop Electron |
-| `integrations/`, `deps/` | Integrazioni QVAC e Kaleido; submodule Cashu `cdk` |
-| `brand/` | Design system: token, logo, profili dei Sats ([brand/README.md](brand/README.md)) |
-| `site/` | Sito: `src/` template e i18n, `public/` ciò che pubblica Vercel, `scripts/` build e controlli |
-| `docs/` | Riferimento e documenti sui Sats; `docs/archive/` contiene i piani completati |
-| `scripts/`, `tests/` | Script di build (Cashu, Wavelength, lint, asset dei Sats) e test |
+## Sicurezza
+
+- I pagamenti funzionano su reti di test. La spesa su mainnet è disattivata.
+- Ogni pagamento lo conferma una persona. L'agente non può farlo.
+- Per Bitcoin, Lightning e Cashu il codice controlla i tuoi limiti per pagamento,
+  al giorno, sulle commissioni e sulla riserva.
+- Nell'app desktop e in modalità `full-auto` i comandi dell'agente girano in una
+  sandbox senza accesso alla rete.
+- Chiavi private, frasi di recupero e i formati più comuni di chiavi API vengono
+  tolti dai risultati degli strumenti prima che il modello li veda.
+
+Nelle altre modalità del terminale i comandi che approvi girano direttamente sul
+tuo computer, e così i plugin. I dettagli sono nelle
+[regole di esecuzione](docs/reference.md#execution-and-approval-policy) e nel
+[pacchetto per l'audit di sicurezza](docs/security-audit-1.0.md).
 
 ## Sviluppo
 
 ```bash
-npm run check          # lint + typecheck + versione + brand + copertura test
-npm run test:desktop   # test dell'app desktop
-npm run eval:local -- --mock
+npm run check          # lint, tipi, versione, brand e copertura dei test
+npm run test:desktop
+npm run dist:desktop   # costruisce il .deb
 ```
 
-La CI gira su Node 22 e 24. Struttura del codice: [ARCHITECTURE.md](ARCHITECTURE.md)
-e [development](docs/reference.md#development). Modifiche per versione:
-[CHANGELOG.md](CHANGELOG.md).
+- [Riferimento completo](docs/reference.md) in inglese, con glossario e struttura del repository
+- [Architettura](ARCHITECTURE.md)
+- [Changelog](CHANGELOG.md)
+- [This README in English](README.md)
 
 ## Licenza
 
 [MIT](LICENSE)
-
-### Full node personale
-
-`bitcode node install` apre il wizard Bitcoin Core anche senza un modello AI. La pagina **Nodo** del Desktop usa lo stesso installatore, con explorer mempool locale opzionale, collegamento/adozione di nodi esistenti e diagnosi assistita da Merkle. I collaudi Ubuntu x64 coprono provisioning Signet, adozione e lifecycle Mainnet, build sperimentali Mutinynet e avvio automatico dopo il riavvio del sistema. Vedi [installazione](docs/fullnode.md) e [registro dei collaudi](docs/releases/0.3.0.md) per lo stato di sincronizzazione e verifica delle piattaforme.
