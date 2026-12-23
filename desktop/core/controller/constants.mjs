@@ -23,6 +23,8 @@ export const REMOTE_METHODS = new Set(['chat.submit']);
 // A linked phone may only create a chat, send a message and stop a run.
 export const DEVICE_METHODS = new Set(['session.create', 'chat.submit', 'run.cancel']);
 export const DEVICE_CREATE_MODES = ['manual', 'assisted'];
+export const DEVICE_PENDING_KINDS = ['patch', 'command', 'network', 'egress', 'payment', 'install', 'other'];
+export const DEVICE_LIMITS = { projects: 200, chats: 100, messages: 200, messageLength: 50_000, transcriptLength: 1_000_000 };
 // CLI attach may inspect sessions and forward plain chat prompts; human-only approvals and financial operations stay on the desktop.
 export const ATTACH_METHODS = new Set(['chat.submit', 'session.list', 'session.open']);
 // Slash commands available in the desktop chat. `run` = handled here, `ui` =

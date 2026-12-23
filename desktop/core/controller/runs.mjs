@@ -106,6 +106,7 @@ export function createRuns(ctx) {
     } else if (msg.type === 'event' && msg.event?.v === 1) {
       if (msg.event.type === 'run.started') r.executingSat = SATS.includes(msg.event.agentId) ? msg.event.agentId : r.agentId;
       if (msg.event.type === 'run.finished') r.executingSat = r.agentId;
+      if (msg.event.parentRunId && ['run.started', 'run.finished'].includes(msg.event.type)) r.delegating = msg.event.type === 'run.started';
       emit('feed', { ...msg.event, projectId: r.projectId });
       if (SATS.includes(msg.event.agentId)) {
         for (const event of satEvents(msg.event)) emit('sat', { ...event, sessionId: r.sessionId, projectId: r.projectId });
@@ -118,7 +119,7 @@ export function createRuns(ctx) {
       }
     } else if (msg.type === 'checkpoint' && Array.isArray(msg.messages)) {
       const s = sessions.get(r.sessionId); if (!s) return;
-      s.messages = msg.messages; s.updatedAt = now(); ctx.persistSession(s);
+      s.messages = msg.messages; s.updatedAt = now(); r.partial = null; ctx.persistSession(s);
       sessionEvent(r.sessionId, 'messages', { messages: ctx.transcript(s.messages) });
     } else if (msg.type === 'done') {
       if (r.kind === 'plan' && typeof msg.answer === 'string' && msg.answer.trim()) {

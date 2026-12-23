@@ -91,6 +91,7 @@ export function createController({
   const projectsArea = createProjects(ctx);
   ctx.createSession = sessionsArea.methods['session.create'];
   const device = createDeviceArea(ctx);
+  ctx.collectAnswer = device.collectAnswer;
 
   const human = ['node.execute', 'updater.verify', ...finance.human, ...HUMAN_METHODS];
   const methods = {
@@ -160,6 +161,7 @@ export function createController({
 
   return {
     invoke,
+    deviceRead: device.read,
     redactor,
     attachPath: attachSocketPath(home),
     startAttach,

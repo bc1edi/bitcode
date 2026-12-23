@@ -92,7 +92,10 @@ export function createModels(ctx) {
     }
     const call = () => callModelImpl({
       provider: target.provider, model: target.model, apiKey: target.apiKey, system, messages, tools, signal: r.aborter.signal,
-      onDelta: text => sessionEvent(r.sessionId, 'message.delta', { runId: r.runId, agentId: agent, text: redactor.text(text) }),
+      onDelta: text => {
+        sessionEvent(r.sessionId, 'message.delta', { runId: r.runId, agentId: agent, text: redactor.text(text) });
+        ctx.collectAnswer(r, agent, text);
+      },
       onReasoning: text => sessionEvent(r.sessionId, 'reasoning.delta', { runId: r.runId, agentId: agent, text: redactor.text(text) }),
     });
     let res;
