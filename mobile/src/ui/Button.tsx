@@ -19,8 +19,8 @@ type ButtonProps = {
 export function Button({ label, onPress, variant = 'secondary', disabled = false, busy = false, icon, style }: ButtonProps) {
   const theme = useTheme();
   const isQuiet = variant === 'text' || variant === 'danger';
-  const tone = variant === 'primary' ? 'onAccent' : variant === 'danger' ? 'danger' : 'ink';
-  const backgroundColor = variant === 'primary' ? theme.accent : isQuiet ? 'transparent' : theme.fill;
+  const tone = disabled ? 'secondary' : variant === 'primary' ? 'onAccent' : variant === 'danger' ? 'danger' : 'ink';
+  const backgroundColor = isQuiet ? 'transparent' : variant === 'primary' && !disabled ? theme.accent : theme.fill;
   return (
     <View style={[styles.clip, style]}>
       <Pressable
@@ -30,7 +30,7 @@ export function Button({ label, onPress, variant = 'secondary', disabled = false
         disabled={disabled || busy}
         onPress={onPress}
         android_ripple={{ color: theme.lineStrong }}
-        style={[styles.button, isQuiet && styles.quiet, { backgroundColor }, disabled && styles.disabled]}
+        style={[styles.button, isQuiet && styles.quiet, { backgroundColor }]}
       >
         {busy ? <ActivityIndicator size="small" color={theme[tone]} /> : icon ? <Icon name={icon} size={20} color={theme[tone]} /> : null}
         <Text variant="strong" tone={tone} style={styles.label}>
@@ -84,7 +84,6 @@ const styles = StyleSheet.create({
   },
   quiet: { paddingHorizontal: space.sm },
   label: { flexShrink: 1, textAlign: 'center' },
-  disabled: { opacity: 0.45 },
   iconClip: { borderRadius: radii.pill, overflow: 'hidden' },
   icon: { width: TOUCH, height: TOUCH, borderRadius: radii.pill, alignItems: 'center', justifyContent: 'center' },
 });

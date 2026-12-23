@@ -58,7 +58,7 @@ export function ConnectionNotice({ compact = false }: { compact?: boolean }) {
       <Notice
         icon={isUnreachable ? 'remote' : 'issue'}
         title={t(problem.title)}
-        body={`${body} ${updated}`.trim()}
+        body={`${body}\n${updated}`.trim()}
         actions={
           problem.action ? (
             <>

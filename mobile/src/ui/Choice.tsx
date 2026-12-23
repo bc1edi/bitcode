@@ -23,7 +23,7 @@ export function Choice({ label, detail, selected, onPress, inset = true }: Choic
       <View style={styles.texts}>
         <Text variant={selected ? 'strong' : 'body'}>{label}</Text>
         {detail ? (
-          <Text variant="small" tone="secondary">
+          <Text variant="small" tone={selected ? 'text' : 'secondary'}>
             {detail}
           </Text>
         ) : null}

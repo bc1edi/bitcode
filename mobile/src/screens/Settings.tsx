@@ -154,7 +154,7 @@ function Toggle({ label, detail, value, disabled = false, onChange }: ToggleProp
           disabled={disabled}
           onValueChange={onChange}
           trackColor={{ false: theme.lineStrong, true: theme.accent }}
-          thumbColor={value ? theme.onAccent : theme.secondary}
+          thumbColor={value ? theme.ink : theme.secondary}
         />
       </View>
     </Pressable>

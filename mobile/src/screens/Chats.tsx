@@ -8,6 +8,7 @@ import { Lockup, Sat } from '../ui/Brand';
 import { Button, IconButton } from '../ui/Button';
 import { ConnectionNotice } from '../ui/ConnectionNotice';
 import { AppBar, Screen } from '../ui/Screen';
+import { font } from '../ui/fonts';
 import { StateDot } from '../ui/StateDot';
 import { Heading, Text } from '../ui/Text';
 import { useTheme } from '../ui/theme';
@@ -94,7 +95,7 @@ function ChatRow({ chat, project, onPress }: { chat: Chat; project: string | und
       {status ? (
         <View style={styles.status}>
           <StateDot state={chat.state} />
-          <Text variant="small" style={styles.name}>
+          <Text variant="small" style={[styles.name, chat.state === 'awaiting_approval' && styles.strong]}>
             {status}
           </Text>
         </View>
@@ -134,6 +135,7 @@ const styles = StyleSheet.create({
   row: { paddingHorizontal: space.base, paddingVertical: space.sm, gap: 2 },
   line: { flexDirection: 'row', gap: space.sm, alignItems: 'baseline' },
   name: { flex: 1 },
+  strong: { fontFamily: font.semibold },
   status: { flexDirection: 'row', alignItems: 'center', gap: space.xs, marginTop: 2 },
   footer: { padding: space.base },
   fab: { position: 'absolute', right: space.base },
