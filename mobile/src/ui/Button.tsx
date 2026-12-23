@@ -1,0 +1,90 @@
+import { ActivityIndicator, Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
+import { Icon, type IconName } from './Icon';
+import { Text } from './Text';
+import { useTheme } from './theme';
+import { radii, space } from './tokens.ts';
+
+export const TOUCH = 48;
+
+type ButtonProps = {
+  label: string;
+  onPress: () => void;
+  variant?: 'primary' | 'secondary' | 'text' | 'danger';
+  disabled?: boolean;
+  busy?: boolean;
+  icon?: IconName;
+  style?: StyleProp<ViewStyle>;
+};
+
+export function Button({ label, onPress, variant = 'secondary', disabled = false, busy = false, icon, style }: ButtonProps) {
+  const theme = useTheme();
+  const isQuiet = variant === 'text' || variant === 'danger';
+  const tone = variant === 'primary' ? 'onAccent' : variant === 'danger' ? 'danger' : 'ink';
+  const backgroundColor = variant === 'primary' ? theme.accent : isQuiet ? 'transparent' : theme.fill;
+  return (
+    <View style={[styles.clip, style]}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={label}
+        accessibilityState={{ disabled, busy }}
+        disabled={disabled || busy}
+        onPress={onPress}
+        android_ripple={{ color: theme.lineStrong }}
+        style={[styles.button, isQuiet && styles.quiet, { backgroundColor }, disabled && styles.disabled]}
+      >
+        {busy ? <ActivityIndicator size="small" color={theme[tone]} /> : icon ? <Icon name={icon} size={20} color={theme[tone]} /> : null}
+        <Text variant="strong" tone={tone} style={styles.label}>
+          {label}
+        </Text>
+      </Pressable>
+    </View>
+  );
+}
+
+type IconButtonProps = {
+  icon: IconName;
+  label: string;
+  onPress: () => void;
+  disabled?: boolean;
+  filled?: 'accent' | 'raised';
+  size?: number;
+};
+
+export function IconButton({ icon, label, onPress, disabled = false, filled, size = 22 }: IconButtonProps) {
+  const theme = useTheme();
+  const isAccent = filled === 'accent' && !disabled;
+  const backgroundColor = isAccent ? theme.accent : filled ? theme.fill : 'transparent';
+  return (
+    <View style={styles.iconClip}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={label}
+        accessibilityState={{ disabled }}
+        disabled={disabled}
+        onPress={onPress}
+        android_ripple={{ color: theme.lineStrong }}
+        style={[styles.icon, { backgroundColor }, filled === 'raised' && { borderWidth: 1, borderColor: theme.lineStrong }]}
+      >
+        <Icon name={icon} size={size} color={isAccent ? theme.onAccent : disabled ? theme.secondary : theme.text} />
+      </Pressable>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  clip: { borderRadius: radii.lg, overflow: 'hidden' },
+  button: {
+    minHeight: TOUCH,
+    paddingHorizontal: space.lg,
+    paddingVertical: space.sm,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: space.xs,
+  },
+  quiet: { paddingHorizontal: space.sm },
+  label: { flexShrink: 1, textAlign: 'center' },
+  disabled: { opacity: 0.45 },
+  iconClip: { borderRadius: radii.pill, overflow: 'hidden' },
+  icon: { width: TOUCH, height: TOUCH, borderRadius: radii.pill, alignItems: 'center', justifyContent: 'center' },
+});
