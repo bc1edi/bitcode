@@ -1,0 +1,70 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { chatRows } from '../src/screens/chat/rows.ts';
+import { isWebAddress, parseInline, parseMarkdown, plainText } from '../src/ui/markdown/parse.ts';
+
+const text = (value) => ({ type: 'text', text: value });
+
+test('HTML stays text and only web addresses become links', () => {
+  assert.deepEqual(parseInline('<img src=x onerror=alert(1)>'), [text('<img src=x onerror=alert(1)>')]);
+  for (const href of ['javascript:alert(1)', 'intent://x', 'file:///etc/passwd', 'https://bank.example@evil.example/']) {
+    assert.equal(isWebAddress(href), false, href);
+    assert.ok(parseInline(`[x](${href})`).every((node) => node.type !== 'link' || node.href !== href), href);
+  }
+  assert.deepEqual(parseInline('![logo](https://example.com/a.png)'), [{ type: 'link', href: 'https://example.com/a.png', children: [text('logo')], image: true }]);
+});
+
+test('addresses in a sentence lose the punctuation around them', () => {
+  const links = parseInline('Vedi https://example.com/a_(b), poi (https://example.com/c).').filter((node) => node.type === 'link');
+  assert.deepEqual(links.map((node) => node.href), ['https://example.com/a_(b)', 'https://example.com/c']);
+});
+
+test('inline marks nest, and stay as written when they do not close', () => {
+  assert.deepEqual(parseInline('**a `b*` _c_**'), [{ type: 'strong', children: [text('a '), { type: 'code', text: 'b*' }, text(' '), { type: 'em', children: [text('c')] }] }]);
+  for (const plain of ['2 * 3 * 4', 'snake_case_name', '**aperto', '`aperto', '[x](', 'a ~ b']) assert.equal(plainText(parseInline(plain)), plain);
+  assert.equal(plainText(parseInline('\\*a\\*')), '*a*');
+});
+
+test('blocks', () => {
+  const blocks = parseMarkdown('# Titolo #\n\nuno\ndue\n\n- a\n  - b\n3. c\n\n> d\n\n---\n\n| x | y |\n| --- | :-: |\n| 1 |\n\n~~~sh\nls\n~~~\n\n```ts\nconst a');
+  assert.deepEqual(blocks.map((block) => block.type), ['heading', 'paragraph', 'item', 'item', 'item', 'quote', 'rule', 'table', 'code', 'code']);
+  assert.equal(blocks[1].lines.length, 2);
+  assert.deepEqual(blocks.slice(2, 5).map(({ item }) => [item.marker, item.level]), [['•', 0], ['•', 1], ['3.', 0]]);
+  assert.equal(blocks[7].rows[0].length, 2);
+  assert.deepEqual(blocks.slice(8).map(({ language, text: code, isOpen }) => [language, code, isOpen]), [['sh', 'ls', false], ['ts', 'const a', true]]);
+});
+
+test('hostile text is read in a reasonable time', () => {
+  const started = performance.now();
+  for (const piece of ['**a ', '`a', '[a](', '> ', '# ', '_a ', '| ', '- ', '*', ' ', 'https://a', '```\n', '![', '~~a ']) {
+    parseMarkdown(piece.repeat(Math.ceil(50_000 / piece.length)));
+    parseMarkdown(`${piece.repeat(Math.ceil(7000 / piece.length))}\n`.repeat(7));
+  }
+  assert.ok(performance.now() - started < 5000);
+});
+
+const chat = { chatId: 'c', projectId: 'p', name: 'n', mode: 'manual', state: 'idle', runId: null, pending: [], canSend: true, updatedAt: 0, lastRun: null };
+const queued = (requestId, state = 'waiting') => ({ requestId, text: requestId, createdAt: 0, state, stop: state === 'needs_user' ? 'too_old' : null, canDelete: true });
+const kinds = (rows) => rows.map((row) => row.kind).reverse();
+
+test('rows go from the newest to the oldest, one for each block', () => {
+  const messages = [{ role: 'user', text: 'ciao', truncated: false }, { role: 'assistant', text: 'uno\n\ndue', truncated: true }];
+  const rows = chatRows({ chat: { ...chat, lastRun: { runId: 'r', outcome: 'error', endedAt: 0 } }, messages, hasOlder: true, queue: [] }, null, true);
+  assert.deepEqual(kinds(rows), ['older', 'user', 'author', 'block', 'block', 'cut', 'outcome']);
+  assert.equal(new Set(rows.map((row) => row.key)).size, rows.length);
+});
+
+test('the answer keeps its keys when it ends', () => {
+  const user = { role: 'user', text: 'ciao', truncated: false };
+  const partial = chatRows({ chat, messages: [user], hasOlder: false, queue: [] }, { runId: 'r', text: 'uno', truncated: false }, true);
+  const final = chatRows({ chat, messages: [user, { role: 'assistant', text: 'uno', truncated: false }], hasOlder: false, queue: [] }, null, true);
+  assert.deepEqual(partial.map((row) => row.key), final.map((row) => row.key));
+});
+
+test('queued messages say why they wait', () => {
+  const notes = (queue, isConnected, state = 'idle') =>
+    chatRows({ chat: { ...chat, state }, messages: [], hasOlder: false, queue }, null, isConnected).map((row) => row.note).reverse();
+  assert.deepEqual(notes([queued('a'), queued('b')], false), ['offline', 'after']);
+  assert.deepEqual(notes([queued('a')], true, 'running'), ['busy']);
+  assert.deepEqual(notes([queued('a', 'needs_user'), queued('b')], true), ['waiting', 'blocked']);
+});
