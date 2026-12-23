@@ -94,7 +94,8 @@ export function createModels(ctx) {
       provider: target.provider, model: target.model, apiKey: target.apiKey, system, messages, tools, signal: r.aborter.signal,
       onDelta: text => {
         sessionEvent(r.sessionId, 'message.delta', { runId: r.runId, agentId: agent, text: redactor.text(text) });
-        ctx.collectAnswer(r, agent, text);
+        const kept = ctx.collectAnswer(r, agent, text);
+        if (kept) ctx.chatSignal({ type: 'delta', chatId: r.sessionId, runId: r.runId, text: redactor.text(kept) });
       },
       onReasoning: text => sessionEvent(r.sessionId, 'reasoning.delta', { runId: r.runId, agentId: agent, text: redactor.text(text) }),
     });

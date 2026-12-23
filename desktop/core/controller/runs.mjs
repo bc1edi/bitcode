@@ -70,6 +70,8 @@ export function createRuns(ctx) {
       r.aborter.abort(); // closes the run's pending requests and lease waits
     }
     emit('run', publicRun(r));
+    // A partial answer that was never saved must disappear from the phone at its next read.
+    if (r.endedAt && r.partial) ctx.chatSignal({ type: 'messages', chatId: r.sessionId });
   };
 
   // The agent's own checklist: display-only state, kept on the chat so it survives reopening.

@@ -7,7 +7,9 @@ import { BURN_WORD, CHAT_NAME_LENGTH, MODES, RETENTION_MS, SATS, truncateText } 
 
 /** Create the sessions lifecycle, retention, mode, fork/move, and compaction controller area. */
 export function createSessions(ctx) {
-  const { home, now, projects, sessions, runs, sandbox, redactor, saveMeta, project, session } = ctx;
+  const { home, now, projects, sessions, runs, sandbox, redactor, saveMeta, project, session, chatSignal } = ctx;
+  const changed = s => chatSignal({ type: s.archived ? 'removed' : 'updated', chatId: s.sessionId });
+  const removed = chatId => chatSignal({ type: 'removed', chatId });
 
   const chatName = (text, limit = CHAT_NAME_LENGTH) => truncateText(ctx.redactKnownKeys(String(text)), limit);
 
@@ -55,6 +57,7 @@ export function createSessions(ctx) {
       const p = projects.get(s.projectId);
       if (p) rmSync(path.join(sessionsDir(p.root, { home }), `${s.sessionId}.json`), { force: true });
       sessions.delete(s.sessionId);
+      removed(s.sessionId);
     }
     saveMeta();
   }
@@ -66,7 +69,7 @@ export function createSessions(ctx) {
       if (satId !== '' && !SATS.includes(satId)) throw fail('INVALID_PARAMS', 'Unknown Sat');
       const s = { sessionId: newSessionId(), projectId, name: chatName(name || 'New session', Number.isInteger(nameLimit) && nameLimit > 0 ? Math.min(nameLimit, CHAT_NAME_LENGTH) : CHAT_NAME_LENGTH), mode, model: model || null, satModels: {}, keep: false, updatedAt: now(), messages: [] };
       s.satId = satId;
-      sessions.set(s.sessionId, s); persistSession(s); return sessionMeta(s);
+      sessions.set(s.sessionId, s); persistSession(s); changed(s); return sessionMeta(s);
     },
     'session.list': ({ projectId } = {}) => [...sessions.values()].filter(s => !projectId || s.projectId === projectId).map(sessionMeta).sort((a, b) => b.updatedAt - a.updatedAt),
     'session.open': ({ sessionId }) => {
@@ -86,12 +89,12 @@ export function createSessions(ctx) {
       if (typeof goal === 'string') s.goal = goal.trim().slice(0, 2000);
       if (model !== undefined) s.model = model || null;
       if (satModels && typeof satModels === 'object') for (const a of SATS) if (a in satModels) s.satModels = { ...s.satModels, [a]: satModels[a] || null };
-      persistSession(s); return sessionMeta(s);
+      persistSession(s); changed(s); return sessionMeta(s);
     },
     'session.delete': ({ sessionId }) => {
       const s = session(sessionId); if (sessionMeta(s).active) throw fail('BUSY', 'Session has an active run');
       rmSync(path.join(sessionsDir(project(s.projectId).root, { home }), `${sessionId}.json`), { force: true });
-      sessions.delete(sessionId); saveMeta(); return true;
+      sessions.delete(sessionId); saveMeta(); removed(sessionId); return true;
     },
     // Bulk delete never removes kept or running chats. Deleting a whole project's
     // history, or everything, also needs the typed word, checked here as well as in the UI.
@@ -106,7 +109,7 @@ export function createSessions(ctx) {
         if (sessionMeta(s).active) { skipped.active++; continue; }
         const p = projects.get(s.projectId);
         if (p) rmSync(path.join(sessionsDir(p.root, { home }), `${s.sessionId}.json`), { force: true });
-        sessions.delete(s.sessionId); deleted.push(s.sessionId);
+        sessions.delete(s.sessionId); deleted.push(s.sessionId); removed(s.sessionId);
       }
       saveMeta(); return { deleted, skipped };
     },
@@ -118,19 +121,19 @@ export function createSessions(ctx) {
       const s = session(sessionId); if (!MODES.includes(mode)) throw fail('INVALID_PARAMS', 'Unknown mode');
       if (mode === 'unattended' && !sandbox.available) throw fail('SANDBOX_UNAVAILABLE');
       if (mode === 'unattended') { const problem = G.worktreeError(await G.worktreeReadiness(project(s.projectId).root)); if (problem) throw problem; }
-      loadMessages(s); s.mode = mode; persistSession(s); return sessionMeta(s);
+      loadMessages(s); s.mode = mode; persistSession(s); changed(s); return sessionMeta(s);
     },
     'session.fork': ({ sessionId }) => {
       const src = session(sessionId), messages = structuredClone(loadMessages(src));
       const s = { ...structuredClone({ ...src, messages: undefined }), sessionId: newSessionId(), name: chatName(`${src.name} · copia`), keep: false, archived: false, updatedAt: now(), messages };
       delete s.namePending;
-      sessions.set(s.sessionId, s); persistSession(s); return sessionMeta(s);
+      sessions.set(s.sessionId, s); persistSession(s); changed(s); return sessionMeta(s);
     },
     'session.move': ({ sessionId, projectId }) => {
       const s = session(sessionId), from = project(s.projectId), to = project(projectId); idle(s);
       if (from.projectId === to.projectId) return sessionMeta(s);
       loadMessages(s); s.projectId = to.projectId; s.updatedAt = now(); persistSession(s);
-      rmSync(path.join(sessionsDir(from.root, { home }), `${sessionId}.json`), { force: true }); return sessionMeta(s);
+      rmSync(path.join(sessionsDir(from.root, { home }), `${sessionId}.json`), { force: true }); changed(s); return sessionMeta(s);
     },
     'session.rename.ai': async ({ sessionId }) => {
       const s = session(sessionId), turns = loadMessages(s).filter(m => m.role === 'user').slice(0, 3).map(m => String(m.content).slice(0, 2000));
@@ -138,7 +141,7 @@ export function createSessions(ctx) {
       const title = (await ctx.askModel(s, 'Write a short title (at most 6 words, no quotes, no trailing period) in the language of the conversation. Return only the title.', redactor.text(turns.join('\n---\n'))))
         .split('\n')[0].replace(/^["'«#\s]+|["'»\s.]+$/g, '');
       if (!title) throw fail('MODEL_EMPTY', 'Empty title');
-      s.name = chatName(title); delete s.namePending; persistSession(s); return sessionMeta(s);
+      s.name = chatName(title); delete s.namePending; persistSession(s); changed(s); return sessionMeta(s);
     },
     // Keeps the last two user turns; the full transcript before compaction stays in the export.
     'session.compact': async ({ sessionId }) => {
@@ -153,6 +156,7 @@ export function createSessions(ctx) {
       );
       s.messages = [{ role: 'user', content: `Earlier conversation summary (reference only):\n${summary}` }, ...messages.slice(cut)];
       s.updatedAt = now(); persistSession(s);
+      chatSignal({ type: 'messages', chatId: sessionId }); changed(s);
       return { compacted: true, removed: cut, ...sessionMeta(s) };
     },
   };

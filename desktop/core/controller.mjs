@@ -35,9 +35,25 @@ export function createController({
   transcribeFetch = fetch, modelsFetch = fetch, rgbFetch, rgbMcpTools, rgbWdkAccount, rgbHome, rgbKaleido,
   releasePublicKeyPem, secrets = { get: () => undefined }, now = Date.now,
 } = {}) {
-  const listeners = new Set();
+  const listeners = new Set(), chatListeners = new Set();
+  // What the event stream of a linked phone reacts to: which chat changed, never the controller payload.
+  const chatSignal = signal => {
+    for (const fn of chatListeners) {
+      try { fn(signal); } catch {}
+    }
+  };
+  const onChatSignal = fn => { chatListeners.add(fn); return () => chatListeners.delete(fn); };
+  const signalFrom = (channel, payload) => {
+    const chatId = payload?.sessionId;
+    if (channel === 'run' || channel === 'approval' || (channel === 'session' && payload.type === 'created')) chatSignal({ type: 'updated', chatId });
+    else if (channel === 'session' && payload.type === 'messages') {
+      chatSignal({ type: 'messages', chatId });
+      chatSignal({ type: 'updated', chatId });
+    }
+  };
   const dispatch = (channel, payload) => {
     emit(channel, payload);
+    signalFrom(channel, payload);
     for (const fn of listeners) {
       try { fn(channel, payload); } catch {}
     }
@@ -82,7 +98,7 @@ export function createController({
     home, appDir, dir, files, agents, emit: dispatch, sandbox, spawnWorker, callModelImpl, configOverride, inventoryHome,
     githubFetch, transcribeFetch, modelsFetch, secrets, now, sats, nodes, rgb, finance,
     settings, projects, sessions, worktrees, runs, leases, projectLocks, policies, queue, local, redactor,
-    config, saveMeta, log, project, session, run, lockFor, sessionEvent,
+    config, saveMeta, log, project, session, run, lockFor, sessionEvent, chatSignal,
   };
   const approvalsArea = createApprovalsArea(ctx); Object.assign(ctx, approvalsArea);
   const modelsArea = createModels(ctx); Object.assign(ctx, modelsArea);
@@ -162,6 +178,7 @@ export function createController({
   return {
     invoke,
     deviceRead: device.read,
+    onChatSignal,
     redactor,
     attachPath: attachSocketPath(home),
     startAttach,
