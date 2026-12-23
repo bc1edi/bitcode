@@ -1,5 +1,6 @@
 import { useCallback, useDeferredValue, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, FlatList, KeyboardAvoidingView, StyleSheet, View, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useBitcode } from '../core/context';
 import type { OpenChat } from '../core/types';
 import { failureText, useText } from '../i18n';
@@ -53,6 +54,8 @@ const KEEP_PLACE = { minIndexForVisible: 0, autoscrollToTopThreshold: NEAR_BOTTO
 
 function Conversation({ open, onBack }: { open: OpenChat; onBack: () => void }) {
   const t = useText();
+  const theme = useTheme();
+  const insets = useSafeAreaInsets();
   const { state } = useBitcode();
   const list = useRef<FlatList<ChatRow>>(null);
   const [href, setHref] = useState<string | null>(null);
@@ -78,9 +81,9 @@ function Conversation({ open, onBack }: { open: OpenChat; onBack: () => void }) 
   return (
     <Screen>
       <AppBar title={chat.name} subtitle={[project, t(chat.mode)].filter(Boolean).join(', ')} onBack={onBack} />
-      <KeyboardAvoidingView behavior="padding" style={styles.fill}>
+      <KeyboardAvoidingView behavior="padding" keyboardVerticalOffset={insets.top} style={styles.fill}>
         <ConnectionNotice compact />
-        <View style={styles.fill}>
+        <View style={[styles.fill, { borderTopWidth: 1, borderColor: theme.line }]}>
           {rows.length ? (
             <FlatList
               ref={list}

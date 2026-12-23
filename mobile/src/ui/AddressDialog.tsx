@@ -48,10 +48,10 @@ export function AddressDialog({ onClose }: { onClose: () => void }) {
         onSubmitEditing={save}
         keyboardType="decimal-pad"
         autoCorrect={false}
-        selectTextOnFocus
+        underlineColorAndroid="transparent"
         maxLength={15}
         selectionColor={theme.accent}
-        style={[styles.input, { color: theme.text, borderColor: problem ? theme.danger : theme.secondary }]}
+        style={[styles.input, { color: theme.text, backgroundColor: theme.canvas, borderColor: problem ? theme.danger : theme.secondary }]}
       />
       {problem ? (
         <Text variant="small" tone="danger" accessibilityLiveRegion="polite">

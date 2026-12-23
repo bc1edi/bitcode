@@ -66,6 +66,7 @@ export function Composer({ chat, queueLength, isConnected, onSent }: ComposerPro
       <View style={styles.row}>
         <TextInput
           multiline
+          underlineColorAndroid="transparent"
           value={text}
           onChangeText={(next) => {
             setText(next);
