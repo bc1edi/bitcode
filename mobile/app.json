@@ -25,7 +25,9 @@
       "expo-status-bar",
       "expo-font",
       "expo-image",
-      "expo-localization"
+      "expo-localization",
+      ["expo-camera", { "recordAudioAndroid": false }],
+      "expo-local-authentication"
     ],
     "updates": {
       "enabled": false
