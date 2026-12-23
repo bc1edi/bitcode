@@ -31,7 +31,7 @@ export type QueuedMessage = {
   createdAt: number;
   state: 'waiting' | 'sending' | 'needs_user';
   stop: QueueStop | null;
-  /** False once a first attempt was made: the computer may already have it. */
+  /** Never attempted, or stopped and waiting for the user: declining to send it again removes it. */
   canDelete: boolean;
 };
 
