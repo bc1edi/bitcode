@@ -18,10 +18,14 @@ Only the direct dependencies are listed. Their own dependencies are in `mobile/p
 | `expo-localization` | 58.0.5 | MIT | Picks Italian or English from the language of the phone |
 | `expo-router` | 58.1.2 | MIT | Navigation between screens |
 | `expo-status-bar` | 58.0.6 | MIT | Colours of the status bar in both themes |
+| `expo-system-ui` | 58.0.7 | MIT | Lets the app follow the light or dark theme of the phone |
 | `react` | 19.3.0 | MIT | User interface |
+| `react-dom` | 19.3.0 | MIT | Fixed to the version of React; only optional web parts of Expo Router ask for it |
 | `react-native` | 0.88.2 | MIT | Native user interface |
+| `react-native-reanimated` | 4.7.1 | MIT | Fixed to the version of the Expo SDK; required by Expo Router |
 | `react-native-safe-area-context` | 5.11.1 | MIT | Keeps content clear of notches and system bars; required by Expo Router |
 | `react-native-screens` | 4.31.0 | MIT | Native screen containers; required by Expo Router |
+| `react-native-worklets` | 0.13.3 | MIT | Fixed to the version of the Expo SDK; required by Reanimated |
 
 ## Native module
 

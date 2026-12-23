@@ -50,8 +50,7 @@ jobs:
           java-version: 17
       # The tests of the app run against the fake Desktop, which needs the modules of the repository root.
       - run: npm ci --ignore-scripts
-      # The lockfile has a react-dom that only Expo Router's optional web parts ask for, one patch ahead of react.
-      - run: npm ci --ignore-scripts --legacy-peer-deps
+      - run: npm ci --ignore-scripts
         working-directory: mobile
       - run: npm run typecheck
         working-directory: mobile
