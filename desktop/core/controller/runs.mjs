@@ -11,7 +11,7 @@ import { satEvents } from '../../../src/sat-events.mjs';
 import { atomicJSON, fail, loadJSON } from '../primitives.mjs';
 import { runError, buildFixPrompt } from '../run-errors.mjs';
 import * as G from '../git.mjs';
-import { BUILTIN_COMMANDS, DESKTOP_TOOLS, FINANCIAL_NAMESPACES, PLAN_SYSTEM, PROFILES, SATS } from './constants.mjs';
+import { BUILTIN_COMMANDS, DESKTOP_TOOLS, FIRST_MESSAGE_NAME_LENGTH, FINANCIAL_NAMESPACES, PLAN_SYSTEM, PROFILES, SATS } from './constants.mjs';
 
 /** Create the runs, worker dispatch, slash commands, schedules, and usage-ledger controller area. */
 export function createRuns(ctx) {
@@ -134,12 +134,14 @@ export function createRuns(ctx) {
   }
 
   // ---- runs (§8, §9) ----
-  async function startRun({ sessionId, prompt, agent, kind = 'chat', readOnly = false, systemExtra = '' }) {
+  async function startRun({ sessionId, prompt, agent, kind = 'chat', readOnly = false, systemExtra = '', fromDevice = false }) {
     const s = session(sessionId), p = project(s.projectId);
     agent ??= kind === 'plan' ? undefined : s.satId;
     // Checked again after the asynchronous preparation, in the same synchronous step that registers the run.
     const assertStartable = () => {
       if (sessions.get(sessionId) !== s || !projects.has(p.projectId)) throw fail('NOT_FOUND', 'Unknown session');
+      if (fromDevice && s.archived) throw fail('NOT_FOUND', 'Unknown session');
+      if (fromDevice && s.mode === 'unattended') throw fail('CHAT_READ_ONLY', 'Unattended chats are read-only on a phone');
       if ([...runs.values()].some(r => r.sessionId === sessionId && !r.endedAt)) throw fail('BUSY', 'A run is already active in this session');
     };
     assertStartable();
@@ -167,13 +169,16 @@ export function createRuns(ctx) {
       aborter: new AbortController(), egress: new Set(), kind, readOnly,
     };
     runs.set(r.runId, r);
-    const unsaved = { messages: s.messages, updatedAt: s.updatedAt };
+    const unsaved = { messages: s.messages, updatedAt: s.updatedAt, name: s.name, namePending: s.namePending };
+    const named = s.namePending;
     try {
+      if (named) { s.name = ctx.chatName(prompt.replace(/\s+/g, ' ').trim(), FIRST_MESSAGE_NAME_LENGTH); delete s.namePending; }
       s.messages = [...(s.messages || []), { role: 'user', content: prompt }]; s.updatedAt = now(); ctx.persistSession(s);
     } catch (e) {
       runs.delete(r.runId); Object.assign(s, unsaved);
       throw Object.assign(e, { phase: 'save' });
     }
+    if (named) emit('session', { sessionId, type: 'created', data: ctx.sessionMeta(s) });
     sessionEvent(sessionId, 'messages', { messages: ctx.transcript(s.messages) });
     emit('run', publicRun(r));
     (async () => {

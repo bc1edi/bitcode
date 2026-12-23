@@ -20,6 +20,9 @@ export const PROFILES = ['code', 'rgb'];
 export const HUMAN = /^(ui:\d+|tray)$/;
 // LAN access may only send plain chat messages; approvals and every other human-only action stay on the desktop.
 export const REMOTE_METHODS = new Set(['chat.submit']);
+// A linked phone may only create a chat, send a message and stop a run.
+export const DEVICE_METHODS = new Set(['session.create', 'chat.submit', 'run.cancel']);
+export const DEVICE_CREATE_MODES = ['manual', 'assisted'];
 // CLI attach may inspect sessions and forward plain chat prompts; human-only approvals and financial operations stay on the desktop.
 export const ATTACH_METHODS = new Set(['chat.submit', 'session.list', 'session.open']);
 // Slash commands available in the desktop chat. `run` = handled here, `ui` =
@@ -74,6 +77,7 @@ export const HUMAN_METHODS = [
 ];
 
 export const CHAT_NAME_LENGTH = 80;
+export const FIRST_MESSAGE_NAME_LENGTH = 48;
 
 // Lengths are UTF-16 code units; a surrogate pair is never split.
 export const truncateText = (text, limit) => {

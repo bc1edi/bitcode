@@ -80,7 +80,7 @@ export function createSessions(ctx) {
         if (sessionMeta(s).active) throw fail('BUSY', 'Wait for the active run');
         s.satId = satId;
       }
-      if (typeof name === 'string') s.name = chatName(name);
+      if (typeof name === 'string') { s.name = chatName(name); delete s.namePending; }
       if (typeof keep === 'boolean') s.keep = keep;
       if (typeof archived === 'boolean') s.archived = archived;
       if (typeof goal === 'string') s.goal = goal.trim().slice(0, 2000);
@@ -123,6 +123,7 @@ export function createSessions(ctx) {
     'session.fork': ({ sessionId }) => {
       const src = session(sessionId), messages = structuredClone(loadMessages(src));
       const s = { ...structuredClone({ ...src, messages: undefined }), sessionId: newSessionId(), name: chatName(`${src.name} · copia`), keep: false, archived: false, updatedAt: now(), messages };
+      delete s.namePending;
       sessions.set(s.sessionId, s); persistSession(s); return sessionMeta(s);
     },
     'session.move': ({ sessionId, projectId }) => {
@@ -137,7 +138,7 @@ export function createSessions(ctx) {
       const title = (await ctx.askModel(s, 'Write a short title (at most 6 words, no quotes, no trailing period) in the language of the conversation. Return only the title.', redactor.text(turns.join('\n---\n'))))
         .split('\n')[0].replace(/^["'«#\s]+|["'»\s.]+$/g, '');
       if (!title) throw fail('MODEL_EMPTY', 'Empty title');
-      s.name = chatName(title); persistSession(s); return sessionMeta(s);
+      s.name = chatName(title); delete s.namePending; persistSession(s); return sessionMeta(s);
     },
     // Keeps the last two user turns; the full transcript before compaction stays in the export.
     'session.compact': async ({ sessionId }) => {

@@ -24,6 +24,7 @@ import { createModels } from './controller/models.mjs';
 import { createSessions } from './controller/sessions.mjs';
 import { createRuns } from './controller/runs.mjs';
 import { createProjects } from './controller/projects.mjs';
+import { createDeviceArea } from './controller/device.mjs';
 
 export { MODES, BURN_WORD, PROFILES, BUILTIN_COMMANDS, projectIdFor, fileVersion };
 
@@ -88,6 +89,8 @@ export function createController({
   const sessionsArea = createSessions(ctx); Object.assign(ctx, sessionsArea);
   const runsArea = createRuns(ctx); Object.assign(ctx, runsArea);
   const projectsArea = createProjects(ctx);
+  ctx.createSession = sessionsArea.methods['session.create'];
+  const device = createDeviceArea(ctx);
 
   const human = ['node.execute', 'updater.verify', ...finance.human, ...HUMAN_METHODS];
   const methods = {
@@ -117,7 +120,9 @@ export function createController({
   async function invoke(method, params = {}, origin) {
     const fn = methods[method];
     if (!fn) throw fail('NOT_FOUND', `Unknown method ${method}`);
-    if (origin === 'remote' || origin === 'attach') {
+    if (origin === 'device') {
+      // Phones have their own allowlist in the device area.
+    } else if (origin === 'remote' || origin === 'attach') {
       const allowed = origin === 'remote' ? REMOTE_METHODS : ATTACH_METHODS;
       if (!allowed.has(method)) throw fail('FORBIDDEN_ORIGIN');
       if (method === 'chat.submit' && String(params?.text || '').trim().startsWith('/')) {
@@ -128,7 +133,7 @@ export function createController({
     if (JSON.stringify(params).length > ({ 'buffer.save': 16, 'audio.transcribe': 12 }[method] || 1) * 1024 * 1024) {
       throw fail('INVALID_PARAMS', 'Payload too large');
     }
-    return fn(params, origin);
+    return origin === 'device' ? device.invoke(method, params) : fn(params, origin);
   }
   ctx.invoke = invoke;
 
