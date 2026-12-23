@@ -28,6 +28,8 @@
 
 - RGB transfers are read directly from the node when the MCP call fails.
 - Liquid fee estimates and asset lookups work again.
+- Updated the MCP client, `cross-spawn`, `fast-uri` and `zod` to versions
+  without known vulnerabilities.
 
 ### Website
 
