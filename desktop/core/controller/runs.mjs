@@ -133,7 +133,12 @@ export function createRuns(ctx) {
   async function startRun({ sessionId, prompt, agent, kind = 'chat', readOnly = false, systemExtra = '' }) {
     const s = session(sessionId), p = project(s.projectId);
     agent ??= kind === 'plan' ? undefined : s.satId;
-    if ([...runs.values()].some(r => r.sessionId === sessionId && !r.endedAt)) throw fail('BUSY', 'A run is already active in this session');
+    // Checked again after the asynchronous preparation, in the same synchronous step that registers the run.
+    const assertStartable = () => {
+      if (sessions.get(sessionId) !== s || !projects.has(p.projectId)) throw fail('NOT_FOUND', 'Unknown session');
+      if ([...runs.values()].some(r => r.sessionId === sessionId && !r.endedAt)) throw fail('BUSY', 'A run is already active in this session');
+    };
+    assertStartable();
     if (!sandbox.available) throw fail('SANDBOX_UNAVAILABLE', sandbox.detail || 'bubblewrap is required');
     if (agent && !SATS.includes(agent)) throw fail('INVALID_PARAMS', 'Unknown agent');
     const model = ctx.describeModel(s.model || ctx.defaultSpec());
@@ -146,6 +151,7 @@ export function createRuns(ctx) {
     const profile = s.profile === 'rgb' ? 'rgb' : 'code';
     if (profile === 'rgb' && agent) throw fail('INVALID_PARAMS', 'Sats are not available in the RGB wallet profile');
     const rgbSession = profile === 'rgb' ? await rgb.prepare() : null;
+    assertStartable();
     const config = Object.freeze({
       mode: s.mode, profile, model: model.spec, locality: model.locality, satModels: Object.freeze(satModels),
       localOnly: settings.localOnly, policyVersion: pol.version, limits: Object.freeze({ maxSteps: 60, maxTotalToolCalls: 200 }),
