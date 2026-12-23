@@ -81,6 +81,8 @@ export function createDeviceArea(ctx) {
 
   // The only read a phone gets. Synchronous, so a caller can take an event cursor in the same step.
   const read = query => {
+    // Asked for every piece of an answer: no key lookup, nothing is returned but the fact.
+    if (query.visible) return !!visibleChat(query.visible);
     ctx.redactKnownKeys('');
     if (query.projects) return projectList();
     if (query.chats) return chatList();

@@ -70,7 +70,11 @@ export function createEventHub({ controller, now = Date.now, epoch = randomBytes
   };
   const flush = () => { for (const chatId of [...deltas.keys()]) flushChat(chatId); };
 
+  const dropDelta = chatId => { clearTimeout(deltas.get(chatId)?.timer); deltas.delete(chatId); };
+
+  // A run goes on after its chat is archived: the text must stop with the chat.
   const addDelta = ({ chatId, runId, text }) => {
+    if (!controller.deviceRead({ visible: chatId })) return;
     if (deltas.get(chatId)?.runId !== runId) flushChat(chatId);
     let pending = deltas.get(chatId);
     if (!pending) {
@@ -89,7 +93,7 @@ export function createEventHub({ controller, now = Date.now, epoch = randomBytes
       flushChat(chatId); publish('messages.changed', { chatId });
     },
     removed: ({ chatId }) => {
-      flushChat(chatId); sentChats.delete(chatId); publish('chat.removed', { chatId });
+      dropDelta(chatId); sentChats.delete(chatId); publish('chat.removed', { chatId });
     },
     updated: ({ chatId }) => {
       const chat = controller.deviceRead({ chatId });
