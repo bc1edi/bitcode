@@ -18,7 +18,7 @@ import { createRequestLog } from './core/lan-requests.mjs';
 import { createDeviceApi } from './core/lan-api.mjs';
 import { createEventHub } from './core/lan-events.mjs';
 import { LAN_PAGE, LAN_SCRIPT } from './core/lan-page.mjs';
-import { HIDDEN_ARG, MIN_WINDOW, autostartEntry, autostartFile, createCrashPolicy, restoreBounds, trayModel, mainWords } from './core/shell.mjs';
+import { HIDDEN_ARG, MIN_WINDOW, autostartEntry, autostartFile, createCrashPolicy, createPairingAlert, restoreBounds, trayModel, mainWords } from './core/shell.mjs';
 import { watchTree } from './core/watcher.mjs';
 
 const appDir = path.dirname(fileURLToPath(import.meta.url)); // dist/
@@ -105,7 +105,9 @@ function linkedPhones() {
   const dir = path.join(home, 'desktop');
   // The phone protocol writes the certificate fingerprint as base64url of the SHA-256.
   const fingerprint = Buffer.from(ensureCertificate(dir).fingerprint.replaceAll(':', ''), 'hex').toString('base64url');
-  const devices = createDevices({ file: path.join(dir, 'lan-devices.json'), fingerprint, now: Date.now, onChange: () => send('lan', { type: 'phones' }) });
+  // The phone picks its own name, so the notification does not repeat it; the number is shown only in the window.
+  const alertPairing = createPairingAlert(() => notify(words().phone, words().phoneBody));
+  const devices = createDevices({ file: path.join(dir, 'lan-devices.json'), fingerprint, now: Date.now, onChange: () => { send('lan', { type: 'phones' }); alertPairing(devices.pending()); } });
   const requests = createRequestLog({ file: path.join(dir, 'lan-requests.jsonl'), now: Date.now });
   devices.onRevoke(deviceId => { lan.api?.hub.closeDevice(deviceId, 'revoked'); requests.forget(deviceId); });
   return (phones = { devices, requests });
