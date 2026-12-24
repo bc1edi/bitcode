@@ -60,6 +60,12 @@ internal class LinkNotifications(private val context: Context) {
   fun closeAll() = manager.activeNotifications.filter { it.id == ANSWER_ID || it.id == CONFIRMATION_ID }
     .forEach { manager.cancel(it.tag, it.id) }
 
+  /** Whether an answer or a confirmation would be shown. A channel not created yet is not blocked. */
+  fun areUpdatesShown(): Boolean {
+    if (!isAllowed()) return false
+    return Build.VERSION.SDK_INT < 26 || manager.getNotificationChannel(UPDATES_CHANNEL)?.importance != NotificationManager.IMPORTANCE_NONE
+  }
+
   /** Without the permission the service still runs, and Android simply shows nothing. */
   private fun isAllowed() = NotificationManagerCompat.from(context).areNotificationsEnabled()
 
