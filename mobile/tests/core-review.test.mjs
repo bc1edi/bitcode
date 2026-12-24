@@ -116,3 +116,36 @@ test('a message that cannot be saved again stays stopped and is not sent', async
   assert.equal(h.posts().length, 1);
   assert.deepEqual(h.queue().map((item) => [item.requestId, item.state]), [[requestId, 'needs_user']]);
 });
+
+test('cancelling while the approval arrives leaves nothing linked', async () => {
+  for (const approvalFirst of [true, false]) {
+    const h = harness({ linked: false });
+    await h.start();
+    await h.actions.pair(QR);
+    const link = h.engine;
+    let release;
+    h.holdStatus(new Promise((resolve) => (release = resolve)));
+    await h.advance(1000);
+    if (approvalFirst) release();
+    const cancelled = h.actions.cancelPairing();
+    release();
+    await cancelled;
+    await flush();
+    assert.equal(link.getState().linked, false);
+    assert.equal(await h.linkedNatively(), false, `approval first: ${approvalFirst}`);
+  }
+});
+
+test('a link that cannot be discarded is shown as linked', async () => {
+  const h = harness({ linked: false });
+  await h.start();
+  await h.actions.pair(QR);
+  let release;
+  h.holdStatus(new Promise((resolve) => (release = resolve)));
+  await h.advance(1000);
+  h.phone.unlinkError = true;
+  release();
+  await h.actions.cancelPairing();
+  await flush();
+  assert.equal(h.state().linked, true);
+});

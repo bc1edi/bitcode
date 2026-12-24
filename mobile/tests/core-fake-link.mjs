@@ -66,6 +66,7 @@ export function harness({ linked = true, sealed = {}, lock = false, startStatus 
   /** What can go wrong on the phone itself. */
   const phone = { lock, lockError: false, authAnswer: true, asked: 0, clockShift: 0, unlinkError: false, unlinkGate: null, writeError: false };
 
+  let statusGate = null;
   const cursor = () => `${EPOCH}.${computer.sequence}`;
 
   function normal(method, path, body) {
@@ -90,6 +91,7 @@ export function harness({ linked = true, sealed = {}, lock = false, startStatus 
       return { ok: true, pairing: { verificationNumber: '012345', expiresInMs: 120000, pollAfterMs: 1000 } };
     },
     async pairingStatus() {
+      await statusGate;
       link = { deviceId: 'd_1', hosts: ['192.168.1.20'], port: 7341 };
       return { ok: true, pairing: { state: 'approved' } };
     },
@@ -172,6 +174,8 @@ export function harness({ linked = true, sealed = {}, lock = false, startStatus 
   });
 
   return {
+    holdStatus: (gate) => (statusGate = gate),
+    linkedNatively: async () => (await port.getLink()) !== null,
     computer,
     phone,
     engine,
