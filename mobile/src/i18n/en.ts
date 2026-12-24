@@ -39,7 +39,7 @@ export const en: Record<TextKey, string> = {
   pair_number: 'Verification number: {digits}',
   pair_waiting: 'Waiting for confirmation on the computer.',
   pair_timeLeft: 'Time left: {time}',
-  pair_notifications: 'After you confirm, Android asks whether to show notifications. They let you know when an answer is ready or your confirmation is needed.',
+  pair_notifications: 'Android may ask you whether to show notifications. They let you know when an answer is ready or your confirmation is needed.',
   pair_done: 'Phone linked',
   pair_again: 'Scan a new code',
   pair_denied: 'Request denied',

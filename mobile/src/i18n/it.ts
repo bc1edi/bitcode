@@ -37,7 +37,7 @@ export const it = {
   pair_number: 'Numero di verifica: {digits}',
   pair_waiting: 'In attesa della conferma sul computer.',
   pair_timeLeft: 'Tempo rimasto: {time}',
-  pair_notifications: 'Dopo la conferma Android chiede se mostrare le notifiche. Servono ad avvisarti quando una risposta è pronta o serve la tua conferma.',
+  pair_notifications: 'Android può chiederti se mostrare le notifiche. Servono ad avvisarti quando una risposta è pronta o serve la tua conferma.',
   pair_done: 'Telefono collegato',
   pair_again: 'Inquadra un nuovo codice',
   pair_denied: 'Richiesta rifiutata',
