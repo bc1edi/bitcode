@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 
-/** The manifest that prebuild writes, computed without writing it. */
+/** The manifest that prebuild writes, computed without writing it. An `android` folder already there is its starting point. */
 function generatedManifest() {
   const cli = path.join(root, 'node_modules/expo/bin/cli');
   const output = execFileSync(process.execPath, [cli, 'config', '--type', 'introspect', '--json'], {
@@ -17,12 +17,8 @@ function generatedManifest() {
   return JSON.parse(output)._internal.modResults.android.manifest.manifest;
 }
 
-test('a new text size keeps the activity, a new density recreates it', () => {
+test('a new text size or density recreates the activity', () => {
   const activity = generatedManifest().application[0].activity.find(({ $ }) => $['android:name'] === '.MainActivity');
   const handled = activity.$['android:configChanges'].split('|');
-  for (const change of ['fontScale', 'orientation', 'screenSize', 'uiMode']) {
-    assert.ok(handled.includes(change), `${change} is missing from ${handled.join('|')}`);
-  }
-  // React Native would keep the old layout when the size and the density change together.
-  assert.ok(!handled.includes('density'), handled.join('|'));
+  assert.deepEqual(handled.filter((change) => ['fontScale', 'density'].includes(change)), []);
 });

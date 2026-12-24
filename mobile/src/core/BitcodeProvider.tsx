@@ -7,7 +7,7 @@ import type { Engine } from './engine.ts';
 import type { LinkPort } from './link.ts';
 import { devicePlatform } from './platform.ts';
 
-// Android recreates the activity when the display size changes: the screens are mounted again, while
+// Android recreates the activity when the text or display size changes: the screens are mounted again, while
 // the state, the unlocked app and the pending timers belong to the one engine of the process.
 const engines = new WeakMap<LinkPort, Engine>();
 

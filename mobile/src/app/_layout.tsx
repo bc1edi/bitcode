@@ -1,7 +1,7 @@
 import { Stack, useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { Fragment, useEffect } from 'react';
-import { Modal, useWindowDimensions, View } from 'react-native';
+import { useEffect } from 'react';
+import { Modal, View } from 'react-native';
 import { BitcodeProvider } from '../core/BitcodeProvider';
 import { useBitcode } from '../core/context';
 import { nativeLink } from '../core/nativeLink';
@@ -21,7 +21,6 @@ export default function RootLayout() {
 function Routes() {
   const { state } = useBitcode();
   const router = useRouter();
-  const { fontScale, scale } = useWindowDimensions();
   const open = state.ready && state.linked;
   const isReduced = useReducedMotion();
   useKeptRoute(state.ready, state.linked);
@@ -41,11 +40,7 @@ function Routes() {
       <StatusBar style="auto" />
       {/* Hidden, not unmounted, so the user finds the same screen after unlocking. */}
       <View style={{ flex: 1, display: state.locked ? 'none' : 'flex' }}>
-        {/* React Native keeps the old size of text already on screen, so a new size draws the screens again. */}
-        <Stack
-          screenOptions={{ headerShown: false, animation: isReduced ? 'none' : 'default' }}
-          screenLayout={({ children }) => <Fragment key={`${fontScale}:${scale}`}>{children}</Fragment>}
-        >
+        <Stack screenOptions={{ headerShown: false, animation: isReduced ? 'none' : 'default' }}>
           <Stack.Screen name="index" />
           <Stack.Protected guard={!state.linked}>
             <Stack.Screen name="scan" />
