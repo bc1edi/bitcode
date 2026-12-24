@@ -76,7 +76,7 @@ export function Composer({ chat, queueLength, isConnected, onSent }: ComposerPro
           accessibilityLabel={t('composer_placeholder')}
           selectionColor={theme.accent}
           cursorColor={theme.accent}
-          style={[textStyles.body, styles.input, { color: theme.text, backgroundColor: theme.fill, maxHeight }]}
+          style={[textStyles.body, styles.input, { color: theme.text, backgroundColor: theme.fill, borderColor: theme.lineStrong, maxHeight }]}
         />
         <IconButton icon="send" filled="accent" label={t(willQueue ? 'composer_queue' : 'composer_send')} disabled={!text.trim() || hint !== null} onPress={() => void send()} />
       </View>
@@ -87,7 +87,7 @@ export function Composer({ chat, queueLength, isConnected, onSent }: ComposerPro
 const styles = StyleSheet.create({
   composer: { paddingHorizontal: space.base, paddingTop: space.xs },
   row: { flexDirection: 'row', alignItems: 'flex-end', gap: space.xs },
-  input: { flex: 1, minHeight: TOUCH, borderRadius: radii.lg, paddingHorizontal: space.base, paddingVertical: space.sm },
+  input: { flex: 1, minHeight: TOUCH, borderWidth: 1, borderRadius: radii.lg, paddingHorizontal: space.base, paddingVertical: space.sm },
   problem: { paddingBottom: space.xs },
   readOnly: { paddingHorizontal: space.base, paddingTop: space.base, borderTopWidth: 1 },
 });
