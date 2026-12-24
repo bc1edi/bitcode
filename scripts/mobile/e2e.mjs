@@ -166,6 +166,19 @@ async function steps() {
     expect((await desktop.phones()).length === 1, 'The phone is not linked after the restart');
   });
 
+  await step('riavvio di Desktop a risposta in scrittura', async () => {
+    await send('Risposta LENTO interrotta');
+    await phone.waitFor(/^Riga lenta \d+\.$/);
+    await desktop.close();
+    await phone.waitFor(it.link_offline, { timeout: 60_000 });
+    await desktop.restart();
+    // The send button keeps this name only while the phone is connected and the chat is free.
+    await phone.waitFor(it.composer_send, { timeout: 90_000 });
+    await send('Nuovo messaggio a chat libera');
+    await answered('Nuovo messaggio a chat libera');
+    for (const stopped of [it.queue_last_run_unknown, it.queue_outcome_unknown]) expect(!await phone.has(stopped), `The new message is held back: ${stopped}`);
+  });
+
   await step('chat non presidiata in sola lettura', async () => {
     await toList();
     await phone.tap(new RegExp(`^${UNATTENDED_CHAT}\\.`));
@@ -186,7 +199,7 @@ async function steps() {
   await step('nessun errore nella finestra di Desktop', async () => { expect(!desktop.errors.length, desktop.errors.join('; ')); });
 }
 
-const STEPS = 12;
+const STEPS = 13;
 let failure = null;
 
 async function cleanUp() {
