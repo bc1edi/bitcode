@@ -3,7 +3,7 @@ import { ActivityIndicator, FlatList, Pressable, RefreshControl, StyleSheet, Vie
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useBitcode } from '../core/context';
 import type { Chat } from '../core/types';
-import { useText, useTime, type TextKey } from '../i18n';
+import { statusText, useText, useTime } from '../i18n';
 import { Lockup, Sat } from '../ui/Brand';
 import { Button, IconButton } from '../ui/Button';
 import { ConnectionNotice } from '../ui/ConnectionNotice';
@@ -15,8 +15,6 @@ import { useTheme } from '../ui/theme';
 import { space } from '../ui/tokens.ts';
 
 export type ChatsProps = { onOpenChat(chatId: string): void; onNewChat(): void; onSettings(): void };
-
-const STATES: Record<Exclude<Chat['state'], 'idle'>, TextKey> = { queued: 'state_queued', running: 'state_running', awaiting_approval: 'state_awaiting' };
 
 export default function Chats({ onOpenChat, onNewChat, onSettings }: ChatsProps) {
   const t = useText();
@@ -69,7 +67,7 @@ function ChatRow({ chat, project, onPress }: { chat: Chat; project: string | und
   const t = useText();
   const time = useTime();
   const theme = useTheme();
-  const status = chat.state !== 'idle' ? t(STATES[chat.state]) : chat.lastRun?.outcome === 'error' ? t('outcome_error') : null;
+  const status = statusText(t, chat);
   const updated = time.short(chat.updatedAt);
   return (
     <Pressable

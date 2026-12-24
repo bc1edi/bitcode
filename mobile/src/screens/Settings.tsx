@@ -68,8 +68,8 @@ export default function Settings({ onBack }: SettingsProps) {
           <Toggle
             label={t('set_lock')}
             detail={t(state.appLockAvailable ? 'set_lockBody' : 'fail_APP_LOCK_UNAVAILABLE')}
-            value={settings.appLock}
-            disabled={!state.appLockAvailable && !settings.appLock}
+            value={state.appLockAvailable && settings.appLock}
+            disabled={!state.appLockAvailable}
             onChange={(appLock) => void change({ appLock })}
           />
         </Section>

@@ -2,6 +2,8 @@
  * A small, safe Markdown reader for chat answers. The result is a tree of known nodes: HTML stays plain text,
  * images become links and only http(s) addresses are kept.
  */
+import { isWebAddress } from './address.ts';
+
 export type Inline =
   | { type: 'text' | 'code'; text: string }
   | { type: 'strong' | 'em' | 'del'; children: Inline[] }
@@ -18,6 +20,9 @@ export type Block =
   | { type: 'rule' };
 
 const MAX_INLINE = 8000;
+const MAX_COLUMNS = 24;
+/** For a whole message: these blocks are drawn all at once, while the rest of the list is virtualized. */
+const newBudget = () => ({ cells: 2000, quoted: 400 });
 const MAX_DEPTH = 5;
 const FENCE = /^\s*(`{3,}|~{3,})\s*([^\s`]*)[^`]*$/;
 const RULE = /^ {0,3}(?:(?:- *){3,}|(?:\* *){3,}|(?:_ *){3,})$/;
@@ -35,7 +40,7 @@ const cells = (line: string) => {
 const isTableRule = (line: string | undefined) => line !== undefined && line.includes('|') && cells(line).every((cell) => TABLE_CELL.test(cell));
 const startsBlock = (line: string) => FENCE.test(line) || HEADING.test(line) || RULE.test(line) || QUOTE.test(line) || ITEM.test(line);
 
-export function parseMarkdown(source: string, depth = 0): Block[] {
+export function parseMarkdown(source: string, depth = 0, budget = newBudget()): Block[] {
   const lines = source.replace(/\r\n?/g, '\n').split('\n');
   const blocks: Block[] = [];
   let index = 0;
@@ -79,17 +84,23 @@ export function parseMarkdown(source: string, depth = 0): Block[] {
       const body: string[] = [];
       for (; index < lines.length && QUOTE.test(lines[index]!); index++) body.push(lines[index]!.replace(QUOTE, ''));
       const text = body.join('\n');
-      blocks.push({ type: 'quote', blocks: depth < MAX_DEPTH ? parseMarkdown(text, depth + 1) : [plain(text)] });
+      const quoted = depth < MAX_DEPTH ? parseMarkdown(text, depth + 1, budget) : [plain(text)];
+      budget.quoted -= quoted.length;
+      blocks.push({ type: 'quote', blocks: budget.quoted < 0 ? [plain(text)] : quoted });
       continue;
     }
     if (line.includes('|') && isTableRule(lines[index + 1])) {
-      const head = cells(line).map((cell) => parseInline(cell));
-      const rows: Inline[][][] = [];
-      for (index += 2; index < lines.length && lines[index]!.includes('|'); index++) {
-        const row = cells(lines[index]!);
-        rows.push(head.map((_, column) => parseInline(row[column] ?? '')));
+      const start = index;
+      for (index += 2; index < lines.length && lines[index]!.includes('|'); ) index++;
+      const head = cells(line);
+      const size = head.length * (index - start - 1);
+      if (head.length > MAX_COLUMNS || size > budget.cells) {
+        blocks.push({ type: 'code', language: '', text: lines.slice(start, index).join('\n'), isOpen: false });
+        continue;
       }
-      blocks.push({ type: 'table', head, rows });
+      budget.cells -= size;
+      const rows = lines.slice(start + 2, index).map((row) => cells(row).slice(0, head.length).map((cell) => parseInline(cell)));
+      blocks.push({ type: 'table', head: head.map((cell) => parseInline(cell)), rows });
       continue;
     }
     const item = ITEM.exec(line);
@@ -218,13 +229,6 @@ function trimAddress(address: string) {
   const trimmed = address.replace(/[.,;:!?*_~]+$/, '');
   return trimmed.endsWith(')') && !trimmed.includes('(') ? trimmed.replace(/\)+$/, '') : trimmed;
 }
-
-/** Refuses other schemes, and addresses whose user part hides the real host. */
-export function isWebAddress(address: string) {
-  return /^https?:\/\/[^\s/?#@\\]+(?:[/?#]\S*)?$/i.test(address);
-}
-
-export const hostOf = (address: string) => /^https?:\/\/([^/?#]+)/i.exec(address)?.[1] ?? address;
 
 export const plainText = (nodes: Inline[]): string =>
   nodes.map((node) => ('text' in node ? node.text : plainText(node.children))).join('');

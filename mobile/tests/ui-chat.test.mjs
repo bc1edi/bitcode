@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { chatRows } from '../src/screens/chat/rows.ts';
-import { isWebAddress, parseInline, parseMarkdown, plainText } from '../src/ui/markdown/parse.ts';
+import { asciiAddress, hostOf, isWebAddress } from '../src/ui/markdown/address.ts';
+import { parseInline, parseMarkdown, plainText } from '../src/ui/markdown/parse.ts';
 
 const text = (value) => ({ type: 'text', text: value });
 
@@ -30,7 +31,7 @@ test('blocks', () => {
   assert.deepEqual(blocks.map((block) => block.type), ['heading', 'paragraph', 'item', 'item', 'item', 'quote', 'rule', 'table', 'code', 'code']);
   assert.equal(blocks[1].lines.length, 2);
   assert.deepEqual(blocks.slice(2, 5).map(({ item }) => [item.marker, item.level]), [['•', 0], ['•', 1], ['3.', 0]]);
-  assert.equal(blocks[7].rows[0].length, 2);
+  assert.equal(blocks[7].rows[0].length, 1, 'missing cells are not invented');
   assert.deepEqual(blocks.slice(8).map(({ language, text: code, isOpen }) => [language, code, isOpen]), [['sh', 'ls', false], ['ts', 'const a', true]]);
 });
 
@@ -67,4 +68,36 @@ test('queued messages say why they wait', () => {
   assert.deepEqual(notes([queued('a'), queued('b')], false), ['offline', 'after']);
   assert.deepEqual(notes([queued('a')], true, 'running'), ['busy']);
   assert.deepEqual(notes([queued('a', 'needs_user'), queued('b')], true), ['waiting', 'blocked']);
+});
+
+const count = (blocks) => blocks.reduce((sum, block) => sum + (block.type === 'table' ? block.head.length + block.rows.flat().length : block.type === 'quote' ? 1 + count(block.blocks) : 1), 0);
+
+test('a hostile table or quote stays small', () => {
+  const table = (columns, rows) => `${'|a'.repeat(columns)}|\n${'|-'.repeat(columns)}|\n${'|\n'.repeat(rows)}`;
+  for (const source of [table(500, 24_000), table(20, 24_000), table(20, 40).repeat(300), `> ${table(20, 40).repeat(300).replaceAll('\n', '\n> ')}`, '> - a\n'.repeat(8000)]) {
+    const blocks = parseMarkdown(source);
+    assert.ok(count(blocks) < 4000, String(count(blocks)));
+  }
+  const [wide] = parseMarkdown(table(500, 1));
+  assert.equal(wide.type, 'code');
+  assert.match(wide.text, /^\|a\|a/);
+});
+
+test('an address cannot hide its host', () => {
+  for (const href of ['https://bank.example\u{202E}.evil.example/', 'https://ba\u{200B}nk.example/', 'https://bank.example/\u{2066}x', 'https://bank.example%2eevil.example/', 'https://bank.example\u{FF0F}evil.example/', 'https://a\u{AD}b.example/']) {
+    assert.equal(isWebAddress(href), false, JSON.stringify(href));
+    assert.ok(parseInline(`[x](${href}) ${href}`).every((node) => node.type !== 'link'), JSON.stringify(href));
+  }
+  assert.equal(hostOf('https://b\u{FC}cher.example:8080/a'), 'xn--bcher-kva.example:8080');
+  assert.equal(hostOf('https://\u{430}pple.com/'), 'xn--pple-43d.com');
+  assert.equal(asciiAddress('HTTPS://\u{430}pple.com/\u{E8}?q=1'), 'https://xn--pple-43d.com/\u{E8}?q=1');
+  assert.equal(asciiAddress('https://example.com'), 'https://example.com');
+  assert.equal(hostOf('https://\u{4F8B}\u{3048}.\u{30C6}\u{30B9}\u{30C8}/'), new URL('https://\u{4F8B}\u{3048}.\u{30C6}\u{30B9}\u{30C8}/').host);
+  assert.equal(hostOf('https://\u{1F600}a\u{43F}\u{440}\u{438}.example/'), 'https://\u{1F600}a\u{43F}\u{440}\u{438}.example/');
+});
+
+test('messages and outcomes of a newer Desktop do not break the list', () => {
+  const messages = [null, { role: 'system', text: 7 }, { role: 'assistant', text: 'uno', truncated: false }];
+  const rows = chatRows({ chat: { ...chat, lastRun: { runId: 'r', outcome: 'paused', endedAt: 0 } }, messages, hasOlder: false, queue: [] }, null, true);
+  assert.deepEqual(kinds(rows), ['author', 'block']);
 });

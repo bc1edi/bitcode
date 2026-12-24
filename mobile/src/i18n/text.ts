@@ -1,4 +1,4 @@
-import type { Failure } from '../core/types.ts';
+import type { Chat, ChatMode, Failure } from '../core/types.ts';
 import { en } from './en.ts';
 import { it, type TextKey } from './it.ts';
 import type { Locale } from './time.ts';
@@ -22,3 +22,25 @@ export function failureText(t: Translate, { code, retryAfterMs }: Failure) {
   if (!(key in it)) return t('fail_OTHER', { code });
   return t(key as TextKey, { n: Math.max(1, Math.ceil((retryAfterMs ?? 1000) / 1000)) });
 }
+
+/** The functions below receive values from the computer: one that this version does not know gets a general text. */
+export function pendingText(t: Translate, pending: Chat['pending']) {
+  return pending
+    .map(({ kind, count }) => {
+      const number = count === 1 ? 'one' : 'other';
+      const key = `pending_${kind}_${number}`;
+      return t(key in it ? (key as TextKey) : `pending_other_${number}`, { n: count });
+    })
+    .join(', ');
+}
+
+const STATES: Partial<Record<string, TextKey>> = { queued: 'state_queued', running: 'state_running', awaiting_approval: 'state_awaiting' };
+
+export function statusText(t: Translate, { state, lastRun }: Pick<Chat, 'state' | 'lastRun'>) {
+  if (state !== 'idle') return t(STATES[state] ?? 'state_running');
+  return lastRun?.outcome === 'error' ? t('outcome_error') : null;
+}
+
+const MODES: readonly string[] = ['manual', 'assisted', 'unattended'] satisfies ChatMode[];
+
+export const modeText = (t: Translate, mode: ChatMode) => (MODES.includes(mode) ? t(mode) : null);

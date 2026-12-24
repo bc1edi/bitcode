@@ -3,7 +3,7 @@ import { ActivityIndicator, FlatList, KeyboardAvoidingView, StyleSheet, View, ty
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useBitcode } from '../core/context';
 import type { OpenChat } from '../core/types';
-import { failureText, useText } from '../i18n';
+import { failureText, modeText, useText } from '../i18n';
 import { Button, IconButton } from '../ui/Button';
 import { ConnectionNotice } from '../ui/ConnectionNotice';
 import { LinkDialog } from '../ui/LinkDialog';
@@ -80,7 +80,7 @@ function Conversation({ open, onBack }: { open: OpenChat; onBack: () => void }) 
   const project = state.projects.find(({ projectId }) => projectId === chat.projectId)?.name;
   return (
     <Screen>
-      <AppBar title={chat.name} subtitle={[project, t(chat.mode)].filter(Boolean).join(', ')} onBack={onBack} />
+      <AppBar title={chat.name} subtitle={[project, modeText(t, chat.mode)].filter(Boolean).join(', ')} onBack={onBack} />
       <KeyboardAvoidingView behavior="padding" keyboardVerticalOffset={insets.top} style={styles.fill}>
         <ConnectionNotice compact />
         <View style={[styles.fill, { borderTopWidth: 1, borderColor: theme.line }]}>

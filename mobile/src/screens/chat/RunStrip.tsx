@@ -2,14 +2,14 @@ import { useEffect, useState } from 'react';
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useBitcode } from '../../core/context';
 import type { Chat } from '../../core/types';
-import { failureText, useText } from '../../i18n';
+import { failureText, pendingText, useText, type TextKey } from '../../i18n';
 import { Button, TOUCH } from '../../ui/Button';
 import { StateDot } from '../../ui/StateDot';
 import { Text } from '../../ui/Text';
 import { useTheme } from '../../ui/theme';
 import { space } from '../../ui/tokens.ts';
 
-const TITLES = { queued: 'run_queued', running: 'run_running', awaiting_approval: 'state_awaiting' } as const;
+const TITLES: Partial<Record<string, TextKey>> = { queued: 'run_queued', running: 'run_running', awaiting_approval: 'state_awaiting' };
 
 export function RunStrip({ chat, isConnected }: { chat: Chat; isConnected: boolean }) {
   const t = useText();
@@ -23,7 +23,7 @@ export function RunStrip({ chat, isConnected }: { chat: Chat; isConnected: boole
 
   const isWaiting = chat.state === 'awaiting_approval';
   const isStopping = stoppingRun !== null && stoppingRun === chat.runId;
-  const pending = chat.pending.map(({ kind, count }) => t(`pending_${kind}_${count === 1 ? 'one' : 'other'}`, { n: count })).join(', ');
+  const pending = pendingText(t, chat.pending);
   const stop = async () => {
     setProblem(null);
     setStoppingRun(chat.runId);
@@ -37,7 +37,7 @@ export function RunStrip({ chat, isConnected }: { chat: Chat; isConnected: boole
       <View style={[styles.state, fontScale < STACK_FROM && styles.fill]}>
         <StateDot state={chat.state} />
         <View style={styles.texts} accessibilityLiveRegion="polite">
-          <Text variant={isWaiting ? 'strong' : 'small'}>{t(TITLES[chat.state])}</Text>
+          <Text variant={isWaiting ? 'strong' : 'small'}>{t(TITLES[chat.state] ?? 'run_running')}</Text>
           {isWaiting && pending ? <Text variant="small">{t('run_awaitingBody', { list: pending })}</Text> : null}
           {problem ? (
             <Text variant="small" tone="danger">

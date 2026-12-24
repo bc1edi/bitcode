@@ -1,7 +1,7 @@
 import { Stack, useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
-import { Modal } from 'react-native';
+import { Modal, View } from 'react-native';
 import { BitcodeProvider } from '../core/BitcodeProvider';
 import { useBitcode } from '../core/context';
 import { nativeLink } from '../core/nativeLink';
@@ -32,19 +32,22 @@ function Routes() {
   return (
     <>
       <StatusBar style="auto" />
-      <Stack screenOptions={{ headerShown: false }}>
-        <Stack.Screen name="index" />
-        <Stack.Protected guard={!state.linked}>
-          <Stack.Screen name="scan" />
-          <Stack.Screen name="pairing" />
-        </Stack.Protected>
-        <Stack.Protected guard={state.linked}>
-          <Stack.Screen name="chat/[chatId]" />
-          <Stack.Screen name="new" />
-          <Stack.Screen name="settings" />
-        </Stack.Protected>
-      </Stack>
-      {/* A modal keeps the screens below mounted and out of reach of touch and TalkBack. */}
+      {/* Hidden, not unmounted, so the user finds the same screen after unlocking. */}
+      <View style={{ flex: 1, display: state.locked ? 'none' : 'flex' }}>
+        <Stack screenOptions={{ headerShown: false }}>
+          <Stack.Screen name="index" />
+          <Stack.Protected guard={!state.linked}>
+            <Stack.Screen name="scan" />
+            <Stack.Screen name="pairing" />
+          </Stack.Protected>
+          <Stack.Protected guard={state.linked}>
+            <Stack.Screen name="chat/[chatId]" />
+            <Stack.Screen name="new" />
+            <Stack.Screen name="settings" />
+          </Stack.Protected>
+        </Stack>
+      </View>
+      {/* A window of its own also covers a dialog left open. */}
       <Modal visible={state.locked} animationType="none" onRequestClose={() => undefined}>
         <Lock />
       </Modal>

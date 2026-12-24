@@ -11,6 +11,10 @@ export type ChatRow =
   | { key: string; kind: 'outcome'; outcome: Exclude<RunOutcome, 'success'> }
   | { key: string; kind: 'queued'; message: QueuedMessage; note: QueueNote };
 
+const OUTCOMES: readonly string[] = ['error', 'cancelled', 'interrupted'] satisfies RunOutcome[];
+const isShown = (outcome: RunOutcome | undefined): outcome is Exclude<RunOutcome, 'success'> => outcome !== undefined && OUTCOMES.includes(outcome);
+const isReadable = (message: Message | null) => typeof message?.text === 'string';
+
 const CACHE_SIZE = 300;
 const parsed = new Map<string, Block[]>();
 
@@ -41,10 +45,10 @@ function messageRows(key: string, { role, text, truncated }: Message, isPartial 
  */
 export function chatRows({ chat, messages, hasOlder, queue }: Omit<OpenChat, 'partial' | 'stale'>, partial: OpenChat['partial'], isConnected: boolean): ChatRow[] {
   const rows: ChatRow[] = hasOlder ? [{ key: 'older', kind: 'older' }] : [];
-  messages.forEach((message, index) => rows.push(...messageRows(`m${index}`, message)));
+  messages.forEach((message, index) => isReadable(message) && rows.push(...messageRows(`m${index}`, message)));
   if (partial?.text) rows.push(...messageRows(`m${messages.length}`, { role: 'assistant', text: partial.text, truncated: partial.truncated }, true));
   const outcome = chat.state === 'idle' ? chat.lastRun?.outcome : undefined;
-  if (outcome && outcome !== 'success') rows.push({ key: 'outcome', kind: 'outcome', outcome });
+  if (isShown(outcome)) rows.push({ key: 'outcome', kind: 'outcome', outcome });
   const stoppedAt = queue.findIndex((message) => message.state === 'needs_user');
   queue.forEach((message, index) => {
     const isBlocked = stoppedAt !== -1 && index > stoppedAt;

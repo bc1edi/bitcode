@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import { ERROR_ACTIONS } from '../src/core/errors.ts';
 import { en } from '../src/i18n/en.ts';
 import { it } from '../src/i18n/it.ts';
-import { failureText, translator } from '../src/i18n/text.ts';
+import { failureText, modeText, pendingText, statusText, translator } from '../src/i18n/text.ts';
 import { countdown, shortMoment } from '../src/i18n/time.ts';
 
 const placeholders = (text) => (text.match(/\{\w+\}/g) ?? []).sort();
@@ -41,4 +41,14 @@ test('times are short and relative to today', () => {
   assert.equal(shortMoment(new Date(2026, 11, 22, 7, 30).getTime(), now, 'en', 'yesterday', true), 'yesterday, 07:30');
   assert.equal(countdown(119_001), '2:00');
   assert.equal(countdown(-5), '0:00');
+});
+
+test('values of a newer Desktop still have a text', () => {
+  const t = translator('it');
+  assert.equal(pendingText(t, [{ kind: 'command', count: 2 }, { kind: 'teleport', count: 1 }]), `${t('pending_command_other', { n: 2 })}, ${t('pending_other_one', { n: 1 })}`);
+  assert.equal(statusText(t, { state: 'thinking', lastRun: null }), t('state_running'));
+  assert.equal(statusText(t, { state: 'idle', lastRun: { outcome: 'paused' } }), null);
+  assert.equal(modeText(t, 'manual'), t('manual'));
+  assert.equal(modeText(t, 'back'), null);
+  for (const time of [undefined, NaN, 1e20]) assert.equal(shortMoment(time, Date.now(), 'it', 'ieri'), '');
 });

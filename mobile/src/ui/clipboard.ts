@@ -1,4 +1,6 @@
-import { Clipboard } from 'react-native';
+import { requireNativeModule } from 'expo';
 
-/** The only use of the clipboard: moving to expo-clipboard changes this file alone. */
-export const copyText = (text: string) => Clipboard.setString(text);
+const link = requireNativeModule<{ copyText(text: string): Promise<void> }>('BitcodeLink');
+
+/** Marked as sensitive, so Android does not show the text in the clipboard preview. */
+export const copyText = (text: string) => link.copyText(text);
