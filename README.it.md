@@ -35,6 +35,12 @@ Il `.deb` installa anche il comando `bitcode`, a meno che `/usr/bin/bitcode` non
 appartenga già a un altro programma. Ogni release include `SHA256SUMS` per
 controllare il file scaricato.
 
+## App Android
+
+È in sviluppo un'app Android per leggere le chat di bitcode Desktop e scrivere
+dal telefono, sulla rete di casa. Non c'è ancora un APK pubblicato. Vedi
+[bitcode per Android](docs/mobile.md) (in inglese).
+
 ## Usalo nel terminale
 
 Servono Node.js 22 o successivo e Bash.
