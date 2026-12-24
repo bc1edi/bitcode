@@ -427,7 +427,7 @@ An app that is too old keeps its key and data, so updating it does not require a
 
 If the computer's address changes, the app tries the addresses it knows and lets the user type a new one. The fingerprint and the key stay the same, so no new link is needed. A different certificate at a known address is reported as a different computer and requires a new QR code. The app must not offer to accept it.
 
-The certificate lasts 825 days, but the app ignores its dates. Desktop warns before it expires, since browsers using the password page do check it. If Desktop creates a new certificate, every phone needs a new link.
+The certificate lasts 825 days, but the app ignores its dates. Browsers using the password page do check them. If Desktop creates a new certificate, every phone needs a new link.
 
 ## Privacy
 
