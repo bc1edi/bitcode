@@ -4,6 +4,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync,
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { deflateRawSync } from "node:zlib";
+import releaseNetwork from "../mobile/plugins/release-network.cjs";
 import {
   checkAbis, checkContent, checkManifest, checkSignature, EXPORTED_COMPONENTS, hasSignatureData, PERMISSIONS, readZip, report,
 } from "../scripts/mobile/check-apk.mjs";
@@ -12,11 +13,12 @@ import {
 } from "../scripts/mobile/build-apk.mjs";
 
 const PACKAGE = "io.github.bc1edi.bitcode";
+const { hideDevServerAddress, refuseCleartext } = releaseNetwork;
 
 // The shape of the output of `aapt2 dump xmltree`.
 function manifest({ pkg = PACKAGE, name = "1.2.3", code = 10203, min = 24, target = 36, permissions = PERMISSIONS, application = {}, components = [] } = {}) {
   const android = (key, value) => `A: http://schemas.android.com/apk/res/android:${key}(0x01010000)=${typeof value === "string" ? `"${value}" (Raw: "${value}")` : value}`;
-  const attributes = { allowBackup: false, ...application };
+  const attributes = { allowBackup: false, usesCleartextTraffic: false, ...application };
   const defaults = [
     { kind: "activity", name: `${PACKAGE}.MainActivity`, exported: true },
     { kind: "receiver", name: "androidx.profileinstaller.ProfileInstallReceiver", exported: true, permission: "android.permission.DUMP" },
@@ -49,7 +51,7 @@ const problems = options => checkManifest(manifest(options), "1.2.3");
 test("a manifest as intended passes", () => {
   assert.deepEqual(problems(), []);
   assert.deepEqual(checkManifest(manifest(), "1.2.3-beta.1"), []);
-  assert.deepEqual(problems({ application: { usesCleartextTraffic: false, debuggable: false } }), []);
+  assert.deepEqual(problems({ application: { debuggable: false } }), []);
 });
 
 test("usage reporting to Google is refused", () => {
@@ -86,6 +88,7 @@ test("each manifest check fails on its own", () => {
     [{ application: { allowBackup: true } }, /^allowBackup:/],
     [{ application: { allowBackup: undefined } }, /^allowBackup:/],
     [{ application: { usesCleartextTraffic: true } }, /^usesCleartextTraffic:/],
+    [{ application: { usesCleartextTraffic: undefined } }, /^usesCleartextTraffic:/],
     [{ application: { networkSecurityConfig: "@0x7f140001" } }, /^networkSecurityConfig/],
     [{ application: { debuggable: true } }, /^debuggable:/],
     [{ application: { testOnly: true } }, /^testOnly:/],
@@ -156,6 +159,28 @@ test("test addresses, gallery, keys and local paths are found", () => {
   }
   assert.deepEqual(checkContent(readZip(zip({ "classes.dex": "" })), LOCAL), ["no JavaScript bundle"]);
   assert.throws(() => readZip(Buffer.alloc(64)), /not a zip/);
+});
+
+test("an address of this network in the resources or in the manifest is found", () => {
+  const address = "172.19.0.1";
+  for (const name of ["resources.arsc", "AndroidManifest.xml"]) {
+    for (const data of [Buffer.from(address), Buffer.from(address, "utf16le"), Buffer.concat([Buffer.alloc(1), Buffer.from(address, "utf16le")])]) {
+      assert.deepEqual(content({ [name]: data }), [`private address in ${name}: ${address}`]);
+    }
+    assert.deepEqual(content({ [name]: "localhost 8081" }), []);
+  }
+});
+
+test("the release project refuses cleartext and carries no address of the build computer", () => {
+  assert.equal(refuseCleartext({ $: {} }).$["android:usesCleartextTraffic"], "false");
+  const gradle = hideDevServerAddress(GRADLE);
+  assert.match(gradle, /\n {8}release \{\n {12}resValue "string", "react_native_dev_server_ip", "localhost"\n/);
+  assert.equal(gradle.match(/resValue/g).length, 1);
+  assert.equal(hideDevServerAddress(gradle), gradle);
+  assert.match(releaseSigning(gradle, false), /signingConfig null/);
+  assert.throws(() => hideDevServerAddress("buildTypes { release { } }"), /has changed/);
+  const app = JSON.parse(readFileSync(new URL("../mobile/app.json", import.meta.url), "utf8"));
+  assert.ok(app.expo.plugins.includes("./plugins/release-network.cjs"));
 });
 
 test("the architectures must be the ones asked for", () => {

@@ -125,7 +125,7 @@ export function checkManifest(xmlTree, version) {
   problems.push(...reportingEntries(manifest));
   if (!application) return [...problems, 'no application element'];
 
-  const { allowBackup, usesCleartextTraffic = 'false', networkSecurityConfig, debuggable = 'false', testOnly = 'false' } = application.attributes;
+  const { allowBackup, usesCleartextTraffic, networkSecurityConfig, debuggable = 'false', testOnly = 'false' } = application.attributes;
   expect('allowBackup', allowBackup, 'false');
   expect('usesCleartextTraffic', usesCleartextTraffic, 'false');
   // A network security configuration can allow cleartext on its own.
@@ -142,6 +142,11 @@ export function checkManifest(xmlTree, version) {
   return problems;
 }
 
+// The files written from our sources and settings. Libraries carry private addresses in their own code.
+const isOurs = name => name.startsWith('assets/') || name === 'resources.arsc' || name === 'AndroidManifest.xml';
+// Android resources and the binary manifest may keep their strings in UTF-16, at either alignment.
+const decodings = data => [data.toString('latin1'), data.toString('utf16le'), data.subarray(1).toString('utf16le')];
+
 /** Test addresses, gallery, keys and paths of this computer inside the files of the APK. */
 export function checkContent(entries, localPaths) {
   const problems = [];
@@ -152,12 +157,12 @@ export function checkContent(entries, localPaths) {
     const text = data.toString('latin1');
     for (const local of localPaths) if (text.includes(Buffer.from(local).toString('latin1'))) problems.push(`path of this computer in ${entry.name}: ${local}`);
     for (const [label, pattern] of SECRETS) if (pattern.test(text)) problems.push(`${label} in ${entry.name}`);
-    // Libraries carry such addresses in their own code, so only our files are searched.
-    if (!entry.name.startsWith('assets/')) continue;
+    if (!isOurs(entry.name)) continue;
     for (const marker of TEST_MARKERS) {
       if (data.includes(marker) || data.includes(Buffer.from(marker, 'utf16le'))) problems.push(`test data in ${entry.name}: ${marker}`);
     }
-    for (const address of new Set(text.match(PRIVATE_ADDRESS))) if (!TEST_MARKERS.includes(address)) problems.push(`private address in ${entry.name}: ${address}`);
+    const addresses = new Set(decodings(data).flatMap(decoded => decoded.match(PRIVATE_ADDRESS) ?? []));
+    for (const address of addresses) if (!TEST_MARKERS.includes(address)) problems.push(`private address in ${entry.name}: ${address}`);
   }
   return problems;
 }

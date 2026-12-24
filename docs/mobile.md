@@ -156,8 +156,8 @@ The phone loses access right away. A run it already started continues, and you
 can stop it on the computer. If Desktop says the revocation was not saved, press
 **Try again** before you restart bitcode.
 
-When the revoked phone next reaches the computer, it deletes its key, saved chats
-and queued messages. A phone that stays offline keeps what it has saved. If it
+When the revoked phone next reaches the computer, it deletes its key, saved chats,
+queued messages and drafts. A phone that stays offline keeps what it has saved. If it
 was your only phone and you use no password for the web page, the local server
 does not start again after you restart bitcode, so that phone may never learn it
 was revoked.
@@ -206,8 +206,8 @@ Saved on the phone:
 - The computer's addresses, port and certificate fingerprint, and the
   notification settings. These are not secrets and are not encrypted.
 - Encrypted with a second Keystore key: the chat list, up to 30 recent messages
-  of the last 10 chats you read, queued messages, your settings and the state
-  used for notifications.
+  of the last 10 chats you read, queued messages, drafts, your settings and the
+  state used for notifications.
 
 All of it is excluded from Android backups. The app hides its content in the
 recent apps screen; before Android 13 this also blocks screenshots.
@@ -220,8 +220,8 @@ Chat text is whatever you and the model wrote, so it can contain paths, file
 contents or passwords that someone pasted. Desktop removes only the provider keys
 it knows.
 
-**Unlink this phone**, in **Settings**, deletes the saved chats and queued
-messages. To remove the phone from the list on the computer too, revoke it there.
+**Unlink this phone**, in **Settings**, deletes the saved chats, queued messages
+and drafts. To remove the phone from the list on the computer too, revoke it there.
 
 ## Known limits
 
