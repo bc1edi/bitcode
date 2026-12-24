@@ -46,3 +46,18 @@ test('malformed messages, projects and list entries are left out', async () => {
 });
 
 const reply = (body) => ({ ok: true, status: 200, body: JSON.stringify(body) });
+
+test('the answer being written stops growing at 50,000 characters', async () => {
+  const h = harness();
+  h.computer.chat = running('run-a');
+  await h.start();
+  await h.open();
+  const delta = (text, sequence) => h.event('message.delta', { chatId: CHAT, runId: 'run-a', text }, sequence);
+  delta('a'.repeat(49_999), 2);
+  delta('😀tail', 3);
+  delta('more', 4);
+  await flush();
+  const { partial } = h.state().openChat;
+  assert.equal(partial.text, 'a'.repeat(49_999));
+  assert.equal(partial.truncated, true);
+});
