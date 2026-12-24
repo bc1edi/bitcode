@@ -2,6 +2,8 @@
  * A small, safe Markdown reader for chat answers. The result is a tree of known nodes: HTML stays plain text,
  * images become links and only http(s) addresses are kept.
  */
+import { isWebAddress } from './address.ts';
+
 export type Inline =
   | { type: 'text' | 'code'; text: string }
   | { type: 'strong' | 'em' | 'del'; children: Inline[] }
@@ -227,13 +229,6 @@ function trimAddress(address: string) {
   const trimmed = address.replace(/[.,;:!?*_~]+$/, '');
   return trimmed.endsWith(')') && !trimmed.includes('(') ? trimmed.replace(/\)+$/, '') : trimmed;
 }
-
-/** Refuses other schemes, and addresses whose user part hides the real host. */
-export function isWebAddress(address: string) {
-  return /^https?:\/\/[^\s/?#@\\]+(?:[/?#]\S*)?$/i.test(address);
-}
-
-export const hostOf = (address: string) => /^https?:\/\/([^/?#]+)/i.exec(address)?.[1] ?? address;
 
 export const plainText = (nodes: Inline[]): string =>
   nodes.map((node) => ('text' in node ? node.text : plainText(node.children))).join('');

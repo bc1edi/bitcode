@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { chatRows } from '../src/screens/chat/rows.ts';
-import { isWebAddress, parseInline, parseMarkdown, plainText } from '../src/ui/markdown/parse.ts';
+import { asciiAddress, hostOf, isWebAddress } from '../src/ui/markdown/address.ts';
+import { parseInline, parseMarkdown, plainText } from '../src/ui/markdown/parse.ts';
 
 const text = (value) => ({ type: 'text', text: value });
 
@@ -80,4 +81,17 @@ test('a hostile table or quote stays small', () => {
   const [wide] = parseMarkdown(table(500, 1));
   assert.equal(wide.type, 'code');
   assert.match(wide.text, /^\|a\|a/);
+});
+
+test('an address cannot hide its host', () => {
+  for (const href of ['https://bank.example\u{202E}.evil.example/', 'https://ba\u{200B}nk.example/', 'https://bank.example/\u{2066}x', 'https://bank.example%2eevil.example/', 'https://bank.example\u{FF0F}evil.example/', 'https://a\u{AD}b.example/']) {
+    assert.equal(isWebAddress(href), false, JSON.stringify(href));
+    assert.ok(parseInline(`[x](${href}) ${href}`).every((node) => node.type !== 'link'), JSON.stringify(href));
+  }
+  assert.equal(hostOf('https://b\u{FC}cher.example:8080/a'), 'xn--bcher-kva.example:8080');
+  assert.equal(hostOf('https://\u{430}pple.com/'), 'xn--pple-43d.com');
+  assert.equal(asciiAddress('HTTPS://\u{430}pple.com/\u{E8}?q=1'), 'https://xn--pple-43d.com/\u{E8}?q=1');
+  assert.equal(asciiAddress('https://example.com'), 'https://example.com');
+  assert.equal(hostOf('https://\u{4F8B}\u{3048}.\u{30C6}\u{30B9}\u{30C8}/'), new URL('https://\u{4F8B}\u{3048}.\u{30C6}\u{30B9}\u{30C8}/').host);
+  assert.equal(hostOf('https://\u{1F600}a\u{43F}\u{440}\u{438}.example/'), 'https://\u{1F600}a\u{43F}\u{440}\u{438}.example/');
 });
