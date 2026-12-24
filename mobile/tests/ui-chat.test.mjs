@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { placeAfter, START } from '../src/screens/chat/place.ts';
-import { chatRows } from '../src/screens/chat/rows.ts';
+import { chatRows, renumber, startIndex, startKey } from '../src/screens/chat/rows.ts';
 import { asciiAddress, hostOf, isWebAddress } from '../src/ui/markdown/address.ts';
 import { parseInline, parseMarkdown, plainText } from '../src/ui/markdown/parse.ts';
 
@@ -61,6 +61,32 @@ test('the answer keeps its keys when it ends', () => {
   const partial = chatRows({ chat, messages: [user], hasOlder: false, queue: [] }, { runId: 'r', text: 'uno', truncated: false }, true);
   const final = chatRows({ chat, messages: [user, { role: 'assistant', text: 'uno', truncated: false }], hasOlder: false, queue: [] }, null, true);
   assert.deepEqual(partial.map((row) => row.key), final.map((row) => row.key));
+});
+
+test('a message keeps its number when older ones are added or dropped', () => {
+  const chatOf = (from, to) => Array.from({ length: to - from }, (_, index) => ({ role: (from + index) % 2 ? 'assistant' : 'user', text: `${from + index}`, truncated: false }));
+  const firsts = (...lists) => {
+    let last = { messages: lists[0], first: 0 };
+    return lists.slice(1).map((messages) => (last = renumber(last, messages)).first);
+  };
+  assert.deepEqual(firsts(chatOf(150, 200), chatOf(0, 200)), [-150], 'the saved copy, then the whole chat');
+  assert.deepEqual(firsts(chatOf(0, 200), chatOf(2, 202), chatOf(4, 204)), [2, 4], 'the computer sends only the newest');
+  assert.deepEqual(firsts(chatOf(0, 4), chatOf(0, 6)), [0], 'new messages');
+  assert.deepEqual(firsts([], chatOf(0, 6)), [0], 'the first read');
+  assert.deepEqual(firsts(chatOf(0, 4), chatOf(50, 60)), [0], 'nothing in common');
+  const ok = { role: 'user', text: 'ok', truncated: false };
+  assert.deepEqual(firsts([ok], [ok, ok]), [0], 'equal messages');
+});
+
+test('a long chat starts from its last rows and grows upwards', () => {
+  const messages = Array.from({ length: 40 }, (_, index) => ({ role: 'user', text: `${index}`, truncated: false }));
+  const rows = (list, hasOlder = true) => chatRows({ chat, messages: list, hasOlder, queue: [] }, null, true);
+  const long = rows(messages);
+  assert.equal(startIndex(long, startKey(long)), 25);
+  assert.equal(startIndex(long, startKey(long, 25)), 9);
+  assert.equal(startIndex(long, startKey(long, 9)), 0, 'with the note about older messages');
+  assert.equal(startIndex(rows(messages, false), 'gone'), -1);
+  assert.equal(startKey([]), null);
 });
 
 test('queued messages say why they wait', () => {

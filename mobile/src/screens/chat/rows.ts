@@ -48,15 +48,54 @@ function messageRows(key: string, { role, text, truncated }: Message, isPartial 
   ];
 }
 
+/** The messages on show and the number of the first one, from which the keys of the rows come. */
+export type Numbering = { messages: Message[]; first: number };
+const CONTEXT = 3;
+
+/**
+ * Messages have no id, and the saved copy of a chat has only its last ones. The last message known is looked for in the
+ * new list, so that it keeps its number, and its rows their place on the screen, when older messages come or go.
+ */
+export function renumber(last: Numbering, messages: Message[]): Numbering {
+  if (messages === last.messages) return last;
+  const known = last.messages.length - 1;
+  const isKnownAt = (at: number) =>
+    [...Array(Math.min(CONTEXT, at + 1, known + 1)).keys()].every((back) => {
+      const [before, now] = [last.messages[known - back], messages[at - back]];
+      return before?.role === now?.role && before?.text === now?.text;
+    });
+  let at = known;
+  if (known >= 0 && !isKnownAt(known)) {
+    at = messages.length - 1;
+    while (at >= 0 && !isKnownAt(at)) at -= 1;
+  }
+  return { messages, first: at < 0 ? last.first : last.first + known - at };
+}
+
+/** How many rows the list gets at a time. */
+export const PAGE = 16;
+
+/** The key of the row where the list starts when it shows `count` rows before `end`. */
+export function startKey(rows: ChatRow[], end = rows.length, count = PAGE): string | null {
+  const row = rows[Math.max(0, end - count)];
+  return (row?.kind === 'older' ? rows[1] : row)?.key ?? null;
+}
+
+/** Where the list starts, or -1 when that row is gone. */
+export function startIndex(rows: ChatRow[], key: string | null): number {
+  const index = rows.findIndex((row) => row.key === key);
+  return index === 1 && rows[0]?.kind === 'older' ? 0 : index;
+}
+
 /**
  * One row for each block, so a very long answer is virtualized too.
  * The answer being written has the key of the message it will become: the list keeps its place when it ends.
  */
-export function chatRows({ chat, messages, hasOlder, queue }: Omit<OpenChat, 'partial' | 'stale'>, partial: OpenChat['partial'], isConnected: boolean): ChatRow[] {
+export function chatRows({ chat, messages, hasOlder, queue }: Omit<OpenChat, 'partial' | 'stale'>, partial: OpenChat['partial'], isConnected: boolean, first = 0): ChatRow[] {
   const rows: ChatRow[] = hasOlder ? [{ key: 'older', kind: 'older' }] : [];
-  messages.forEach((message, index) => isReadable(message) && rows.push(...messageRows(`m${index}`, message)));
-  if (partial?.text) rows.push(...messageRows(`m${messages.length}`, { role: 'assistant', text: partial.text, truncated: partial.truncated }, true));
-  const outcome = chat.state === 'idle' ? chat.lastRun?.outcome : undefined;
+  messages.forEach((message, index) => isReadable(message) && rows.push(...messageRows(`m${first + index}`, message)));
+  if (partial?.text) rows.push(...messageRows(`m${first + messages.length}`, { role: 'assistant', text: partial.text, truncated: partial.truncated }, true));
+  const outcome = chat.state === 'idle' && messages.length > 0 ? chat.lastRun?.outcome : undefined;
   if (isShown(outcome)) rows.push({ key: 'outcome', kind: 'outcome', outcome });
   queue.forEach((message, index) => rows.push({ key: message.requestId, kind: 'queued', message, note: queueNote({ chat, queue }, index, isConnected) }));
   return rows;
