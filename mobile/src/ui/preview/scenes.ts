@@ -17,6 +17,7 @@ export const baseState: BitcodeState = {
   projects,
   chats,
   chatsTruncated: true,
+  drafts: {},
   openChat: null,
   openChatError: null,
   pairing: { step: 'idle' },
