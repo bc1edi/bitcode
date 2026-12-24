@@ -73,9 +73,11 @@ function Conversation({ open, onBack }: { open: OpenChat; onBack: () => void }) 
     setFar(place.current.isFar);
   };
   const toEnd = () => list.current?.getNativeScrollRef()?.scrollToEnd({ animated: false });
-  const follow = () => {
-    if (place.current.isFollowing && !isDragging.current) toEnd();
-  };
+  /** The new sizes reach this code before the screen: without waiting, the list would go to the old end. */
+  const follow = () =>
+    requestAnimationFrame(() => {
+      if (place.current.isFollowing && !isDragging.current) toEnd();
+    });
   /** The rows on the way are measured only when they are shown, so the list may have to follow the end more than once. */
   const goToEnd = () => {
     place.current = { ...place.current, isFollowing: true, isFar: false };
