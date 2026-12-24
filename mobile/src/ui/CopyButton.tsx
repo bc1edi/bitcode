@@ -14,10 +14,10 @@ export function CopyButton({ label, text }: { label: string; text: string }) {
     const timer = setTimeout(() => setCopied(false), FEEDBACK_MS);
     return () => clearTimeout(timer);
   }, [isCopied]);
-  const copy = () => {
-    copyText(text);
+  const copy = async () => {
+    await copyText(text);
     setCopied(true);
     AccessibilityInfo.announceForAccessibility(t('copied'));
   };
-  return <IconButton icon={isCopied ? 'check' : 'copy'} size={18} label={isCopied ? t('copied') : label} onPress={copy} />;
+  return <IconButton icon={isCopied ? 'check' : 'copy'} size={18} label={isCopied ? t('copied') : label} onPress={() => void copy()} />;
 }
