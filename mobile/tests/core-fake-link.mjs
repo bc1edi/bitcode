@@ -142,6 +142,7 @@ export function harness({ linked = true, sealed = {}, lock = false, startStatus 
     },
     elapsedRealtimeMs: () => time,
     async copyText() {},
+    notificationsEnabled: () => true,
     async setContentHidden(hidden) {
       calls.push(['setContentHidden', hidden]);
     },

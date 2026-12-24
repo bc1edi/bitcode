@@ -121,6 +121,7 @@ class BitcodeLinkModule : Module() {
     AsyncFunction("startStream") Coroutine { options: StreamOptionsRecord ->
       if (hub.engine.startStream(options.toOptions())) askForNotifications()
     }
+    Function("notificationsEnabled") { hub.notifications.areUpdatesShown() }
     AsyncFunction("stopStream") Coroutine { -> hub.engine.stopStream() }
     Function("reconnect") { hub.engine.reconnect() }
     AsyncFunction("watchChat") Coroutine { chatId: String? -> orThrow { hub.engine.watchChat(chatId) } }
