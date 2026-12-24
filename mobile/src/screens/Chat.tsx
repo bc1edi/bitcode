@@ -1,4 +1,4 @@
-import { useCallback, useDeferredValue, useMemo, useRef, useState } from 'react';
+import { useDeferredValue, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, FlatList, KeyboardAvoidingView, StyleSheet, View, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useBitcode } from '../core/context';
@@ -12,7 +12,7 @@ import { Heading, Text } from '../ui/Text';
 import { useTheme } from '../ui/theme';
 import { space } from '../ui/tokens.ts';
 import { Composer } from './chat/Composer';
-import { anchorAt, placeAt } from './chat/place.ts';
+import { placeAfter, START } from './chat/place.ts';
 import { chatRows, type ChatRow } from './chat/rows.ts';
 import { RowView } from './chat/RowView';
 import { RunStrip } from './chat/RunStrip';
@@ -55,25 +55,31 @@ function Conversation({ open, onBack }: { open: OpenChat; onBack: () => void }) 
   const insets = useSafeAreaInsets();
   const { state } = useBitcode();
   const list = useRef<FlatList<ChatRow>>(null);
+  const place = useRef(START);
+  const isDragging = useRef(false);
   const [href, setHref] = useState<string | null>(null);
-  const [isAtBottom, setAtBottom] = useState(true);
   const [isFar, setFar] = useState(false);
   const { chat, messages, hasOlder, queue } = open;
   const isConnected = state.link.phase === 'connected';
 
-  // While the user reads above, the answer being written stays as it was: text growing below would move the page.
-  const [held, setHeld] = useState(open.partial);
-  const isHeld = !isAtBottom && open.partial !== null && held?.runId === open.partial.runId;
-  if (!isHeld && held !== open.partial) setHeld(open.partial);
-  const partial = useDeferredValue(isHeld ? held : open.partial);
+  const partial = useDeferredValue(open.partial);
   const rows = useMemo(() => chatRows({ chat, messages, hasOlder, queue }, partial, isConnected), [chat, messages, hasOlder, queue, partial, isConnected]);
+  const [firstRow] = useState(() => Math.max(0, rows.length - FIRST_ROWS));
 
-  const scrolled = ({ nativeEvent }: NativeSyntheticEvent<NativeScrollEvent>) => {
-    const place = placeAt(nativeEvent.contentOffset.y);
-    setAtBottom(place.isAtBottom);
-    setFar(place.isFar);
+  const scrolled = ({ nativeEvent: { contentOffset, contentSize, layoutMeasurement } }: NativeSyntheticEvent<NativeScrollEvent>) => {
+    place.current = placeAfter(place.current, { offset: contentOffset.y, content: contentSize.height, viewport: layoutMeasurement.height });
+    setFar(place.current.isFar);
   };
-  const toBottom = useCallback((animated: boolean) => list.current?.scrollToOffset({ offset: 0, animated }), []);
+  const toEnd = () => list.current?.getNativeScrollRef()?.scrollToEnd({ animated: false });
+  const follow = () => {
+    if (place.current.isFollowing && !isDragging.current) toEnd();
+  };
+  /** The rows on the way are measured only when they are shown, so the list may have to follow the end more than once. */
+  const goToEnd = () => {
+    place.current = { ...place.current, isFollowing: true, isFar: false };
+    setFar(false);
+    toEnd();
+  };
   const project = state.projects.find(({ projectId }) => projectId === chat.projectId)?.name;
   return (
     <Screen>
@@ -84,15 +90,20 @@ function Conversation({ open, onBack }: { open: OpenChat; onBack: () => void }) 
           {rows.length ? (
             <FlatList
               ref={list}
-              inverted
               data={rows}
+              initialScrollIndex={firstRow}
               keyExtractor={(row) => row.key}
               renderItem={({ item }) => <RowView row={item} chat={chat} onLink={setHref} />}
               onScroll={scrolled}
+              onScrollBeginDrag={() => (isDragging.current = true)}
+              onScrollEndDrag={() => (isDragging.current = false)}
+              onContentSizeChange={follow}
+              onLayout={follow}
+              onScrollToIndexFailed={follow}
               scrollEventThrottle={32}
-              maintainVisibleContentPosition={anchorAt(isAtBottom)}
+              maintainVisibleContentPosition={KEEP_READING_PLACE}
               keyboardShouldPersistTaps="handled"
-              initialNumToRender={16}
+              initialNumToRender={FIRST_ROWS}
               windowSize={9}
               contentContainerStyle={styles.list}
             />
@@ -101,21 +112,25 @@ function Conversation({ open, onBack }: { open: OpenChat; onBack: () => void }) 
           )}
           {isFar ? (
             <View style={styles.jump}>
-              <IconButton icon="chevronDown" filled="raised" label={t('chat_bottom')} onPress={() => toBottom(true)} />
+              <IconButton icon="chevronDown" filled="raised" label={t('chat_bottom')} onPress={goToEnd} />
             </View>
           ) : null}
         </View>
         <RunStrip chat={chat} isConnected={isConnected} />
-        <Composer chat={chat} queueLength={queue.length} isConnected={isConnected} onSent={() => toBottom(false)} />
+        <Composer chat={chat} queueLength={queue.length} isConnected={isConnected} onSent={goToEnd} />
       </KeyboardAvoidingView>
       {href ? <LinkDialog href={href} onClose={() => setHref(null)} /> : null}
     </Screen>
   );
 }
 
+const FIRST_ROWS = 16;
+/** Rows above that are measured or added must not move the text being read. */
+const KEEP_READING_PLACE = { minIndexForVisible: 0 };
+
 const styles = StyleSheet.create({
   fill: { flex: 1 },
   middle: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: space.lg, gap: space.sm },
-  list: { padding: space.base },
+  list: { flexGrow: 1, justifyContent: 'flex-end', padding: space.base },
   jump: { position: 'absolute', right: space.base, bottom: space.xs },
 });

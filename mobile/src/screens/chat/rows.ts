@@ -40,7 +40,7 @@ function messageRows(key: string, { role, text, truncated }: Message, isPartial 
 }
 
 /**
- * One row for each block, newest first for the inverted list, so a very long answer is virtualized too.
+ * One row for each block, so a very long answer is virtualized too.
  * The answer being written has the key of the message it will become: the list keeps its place when it ends.
  */
 export function chatRows({ chat, messages, hasOlder, queue }: Omit<OpenChat, 'partial' | 'stale'>, partial: OpenChat['partial'], isConnected: boolean): ChatRow[] {
@@ -55,5 +55,5 @@ export function chatRows({ chat, messages, hasOlder, queue }: Omit<OpenChat, 'pa
     const note = isBlocked ? 'blocked' : index > 0 ? 'after' : !isConnected ? 'offline' : chat.state !== 'idle' ? 'busy' : 'waiting';
     rows.push({ key: message.requestId, kind: 'queued', message, note });
   });
-  return rows.reverse();
+  return rows;
 }

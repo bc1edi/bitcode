@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { anchorAt, placeAt } from '../src/screens/chat/place.ts';
+import { placeAfter, START } from '../src/screens/chat/place.ts';
 import { chatRows } from '../src/screens/chat/rows.ts';
 import { asciiAddress, hostOf, isWebAddress } from '../src/ui/markdown/address.ts';
 import { parseInline, parseMarkdown, plainText } from '../src/ui/markdown/parse.ts';
@@ -47,9 +47,9 @@ test('hostile text is read in a reasonable time', () => {
 
 const chat = { chatId: 'c', projectId: 'p', name: 'n', mode: 'manual', state: 'idle', runId: null, pending: [], canSend: true, updatedAt: 0, lastRun: null };
 const queued = (requestId, state = 'waiting') => ({ requestId, text: requestId, createdAt: 0, state, stop: state === 'needs_user' ? 'too_old' : null, canDelete: true });
-const kinds = (rows) => rows.map((row) => row.kind).reverse();
+const kinds = (rows) => rows.map((row) => row.kind);
 
-test('rows go from the newest to the oldest, one for each block', () => {
+test('rows go from the oldest to the newest, one for each block', () => {
   const messages = [{ role: 'user', text: 'ciao', truncated: false }, { role: 'assistant', text: 'uno\n\ndue', truncated: true }];
   const rows = chatRows({ chat: { ...chat, lastRun: { runId: 'r', outcome: 'error', endedAt: 0 } }, messages, hasOlder: true, queue: [] }, null, true);
   assert.deepEqual(kinds(rows), ['older', 'user', 'author', 'block', 'block', 'cut', 'outcome']);
@@ -65,7 +65,7 @@ test('the answer keeps its keys when it ends', () => {
 
 test('queued messages say why they wait', () => {
   const notes = (queue, isConnected, state = 'idle') =>
-    chatRows({ chat: { ...chat, state }, messages: [], hasOlder: false, queue }, null, isConnected).map((row) => row.note).reverse();
+    chatRows({ chat: { ...chat, state }, messages: [], hasOlder: false, queue }, null, isConnected).map((row) => row.note);
   assert.deepEqual(notes([queued('a'), queued('b')], false), ['offline', 'after']);
   assert.deepEqual(notes([queued('a')], true, 'running'), ['busy']);
   assert.deepEqual(notes([queued('a', 'needs_user'), queued('b')], true), ['waiting', 'blocked']);
@@ -103,8 +103,16 @@ test('messages and outcomes of a newer Desktop do not break the list', () => {
   assert.deepEqual(kinds(rows), ['author', 'block']);
 });
 
-test('the list is anchored only while the user reads above the newest rows', () => {
-  assert.equal(anchorAt(placeAt(0).isAtBottom), undefined);
-  assert.deepEqual(anchorAt(placeAt(200).isAtBottom), { minIndexForVisible: 0 }, 'without a threshold that scrolls back down');
-  assert.deepEqual([placeAt(200).isFar, placeAt(2000).isFar], [false, true]);
+test('the list follows the newest row until the user scrolls up', () => {
+  const scroll = (...views) => views.reduce((place, [offset, content, viewport = 600]) => placeAfter(place, { offset, content, viewport }), START);
+  const atEnd = [1400, 2000];
+  assert.equal(scroll(atEnd).isFollowing, true);
+  assert.equal(scroll(atEnd, [1400, 2600]).isFollowing, true, 'new rows');
+  assert.equal(scroll(atEnd, [1400, 2000, 300]).isFollowing, true, 'keyboard');
+  assert.equal(scroll(atEnd, [900, 1700]).isFollowing, true, 'rows above measured again');
+  const above = scroll(atEnd, [1200, 2000]);
+  assert.deepEqual([above.isFollowing, above.isFar], [false, false]);
+  assert.equal(scroll(atEnd, [1200, 2000], [1200, 5000]).isFollowing, false, 'the answer grows while the user reads above');
+  assert.equal(scroll(atEnd, [500, 2000]).isFar, true);
+  assert.equal(scroll(atEnd, [500, 2000], [1380, 2000]).isFollowing, true, 'back at the end');
 });
