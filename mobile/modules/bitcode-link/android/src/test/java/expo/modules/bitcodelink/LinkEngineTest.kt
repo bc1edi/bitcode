@@ -1,5 +1,6 @@
 package expo.modules.bitcodelink
 
+import java.util.concurrent.CopyOnWriteArrayList
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.runBlocking
@@ -11,6 +12,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Test
 
 class LinkEngineTest {
@@ -63,10 +65,19 @@ class LinkEngineTest {
   private fun closing(reason: String) = "event: closing\ndata: {\"reason\":\"$reason\"}\n\n"
   private fun streams() = computer.requests.filter { it.path!!.startsWith("/api/v1/events") }
 
+  // On Android an exception that no one handles closes the app.
+  private val unhandled = CopyOnWriteArrayList<Throwable>()
+  private val previousHandler = Thread.getDefaultUncaughtExceptionHandler()
+
+  @Before
+  fun recordUnhandledExceptions() = Thread.setDefaultUncaughtExceptionHandler { _, e -> unhandled += e }
+
   @After
   fun stop() {
     runBlocking { engine.stopStream() }
     computer.server.shutdown()
+    Thread.setDefaultUncaughtExceptionHandler(previousHandler)
+    assertEquals(emptyList<Throwable>(), unhandled)
   }
 
   @Test
@@ -213,6 +224,27 @@ class LinkEngineTest {
     assertTrue(sealed.texts.isEmpty())
     assertTrue(keys.aliases().isEmpty())
     assertFalse(LinkStore(state).isErasing)
+  }
+
+  @Test
+  fun aKeyThatCannotSignNowIsRetriedAndDeletesNothing() = runBlocking {
+    link()
+    sealed.write("list", "secret")
+    keys.isBroken = true
+    engine.startStream(inBackground)
+    eventually("unavailable or lost") { engine.status == LinkStatus("offline", "unavailable") || unhandled.isNotEmpty() }
+    assertEquals("UNAVAILABLE", codeOf { engine.request("GET", "/chats", null) })
+    assertEquals("secret", sealed.read("list"))
+    keys.isBroken = false
+    eventually("connected") { engine.status.phase == "connected" }
+  }
+
+  @Test
+  fun aKeyThatCannotSignNowLetsPairingBeRepeated() = runBlocking {
+    keys.isBroken = true
+    assertEquals("UNAVAILABLE", codeOf { engine.beginPairing(request()) })
+    keys.isBroken = false
+    link()
   }
 
   @Test

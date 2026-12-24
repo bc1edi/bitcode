@@ -1,7 +1,5 @@
 package expo.modules.bitcodelink
 
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 import org.json.JSONException
 import org.json.JSONObject
 
@@ -28,7 +26,7 @@ internal class Pairing(
     val current = known ?: create(request)
     val number = Statements.verificationNumber(current.statement)
     if (current.isApproved) return PairingStarted(number, 0, MIN_POLL_MS)
-    val signature = withContext(Dispatchers.IO) { keys.sign(current.link.alias, current.statement) }
+    val signature = keys.use { sign(current.link.alias, current.statement) }
       ?: throw LinkFailure(0, "PAIRING_NOT_FOUND")
     ensureCurrent(current)
     val body = JSONObject()
@@ -77,7 +75,7 @@ internal class Pairing(
 
   private suspend fun create(request: PairingRequest): Pending {
     cancel()
-    val (alias, publicKey) = withContext(Dispatchers.IO) { keys.create().let { it to keys.publicKey(it) } }
+    val (alias, publicKey) = keys.use { create().let { it to publicKey(it) } }
     cancel()
     val link = Link(alias, deviceIdOf(publicKey), request.hosts.distinct(), request.port, request.fingerprint)
     return Pending(request, link, publicKey.toBase64Url()).also { pending = it }

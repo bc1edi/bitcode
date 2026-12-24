@@ -4,11 +4,9 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Deferred
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.isActive
-import kotlinx.coroutines.withContext
 import org.json.JSONException
 import org.json.JSONObject
 
@@ -64,7 +62,7 @@ internal class SessionKeeper(
     val challenge = offer.textOrNull("challenge")?.takeIf { decodeBase64Url(it, CHALLENGE_BYTES) != null } ?: throw invalidReply()
     val expiresAt = offer.optLong("expiresAt").takeIf { it > 0 } ?: throw invalidReply()
     val statement = Statements.session(link.deviceId, link.fingerprint, challenge, expiresAt)
-    val signature = withContext(Dispatchers.IO) { keys.sign(link.alias, statement) } ?: throw LinkFailure(0, LinkFailure.NOT_LINKED)
+    val signature = keys.use { sign(link.alias, statement) } ?: throw LinkFailure(0, LinkFailure.NOT_LINKED)
     val answer = post(
       link,
       "/session",

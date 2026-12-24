@@ -31,7 +31,7 @@ internal class ReconnectPolicy(private val random: Random = Random.Default) {
     LinkFailure.NOT_LINKED -> Step(LinkStatus("blocked", "not_linked"), null)
     "APP_TOO_OLD" -> Step(LinkStatus("blocked", "app_too_old", minAppVersion = failure.minAppVersion), null)
     "ROUTE_NOT_FOUND" -> Step(LinkStatus("blocked", "desktop_too_old"), DELAYS_MS.last())
-    "RATE_LIMITED", "UNAVAILABLE", "TOKEN_INVALID", "CHALLENGE_INVALID" -> {
+    "RATE_LIMITED", LinkFailure.UNAVAILABLE, "TOKEN_INVALID", "CHALLENGE_INVALID" -> {
       val minimum = failure.retryAfterMs ?: 0
       Step(LinkStatus("offline", "unavailable"), maxOf(minimum, nextDelay()), minimum)
     }
