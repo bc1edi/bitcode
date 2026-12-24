@@ -97,4 +97,9 @@ export interface BitcodeLink {
 
   /** Hides the content in the recent apps view. */
   setContentHidden(hidden: boolean): Promise<void>;
+
+  /** Milliseconds since the phone started, sleep included. Changing the date does not move it. */
+  elapsedRealtimeMs(): number;
+  /** Copies text that Android 13 and later does not show in the clipboard preview. */
+  copyText(text: string): Promise<void>;
 }

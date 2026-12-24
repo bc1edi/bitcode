@@ -2,9 +2,13 @@ package expo.modules.bitcodelink
 
 import android.Manifest
 import android.app.Activity
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
+import android.os.PersistableBundle
+import android.os.SystemClock
 import android.view.WindowManager
 import expo.modules.kotlin.exception.CodedException
 import expo.modules.kotlin.exception.Exceptions
@@ -126,6 +130,9 @@ class BitcodeLinkModule : Module() {
     AsyncFunction("writeSealed") Coroutine { name: String, text: String -> withFile(name) { hub.sealed.write(it, text) } }
     AsyncFunction("deleteSealed") Coroutine { name: String -> withFile(name) { hub.sealed.delete(it) } }
 
+    Function("elapsedRealtimeMs") { SystemClock.elapsedRealtime().toDouble() }
+    AsyncFunction("copyText") Coroutine { text: String -> withContext(Dispatchers.Main) { copy(text) } }
+
     AsyncFunction("setContentHidden") Coroutine { hidden: Boolean ->
       withContext(Dispatchers.Main) {
         isContentHidden = hidden
@@ -133,6 +140,13 @@ class BitcodeLinkModule : Module() {
         Unit
       }
     }
+  }
+
+  private fun copy(text: String) {
+    val context = appContext.reactContext ?: throw Exceptions.ReactContextLost()
+    val clip = ClipData.newPlainText("bitcode", text)
+    clip.description.extras = PersistableBundle().apply { putBoolean(EXTRA_IS_SENSITIVE, true) }
+    context.getSystemService(ClipboardManager::class.java).setPrimaryClip(clip)
   }
 
   private fun openChatOf(intent: Intent?) {
@@ -202,6 +216,8 @@ class BitcodeLinkModule : Module() {
 
   private companion object {
     const val PERMISSION_REQUEST = 7341
+    // The value of ClipDescription.EXTRA_IS_SENSITIVE, which exists from Android 13; some keyboards read it before that.
+    const val EXTRA_IS_SENSITIVE = "android.content.extra.IS_SENSITIVE"
     // Names that start with a dot belong to the module.
     val FILE_NAME = Regex("[A-Za-z0-9_-][A-Za-z0-9._-]{0,63}")
   }
