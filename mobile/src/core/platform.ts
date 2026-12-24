@@ -12,6 +12,7 @@ export function devicePlatform(link: LinkPort): Platform {
       available: async () =>
         (await LocalAuthentication.getEnrolledLevelAsync()) !== LocalAuthentication.SecurityLevel.NONE,
       authenticate: async () => (await LocalAuthentication.authenticateAsync({ promptMessage: 'bitcode' })).success,
+      cancel: () => LocalAuthentication.cancelAuthenticate(),
     },
     now: () => Date.now(),
     setTimer: (run, ms) => setTimeout(run, ms),

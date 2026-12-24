@@ -1,4 +1,5 @@
 import { isPrivateIpv4 } from './address.ts';
+import { createAuthentication } from './authentication.ts';
 import { Core, emptyData, failed, success } from './core.ts';
 import type { Platform } from './core.ts';
 import { Drafts, parseDrafts } from './drafts.ts';
@@ -22,6 +23,7 @@ const CREATE_UNDECIDED = ['UNREACHABLE', 'CERTIFICATE_CHANGED', 'RATE_LIMITED', 
 export function createEngine(platform: Platform) {
   const core = new Core(platform);
   const { link, auth } = platform;
+  const authentication = createAuthentication(auth, platform.now);
   /** Set while in the background; `at` is null when the monotonic clock could not be read. */
   let backgroundSince: { at: number | null } | null = null;
   let subscriptions: { remove(): void }[] = [];
@@ -228,7 +230,7 @@ export function createEngine(platform: Platform) {
     if (change.appLock && !core.data.appLockAvailable) return failed('APP_LOCK_UNAVAILABLE');
     // A phone left unlocked must not be enough to remove the lock.
     if (change.appLock === false && core.data.settings.appLock && (await screenLock()) !== false) {
-      if (!(await auth.authenticate().catch(() => false))) return failed('AUTH_REQUIRED');
+      if (!(await authentication.authenticate())) return failed('AUTH_REQUIRED');
     }
     const previous = core.data.settings;
     const settings = { ...previous, ...change };
@@ -335,7 +337,7 @@ export function createEngine(platform: Platform) {
     },
     updateSettings,
     unlock: async () => {
-      const unlocked = await auth.authenticate().catch(() => false);
+      const unlocked = await authentication.authenticate();
       if (unlocked) core.update({ locked: false });
       return unlocked;
     },
@@ -363,6 +365,8 @@ export function createEngine(platform: Platform) {
       if (wasClosed) backgroundSince = { at: null };
       // Events that arrived while stopped are lost, and so may be the return to the foreground.
       if (isRestart || wasClosed) {
+        // A request of the old activity gets no answer any more.
+        authentication.cancel();
         const resume = () => {
           onStatus(link.getStatus());
           return comeBack();

@@ -1,3 +1,4 @@
+import type { Prompt } from './authentication.ts';
 import { actionFor, backoffMs } from './errors.ts';
 import type { OpenData } from './reducer.ts';
 import type { LinkPort } from './link.ts';
@@ -10,7 +11,7 @@ import type { LinkStatus } from '../../modules/bitcode-link/src/BitcodeLink.type
 
 export type Platform = {
   link: LinkPort;
-  auth: { available(): Promise<boolean>; authenticate(): Promise<boolean> };
+  auth: { available(): Promise<boolean> } & Prompt;
   now(): number;
   setTimer(run: () => void, ms: number): unknown;
   clearTimer(timer: unknown): void;

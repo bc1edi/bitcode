@@ -64,7 +64,7 @@ export function harness({ linked = true, sealed = {}, lock = false, startStatus 
   let ids = 0;
 
   /** What can go wrong on the phone itself. */
-  const phone = { lock, lockError: false, authAnswer: true, asked: 0, clockShift: 0, unlinkError: false, unlinkPartial: false, unlinkGate: null, writeError: false, activityFinished: false };
+  const phone = { lock, lockError: false, authAnswer: true, asked: 0, clockShift: 0, unlinkError: false, unlinkPartial: false, unlinkGate: null, writeError: false, activityFinished: false, prompts: null, cancels: 0 };
 
   let statusGate = null;
   const cursor = () => `${EPOCH}.${computer.sequence}`;
@@ -162,7 +162,12 @@ export function harness({ linked = true, sealed = {}, lock = false, startStatus 
       },
       async authenticate() {
         phone.asked += 1;
+        // With a list of prompts every request stays open until the test answers it.
+        if (phone.prompts) return new Promise((answer) => phone.prompts.push(answer));
         return phone.authAnswer;
+      },
+      async cancel() {
+        phone.cancels += 1;
       },
     },
     now: () => time + phone.clockShift,
