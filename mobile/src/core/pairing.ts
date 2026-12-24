@@ -28,6 +28,9 @@ export class Pairing {
     this.show({ step: 'requesting' });
     const { link, deviceName } = this.core.platform;
     try {
+      // The deletion of the previous link would take the new one with it.
+      await this.core.erasing.catch(() => undefined);
+      if (flow !== this.flow) return;
       const started = await link.beginPairing({ ...parsed.link, deviceName: deviceName.slice(0, DEVICE_NAME_LENGTH) });
       if (flow !== this.flow) return;
       if (!started.ok) return await this.failure(flow, started);
@@ -41,10 +44,37 @@ export class Pairing {
   }
 
   async cancel(): Promise<void> {
+    const { step } = this.core.data.pairing;
+    // Once approved the phone is linked: it is unlinked from the settings, not cancelled.
+    if (step === 'done') return;
     this.flow += 1;
     this.core.cancel(this.timer);
     this.show({ step: 'idle' });
     await this.core.platform.link.cancelPairing().catch(() => undefined);
+    if (step === 'requesting' || step === 'confirm') await this.discard();
+  }
+
+  /**
+   * The approval can reach the native side while the user cancels: that link is deleted. If it cannot
+   * be, the app shows the phone as linked, which it is.
+   */
+  private discard(): Promise<void> {
+    const { link } = this.core.platform;
+    const run = this.core.erasing
+      .catch(() => undefined)
+      .then(async () => {
+        const { linked, pairing } = this.core.data;
+        if (linked || pairing.step !== 'idle' || !(await link.getLink())) return;
+        try {
+          await this.core.store.wipe();
+        } catch {
+          if (await link.getLink()) await this.linked();
+          return;
+        }
+        await this.core.saveSettings();
+      });
+    this.core.erasing = run;
+    return run;
   }
 
   private show(pairing: PairingView): void {
@@ -57,7 +87,10 @@ export class Pairing {
 
   private async poll(flow: number, expiresAt: number): Promise<void> {
     const status = await this.core.platform.link.pairingStatus().catch(() => null);
-    if (flow !== this.flow) return;
+    if (flow !== this.flow) {
+      if (status?.ok && status.pairing.state === 'approved') await this.discard();
+      return;
+    }
     if (status?.ok) {
       const { pairing } = status;
       if (pairing.state === 'approved') return this.finish();

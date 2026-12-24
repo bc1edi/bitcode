@@ -127,7 +127,9 @@ export class Core {
   data = emptyData();
   /** Grows every time the phone is unlinked, so that late answers are dropped. */
   epoch = 0;
-  onRemoved: () => Promise<void> = async () => undefined;
+  onRemoved: () => Promise<unknown> = async () => undefined;
+  /** The deletion in progress, which a new link has to wait for. */
+  erasing: Promise<unknown> = Promise.resolve();
   private snapshot = view(this.data);
   private listeners = new Set<() => void>();
   private timers = new Set<unknown>();

@@ -1,11 +1,11 @@
 import type { Core } from './core.ts';
 import { failed, success } from './core.ts';
 import { INTERNAL_RETRIES, actionFor } from './errors.ts';
-import { isChat } from './events.ts';
 import { canDelete, isExpired, newItem, removeItem, sendRefusal, stopHead, waitOutcome } from './queue.ts';
 import type { ChatQueue, QueueItem } from './queue.ts';
 import { upsertChat } from './reducer.ts';
 import type { Chat, Failure, Result } from './types.ts';
+import { parseChat } from './validate.ts';
 
 const BUSY_RETRY_MS = 1000;
 
@@ -61,8 +61,12 @@ export class Outbox {
     if (refusal) return failed(refusal);
     const item = newItem(this.core.platform.uuid(), head.text, chat.mode, this.core.platform.now());
     this.clearTimer(chatId);
+    const previous = this.core.data.queues[chatId] as ChatQueue;
     this.core.setQueue(chatId, { waitRunId: chat.runId, items: [item, ...rest] });
-    if (!(await this.core.saveQueue())) return failed('STORAGE_FAILED');
+    if (!(await this.core.saveQueue())) {
+      this.core.setQueue(chatId, previous);
+      return failed('STORAGE_FAILED');
+    }
     void this.pump(chatId);
     return success(undefined);
   }
@@ -177,10 +181,11 @@ export class Outbox {
       } else if (action === 'stop' || action === 'tell_user') this.stop(chatId, 'refused');
       return null;
     }
-    if (!isChat(result.value.chat)) return null;
-    this.core.update({ chats: upsertChat(this.core.data.chats, result.value.chat) });
+    const chat = parseChat(result.value.chat);
+    if (!chat) return null;
+    this.core.update({ chats: upsertChat(this.core.data.chats, chat) });
     this.unseen.delete(chatId);
-    return result.value.chat;
+    return chat;
   }
 
   private mayStart(chatId: string, chat: Chat): boolean {

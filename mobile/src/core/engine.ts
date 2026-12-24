@@ -9,6 +9,7 @@ import { upsertChat } from './reducer.ts';
 import { DEFAULT_SETTINGS } from './store.ts';
 import type { CachedList, CachedMessages, SavedQueue, SavedSettings } from './store.ts';
 import { Sync } from './sync.ts';
+import { parseChat } from './validate.ts';
 import type { BitcodeActions, Chat, NewChatMode, Result, Settings } from './types.ts';
 import type { LinkStatus } from '../../modules/bitcode-link/src/BitcodeLink.types.ts';
 
@@ -20,7 +21,8 @@ const CREATE_UNDECIDED = ['UNREACHABLE', 'CERTIFICATE_CHANGED', 'RATE_LIMITED', 
 export function createEngine(platform: Platform) {
   const core = new Core(platform);
   const { link, auth } = platform;
-  let backgroundAt: number | null = null;
+  /** Set while in the background; `at` is null when the monotonic clock could not be read. */
+  let backgroundSince: { at: number | null } | null = null;
   let subscriptions: { remove(): void }[] = [];
   let loaded: Promise<void> | null = null;
 
@@ -33,6 +35,17 @@ export function createEngine(platform: Platform) {
     if (core.data.openChatId === chatId) void sync.readOpen();
   });
   const pairing = new Pairing(core, adoptLink);
+
+  /** Null when it cannot be told whether the phone has a screen lock: then the app stays locked. */
+  const screenLock = (): Promise<boolean | null> => auth.available().catch(() => null);
+
+  function elapsed(): number | null {
+    try {
+      return link.elapsedRealtimeMs();
+    } catch {
+      return null;
+    }
+  }
 
   async function startStream(): Promise<void> {
     const { language, background } = core.data.settings;
@@ -47,18 +60,50 @@ export function createEngine(platform: Platform) {
     else if (status.phase === 'connected') outbox.pumpAll();
   }
 
-  async function forget(removedByComputer: boolean): Promise<void> {
-    if (!core.data.linked) return;
+  function clearPhone(removedByComputer: boolean): void {
     core.epoch += 1;
     core.cancelTimers();
     sync.reset();
     outbox.reset();
     const { settings, appLockAvailable } = core.data;
     core.update({ ...emptyData(), ready: true, settings, appLockAvailable, removedByComputer });
+  }
+
+  /**
+   * A removal by the computer clears the screen at once. An unlink asked by the user is shown only
+   * after the phone has actually deleted the link.
+   */
+  async function erase(removedByComputer: boolean): Promise<Result> {
+    if (removedByComputer) clearPhone(true);
     await link.stopStream().catch(() => undefined);
-    await core.store.wipe();
+    let isKept = false;
+    try {
+      await core.store.wipe();
+    } catch {
+      isKept = (await link.getLink().catch(() => true)) !== null;
+    }
+    if (!removedByComputer) {
+      if (isKept) {
+        await startStream();
+        return failed('UNLINK_FAILED');
+      }
+      clearPhone(false);
+    }
     // The settings hold nothing about the computer, so they are written again after the wipe.
     await core.saveSettings();
+    return isKept ? failed('UNLINK_FAILED') : success(undefined);
+  }
+
+  let erasure: Promise<Result> | null = null;
+
+  function forget(removedByComputer: boolean): Promise<Result> {
+    if (erasure) return erasure;
+    if (!core.data.linked) return Promise.resolve(success(undefined));
+    erasure = erase(removedByComputer).finally(() => {
+      erasure = null;
+    });
+    core.erasing = erasure;
+    return erasure;
   }
   core.onRemoved = () => forget(true);
 
@@ -80,11 +125,12 @@ export function createEngine(platform: Platform) {
 
   async function load(): Promise<void> {
     await link.setContentHidden(true).catch(() => undefined);
-    const [saved, info, appLockAvailable] = await Promise.all([
+    const [saved, info, lockFound] = await Promise.all([
       core.store.read<SavedSettings>('settings'),
       link.getLink().catch(() => null),
-      auth.available().catch(() => false),
+      screenLock(),
     ]);
+    const appLockAvailable = lockFound !== false;
     const settings = { ...DEFAULT_SETTINGS, ...saved?.settings };
     core.update({ settings, appLockAvailable, removedByComputer: saved?.removedByComputer ?? false });
     if (!info) {
@@ -115,7 +161,10 @@ export function createEngine(platform: Platform) {
       creating: queue?.creating ?? null,
       ready: true,
     });
-    if (core.data.link.reason === 'not_linked') return core.onRemoved();
+    if (core.data.link.reason === 'not_linked') {
+      await core.onRemoved();
+      return;
+    }
     await startStream();
     void sync.catchUp();
   }
@@ -132,10 +181,11 @@ export function createEngine(platform: Platform) {
     const { requestId, projectId, mode } = creating;
     const result = await core.call<{ chat: Chat }>('POST', '/chats', { requestId, projectId, mode });
     if (result.ok) {
-      core.update({ creating: null, chats: upsertChat(core.data.chats, result.value.chat) });
+      const chat = parseChat(result.value.chat);
+      core.update({ creating: null, chats: chat ? upsertChat(core.data.chats, chat) : core.data.chats });
       core.saveList();
       await core.saveQueue();
-      return success(result.value.chat);
+      return chat ? success(chat) : failed('ROUTE_NOT_FOUND');
     }
     const { code } = result.failure;
     if (!CREATE_UNDECIDED.includes(code)) {
@@ -149,6 +199,10 @@ export function createEngine(platform: Platform) {
 
   async function updateSettings(change: Partial<Settings>): Promise<Result> {
     if (change.appLock && !core.data.appLockAvailable) return failed('APP_LOCK_UNAVAILABLE');
+    // A phone left unlocked must not be enough to remove the lock.
+    if (change.appLock === false && core.data.settings.appLock && (await screenLock()) !== false) {
+      if (!(await auth.authenticate().catch(() => false))) return failed('AUTH_REQUIRED');
+    }
     const previous = core.data.settings;
     const settings = { ...previous, ...change };
     core.update({ settings });
@@ -184,18 +238,21 @@ export function createEngine(platform: Platform) {
   async function appState(active: boolean): Promise<void> {
     if (!core.data.linked) return;
     if (!active) {
-      backgroundAt ??= platform.now();
+      backgroundSince ??= { at: elapsed() };
       if (!core.data.settings.background) await link.stopStream().catch(() => undefined);
       else await link.watchChat(null).catch(() => undefined);
       return;
     }
-    if (backgroundAt === null) return;
-    const away = platform.now() - backgroundAt;
-    backgroundAt = null;
+    if (!backgroundSince) return;
+    const { at } = backgroundSince;
+    backgroundSince = null;
+    const back = elapsed();
+    const isDue = at === null || back === null || back - at >= LOCK_AFTER_MS;
     // Lock before anything is awaited, so the content is not shown first.
-    if (away >= LOCK_AFTER_MS && core.data.appLockAvailable && core.data.settings.appLock) core.update({ locked: true });
-    core.update({ appLockAvailable: await auth.available().catch(() => false) });
-    if (!core.data.appLockAvailable) core.update({ locked: false });
+    if (isDue && core.data.settings.appLock) core.update({ locked: true });
+    const lockFound = await screenLock();
+    core.update({ appLockAvailable: lockFound !== false });
+    if (lockFound === false) core.update({ locked: false });
     sync.markStale();
     await retryNow();
     if (core.data.openChatId) await link.watchChat(core.data.openChatId).catch(() => undefined);

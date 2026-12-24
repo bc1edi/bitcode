@@ -196,6 +196,8 @@ export function createNodeLink() {
     async deleteSealed(name) {
       sealed.delete(name);
     },
+    elapsedRealtimeMs: () => performance.now(),
+    async copyText() {},
     async setContentHidden() {},
 
     /** The id the next connection resumes from, for the tests. */

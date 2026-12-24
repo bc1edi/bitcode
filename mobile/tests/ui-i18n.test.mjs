@@ -24,7 +24,7 @@ test('every text is used', () => {
 
 test('every failure has a sentence, and an unknown one shows its code', () => {
   const t = translator('it');
-  const codes = [...Object.keys(ERROR_ACTIONS), 'UNREACHABLE', 'CERTIFICATE_CHANGED', 'NOT_LINKED', 'QUEUE_FULL', 'STORAGE_FAILED', 'APP_LOCK_UNAVAILABLE'];
+  const codes = [...Object.keys(ERROR_ACTIONS), 'UNREACHABLE', 'CERTIFICATE_CHANGED', 'NOT_LINKED', 'QUEUE_FULL', 'STORAGE_FAILED', 'UNLINK_FAILED', 'AUTH_REQUIRED', 'APP_LOCK_UNAVAILABLE'];
   for (const code of codes) assert.doesNotMatch(failureText(t, { code, retryAfterMs: null }), /[{}]|undefined/, code);
   assert.match(failureText(t, { code: 'RATE_LIMITED', retryAfterMs: 12_000 }), /12 secondi/);
   assert.match(failureText(t, { code: 'SOMETHING_NEW', retryAfterMs: null }), /SOMETHING_NEW/);

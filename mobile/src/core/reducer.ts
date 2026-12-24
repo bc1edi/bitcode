@@ -1,5 +1,6 @@
 import type { ChatSnapshot, ParsedEvent } from './events.ts';
 import type { Chat } from './types.ts';
+import { growPartial } from './validate.ts';
 
 export function upsertChat(chats: Chat[], chat: Chat): Chat[] {
   return [chat, ...chats.filter((other) => other.chatId !== chat.chatId)].sort((a, b) => b.updatedAt - a.updatedAt);
@@ -25,9 +26,6 @@ export function applyToOpen(open: OpenData, event: ParsedEvent): OpenData {
   }
   if (event.type !== 'message.delta' || event.chatId !== open.chat.chatId) return open;
   const current = !open.partialEnded && open.partial?.runId === event.runId ? open.partial : null;
-  return {
-    ...open,
-    partialEnded: false,
-    partial: { runId: event.runId, text: (current?.text ?? '') + event.text, truncated: current?.truncated ?? false },
-  };
+  const partial = current ?? { runId: event.runId, text: '', truncated: false };
+  return { ...open, partialEnded: false, partial: growPartial(partial, event.text) };
 }

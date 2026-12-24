@@ -1,9 +1,9 @@
 import type { Chat, Message } from './types.ts';
+import { parseChat } from './validate.ts';
+import type { PartialAnswer } from './validate.ts';
 import type { StreamEvent } from '../../modules/bitcode-link/src/BitcodeLink.types.ts';
 
 export type Cursor = { epoch: string; sequence: number };
-export type PartialAnswer = { runId: string; text: string; truncated: boolean };
-
 export type ParsedEvent =
   | { type: 'hello'; desktopVersion: string }
   | { type: 'resync' }
@@ -26,11 +26,6 @@ export function parseCursor(id: string): Cursor | null {
   return match ? { epoch: match[1] as string, sequence: Number(match[2]) } : null;
 }
 
-export function isChat(value: unknown): value is Chat {
-  const chat = value as Chat | null;
-  return typeof chat?.chatId === 'string' && typeof chat.mode === 'string' && typeof chat.state === 'string' && Array.isArray(chat.pending);
-}
-
 /** Returns null for pings, unknown events and data that does not have the expected fields. */
 export function parseEvent({ event, data }: StreamEvent): ParsedEvent | null {
   let body: Record<string, unknown>;
@@ -45,8 +40,10 @@ export function parseEvent({ event, data }: StreamEvent): ParsedEvent | null {
       return typeof desktopVersion === 'string' ? { type: event, desktopVersion } : null;
     case 'resync':
       return { type: event };
-    case 'chat.updated':
-      return isChat(chat) ? { type: event, chat } : null;
+    case 'chat.updated': {
+      const parsed = parseChat(chat);
+      return parsed && { type: event, chat: parsed };
+    }
     case 'chat.removed':
     case 'messages.changed':
       return typeof chatId === 'string' ? { type: event, chatId } : null;

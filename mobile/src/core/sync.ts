@@ -1,11 +1,12 @@
 import type { Core } from './core.ts';
 import { failed, success } from './core.ts';
 import { actionFor } from './errors.ts';
-import { isChat, parseCursor, parseEvent } from './events.ts';
+import { parseCursor, parseEvent } from './events.ts';
 import type { ChatSnapshot, Cursor, ParsedEvent } from './events.ts';
 import { applyToList, applyToOpen, upsertChat } from './reducer.ts';
 import type { OpenData } from './reducer.ts';
 import { rememberMessages } from './store.ts';
+import { parseChat, parseChats, parseMessages, parsePartial, parseProjects } from './validate.ts';
 import type { Chat, Project, Result } from './types.ts';
 import type { StreamEvent } from '../../modules/bitcode-link/src/BitcodeLink.types.ts';
 
@@ -94,7 +95,7 @@ export class Sync {
     const result = await this.core.call<{ projects: Project[] }>('GET', '/projects');
     if (!result.ok) return result;
     if (!Array.isArray(result.value.projects)) return failed('ROUTE_NOT_FOUND');
-    this.core.update({ projects: result.value.projects });
+    this.core.update({ projects: parseProjects(result.value.projects) });
     return success(undefined);
   }
 
@@ -309,8 +310,8 @@ export class Sync {
     const result = await this.snapshot<{ cursor: string; chats: Chat[]; truncated: boolean }>('/chats');
     if (!result.ok) return result;
     const { body, cursor, later } = result.value;
-    if (!Array.isArray(body.chats) || !body.chats.every(isChat)) return failed('ROUTE_NOT_FOUND');
-    const chats = later.reduce(applyToList, body.chats);
+    if (!Array.isArray(body.chats)) return failed('ROUTE_NOT_FOUND');
+    const chats = later.reduce(applyToList, parseChats(body.chats));
     this.listStale = false;
     this.listCursor = cursor;
     this.core.update({ chats, chatsTruncated: body.truncated === true, lastSyncAt: this.core.platform.now() });
@@ -329,12 +330,13 @@ export class Sync {
     if (this.core.data.openChatId !== chatId) return success(undefined);
     if (!result.ok) return this.openFailed(chatId, result);
     const { body, cursor, later } = result.value;
-    if (!isChat(body.chat) || !Array.isArray(body.messages)) return failed('ROUTE_NOT_FOUND');
+    const chat = parseChat(body.chat);
+    if (!chat || !Array.isArray(body.messages)) return failed('ROUTE_NOT_FOUND');
     const fresh: OpenData = {
-      chat: body.chat,
-      messages: body.messages,
+      chat,
+      messages: parseMessages(body.messages),
       hasOlder: body.hasOlder === true,
-      partial: body.partial ?? null,
+      partial: parsePartial(body.partial),
       partialEnded: false,
     };
     const open = later.reduce(applyToOpen, fresh);

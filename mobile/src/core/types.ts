@@ -86,7 +86,8 @@ export type BitcodeState = {
 export type BitcodeActions = {
   pair(qrText: string): Promise<void>;
   cancelPairing(): Promise<void>;
-  unlink(): Promise<void>;
+  /** Fails, and the phone stays linked, when it could not delete what it keeps. */
+  unlink(): Promise<Result>;
   setHost(host: string): Promise<Result>;
   reconnect(): void;
   refresh(): Promise<Result>;

@@ -32,6 +32,7 @@ type Name = 'list' | 'messages' | 'queue' | 'settings';
 export function createStore(link: LinkPort) {
   let tail: Promise<unknown> = Promise.resolve();
   let generation = 0;
+  let wiping = false;
 
   function enqueue<T>(task: () => Promise<T>): Promise<T> {
     const result = tail.then(task);
@@ -50,6 +51,7 @@ export function createStore(link: LinkPort) {
     },
     /** Resolves false when the file could not be written. */
     write(name: Name, value: unknown): Promise<boolean> {
+      if (wiping) return Promise.resolve(false);
       const expected = generation;
       const text = JSON.stringify(value);
       return enqueue(async () => {
@@ -61,7 +63,10 @@ export function createStore(link: LinkPort) {
     /** Deletes the key, the link and every sealed file, after the writes already started. */
     wipe(): Promise<void> {
       generation += 1;
-      return enqueue(() => link.unlink());
+      wiping = true;
+      return enqueue(() => link.unlink()).finally(() => {
+        wiping = false;
+      });
     },
   };
 }

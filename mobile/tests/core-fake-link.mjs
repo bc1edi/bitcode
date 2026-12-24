@@ -63,6 +63,10 @@ export function harness({ linked = true, sealed = {}, lock = false, startStatus 
   let timers = [];
   let ids = 0;
 
+  /** What can go wrong on the phone itself. */
+  const phone = { lock, lockError: false, authAnswer: true, asked: 0, clockShift: 0, unlinkError: false, unlinkGate: null, writeError: false };
+
+  let statusGate = null;
   const cursor = () => `${EPOCH}.${computer.sequence}`;
 
   function normal(method, path, body) {
@@ -87,6 +91,7 @@ export function harness({ linked = true, sealed = {}, lock = false, startStatus 
       return { ok: true, pairing: { verificationNumber: '012345', expiresInMs: 120000, pollAfterMs: 1000 } };
     },
     async pairingStatus() {
+      await statusGate;
       link = { deviceId: 'd_1', hosts: ['192.168.1.20'], port: 7341 };
       return { ok: true, pairing: { state: 'approved' } };
     },
@@ -100,6 +105,8 @@ export function harness({ linked = true, sealed = {}, lock = false, startStatus 
     },
     async unlink() {
       calls.push(['unlink']);
+      await phone.unlinkGate;
+      if (phone.unlinkError) throw new Error('disk full');
       link = null;
       files.clear();
     },
@@ -126,11 +133,14 @@ export function harness({ linked = true, sealed = {}, lock = false, startStatus 
       return files.get(name) ?? null;
     },
     async writeSealed(name, text) {
+      if (phone.writeError) throw new Error('disk full');
       files.set(name, text);
     },
     async deleteSealed(name) {
       files.delete(name);
     },
+    elapsedRealtimeMs: () => time,
+    async copyText() {},
     async setContentHidden(hidden) {
       calls.push(['setContentHidden', hidden]);
     },
@@ -138,8 +148,17 @@ export function harness({ linked = true, sealed = {}, lock = false, startStatus 
 
   const engine = createEngine({
     link: port,
-    auth: { available: async () => lock, authenticate: async () => true },
-    now: () => time,
+    auth: {
+      async available() {
+        if (phone.lockError) throw new Error('keyguard');
+        return phone.lock;
+      },
+      async authenticate() {
+        phone.asked += 1;
+        return phone.authAnswer;
+      },
+    },
+    now: () => time + phone.clockShift,
     setTimer(run, ms) {
       const timer = { run, at: time + ms };
       timers.push(timer);
@@ -155,7 +174,10 @@ export function harness({ linked = true, sealed = {}, lock = false, startStatus 
   });
 
   return {
+    holdStatus: (gate) => (statusGate = gate),
+    linkedNatively: async () => (await port.getLink()) !== null,
     computer,
+    phone,
     engine,
     actions: engine.actions,
     calls,
