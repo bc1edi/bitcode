@@ -3,7 +3,7 @@ import { StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useBitcode } from '../../core/context';
 import type { Chat } from '../../core/types';
 import { failureText, pendingText, useText, type TextKey } from '../../i18n';
-import { Button, TOUCH } from '../../ui/Button';
+import { Button, IconButton, TOUCH } from '../../ui/Button';
 import { StateDot } from '../../ui/StateDot';
 import { Problem } from '../../ui/Problem';
 import { Text } from '../../ui/Text';
@@ -12,7 +12,10 @@ import { space } from '../../ui/tokens.ts';
 
 const TITLES: Partial<Record<string, TextKey>> = { queued: 'run_queued', running: 'run_running', awaiting_approval: 'state_awaiting' };
 
-export function RunStrip({ chat, isConnected }: { chat: Chat; isConnected: boolean }) {
+type RunStripProps = { chat: Chat; isConnected: boolean; isBrief: boolean };
+
+/** Brief: one line, to leave room for writing while the keyboard is open. */
+export function RunStrip({ chat, isConnected, isBrief }: RunStripProps) {
   const t = useText();
   const theme = useTheme();
   const { fontScale } = useWindowDimensions();
@@ -33,17 +36,35 @@ export function RunStrip({ chat, isConnected }: { chat: Chat; isConnected: boole
     setStoppingRun(null);
     setProblem(failureText(t, result.failure));
   };
+  const title = t(TITLES[chat.state] ?? 'run_running');
+  const stopLabel = t(isStopping ? 'run_stopping' : 'run_stop');
+  if (isBrief) {
+    return (
+      <View style={[styles.strip, styles.brief, isWaiting && { backgroundColor: theme.accentSoft }]}>
+        <StateDot state={chat.state} />
+        <View style={styles.texts}>
+          {problem ? null : (
+            <Text variant="small" numberOfLines={1}>
+              {title}
+            </Text>
+          )}
+          <Problem text={problem} />
+        </View>
+        <IconButton icon="stop" label={stopLabel} disabled={!isConnected || isStopping} onPress={() => void stop()} />
+      </View>
+    );
+  }
   return (
     <View style={[styles.strip, fontScale >= STACK_FROM && styles.stacked, isWaiting && { backgroundColor: theme.accentSoft }]}>
       <View style={[styles.state, fontScale < STACK_FROM && styles.fill]}>
         <StateDot state={chat.state} />
         <View style={styles.texts}>
-          <Text variant={isWaiting ? 'strong' : 'small'}>{t(TITLES[chat.state] ?? 'run_running')}</Text>
+          <Text variant={isWaiting ? 'strong' : 'small'}>{title}</Text>
           {isWaiting && pending ? <Text variant="small">{t('run_awaitingBody', { list: pending })}</Text> : null}
           <Problem text={problem} />
         </View>
       </View>
-      <Button icon="stop" label={t(isStopping ? 'run_stopping' : 'run_stop')} busy={isStopping} disabled={!isConnected} onPress={() => void stop()} />
+      <Button icon="stop" label={stopLabel} busy={isStopping} disabled={!isConnected} onPress={() => void stop()} />
     </View>
   );
 }
@@ -52,6 +73,7 @@ export function RunStrip({ chat, isConnected }: { chat: Chat; isConnected: boole
 const STACK_FROM = 1.5;
 const styles = StyleSheet.create({
   strip: { flexDirection: 'row', alignItems: 'center', gap: space.xs, minHeight: TOUCH, paddingHorizontal: space.base, paddingVertical: space.xs },
+  brief: { paddingVertical: 0, gap: space.sm },
   stacked: { flexDirection: 'column', alignItems: 'stretch' },
   fill: { flex: 1 },
   state: { flexDirection: 'row', alignItems: 'center', gap: space.sm },

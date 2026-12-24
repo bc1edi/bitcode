@@ -7,6 +7,7 @@ import { failureText, modeText, useText } from '../i18n';
 import { Button, IconButton } from '../ui/Button';
 import { ConnectionNotice } from '../ui/ConnectionNotice';
 import { LinkDialog } from '../ui/LinkDialog';
+import { useKeyboardVisible } from '../ui/motion';
 import { AppBar, Centered, Screen } from '../ui/Screen';
 import { Heading, Text } from '../ui/Text';
 import { useTheme } from '../ui/theme';
@@ -61,6 +62,7 @@ function Conversation({ open, onBack }: { open: OpenChat; onBack: () => void }) 
   const [isFar, setFar] = useState(false);
   const { chat, messages, hasOlder, queue } = open;
   const isConnected = state.link.phase === 'connected';
+  const isWriting = useKeyboardVisible();
 
   const partial = useDeferredValue(open.partial);
   const rows = useMemo(() => chatRows({ chat, messages, hasOlder, queue }, partial, isConnected), [chat, messages, hasOlder, queue, partial, isConnected]);
@@ -85,7 +87,7 @@ function Conversation({ open, onBack }: { open: OpenChat; onBack: () => void }) 
     <Screen>
       <AppBar title={chat.name} subtitle={[project, modeText(t, chat.mode)].filter(Boolean).join(', ')} onBack={onBack} />
       <KeyboardAvoidingView behavior="padding" keyboardVerticalOffset={insets.top} style={styles.fill}>
-        <ConnectionNotice compact />
+        <ConnectionNotice compact line={isWriting} />
         <View style={[styles.fill, { borderTopWidth: 1, borderColor: theme.line }]}>
           {rows.length ? (
             <FlatList
@@ -116,7 +118,7 @@ function Conversation({ open, onBack }: { open: OpenChat; onBack: () => void }) 
             </View>
           ) : null}
         </View>
-        <RunStrip chat={chat} isConnected={isConnected} />
+        <RunStrip chat={chat} isConnected={isConnected} isBrief={isWriting} />
         <Composer chat={chat} queueLength={queue.length} isConnected={isConnected} onSent={goToEnd} />
       </KeyboardAvoidingView>
       {href ? <LinkDialog href={href} onClose={() => setHref(null)} /> : null}

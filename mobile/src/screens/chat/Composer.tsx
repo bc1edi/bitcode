@@ -14,6 +14,8 @@ import { radii, space } from '../../ui/tokens.ts';
 
 const MAX_LINES = 5;
 const MAX_SCALE = 1.5;
+/** Of the window: with the keyboard open a short screen keeps room for the rest. */
+const MAX_SHARE = 0.2;
 
 type ComposerProps = { chat: Chat; queueLength: number; isConnected: boolean; onSent: () => void };
 
@@ -21,7 +23,7 @@ export function Composer({ chat, queueLength, isConnected, onSent }: ComposerPro
   const t = useText();
   const theme = useTheme();
   const insets = useSafeAreaInsets();
-  const { fontScale } = useWindowDimensions();
+  const { fontScale, height } = useWindowDimensions();
   const { actions } = useBitcode();
   const isKeyboardVisible = useKeyboardVisible();
   const [text, setText] = useState('');
@@ -56,7 +58,7 @@ export function Composer({ chat, queueLength, isConnected, onSent }: ComposerPro
   };
   const problem = hint ?? failed;
   const willQueue = !isConnected || chat.state !== 'idle';
-  const maxHeight = textStyles.body.lineHeight * MAX_LINES * Math.min(fontScale, MAX_SCALE) + space.lg;
+  const maxHeight = Math.min(textStyles.body.lineHeight * MAX_LINES * Math.min(fontScale, MAX_SCALE) + space.lg, height * MAX_SHARE);
   return (
     <View style={[styles.composer, { paddingBottom }]}>
       <Problem text={problem} style={styles.problem} />

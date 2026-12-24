@@ -4,6 +4,7 @@ import { useBitcode } from '../core/context';
 import { useText, useTime } from '../i18n';
 import { AddressDialog } from './AddressDialog';
 import { Button } from './Button';
+import { Icon } from './Icon';
 import { linkProblem } from './linkProblem.ts';
 import { Notice } from './Notice';
 import { Text } from './Text';
@@ -11,8 +12,8 @@ import { useTheme } from './theme';
 import { space } from './tokens.ts';
 import { UnlinkDialog } from './UnlinkDialog';
 
-/** Compact: inside a chat, where only the reason and the age of the copy matter. */
-export function ConnectionNotice({ compact = false }: { compact?: boolean }) {
+/** Compact: inside a chat, where only the reason and the age of the copy matter. Line: with the keyboard open. */
+export function ConnectionNotice({ compact = false, line = false }: { compact?: boolean; line?: boolean }) {
   const t = useText();
   const time = useTime();
   const theme = useTheme();
@@ -23,9 +24,9 @@ export function ConnectionNotice({ compact = false }: { compact?: boolean }) {
 
   if (link.phase === 'connecting' || link.phase === 'stopped') {
     return (
-      <View style={styles.connecting}>
+      <View style={styles.line}>
         <ActivityIndicator size="small" color={theme.secondary} />
-        <Text variant="small" tone="secondary" style={styles.shrink}>
+        <Text variant="small" tone="secondary" numberOfLines={line ? 1 : undefined} style={styles.shrink}>
           {`${t('link_connecting')} ${updated}`.trim()}
         </Text>
       </View>
@@ -33,6 +34,16 @@ export function ConnectionNotice({ compact = false }: { compact?: boolean }) {
   }
   const problem = linkProblem(link);
   if (!problem) return null;
+  if (line) {
+    return (
+      <View style={styles.line}>
+        <Icon name="issue" size={16} />
+        <Text variant="small" numberOfLines={1} style={styles.shrink}>
+          {t(problem.title)}
+        </Text>
+      </View>
+    );
+  }
   const isUnreachable = problem.title === 'link_offline';
   const body = compact && isUnreachable ? '' : t(problem.body, { version: link.minAppVersion ?? '' });
   return (
@@ -58,6 +69,6 @@ export function ConnectionNotice({ compact = false }: { compact?: boolean }) {
 }
 
 const styles = StyleSheet.create({
-  connecting: { flexDirection: 'row', gap: space.xs, alignItems: 'center', paddingHorizontal: space.base, paddingVertical: space.xs },
+  line: { flexDirection: 'row', gap: space.xs, alignItems: 'center', paddingHorizontal: space.base, paddingVertical: space.xs },
   shrink: { flexShrink: 1 },
 });
