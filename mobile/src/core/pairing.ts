@@ -28,6 +28,9 @@ export class Pairing {
     this.show({ step: 'requesting' });
     const { link, deviceName } = this.core.platform;
     try {
+      // The deletion of the previous link would take the new one with it.
+      await this.core.erasing.catch(() => undefined);
+      if (flow !== this.flow) return;
       const started = await link.beginPairing({ ...parsed.link, deviceName: deviceName.slice(0, DEVICE_NAME_LENGTH) });
       if (flow !== this.flow) return;
       if (!started.ok) return await this.failure(flow, started);
