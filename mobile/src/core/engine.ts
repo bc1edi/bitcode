@@ -47,18 +47,50 @@ export function createEngine(platform: Platform) {
     else if (status.phase === 'connected') outbox.pumpAll();
   }
 
-  async function forget(removedByComputer: boolean): Promise<void> {
-    if (!core.data.linked) return;
+  function clearPhone(removedByComputer: boolean): void {
     core.epoch += 1;
     core.cancelTimers();
     sync.reset();
     outbox.reset();
     const { settings, appLockAvailable } = core.data;
     core.update({ ...emptyData(), ready: true, settings, appLockAvailable, removedByComputer });
+  }
+
+  /**
+   * A removal by the computer clears the screen at once. An unlink asked by the user is shown only
+   * after the phone has actually deleted the link.
+   */
+  async function erase(removedByComputer: boolean): Promise<Result> {
+    if (removedByComputer) clearPhone(true);
     await link.stopStream().catch(() => undefined);
-    await core.store.wipe();
+    let isKept = false;
+    try {
+      await core.store.wipe();
+    } catch {
+      isKept = (await link.getLink().catch(() => true)) !== null;
+    }
+    if (!removedByComputer) {
+      if (isKept) {
+        await startStream();
+        return failed('UNLINK_FAILED');
+      }
+      clearPhone(false);
+    }
     // The settings hold nothing about the computer, so they are written again after the wipe.
     await core.saveSettings();
+    return isKept ? failed('UNLINK_FAILED') : success(undefined);
+  }
+
+  let erasure: Promise<Result> | null = null;
+
+  function forget(removedByComputer: boolean): Promise<Result> {
+    if (erasure) return erasure;
+    if (!core.data.linked) return Promise.resolve(success(undefined));
+    erasure = erase(removedByComputer).finally(() => {
+      erasure = null;
+    });
+    core.erasing = erasure;
+    return erasure;
   }
   core.onRemoved = () => forget(true);
 
@@ -115,7 +147,10 @@ export function createEngine(platform: Platform) {
       creating: queue?.creating ?? null,
       ready: true,
     });
-    if (core.data.link.reason === 'not_linked') return core.onRemoved();
+    if (core.data.link.reason === 'not_linked') {
+      await core.onRemoved();
+      return;
+    }
     await startStream();
     void sync.catchUp();
   }

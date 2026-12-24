@@ -188,6 +188,7 @@ export const en: Record<TextKey, string> = {
   fail_RUN_UNAVAILABLE: 'The computer can’t start the answer. Check the model in Desktop.',
   fail_UNAVAILABLE: 'bitcode can’t answer now. Try again shortly.',
   fail_QUEUE_FULL: 'There are already 20 queued messages. Wait or delete one.',
+  fail_UNLINK_FAILED: 'Couldn’t delete the data: the phone is still linked. Free some space and try again.',
   fail_STORAGE_FAILED: 'Can’t save on the phone. Check the free space.',
   fail_APP_LOCK_UNAVAILABLE: 'To use it, set up a screen lock in Android first.',
   fail_INTERNAL: 'The computer had a problem. Try again.',

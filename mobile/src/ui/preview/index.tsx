@@ -70,6 +70,7 @@ function Gallery() {
       unlink: async () => {
         await wait(600);
         opener.current('welcome');
+        return ok;
       },
       setHost: async () => {
         await wait(600);
