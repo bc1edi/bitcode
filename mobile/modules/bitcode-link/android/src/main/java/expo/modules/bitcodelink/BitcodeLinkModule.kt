@@ -79,6 +79,10 @@ class BitcodeLinkModule : Module() {
       hub.setAppVisible(true)
     }
     OnActivityEntersBackground { hub.setAppVisible(false) }
+    OnActivityDestroys {
+      if (appContext.currentActivity?.isFinishing == true) isActivityFinished = true
+    }
+    Function("takeActivityFinished") { isActivityFinished.also { isActivityFinished = false } }
     OnNewIntent { openChatOf(it) }
 
     AsyncFunction("beginPairing") Coroutine { request: PairingRequestRecord ->
@@ -216,6 +220,9 @@ class BitcodeLinkModule : Module() {
   )
 
   private companion object {
+    // Of the process: the service keeps it alive after the activity is closed.
+    @Volatile var isActivityFinished = false
+
     const val PERMISSION_REQUEST = 7341
     // The value of ClipDescription.EXTRA_IS_SENSITIVE, which exists from Android 13; some keyboards read it before that.
     const val EXTRA_IS_SENSITIVE = "android.content.extra.IS_SENSITIVE"
