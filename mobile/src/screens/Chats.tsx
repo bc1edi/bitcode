@@ -54,9 +54,9 @@ export default function Chats({ onOpenChat, onNewChat, onSettings }: ChatsProps)
           ) : undefined
         }
         refreshControl={<RefreshControl refreshing={isRefreshing} onRefresh={refresh} colors={[theme.onAccent]} progressBackgroundColor={theme.accent} />}
-        contentContainerStyle={[styles.list, { paddingBottom: insets.bottom + FAB_SPACE }]}
+        contentContainerStyle={styles.list}
       />
-      <View style={[styles.fab, { bottom: insets.bottom + space.base }]}>
+      <View style={[styles.bar, { paddingBottom: insets.bottom + space.sm, borderColor: theme.line }]}>
         <Button variant="primary" icon="plus" label={t('chats_new')} onPress={onNewChat} />
       </View>
     </Screen>
@@ -126,7 +126,6 @@ function Empty() {
   );
 }
 
-const FAB_SPACE = 96;
 const styles = StyleSheet.create({
   list: { flexGrow: 1 },
   title: { paddingHorizontal: space.base, paddingTop: space.sm, paddingBottom: space.xs },
@@ -136,7 +135,7 @@ const styles = StyleSheet.create({
   strong: { fontFamily: font.semibold },
   status: { flexDirection: 'row', alignItems: 'center', gap: space.xs, marginTop: 2 },
   footer: { padding: space.base },
-  fab: { position: 'absolute', right: space.base },
+  bar: { borderTopWidth: 1, paddingHorizontal: space.base, paddingTop: space.sm },
   empty: { flexGrow: 1, alignItems: 'center', justifyContent: 'center', padding: space.xl, gap: space.xs },
   centered: { textAlign: 'center' },
 });
