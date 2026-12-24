@@ -5,6 +5,7 @@ import { Modal, useWindowDimensions, View } from 'react-native';
 import { BitcodeProvider } from '../core/BitcodeProvider';
 import { useBitcode } from '../core/context';
 import { nativeLink } from '../core/nativeLink';
+import { useKeptRoute } from '../core/useKeptRoute';
 import Lock from '../screens/Lock';
 import { useReducedMotion } from '../ui/motion';
 import { useAnnouncements } from '../ui/useAnnouncements';
@@ -23,6 +24,7 @@ function Routes() {
   const { fontScale, scale } = useWindowDimensions();
   const open = state.ready && state.linked;
   const isReduced = useReducedMotion();
+  useKeptRoute(state.ready, state.linked);
   useAnnouncements();
 
   useEffect(() => {

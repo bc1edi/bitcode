@@ -1,8 +1,9 @@
-// Without these Android recreates the activity, and the open screen is lost, when the text or
-// display size changes. React Native lays the screen out again by itself.
+// Without it Android recreates the activity, and the open screen is lost, when the text size changes.
+// `density` is left to Android: handled here, React Native keeps the old layout when the size and the
+// density of the window change together, as on a foldable.
 const { AndroidConfig, withAndroidManifest } = require('expo/config-plugins');
 
-const HANDLED = ['fontScale', 'density'];
+const HANDLED = ['fontScale'];
 
 module.exports = (config) =>
   withAndroidManifest(config, (manifestConfig) => {
