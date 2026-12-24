@@ -6,6 +6,7 @@ import { BitcodeProvider } from '../core/BitcodeProvider';
 import { useBitcode } from '../core/context';
 import { nativeLink } from '../core/nativeLink';
 import Lock from '../screens/Lock';
+import { useReducedMotion } from '../ui/motion';
 import { useAnnouncements } from '../ui/useAnnouncements';
 
 export default function RootLayout() {
@@ -20,6 +21,7 @@ function Routes() {
   const { state } = useBitcode();
   const router = useRouter();
   const open = state.ready && state.linked;
+  const isReduced = useReducedMotion();
   useAnnouncements();
 
   useEffect(() => {
@@ -36,7 +38,7 @@ function Routes() {
       <StatusBar style="auto" />
       {/* Hidden, not unmounted, so the user finds the same screen after unlocking. */}
       <View style={{ flex: 1, display: state.locked ? 'none' : 'flex' }}>
-        <Stack screenOptions={{ headerShown: false }}>
+        <Stack screenOptions={{ headerShown: false, animation: isReduced ? 'none' : 'default' }}>
           <Stack.Screen name="index" />
           <Stack.Protected guard={!state.linked}>
             <Stack.Screen name="scan" />
