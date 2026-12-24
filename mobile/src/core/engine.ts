@@ -20,7 +20,8 @@ const CREATE_UNDECIDED = ['UNREACHABLE', 'CERTIFICATE_CHANGED', 'RATE_LIMITED', 
 export function createEngine(platform: Platform) {
   const core = new Core(platform);
   const { link, auth } = platform;
-  let backgroundAt: number | null = null;
+  /** Set while in the background; `at` is null when the monotonic clock could not be read. */
+  let backgroundSince: { at: number | null } | null = null;
   let subscriptions: { remove(): void }[] = [];
   let loaded: Promise<void> | null = null;
 
@@ -33,6 +34,17 @@ export function createEngine(platform: Platform) {
     if (core.data.openChatId === chatId) void sync.readOpen();
   });
   const pairing = new Pairing(core, adoptLink);
+
+  /** Null when it cannot be told whether the phone has a screen lock: then the app stays locked. */
+  const screenLock = (): Promise<boolean | null> => auth.available().catch(() => null);
+
+  function elapsed(): number | null {
+    try {
+      return link.elapsedRealtimeMs();
+    } catch {
+      return null;
+    }
+  }
 
   async function startStream(): Promise<void> {
     const { language, background } = core.data.settings;
@@ -112,11 +124,12 @@ export function createEngine(platform: Platform) {
 
   async function load(): Promise<void> {
     await link.setContentHidden(true).catch(() => undefined);
-    const [saved, info, appLockAvailable] = await Promise.all([
+    const [saved, info, lockFound] = await Promise.all([
       core.store.read<SavedSettings>('settings'),
       link.getLink().catch(() => null),
-      auth.available().catch(() => false),
+      screenLock(),
     ]);
+    const appLockAvailable = lockFound !== false;
     const settings = { ...DEFAULT_SETTINGS, ...saved?.settings };
     core.update({ settings, appLockAvailable, removedByComputer: saved?.removedByComputer ?? false });
     if (!info) {
@@ -184,6 +197,10 @@ export function createEngine(platform: Platform) {
 
   async function updateSettings(change: Partial<Settings>): Promise<Result> {
     if (change.appLock && !core.data.appLockAvailable) return failed('APP_LOCK_UNAVAILABLE');
+    // A phone left unlocked must not be enough to remove the lock.
+    if (change.appLock === false && core.data.settings.appLock && (await screenLock()) !== false) {
+      if (!(await auth.authenticate().catch(() => false))) return failed('AUTH_REQUIRED');
+    }
     const previous = core.data.settings;
     const settings = { ...previous, ...change };
     core.update({ settings });
@@ -219,18 +236,21 @@ export function createEngine(platform: Platform) {
   async function appState(active: boolean): Promise<void> {
     if (!core.data.linked) return;
     if (!active) {
-      backgroundAt ??= platform.now();
+      backgroundSince ??= { at: elapsed() };
       if (!core.data.settings.background) await link.stopStream().catch(() => undefined);
       else await link.watchChat(null).catch(() => undefined);
       return;
     }
-    if (backgroundAt === null) return;
-    const away = platform.now() - backgroundAt;
-    backgroundAt = null;
+    if (!backgroundSince) return;
+    const { at } = backgroundSince;
+    backgroundSince = null;
+    const back = elapsed();
+    const isDue = at === null || back === null || back - at >= LOCK_AFTER_MS;
     // Lock before anything is awaited, so the content is not shown first.
-    if (away >= LOCK_AFTER_MS && core.data.appLockAvailable && core.data.settings.appLock) core.update({ locked: true });
-    core.update({ appLockAvailable: await auth.available().catch(() => false) });
-    if (!core.data.appLockAvailable) core.update({ locked: false });
+    if (isDue && core.data.settings.appLock) core.update({ locked: true });
+    const lockFound = await screenLock();
+    core.update({ appLockAvailable: lockFound !== false });
+    if (lockFound === false) core.update({ locked: false });
     sync.markStale();
     await retryNow();
     if (core.data.openChatId) await link.watchChat(core.data.openChatId).catch(() => undefined);

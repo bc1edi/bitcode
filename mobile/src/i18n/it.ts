@@ -187,6 +187,7 @@ export const it = {
   fail_UNAVAILABLE: 'bitcode non può rispondere ora. Riprova tra poco.',
   fail_QUEUE_FULL: 'Ci sono già 20 messaggi in coda. Aspetta o eliminane uno.',
   fail_UNLINK_FAILED: 'Non sono riuscito a cancellare i dati: il telefono è ancora collegato. Libera spazio e riprova.',
+  fail_AUTH_REQUIRED: 'Per togliere il blocco conferma con impronta, volto o PIN.',
   fail_STORAGE_FAILED: 'Non riesco a salvare sul telefono. Controlla lo spazio libero.',
   fail_APP_LOCK_UNAVAILABLE: 'Per usarlo, imposta prima un blocco schermo su Android.',
   fail_INTERNAL: 'Il computer ha avuto un problema. Riprova.',

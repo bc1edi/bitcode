@@ -54,3 +54,46 @@ test('a new link waits for the previous one to be erased', async () => {
   assert.equal(h.state().linked, true);
   assert.equal(h.calls.filter(([name]) => name === 'unlink').length, 1);
 });
+
+const AWAY = 6 * 60 * 1000;
+
+async function unlocked() {
+  const h = harness({ lock: true });
+  await h.start();
+  await h.actions.unlock();
+  return h;
+}
+
+test('the app stays locked when the screen lock cannot be checked', async () => {
+  const h = harness({ lock: true });
+  h.phone.lockError = true;
+  await h.start();
+  assert.equal(h.state().locked, true);
+
+  const later = await unlocked();
+  later.phone.lockError = true;
+  await later.engine.appState(false);
+  await later.advance(AWAY);
+  await later.engine.appState(true);
+  assert.equal(later.state().locked, true);
+});
+
+test('setting the clock back does not avoid the lock', async () => {
+  const h = await unlocked();
+  await h.engine.appState(false);
+  await h.advance(AWAY);
+  h.phone.clockShift = -60 * 60 * 1000;
+  await h.engine.appState(true);
+  assert.equal(h.state().locked, true);
+});
+
+test('turning the lock off asks who is holding the phone', async () => {
+  const h = await unlocked();
+  h.phone.authAnswer = false;
+  const refused = await h.actions.updateSettings({ appLock: false });
+  assert.equal(refused.failure.code, 'AUTH_REQUIRED');
+  assert.equal(h.state().settings.appLock, true);
+  h.phone.authAnswer = true;
+  assert.equal((await h.actions.updateSettings({ appLock: false })).ok, true);
+  assert.equal(h.state().settings.appLock, false);
+});
