@@ -2,7 +2,7 @@ import { memo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useBitcode } from '../../core/context';
 import type { Chat } from '../../core/types';
-import { failureText, useText } from '../../i18n';
+import { failureText, modeText, useText } from '../../i18n';
 import { Mark } from '../../ui/Brand';
 import { Button, TOUCH } from '../../ui/Button';
 import { CopyButton } from '../../ui/CopyButton';
@@ -82,7 +82,7 @@ function Queued({ row: { message, note }, chat }: { row: QueuedRow; chat: Chat }
   const { actions } = useBitcode();
   const [problem, setProblem] = useState<string | null>(null);
   const isStopped = message.state === 'needs_user';
-  const reason = isStopped ? t(`queue_${message.stop ?? 'refused'}`, { mode: t(chat.mode) }) : t(message.state === 'sending' ? 'queue_sending' : `queue_${note}`);
+  const reason = isStopped ? t(`queue_${message.stop ?? 'refused'}`, { mode: modeText(t, chat.mode) ?? chat.mode }) : t(message.state === 'sending' ? 'queue_sending' : `queue_${note}`);
   const wasTried = message.stop === 'outcome_unknown' || message.stop === 'refused';
   const resend = async () => {
     setProblem(null);

@@ -95,3 +95,9 @@ test('an address cannot hide its host', () => {
   assert.equal(hostOf('https://\u{4F8B}\u{3048}.\u{30C6}\u{30B9}\u{30C8}/'), new URL('https://\u{4F8B}\u{3048}.\u{30C6}\u{30B9}\u{30C8}/').host);
   assert.equal(hostOf('https://\u{1F600}a\u{43F}\u{440}\u{438}.example/'), 'https://\u{1F600}a\u{43F}\u{440}\u{438}.example/');
 });
+
+test('messages and outcomes of a newer Desktop do not break the list', () => {
+  const messages = [null, { role: 'system', text: 7 }, { role: 'assistant', text: 'uno', truncated: false }];
+  const rows = chatRows({ chat: { ...chat, lastRun: { runId: 'r', outcome: 'paused', endedAt: 0 } }, messages, hasOlder: false, queue: [] }, null, true);
+  assert.deepEqual(kinds(rows), ['author', 'block']);
+});

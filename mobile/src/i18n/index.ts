@@ -5,7 +5,7 @@ import { translator } from './text.ts';
 import { shortMoment, type Locale } from './time.ts';
 
 export type { TextKey } from './it.ts';
-export { failureText, translator, type Translate } from './text.ts';
+export { failureText, modeText, pendingText, statusText, translator, type Translate } from './text.ts';
 export { countdown } from './time.ts';
 
 const translators = { it: translator('it'), en: translator('en') };
