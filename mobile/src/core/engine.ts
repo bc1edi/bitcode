@@ -249,10 +249,11 @@ export function createEngine(platform: Platform) {
     const back = elapsed();
     const isDue = at === null || back === null || back - at >= LOCK_AFTER_MS;
     // Lock before anything is awaited, so the content is not shown first.
-    if (isDue && core.data.settings.appLock) core.update({ locked: true });
+    if (isDue && core.data.settings.appLock && core.data.appLockAvailable) core.update({ locked: true });
     const lockFound = await screenLock();
     core.update({ appLockAvailable: lockFound !== false });
     if (lockFound === false) core.update({ locked: false });
+    else if (isDue && core.data.settings.appLock) core.update({ locked: true });
     sync.markStale();
     await retryNow();
     if (core.data.openChatId) await link.watchChat(core.data.openChatId).catch(() => undefined);

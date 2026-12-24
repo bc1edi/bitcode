@@ -149,3 +149,14 @@ test('a link that cannot be discarded is shown as linked', async () => {
   await flush();
   assert.equal(h.state().linked, true);
 });
+
+test('a phone without a screen lock does not flash the lock screen on return', async () => {
+  const h = harness({ lock: false });
+  await h.start();
+  await h.engine.appState(false);
+  await h.advance(AWAY);
+  const returned = h.engine.appState(true);
+  assert.equal(h.state().locked, false);
+  await returned;
+  assert.equal(h.state().locked, false);
+});
