@@ -338,6 +338,7 @@ export function createEngine(platform: Platform) {
     appState,
     /** Listens to the native side and loads the saved data; safe to call again after stop. */
     start(): Promise<void> {
+      const isRestart = loaded !== null && !subscriptions.length;
       if (!subscriptions.length) {
         subscriptions = [
           link.addListener('onStatus', onStatus),
@@ -347,6 +348,14 @@ export function createEngine(platform: Platform) {
         ];
       }
       loaded ??= load();
+      // Events that arrived while stopped are lost.
+      if (isRestart) {
+        void loaded.then(() => {
+          onStatus(link.getStatus());
+          sync.markStale();
+          return sync.catchUp();
+        });
+      }
       return loaded;
     },
     stop(): void {

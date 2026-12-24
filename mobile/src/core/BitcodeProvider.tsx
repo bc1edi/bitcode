@@ -3,11 +3,22 @@ import type { ReactNode } from 'react';
 import { AppState } from 'react-native';
 import { BitcodeContext } from './context.ts';
 import { createEngine } from './engine.ts';
+import type { Engine } from './engine.ts';
 import type { LinkPort } from './link.ts';
 import { devicePlatform } from './platform.ts';
 
+// Android recreates the activity when the display size changes: the screens are mounted again, while
+// the state, the unlocked app and the pending timers belong to the one engine of the process.
+const engines = new WeakMap<LinkPort, Engine>();
+
+function engineFor(link: LinkPort): Engine {
+  const engine = engines.get(link) ?? createEngine(devicePlatform(link));
+  engines.set(link, engine);
+  return engine;
+}
+
 export function BitcodeProvider({ link, children }: { link: LinkPort; children: ReactNode }) {
-  const [engine] = useState(() => createEngine(devicePlatform(link)));
+  const [engine] = useState(() => engineFor(link));
   const state = useSyncExternalStore(engine.subscribe, engine.getState);
 
   useEffect(() => {
