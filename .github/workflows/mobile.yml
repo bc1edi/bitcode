@@ -61,7 +61,7 @@ jobs:
         working-directory: mobile
       - name: JVM tests of the native module
         if: hashFiles('mobile/modules/bitcode-link/android/src/test/**') != ''
-        run: ./gradlew :bitcode-link:testReleaseUnitTest
+        run: ./gradlew :bitcode-link:testDebugUnitTest
         working-directory: mobile/android
       # Signed with the debug key of the Expo template: for trying the app, not for publication.
       - run: ./gradlew :app:assembleRelease

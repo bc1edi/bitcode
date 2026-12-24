@@ -1,5 +1,7 @@
 package expo.modules.bitcodelink
 
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -48,6 +50,8 @@ internal class LinkFailure(
     const val UNREACHABLE = "UNREACHABLE"
     const val CERTIFICATE_CHANGED = "CERTIFICATE_CHANGED"
     const val NOT_LINKED = "NOT_LINKED"
+    const val UNAVAILABLE = "UNAVAILABLE"
+    const val STORAGE_FAILED = "STORAGE_FAILED"
   }
 }
 
@@ -68,6 +72,11 @@ internal interface DeviceKeys {
   fun sign(alias: String, statement: ByteArray): ByteArray?
   fun delete(alias: String)
   fun aliases(): List<String>
+}
+
+/** Keystore can fail for a while, with exceptions of many types: the call is worth repeating and nothing is deleted. */
+internal suspend fun <T> DeviceKeys.use(block: DeviceKeys.() -> T): T = withContext(Dispatchers.IO) {
+  try { block() } catch (e: Exception) { throw LinkFailure(0, LinkFailure.UNAVAILABLE) }
 }
 
 /** What the engine needs from Android. Called from the engine's own thread. */

@@ -35,7 +35,7 @@ export type LinkFailure = {
   ok: false;
   /** 0 when no HTTP response arrived. */
   status: number;
-  /** A code of the protocol, or one of the app's own: UNREACHABLE, CERTIFICATE_CHANGED, NOT_LINKED. */
+  /** A code of the protocol, or one of the app's own: UNREACHABLE, CERTIFICATE_CHANGED, NOT_LINKED, STORAGE_FAILED. */
   code: string;
   retryAfterMs: number | null;
   minAppVersion: string | null;
@@ -73,7 +73,10 @@ export interface BitcodeLink {
   getLink(): Promise<LinkInfo | null>;
   getStatus(): LinkStatus;
   setHosts(hosts: string[]): Promise<void>;
-  /** Deletes the key, the link and every sealed file. */
+  /**
+   * Deletes the key, the link and every sealed file. The link is gone also when this rejects with the
+   * code STORAGE_FAILED: some data could not be deleted, and calling it again retries.
+   */
   unlink(): Promise<void>;
 
   /** Authenticated call. `path` starts after /api/v1. Opens a session when needed and retries once. */
@@ -94,4 +97,9 @@ export interface BitcodeLink {
 
   /** Hides the content in the recent apps view. */
   setContentHidden(hidden: boolean): Promise<void>;
+
+  /** Milliseconds since the phone started, sleep included. Changing the date does not move it. */
+  elapsedRealtimeMs(): number;
+  /** Copies text that Android 13 and later does not show in the clipboard preview. */
+  copyText(text: string): Promise<void>;
 }
