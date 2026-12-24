@@ -51,6 +51,14 @@ test('opening another chat is not a change', () => {
   assert.deepEqual(hear(open(), open({ chatId: 'd', state: 'running' }), {}, open({ state: 'running' })), [null, null, null, null]);
 });
 
+test('a chat that does not open is told once, a saved chat on show is not', () => {
+  const failed = { openChatError: { code: 'UNREACHABLE' } };
+  const gone = { openChatError: { code: 'CHAT_NOT_FOUND' } };
+  assert.deepEqual(hear({}, failed, failed), [null, t('chat_failed') + '.', null]);
+  assert.deepEqual(hear({}, { ...open(), ...failed }, { ...open(), ...failed }), [null, null, null]);
+  assert.deepEqual(hear(open(), { ...open(), ...gone }, gone), [null, null, t('chat_unavailable') + '.']);
+});
+
 test('linking says the number to compare and how it ended', () => {
   const pairing = (value) => ({ linked: false, pairing: value });
   const [, , compare, denied] = hear(pairing({ step: 'idle' }), pairing({ step: 'requesting' }), pairing({ step: 'confirm', verificationNumber: '048213', expiresAt: 0 }), pairing({ step: 'failed', reason: 'denied', failure: null }));

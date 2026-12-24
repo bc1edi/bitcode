@@ -50,6 +50,9 @@ function pairingNews(t: Translate, pairing: BitcodeState['pairing']) {
   }
 }
 
+/** A saved chat stays on show without the computer: only a missing one is an error for the user. */
+const shownError = ({ openChat, openChatError }: BitcodeState) => (openChat ? null : openChatError);
+
 /**
  * The sentence for a screen reader after a change of state, or null. The text of an answer never counts: only its start
  * and its end do. While the phone tries again to reach the computer, the problem already told stays the last word.
@@ -65,7 +68,8 @@ export function announcement(t: Translate, heard: Heard | null, state: BitcodeSt
   else if (state.removedByComputer && !last?.removedByComputer) news.push(`${t('removed_title')}.`);
   if (state.linked && problem !== (heard?.problem ?? null)) news.push(problem ? `${t(problem)}.` : t('link_back'));
   if (last && state.pairing.step !== last.pairing.step) news.push(...pairingNews(t, state.pairing));
-  if (state.openChatError && !last?.openChatError) news.push(`${t(state.openChatError.code === 'CHAT_NOT_FOUND' ? 'chat_unavailable' : 'chat_failed')}.`);
+  const error = shownError(state);
+  if (error && !(last && shownError(last))) news.push(`${t(error.code === 'CHAT_NOT_FOUND' ? 'chat_unavailable' : 'chat_failed')}.`);
   if (state.openChat && last?.openChat?.chat.chatId === state.openChat.chat.chatId) news.push(...chatNews(t, last.openChat, state.openChat, phase === 'connected'));
   return { heard: next, text: news.filter(Boolean).join(' ') || null };
 }
