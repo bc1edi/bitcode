@@ -116,22 +116,27 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
 
 function Item({ label, value, onPress }: { label: string; value?: string; onPress?: () => void }) {
   const theme = useTheme();
-  return (
-    <Pressable
-      accessible
-      accessibilityRole={onPress ? 'button' : undefined}
-      accessibilityLabel={value ? `${label}. ${value}` : label}
-      disabled={!onPress}
-      onPress={onPress}
-      android_ripple={{ color: theme.line }}
-      style={styles.item}
-    >
+  const accessibilityLabel = value ? `${label}. ${value}` : label;
+  const texts = (
+    <>
       <Text>{label}</Text>
       {value ? (
         <Text variant="small" tone="secondary">
           {value}
         </Text>
       ) : null}
+    </>
+  );
+  if (!onPress) {
+    return (
+      <View accessible accessibilityLabel={accessibilityLabel} style={styles.item}>
+        {texts}
+      </View>
+    );
+  }
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel={accessibilityLabel} onPress={onPress} android_ripple={{ color: theme.line }} style={styles.item}>
+      {texts}
     </Pressable>
   );
 }
