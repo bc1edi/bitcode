@@ -23,7 +23,7 @@ export type Chat = {
 
 export type Message = { role: 'user' | 'assistant'; text: string; truncated: boolean };
 
-export type QueueStop = 'too_old' | 'last_run_failed' | 'mode_changed' | 'outcome_unknown' | 'refused';
+export type QueueStop = 'too_old' | 'last_run_failed' | 'last_run_unknown' | 'mode_changed' | 'outcome_unknown' | 'refused';
 
 export type QueuedMessage = {
   requestId: string;

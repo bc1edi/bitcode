@@ -33,6 +33,14 @@ export class Outbox {
     this.unseen.clear();
   }
 
+  /**
+   * Events were lost, as when the computer restarts: a run that was sent and never seen may be
+   * gone, so a message written from now on does not wait for it.
+   */
+  forgetSent(): void {
+    this.unseen.clear();
+  }
+
   async send(chatId: string, text: string): Promise<Result> {
     const chat = this.chat(chatId);
     if (!chat) return failed('CHAT_NOT_FOUND');
@@ -91,6 +99,7 @@ export class Outbox {
   chatSeen(chat: Chat): void {
     const queue = this.core.data.queues[chat.chatId];
     if (!queue) return;
+    if (queue.waitRunId !== null && chat.runId === queue.waitRunId) this.unseen.delete(chat.chatId);
     const ended = queue.waitRunId !== null && chat.lastRun?.runId === queue.waitRunId && chat.runId !== queue.waitRunId;
     if (ended) {
       this.unseen.delete(chat.chatId);
@@ -192,7 +201,7 @@ export class Outbox {
     const queue = this.core.data.queues[chatId] as ChatQueue;
     const outcome = waitOutcome(queue.waitRunId, chat);
     if (outcome === 'failed') return this.stop(chatId, 'last_run_failed', true);
-    if (outcome === 'unknown') return this.stop(chatId, 'outcome_unknown', true);
+    if (outcome === 'unknown') return this.stop(chatId, 'last_run_unknown', true);
     const waitRunId = chat.state === 'idle' ? null : chat.runId;
     if (waitRunId !== queue.waitRunId) {
       this.core.setQueue(chatId, { ...queue, waitRunId });
