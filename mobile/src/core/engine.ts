@@ -34,7 +34,7 @@ export function createEngine(platform: Platform) {
   const outbox = new Outbox(core, (chatId) => {
     if (core.data.openChatId === chatId) void sync.readOpen();
   });
-  const pairing = new Pairing(core, adoptLink);
+  const pairing = new Pairing(core, adoptLink, () => forget(false));
 
   /** Null when it cannot be told whether the phone has a screen lock: then the app stays locked. */
   const screenLock = (): Promise<boolean | null> => auth.available().catch(() => null);
@@ -69,6 +69,14 @@ export function createEngine(platform: Platform) {
     core.update({ ...emptyData(), ready: true, settings, appLockAvailable, removedByComputer });
   }
 
+  /** The settings hold nothing about the computer, so they are written again after a wipe. */
+  async function erased(outcome: 'done' | 'link_kept' | 'data_left'): Promise<Result> {
+    core.update({ eraseIncomplete: outcome === 'data_left' });
+    await core.saveSettings();
+    if (outcome === 'done') return success(undefined);
+    return failed(outcome === 'data_left' ? 'ERASE_INCOMPLETE' : 'UNLINK_FAILED');
+  }
+
   /**
    * A removal by the computer clears the screen at once. An unlink asked by the user is shown only
    * after the phone has actually deleted the link.
@@ -76,30 +84,24 @@ export function createEngine(platform: Platform) {
   async function erase(removedByComputer: boolean): Promise<Result> {
     if (removedByComputer) clearPhone(true);
     await link.stopStream().catch(() => undefined);
-    let isKept = false;
-    try {
-      await core.store.wipe();
-    } catch {
-      isKept = (await link.getLink().catch(() => true)) !== null;
-    }
+    const outcome = await core.wipe();
     if (!removedByComputer) {
-      if (isKept) {
+      if (outcome === 'link_kept') {
         await startStream();
         return failed('UNLINK_FAILED');
       }
       clearPhone(false);
     }
-    // The settings hold nothing about the computer, so they are written again after the wipe.
-    await core.saveSettings();
-    return isKept ? failed('UNLINK_FAILED') : success(undefined);
+    return erased(outcome);
   }
 
   let erasure: Promise<Result> | null = null;
 
   function forget(removedByComputer: boolean): Promise<Result> {
     if (erasure) return erasure;
-    if (!core.data.linked) return Promise.resolve(success(undefined));
-    erasure = erase(removedByComputer).finally(() => {
+    const { linked, eraseIncomplete } = core.data;
+    if (!linked && !eraseIncomplete) return Promise.resolve(success(undefined));
+    erasure = (linked ? erase(removedByComputer) : core.wipe().then(erased)).finally(() => {
       erasure = null;
     });
     core.erasing = erasure;
@@ -123,17 +125,29 @@ export function createEngine(platform: Platform) {
     await sync.catchUp();
   }
 
+  /** Saved data without a link is what an interrupted deletion leaves behind. */
+  async function isDataLeft(saved: SavedSettings | null): Promise<boolean> {
+    if (saved?.eraseIncomplete) return true;
+    const files = await Promise.all((['list', 'messages', 'queue'] as const).map((name) => core.store.read(name)));
+    return files.some((content) => content !== null);
+  }
+
   async function load(): Promise<void> {
     await link.setContentHidden(true).catch(() => undefined);
     const [saved, info, lockFound] = await Promise.all([
       core.store.read<SavedSettings>('settings'),
-      link.getLink().catch(() => null),
+      // Undefined when it cannot be read: then nothing is deleted.
+      link.getLink().catch(() => undefined),
       screenLock(),
     ]);
     const appLockAvailable = lockFound !== false;
     const settings = { ...DEFAULT_SETTINGS, ...saved?.settings };
     core.update({ settings, appLockAvailable, removedByComputer: saved?.removedByComputer ?? false });
     if (!info) {
+      if (info === null && (await isDataLeft(saved))) {
+        core.update({ eraseIncomplete: true });
+        await forget(false);
+      }
       core.update({ ready: true });
       return;
     }

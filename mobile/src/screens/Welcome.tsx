@@ -14,11 +14,19 @@ const SAT = 72;
 
 export default function Welcome({ onScan }: WelcomeProps) {
   const t = useText();
-  const { state } = useBitcode();
+  const { state, actions } = useBitcode();
   return (
     <Screen>
       <Centered actions={<Button variant="primary" label={t('scanCode')} onPress={onScan} />}>
-        {state.removedByComputer ? (
+        {state.eraseIncomplete ? (
+          <View style={styles.notice}>
+            <Notice
+              title={t('leftover_title')}
+              body={t('leftover_body')}
+              actions={<Button variant="text" label={t('leftover_retry')} onPress={() => void actions.unlink()} />}
+            />
+          </View>
+        ) : state.removedByComputer ? (
           <View style={styles.notice}>
             <Notice title={t('removed_title')} body={t('removed_body')} />
           </View>

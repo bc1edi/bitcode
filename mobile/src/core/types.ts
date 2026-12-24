@@ -67,6 +67,8 @@ export type BitcodeState = {
   linked: boolean;
   /** The computer removed this phone; shown until the user links again. */
   removedByComputer: boolean;
+  /** Unlinked, but some saved data could not be deleted: unlink() tries again. */
+  eraseIncomplete: boolean;
   locked: boolean;
   link: LinkStatus;
   hosts: string[];
@@ -86,7 +88,10 @@ export type BitcodeState = {
 export type BitcodeActions = {
   pair(qrText: string): Promise<void>;
   cancelPairing(): Promise<void>;
-  /** Fails, and the phone stays linked, when it could not delete what it keeps. */
+  /**
+   * With UNLINK_FAILED the phone is still linked. With ERASE_INCOMPLETE it is unlinked and some saved
+   * data is left.
+   */
   unlink(): Promise<Result>;
   setHost(host: string): Promise<Result>;
   reconnect(): void;

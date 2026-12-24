@@ -1,7 +1,7 @@
 import type { Core } from './core.ts';
 import { actionFor } from './errors.ts';
 import { parseQr } from './qr.ts';
-import type { PairingView } from './types.ts';
+import type { PairingView, Result } from './types.ts';
 import type { LinkFailure } from '../../modules/bitcode-link/src/BitcodeLink.types.ts';
 
 const DEVICE_NAME_LENGTH = 64;
@@ -10,13 +10,15 @@ const UNREACHABLE_POLL_MS = 2000;
 export class Pairing {
   private core: Core;
   private linked: () => Promise<void>;
+  private erase: () => Promise<Result>;
   /** Grows when a flow starts or is cancelled, so that the previous one stops. */
   private flow = 0;
   private timer: unknown = null;
 
-  constructor(core: Core, linked: () => Promise<void>) {
+  constructor(core: Core, linked: () => Promise<void>, erase: () => Promise<Result>) {
     this.core = core;
     this.linked = linked;
+    this.erase = erase;
   }
 
   async start(qrText: string): Promise<void> {
@@ -30,6 +32,12 @@ export class Pairing {
     try {
       // The deletion of the previous link would take the new one with it.
       await this.core.erasing.catch(() => undefined);
+      if (flow !== this.flow) return;
+      if (this.core.data.eraseIncomplete && !(await this.erase()).ok) {
+        const failure = { code: 'ERASE_INCOMPLETE', retryAfterMs: null };
+        if (flow === this.flow) this.show({ step: 'failed', reason: 'error', failure });
+        return;
+      }
       if (flow !== this.flow) return;
       const started = await link.beginPairing({ ...parsed.link, deviceName: deviceName.slice(0, DEVICE_NAME_LENGTH) });
       if (flow !== this.flow) return;
@@ -65,12 +73,9 @@ export class Pairing {
       .then(async () => {
         const { linked, pairing } = this.core.data;
         if (linked || pairing.step !== 'idle' || !(await link.getLink())) return;
-        try {
-          await this.core.store.wipe();
-        } catch {
-          if (await link.getLink()) await this.linked();
-          return;
-        }
+        const outcome = await this.core.wipe();
+        if (outcome === 'link_kept') return this.linked();
+        this.core.update({ eraseIncomplete: outcome === 'data_left' });
         await this.core.saveSettings();
       });
     this.core.erasing = run;
