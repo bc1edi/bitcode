@@ -17,10 +17,12 @@ function generatedManifest() {
   return JSON.parse(output)._internal.modResults.android.manifest.manifest;
 }
 
-test('a change of text or display size does not recreate the activity', () => {
+test('a new text size keeps the activity, a new density recreates it', () => {
   const activity = generatedManifest().application[0].activity.find(({ $ }) => $['android:name'] === '.MainActivity');
   const handled = activity.$['android:configChanges'].split('|');
-  for (const change of ['fontScale', 'density', 'orientation', 'screenSize', 'uiMode']) {
+  for (const change of ['fontScale', 'orientation', 'screenSize', 'uiMode']) {
     assert.ok(handled.includes(change), `${change} is missing from ${handled.join('|')}`);
   }
+  // React Native would keep the old layout when the size and the density change together.
+  assert.ok(!handled.includes('density'), handled.join('|'));
 });
