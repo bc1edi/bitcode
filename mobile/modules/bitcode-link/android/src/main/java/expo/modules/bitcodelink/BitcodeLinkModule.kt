@@ -103,7 +103,7 @@ class BitcodeLinkModule : Module() {
     }
     Function("getStatus") { hub.engine.status.toMap() }
     AsyncFunction("setHosts") Coroutine { hosts: List<String> -> orThrow { hub.engine.setHosts(hosts) } }
-    AsyncFunction("unlink") Coroutine { -> hub.engine.unlink() }
+    AsyncFunction("unlink") Coroutine { -> orThrow { hub.engine.unlink() } }
 
     AsyncFunction("request") Coroutine { method: String, path: String, body: String? ->
       try {

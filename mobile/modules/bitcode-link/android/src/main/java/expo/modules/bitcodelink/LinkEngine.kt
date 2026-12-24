@@ -2,6 +2,7 @@ package expo.modules.bitcodelink
 
 import java.io.IOException
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -31,7 +32,9 @@ internal class LinkEngine(
   private val policy: ReconnectPolicy = ReconnectPolicy(),
   private val thread: CoroutineDispatcher = Dispatchers.IO.limitedParallelism(1)
 ) {
-  private val scope = CoroutineScope(SupervisorJob() + thread)
+  // Without it an unexpected failure would close the app.
+  private val lastResort = CoroutineExceptionHandler { _, e -> platform.log("unexpected ${e.javaClass.simpleName}") }
+  private val scope = CoroutineScope(SupervisorJob() + thread + lastResort)
   private val store = LinkStore(files)
   private val sessions = SessionKeeper(http, keys, scope, clock)
   private val pairing = Pairing(http, keys, sessions, isAllowedHost, ::adopt)
@@ -52,11 +55,13 @@ internal class LinkEngine(
   private var lastByteAt = 0L
   private var refusal: LinkFailure? = null
   private var needsFullRead = true
+  /** Keys of erased links that Keystore has not deleted yet. */
+  private val staleKeys = mutableSetOf<String>()
 
   init {
-    if (store.isErasing) finishErase()
     val used = store.link?.alias
-    runCatching { keys.aliases().filter { it != used }.forEach(keys::delete) }
+    runCatching { staleKeys += keys.aliases().filter { it != used } }
+    if (store.isErasing) finishErase() else deleteStaleKeys()
   }
 
   suspend fun beginPairing(request: PairingRequest): PairingStarted = onThread { pairing.begin(request) }
@@ -73,9 +78,10 @@ internal class LinkEngine(
     if (follower != null && status.phase != "connected") follow()
   }
 
+  /** The link is gone in any case. The failure says that some data is left, and another call deletes it. */
   suspend fun unlink() = onThread {
     pairing.cancel()
-    erase(byComputer = false)
+    if (!erase(byComputer = false)) throw LinkFailure(0, LinkFailure.STORAGE_FAILED)
   }
 
   suspend fun request(method: String, path: String, body: String?): Reply = onThread {
@@ -113,11 +119,11 @@ internal class LinkEngine(
   }
 
   suspend fun stopStream() = onThread {
-    store.saveStream(null)
     stopFollowing()
     forgetNotices()
     platform.setService(null)
     if (store.link != null) publish(LinkStatus("stopped"))
+    store.saveStream(null)
   }
 
   fun reconnect() = post { retryNow() }
@@ -359,7 +365,8 @@ internal class LinkEngine(
   private fun adopt(link: Link) {
     val previous = store.link
     store.saveLink(link)
-    previous?.let { runCatching { keys.delete(it.alias) } }
+    previous?.let { staleKeys += it.alias }
+    deleteStaleKeys()
     refusal = null
     resumeId = null
     watchedChat = null
@@ -378,9 +385,9 @@ internal class LinkEngine(
     if (store.link?.alias == link.alias) erase(byComputer = true)
   }
 
-  private fun erase(byComputer: Boolean) {
-    val alias = store.link?.alias
-    store.beginErase(byComputer)
+  private fun erase(byComputer: Boolean): Boolean {
+    store.link?.let { staleKeys += it.alias }
+    succeeds { store.beginErase(byComputer) }
     sessions.reset()
     refusal = null
     resumeId = null
@@ -388,20 +395,30 @@ internal class LinkEngine(
     needsFullRead = true
     stopFollowing()
     forgetNotices()
-    alias?.let { runCatching { keys.delete(it) } }
-    finishErase()
+    val isFinished = finishErase()
     platform.setService(null)
     publish(idleStatus())
+    return isFinished
   }
 
-  /** On failure the mark stays, and the next start deletes what is left. */
-  private fun finishErase() {
-    try {
-      sealed.clear()
-      store.endErase()
-    } catch (e: Exception) {
-      platform.log("erase not finished ${e.javaClass.simpleName}")
-    }
+  /** Every part is tried. On failure the mark stays, and the next start deletes what is left. */
+  private fun finishErase(): Boolean {
+    val areKeysDeleted = deleteStaleKeys()
+    val areFilesDeleted = succeeds(sealed::clear)
+    return areKeysDeleted && areFilesDeleted && succeeds(store::endErase)
+  }
+
+  private fun deleteStaleKeys(): Boolean {
+    staleKeys.removeAll { alias -> succeeds { keys.delete(alias) } }
+    return staleKeys.isEmpty()
+  }
+
+  private fun succeeds(erasure: () -> Unit): Boolean = try {
+    erasure()
+    true
+  } catch (e: Exception) {
+    platform.log("erase not finished ${e.javaClass.simpleName}")
+    false
   }
 
   private fun idleStatus() = when {

@@ -73,7 +73,10 @@ export interface BitcodeLink {
   getLink(): Promise<LinkInfo | null>;
   getStatus(): LinkStatus;
   setHosts(hosts: string[]): Promise<void>;
-  /** Deletes the key, the link and every sealed file. */
+  /**
+   * Deletes the key, the link and every sealed file. The link is gone also when this rejects with the
+   * code STORAGE_FAILED: some data could not be deleted, and calling it again retries.
+   */
   unlink(): Promise<void>;
 
   /** Authenticated call. `path` starts after /api/v1. Opens a session when needed and retries once. */

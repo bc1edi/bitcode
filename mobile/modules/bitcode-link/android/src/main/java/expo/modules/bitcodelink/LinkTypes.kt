@@ -51,6 +51,7 @@ internal class LinkFailure(
     const val CERTIFICATE_CHANGED = "CERTIFICATE_CHANGED"
     const val NOT_LINKED = "NOT_LINKED"
     const val UNAVAILABLE = "UNAVAILABLE"
+    const val STORAGE_FAILED = "STORAGE_FAILED"
   }
 }
 

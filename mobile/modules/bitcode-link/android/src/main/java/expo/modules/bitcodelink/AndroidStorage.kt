@@ -83,11 +83,16 @@ internal class PlainFiles(private val directory: File) : TextFiles {
   }
 
   @Synchronized
-  override fun delete(name: String) = fileOf(name).delete()
+  override fun delete(name: String) {
+    val file = fileOf(name)
+    file.delete()
+    if (file.baseFile.exists()) throw IOException("Cannot delete a file")
+  }
 
   @Synchronized
   override fun clear() {
-    directory.listFiles().orEmpty().forEach { if (!it.delete() && it.exists()) throw IOException("Cannot delete a file") }
+    val left = directory.listFiles().orEmpty().filter { !it.delete() && it.exists() }
+    if (left.isNotEmpty()) throw IOException("Cannot delete ${left.size} files")
   }
 
   private fun fileOf(name: String) = AtomicFile(File(directory, name))
@@ -130,8 +135,7 @@ internal class SealedFiles(directory: File) : TextFiles {
   /** The key goes first: without it the files are already unreadable. */
   @Synchronized
   override fun clear() {
-    keystore().deleteEntry(ALIAS)
-    files.clear()
+    try { keystore().deleteEntry(ALIAS) } finally { files.clear() }
   }
 
   private fun createKey(): SecretKey {

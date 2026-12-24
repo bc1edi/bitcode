@@ -103,7 +103,8 @@ internal class Pairing(
 
   private fun discard(current: Pending) {
     if (pending === current) pending = null
-    keys.delete(current.link.alias)
+    // A key left behind opens nothing, and the next start deletes it.
+    runCatching { keys.delete(current.link.alias) }
   }
 
   private fun ensureCurrent(current: Pending) {

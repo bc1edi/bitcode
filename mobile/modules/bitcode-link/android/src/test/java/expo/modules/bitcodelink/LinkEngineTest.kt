@@ -227,6 +227,47 @@ class LinkEngineTest {
   }
 
   @Test
+  fun unlinkingWithAFullDiskStillDeletesEverything() = runBlocking {
+    link()
+    sealed.write("list", "secret")
+    state.isFull = true
+    engine.unlink()
+    assertTrue(keys.aliases().isEmpty())
+    assertTrue(sealed.texts.isEmpty())
+    assertEquals(LinkStatus("unlinked"), engine.status)
+    engine = newEngine()
+    assertNull(engine.getLink())
+  }
+
+  @Test
+  fun unlinkingSaysWhenDataIsLeftAndCanBeRepeated() = runBlocking {
+    link()
+    sealed.write("list", "secret")
+    sealed.refusesClear = true
+    assertEquals("STORAGE_FAILED", codeOf { engine.unlink() })
+    assertTrue(keys.aliases().isEmpty())
+    assertNull(engine.getLink())
+    sealed.refusesClear = false
+    engine.unlink()
+    assertTrue(sealed.texts.isEmpty())
+  }
+
+  @Test
+  fun revocationWithAFullDiskStillDeletesEverything() = runBlocking {
+    link()
+    sealed.write("list", "secret")
+    engine.startStream(inBackground)
+    eventually("connected") { engine.status.phase == "connected" }
+    state.isFull = true
+    computer.streams += closing("revoked")
+    engine.watchChat("chat-1")
+    eventually("removed or lost") { engine.status == LinkStatus("blocked", "not_linked") || unhandled.isNotEmpty() }
+    assertTrue(keys.aliases().isEmpty())
+    assertTrue(sealed.texts.isEmpty())
+    assertNull(platform.serviceOptions)
+  }
+
+  @Test
   fun aKeyThatCannotSignNowIsRetriedAndDeletesNothing() = runBlocking {
     link()
     sealed.write("list", "secret")
