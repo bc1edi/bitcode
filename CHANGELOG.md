@@ -1,5 +1,20 @@
 # Changelog
 
+## [Unreleased]
+
+### Android app
+
+- A new app lists and reads the chats of bitcode Desktop on your home network,
+  sends and queues messages, stops runs and creates Manual or Assisted chats.
+  Approvals and payments stay on the computer. No APK is published yet.
+- It can notify you when an answer is ready or your confirmation is needed, and
+  has an app lock. See [docs/mobile.md](docs/mobile.md).
+
+### Desktop
+
+- In Remote access, with the Local network mode, link a phone with a QR code and
+  a six-digit number to compare, and revoke it from the list of phones.
+
 ## [1.1.0] - 2026-12-23
 
 ### Personal Bitcoin node
