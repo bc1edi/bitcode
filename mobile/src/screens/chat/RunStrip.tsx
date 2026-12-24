@@ -5,6 +5,7 @@ import type { Chat } from '../../core/types';
 import { failureText, pendingText, useText, type TextKey } from '../../i18n';
 import { Button, TOUCH } from '../../ui/Button';
 import { StateDot } from '../../ui/StateDot';
+import { Problem } from '../../ui/Problem';
 import { Text } from '../../ui/Text';
 import { useTheme } from '../../ui/theme';
 import { space } from '../../ui/tokens.ts';
@@ -36,14 +37,10 @@ export function RunStrip({ chat, isConnected }: { chat: Chat; isConnected: boole
     <View style={[styles.strip, fontScale >= STACK_FROM && styles.stacked, isWaiting && { backgroundColor: theme.accentSoft }]}>
       <View style={[styles.state, fontScale < STACK_FROM && styles.fill]}>
         <StateDot state={chat.state} />
-        <View style={styles.texts} accessibilityLiveRegion="polite">
+        <View style={styles.texts}>
           <Text variant={isWaiting ? 'strong' : 'small'}>{t(TITLES[chat.state] ?? 'run_running')}</Text>
           {isWaiting && pending ? <Text variant="small">{t('run_awaitingBody', { list: pending })}</Text> : null}
-          {problem ? (
-            <Text variant="small" tone="danger">
-              {problem}
-            </Text>
-          ) : null}
+          <Problem text={problem} />
         </View>
       </View>
       <Button icon="stop" label={t(isStopping ? 'run_stopping' : 'run_stop')} busy={isStopping} disabled={!isConnected} onPress={() => void stop()} />

@@ -5,6 +5,7 @@ import { isPrivateIpv4 } from '../core/address.ts';
 import { failureText, useText } from '../i18n';
 import { Button, TOUCH } from './Button';
 import { Dialog } from './Dialog';
+import { Problem } from './Problem';
 import { Text } from './Text';
 import { font } from './fonts';
 import { useTheme } from './theme';
@@ -53,11 +54,7 @@ export function AddressDialog({ onClose }: { onClose: () => void }) {
         selectionColor={theme.accent}
         style={[styles.input, { color: theme.text, backgroundColor: theme.canvas, borderColor: problem ? theme.danger : theme.secondary }]}
       />
-      {problem ? (
-        <Text variant="small" tone="danger" accessibilityLiveRegion="polite">
-          {problem}
-        </Text>
-      ) : null}
+      <Problem text={problem} />
     </Dialog>
   );
 }

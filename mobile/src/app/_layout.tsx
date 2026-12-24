@@ -6,6 +6,7 @@ import { BitcodeProvider } from '../core/BitcodeProvider';
 import { useBitcode } from '../core/context';
 import { nativeLink } from '../core/nativeLink';
 import Lock from '../screens/Lock';
+import { useAnnouncements } from '../ui/useAnnouncements';
 
 export default function RootLayout() {
   return (
@@ -19,6 +20,7 @@ function Routes() {
   const { state } = useBitcode();
   const router = useRouter();
   const open = state.ready && state.linked;
+  useAnnouncements();
 
   useEffect(() => {
     if (!open) return;

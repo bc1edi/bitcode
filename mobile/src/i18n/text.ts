@@ -1,4 +1,4 @@
-import type { Chat, ChatMode, Failure } from '../core/types.ts';
+import type { Chat, ChatMode, Failure, PairingView, QueuedMessage } from '../core/types.ts';
 import { en } from './en.ts';
 import { it, type TextKey } from './it.ts';
 import type { Locale } from './time.ts';
@@ -39,6 +39,23 @@ const STATES: Partial<Record<string, TextKey>> = { queued: 'state_queued', runni
 export function statusText(t: Translate, { state, lastRun }: Pick<Chat, 'state' | 'lastRun'>) {
   if (state !== 'idle') return t(STATES[state] ?? 'state_running');
   return lastRun?.outcome === 'error' ? t('outcome_error') : null;
+}
+
+/** Why a message in the queue needs a decision. */
+export const stoppedText = (t: Translate, { stop }: QueuedMessage, mode: ChatMode) => t(`queue_${stop ?? 'refused'}`, { mode: modeText(t, mode) ?? mode });
+
+type PairingFailure = Extract<PairingView, { step: 'failed' }>;
+const PAIRING_FAILURES: Record<Exclude<PairingFailure['reason'], 'error'>, [title: TextKey, body: TextKey]> = {
+  denied: ['pair_denied', 'pair_deniedBody'],
+  expired: ['pair_expired', 'pair_expiredBody'],
+  invalid_qr: ['pair_invalid', 'pair_invalidBody'],
+  unknown_version: ['pair_version', 'pair_versionBody'],
+};
+
+export function pairingFailureText(t: Translate, { reason, failure }: PairingFailure) {
+  if (reason === 'error') return { title: t('pair_failed'), body: failureText(t, failure ?? { code: 'INTERNAL', retryAfterMs: null }) };
+  const [title, body] = PAIRING_FAILURES[reason];
+  return { title: t(title), body: t(body) };
 }
 
 const MODES: readonly string[] = ['manual', 'assisted', 'unattended'] satisfies ChatMode[];

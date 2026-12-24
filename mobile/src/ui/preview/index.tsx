@@ -20,6 +20,7 @@ import Settings from '../../screens/Settings';
 import Welcome from '../../screens/Welcome';
 import { Button } from '../Button';
 import { Screen } from '../Screen';
+import { useAnnouncements } from '../useAnnouncements';
 import { LONG_ANSWER } from './data';
 import { baseState, scenes, type SceneName } from './scenes';
 
@@ -111,9 +112,17 @@ function Gallery() {
 
   return (
     <SafeAreaProvider>
-      <BitcodeContext value={{ state, actions }}>{scene ? <Scene key={scene} name={scene} open={open} /> : <Index open={open} />}</BitcodeContext>
+      <BitcodeContext value={{ state, actions }}>
+        <Announcer />
+        {scene ? <Scene key={scene} name={scene} open={open} /> : <Index open={open} />}
+      </BitcodeContext>
     </SafeAreaProvider>
   );
+}
+
+function Announcer() {
+  useAnnouncements();
+  return null;
 }
 
 type Open = (name: SceneName | null) => void;

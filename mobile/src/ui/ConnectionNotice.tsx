@@ -1,33 +1,15 @@
 import { useState } from 'react';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import { useBitcode } from '../core/context';
-import type { BitcodeState } from '../core/types';
-import { useText, useTime, type TextKey } from '../i18n';
+import { useText, useTime } from '../i18n';
 import { AddressDialog } from './AddressDialog';
 import { Button } from './Button';
+import { linkProblem } from './linkProblem.ts';
 import { Notice } from './Notice';
 import { Text } from './Text';
 import { useTheme } from './theme';
 import { space } from './tokens.ts';
 import { UnlinkDialog } from './UnlinkDialog';
-
-type Problem = { title: TextKey; body: TextKey; action: 'retry' | 'unlink' | null };
-
-function problemOf({ phase, reason }: BitcodeState['link']): Problem | null {
-  if (phase !== 'offline' && phase !== 'blocked') return null;
-  switch (reason) {
-    case 'certificate_changed':
-      return { title: 'link_certificate', body: 'link_certificate_body', action: 'unlink' };
-    case 'app_too_old':
-      return { title: 'link_updateApp', body: 'link_updateApp_body', action: null };
-    case 'desktop_too_old':
-      return { title: 'link_updateDesktop', body: 'link_updateDesktop_body', action: 'retry' };
-    case 'unavailable':
-      return { title: 'link_unavailable', body: 'link_unavailable_body', action: 'retry' };
-    default:
-      return { title: 'link_offline', body: 'link_offline_body', action: 'retry' };
-  }
-}
 
 /** Compact: inside a chat, where only the reason and the age of the copy matter. */
 export function ConnectionNotice({ compact = false }: { compact?: boolean }) {
@@ -41,7 +23,7 @@ export function ConnectionNotice({ compact = false }: { compact?: boolean }) {
 
   if (link.phase === 'connecting' || link.phase === 'stopped') {
     return (
-      <View style={styles.connecting} accessibilityLiveRegion="polite">
+      <View style={styles.connecting}>
         <ActivityIndicator size="small" color={theme.secondary} />
         <Text variant="small" tone="secondary" style={styles.shrink}>
           {`${t('link_connecting')} ${updated}`.trim()}
@@ -49,7 +31,7 @@ export function ConnectionNotice({ compact = false }: { compact?: boolean }) {
       </View>
     );
   }
-  const problem = problemOf(link);
+  const problem = linkProblem(link);
   if (!problem) return null;
   const isUnreachable = problem.title === 'link_offline';
   const body = compact && isUnreachable ? '' : t(problem.body, { version: link.minAppVersion ?? '' });

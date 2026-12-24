@@ -41,7 +41,7 @@ export default function Chat({ onBack }: ChatProps) {
     <Screen>
       <AppBar onBack={onBack} />
       <ConnectionNotice compact />
-      <View style={styles.middle} accessibilityLiveRegion="polite">
+      <View style={styles.middle}>
         <ActivityIndicator color={theme.secondary} />
         <Text tone="secondary">{t('chat_loading')}</Text>
       </View>

@@ -11,6 +11,7 @@ import { Choice } from '../ui/Choice';
 import { ConnectionNotice } from '../ui/ConnectionNotice';
 import { Dialog } from '../ui/Dialog';
 import { AppBar, Screen } from '../ui/Screen';
+import { Problem } from '../ui/Problem';
 import { Heading, Text } from '../ui/Text';
 import { useTheme } from '../ui/theme';
 import { space } from '../ui/tokens.ts';
@@ -48,11 +49,7 @@ export default function Settings({ onBack }: SettingsProps) {
       <AppBar title={t('settings')} onBack={onBack} />
       <ScrollView contentContainerStyle={{ paddingBottom: insets.bottom + space.xl }}>
         {link.phase === 'offline' || link.phase === 'blocked' ? <ConnectionNotice compact /> : null}
-        {problem ? (
-          <Text variant="small" tone="danger" accessibilityLiveRegion="polite" style={styles.problem}>
-            {problem}
-          </Text>
-        ) : null}
+        <Problem text={problem} style={styles.problem} />
         <Section title={t('set_computer')}>
           <Item label={t(connectionKey(link.phase))} value={link.desktopVersion ? `bitcode Desktop ${link.desktopVersion}` : undefined} />
           <Item label={t('address')} value={address} onPress={() => setDialog('address')} />

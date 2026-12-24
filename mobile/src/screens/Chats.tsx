@@ -109,7 +109,7 @@ function Empty() {
   const { phase } = state.link;
   if (state.lastSyncAt === null && (phase === 'connecting' || phase === 'connected')) {
     return (
-      <View style={styles.empty} accessibilityLiveRegion="polite">
+      <View style={styles.empty}>
         <ActivityIndicator color={theme.secondary} />
         <Text tone="secondary">{t('chats_loading')}</Text>
       </View>

@@ -1,8 +1,7 @@
 import { useCallback, useEffect, useRef } from 'react';
 import { ActivityIndicator, BackHandler, StyleSheet, View } from 'react-native';
 import { useBitcode } from '../core/context';
-import type { PairingView } from '../core/types';
-import { countdown, failureText, useText, type TextKey } from '../i18n';
+import { countdown, pairingFailureText, useText } from '../i18n';
 import { Sat } from '../ui/Brand';
 import { Button } from '../ui/Button';
 import { font } from '../ui/fonts';
@@ -15,14 +14,6 @@ import { space } from '../ui/tokens.ts';
 
 /** onBack runs after the request has been cancelled. */
 export type PairingProps = { onBack(): void; onScanAgain(): void };
-
-type Failed = Extract<PairingView, { step: 'failed' }>;
-const FAILURES: Record<Exclude<Failed['reason'], 'error'>, [title: TextKey, body: TextKey]> = {
-  denied: ['pair_denied', 'pair_deniedBody'],
-  expired: ['pair_expired', 'pair_expiredBody'],
-  invalid_qr: ['pair_invalid', 'pair_invalidBody'],
-  unknown_version: ['pair_version', 'pair_versionBody'],
-};
 
 export default function Pairing({ onBack, onScanAgain }: PairingProps) {
   const t = useText();
@@ -45,14 +36,14 @@ export default function Pairing({ onBack, onScanAgain }: PairingProps) {
 
   if (pairing.step === 'failed') {
     const isOldApp = pairing.reason === 'unknown_version';
-    const [title, body] = pairing.reason === 'error' ? (['pair_failed', null] as const) : FAILURES[pairing.reason];
+    const { title, body } = pairingFailureText(t, pairing);
     return (
       <Screen>
         <AppBar onBack={cancel} />
         <Centered actions={isOldApp ? <Button label={t('close')} onPress={cancel} /> : <Button variant="primary" label={t('pair_again')} onPress={onScanAgain} />}>
           <Sat pose="concerned" size={120} />
-          <Heading accessibilityLiveRegion="polite">{t(title)}</Heading>
-          <Text>{body ? t(body) : failureText(t, pairing.failure ?? { code: 'INTERNAL', retryAfterMs: null })}</Text>
+          <Heading>{title}</Heading>
+          <Text>{body}</Text>
         </Centered>
       </Screen>
     );
@@ -62,7 +53,7 @@ export default function Pairing({ onBack, onScanAgain }: PairingProps) {
       <Screen>
         <Centered>
           <Icon name="check" size={48} />
-          <Heading accessibilityLiveRegion="polite">{t('pair_done')}</Heading>
+          <Heading>{t('pair_done')}</Heading>
         </Centered>
       </Screen>
     );
@@ -80,7 +71,7 @@ export default function Pairing({ onBack, onScanAgain }: PairingProps) {
 function Waiting({ text }: { text: string }) {
   const theme = useTheme();
   return (
-    <View style={styles.waiting} accessibilityLiveRegion="polite">
+    <View style={styles.waiting}>
       <ActivityIndicator color={theme.secondary} />
       <Text tone="secondary" style={styles.shrink}>
         {text}

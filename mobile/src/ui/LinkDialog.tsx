@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Linking } from 'react-native';
 import { useText } from '../i18n';
 import { Confirm } from './Dialog';
+import { Problem } from './Problem';
 import { Text } from './Text';
 import { asciiAddress, hostOf } from './markdown/address.ts';
 
@@ -16,11 +17,7 @@ export function LinkDialog({ href, onClose }: { href: string; onClose: () => voi
       <Text variant="code" selectable>
         {address}
       </Text>
-      {hasFailed ? (
-        <Text variant="small" tone="danger" accessibilityLiveRegion="polite">
-          {t('openLink_failed')}
-        </Text>
-      ) : null}
+      <Problem text={hasFailed ? t('openLink_failed') : null} />
     </Confirm>
   );
 }

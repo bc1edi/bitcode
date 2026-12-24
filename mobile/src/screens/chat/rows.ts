@@ -15,6 +15,15 @@ const OUTCOMES: readonly string[] = ['error', 'cancelled', 'interrupted'] satisf
 const isShown = (outcome: RunOutcome | undefined): outcome is Exclude<RunOutcome, 'success'> => outcome !== undefined && OUTCOMES.includes(outcome);
 const isReadable = (message: Message | null) => typeof message?.text === 'string';
 
+/** Why a message in the queue waits. */
+export function queueNote({ chat, queue }: Pick<OpenChat, 'chat' | 'queue'>, index: number, isConnected: boolean): QueueNote {
+  const stoppedAt = queue.findIndex((message) => message.state === 'needs_user');
+  if (stoppedAt !== -1 && index > stoppedAt) return 'blocked';
+  if (index > 0) return 'after';
+  if (!isConnected) return 'offline';
+  return chat.state === 'idle' ? 'waiting' : 'busy';
+}
+
 const CACHE_SIZE = 300;
 const parsed = new Map<string, Block[]>();
 
@@ -49,11 +58,6 @@ export function chatRows({ chat, messages, hasOlder, queue }: Omit<OpenChat, 'pa
   if (partial?.text) rows.push(...messageRows(`m${messages.length}`, { role: 'assistant', text: partial.text, truncated: partial.truncated }, true));
   const outcome = chat.state === 'idle' ? chat.lastRun?.outcome : undefined;
   if (isShown(outcome)) rows.push({ key: 'outcome', kind: 'outcome', outcome });
-  const stoppedAt = queue.findIndex((message) => message.state === 'needs_user');
-  queue.forEach((message, index) => {
-    const isBlocked = stoppedAt !== -1 && index > stoppedAt;
-    const note = isBlocked ? 'blocked' : index > 0 ? 'after' : !isConnected ? 'offline' : chat.state !== 'idle' ? 'busy' : 'waiting';
-    rows.push({ key: message.requestId, kind: 'queued', message, note });
-  });
+  queue.forEach((message, index) => rows.push({ key: message.requestId, kind: 'queued', message, note: queueNote({ chat, queue }, index, isConnected) }));
   return rows;
 }

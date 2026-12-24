@@ -2,11 +2,12 @@ import { memo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useBitcode } from '../../core/context';
 import type { Chat } from '../../core/types';
-import { failureText, modeText, useText } from '../../i18n';
+import { failureText, stoppedText, useText } from '../../i18n';
 import { Mark } from '../../ui/Brand';
 import { Button, TOUCH } from '../../ui/Button';
 import { CopyButton } from '../../ui/CopyButton';
 import { BlockView } from '../../ui/markdown/BlockView';
+import { Problem } from '../../ui/Problem';
 import { Text } from '../../ui/Text';
 import { useTheme } from '../../ui/theme';
 import { radii, space } from '../../ui/tokens.ts';
@@ -52,7 +53,7 @@ export const RowView = memo(function RowView({ row, chat, onLink }: RowViewProps
 });
 
 const Note = ({ text }: { text: string }) => (
-  <Text variant="small" tone="secondary" style={styles.note} accessibilityLiveRegion="polite">
+  <Text variant="small" tone="secondary" style={styles.note}>
     {text}
   </Text>
 );
@@ -82,7 +83,7 @@ function Queued({ row: { message, note }, chat }: { row: QueuedRow; chat: Chat }
   const { actions } = useBitcode();
   const [problem, setProblem] = useState<string | null>(null);
   const isStopped = message.state === 'needs_user';
-  const reason = isStopped ? t(`queue_${message.stop ?? 'refused'}`, { mode: modeText(t, chat.mode) ?? chat.mode }) : t(message.state === 'sending' ? 'queue_sending' : `queue_${note}`);
+  const reason = isStopped ? stoppedText(t, message, chat.mode) : t(message.state === 'sending' ? 'queue_sending' : `queue_${note}`);
   const wasTried = message.stop === 'outcome_unknown' || message.stop === 'refused';
   const resend = async () => {
     setProblem(null);
@@ -92,14 +93,10 @@ function Queued({ row: { message, note }, chat }: { row: QueuedRow; chat: Chat }
   return (
     <View style={styles.user}>
       <Bubble text={message.text} isQueued />
-      <Text variant="small" tone={isStopped ? 'text' : 'secondary'} style={styles.queueNote} accessibilityLiveRegion="polite">
+      <Text variant="small" tone={isStopped ? 'text' : 'secondary'} style={styles.queueNote}>
         {reason}
       </Text>
-      {problem ? (
-        <Text variant="small" tone="danger" style={styles.queueNote} accessibilityLiveRegion="polite">
-          {problem}
-        </Text>
-      ) : null}
+      <Problem text={problem} style={styles.queueNote} />
       {message.canDelete ? (
         <View style={styles.actions}>
           <Button variant="text" label={t('queue_delete')} onPress={() => void actions.deleteQueued(chat.chatId, message.requestId)} />

@@ -10,7 +10,7 @@ type NoticeProps = { icon?: IconName; title: string; body?: string; accent?: boo
 export function Notice({ icon = 'issue', title, body, accent = false, actions }: NoticeProps) {
   const theme = useTheme();
   return (
-    <View accessibilityLiveRegion="polite" style={[styles.notice, { backgroundColor: accent ? theme.accentSoft : theme.fill }]}>
+    <View style={[styles.notice, { backgroundColor: accent ? theme.accentSoft : theme.fill }]}>
       <View style={styles.row}>
         <Icon name={icon} size={20} />
         <View style={styles.texts}>

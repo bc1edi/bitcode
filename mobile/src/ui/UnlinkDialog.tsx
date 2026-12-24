@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useBitcode } from '../core/context';
 import { failureText, useText } from '../i18n';
 import { Confirm } from './Dialog';
+import { Problem } from './Problem';
 import { Text } from './Text';
 
 export function UnlinkDialog({ onClose }: { onClose: () => void }) {
@@ -19,11 +20,7 @@ export function UnlinkDialog({ onClose }: { onClose: () => void }) {
   };
   return (
     <Confirm danger title={t('set_unlinkTitle')} body={t('set_unlinkBody')} confirmLabel={t('set_unlinkConfirm')} busy={isBusy} onConfirm={() => void confirm()} onClose={onClose}>
-      {problem ? (
-        <Text variant="small" tone="danger" accessibilityLiveRegion="polite">
-          {problem}
-        </Text>
-      ) : null}
+      <Problem text={problem} />
     </Confirm>
   );
 }

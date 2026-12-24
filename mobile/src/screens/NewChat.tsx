@@ -8,6 +8,7 @@ import { Button } from '../ui/Button';
 import { Choice } from '../ui/Choice';
 import { ConnectionNotice } from '../ui/ConnectionNotice';
 import { AppBar, Screen } from '../ui/Screen';
+import { Problem } from '../ui/Problem';
 import { Heading, Text } from '../ui/Text';
 import { useTheme } from '../ui/theme';
 import { space } from '../ui/tokens.ts';
@@ -62,11 +63,7 @@ export default function NewChat({ onBack, onCreated }: NewChatProps) {
         }
       />
       <View style={[styles.footer, { paddingBottom: insets.bottom + space.base, borderColor: theme.line }]}>
-        {problem ? (
-          <Text variant="small" tone="danger" accessibilityLiveRegion="polite">
-            {problem}
-          </Text>
-        ) : null}
+        <Problem text={problem} />
         <Button variant="primary" label={t('new_create')} busy={isBusy} disabled={!project || !isConnected} onPress={() => void create()} />
       </View>
     </Screen>

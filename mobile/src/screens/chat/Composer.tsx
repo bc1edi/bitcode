@@ -7,6 +7,7 @@ import type { Chat } from '../../core/types';
 import { failureText, useText } from '../../i18n';
 import { IconButton, TOUCH } from '../../ui/Button';
 import { useKeyboardVisible } from '../../ui/motion';
+import { Problem } from '../../ui/Problem';
 import { Text, textStyles } from '../../ui/Text';
 import { useTheme } from '../../ui/theme';
 import { radii, space } from '../../ui/tokens.ts';
@@ -58,11 +59,7 @@ export function Composer({ chat, queueLength, isConnected, onSent }: ComposerPro
   const maxHeight = textStyles.body.lineHeight * MAX_LINES * Math.min(fontScale, MAX_SCALE) + space.lg;
   return (
     <View style={[styles.composer, { paddingBottom }]}>
-      {problem ? (
-        <Text variant="small" tone="danger" accessibilityLiveRegion="polite" style={styles.problem}>
-          {problem}
-        </Text>
-      ) : null}
+      <Problem text={problem} style={styles.problem} />
       <View style={styles.row}>
         <TextInput
           multiline
