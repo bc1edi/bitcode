@@ -11,6 +11,16 @@ const QR = JSON.stringify({
   c: 'd1v5EQVbRlsPNKzb8Sujng',
 });
 
+test('a phone removed while JavaScript was not running is unlinked at opening, and says so', async () => {
+  const startStatus = { phase: 'blocked', reason: 'not_linked' };
+  const h = harness({ startStatus, lock: true, sealed: { list: { chats: [], truncated: false, lastSyncAt: 1 } } });
+  await h.start();
+  assert.ok(h.calls.some(([name]) => name === 'unlink'));
+  assert.equal(h.state().linked, false);
+  assert.equal(h.state().locked, false);
+  assert.equal(h.state().removedByComputer, true);
+});
+
 test('after linking the projects are read once, whatever the stream says meanwhile', async () => {
   const h = harness({ linked: false });
   await h.start();

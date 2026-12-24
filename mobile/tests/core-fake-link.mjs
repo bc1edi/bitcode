@@ -42,7 +42,7 @@ export async function flush() {
   for (let turn = 0; turn < 20; turn += 1) await new Promise((resolve) => setImmediate(resolve));
 }
 
-export function harness({ linked = true, sealed = {}, lock = false } = {}) {
+export function harness({ linked = true, sealed = {}, lock = false, startStatus = {} } = {}) {
   const computer = {
     chat: chat(),
     messages: [],
@@ -56,7 +56,7 @@ export function harness({ linked = true, sealed = {}, lock = false } = {}) {
   const files = new Map(Object.entries(sealed).map(([name, value]) => [name, JSON.stringify(value)]));
   const listeners = {};
   const calls = [];
-  let status = { phase: 'connected', reason: null, desktopVersion: '1.2.0', minAppVersion: null };
+  let status = { phase: 'connected', reason: null, desktopVersion: '1.2.0', minAppVersion: null, ...startStatus };
   let link = linked ? { deviceId: 'd_1', hosts: ['192.168.1.20'], port: 7341 } : null;
   let resumeId = null;
   let time = 1_000_000;
