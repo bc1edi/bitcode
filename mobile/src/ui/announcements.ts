@@ -18,8 +18,8 @@ function chatNews(t: Translate, last: OpenChat, next: OpenChat, isConnected: boo
     const pending = pendingText(t, chat.pending);
     const isNew = last.chat.state !== chat.state || pendingText(t, last.chat.pending) !== pending;
     if (isNew) news.push(`${t('state_awaiting')}.`, pending ? t('run_awaitingBody', { list: pending }) : null);
-  } else if (chat.state !== 'idle' && chat.state !== last.chat.state) {
-    news.push(`${t(chat.state === 'queued' ? 'run_queued' : 'run_running')}.`);
+  } else if (chat.state === 'running' && last.chat.state !== 'running') {
+    news.push(`${t('run_running')}.`);
   }
   queue.forEach((message, index) => {
     const before = last.queue.find(({ requestId }) => requestId === message.requestId);
