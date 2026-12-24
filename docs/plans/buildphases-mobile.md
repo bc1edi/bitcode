@@ -303,7 +303,7 @@ Per le fasi successive basta sostituire il nome della fase e il branch.
 | Fase | Stato | Prove |
 | --- | --- | --- |
 | M0: contratto e prova nativa | Finita il 23/12/2026 | Due revisioni del contratto, `tests/mobile-protocol.test.mjs` 13 su 13. Cinque prove native passate sull'emulatore API 37: APK locale, impronta, flusso di 32 minuti senza perdite, firma verificata da Node, flusso attivo in Doze |
-| Wave A: Desktop | Codice unito, correzioni della revisione in verifica | `npm run check` verde, `npm run test:desktop` 187 su 187, pagina vista in Electron nei due temi e nelle due lingue |
-| Wave B: app | In corso | |
-| Wave C: integrazione | Da iniziare | |
-| Wave D: APK e documentazione | Da iniziare | |
+| Wave A: Desktop | Finita il 24/12/2026, revisione di sicurezza chiusa | `npm run check` verde, `npm run test:desktop` 188 su 188, pagina vista in Electron nei due temi e nelle due lingue |
+| Wave B: app | Finita il 24/12/2026 | 121 test dell'app, 54 test del modulo Android, APK costruito in locale. La CI su GitHub non è ancora stata eseguita |
+| Wave C: integrazione | Emulatore finito, manca il telefono | `scripts/mobile/e2e.mjs` 13 passi su 13 per tre volte di seguito, con Desktop vero. Revisioni di sicurezza, visiva e TalkBack chiuse. Le sei prove sullo Xiaomi 17 sono da fare |
+| Wave D: APK e documentazione | APK candidato pronto, non firmato | Guida in `docs/mobile.md`, comandi di firma in `mobile/README.md`. Mancano la chiave di Edi, la scelta della versione e la pubblicazione |
