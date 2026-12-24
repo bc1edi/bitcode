@@ -85,9 +85,42 @@ test('after a resync no id is kept until the rereads succeed', async () => {
   h.event('chat.updated', { chat: chat() }, 4);
   assert.equal(h.resumeId(), null);
   h.computer.answer = () => undefined;
+  h.computer.sequence = 3;
   await h.advance(5000);
+  assert.equal(h.resumeId(), '9f2c4e6a8b0d1f35.4');
   h.event('chat.updated', { chat: chat() }, 5);
   assert.equal(h.resumeId(), '9f2c4e6a8b0d1f35.5');
+});
+
+test('with no new events the stream resumes from the cursor, once the open chat is read too', async () => {
+  const h = harness();
+  await h.start();
+  await h.open();
+  h.computer.sequence = 7;
+  h.computer.answer = (method, url) => (url === path ? error('UNAVAILABLE', 503, 5000) : undefined);
+  h.event('resync', {}, 7);
+  await flush();
+  assert.equal(h.resumeId(), null);
+  h.computer.answer = () => undefined;
+  await h.advance(5000);
+  assert.equal(h.resumeId(), '9f2c4e6a8b0d1f35.7');
+});
+
+test('the older of the two cursors is kept, and text the chat already has is not added again', async () => {
+  const h = harness();
+  await h.start();
+  await h.open();
+  h.computer.chat = running('run-a');
+  h.computer.answer = (method, url) => {
+    h.computer.sequence = url === '/chats' ? 8 : 10;
+    h.computer.partial = { runId: 'run-a', text: 'one two', truncated: false };
+  };
+  h.event('resync', {}, 8);
+  await flush();
+  assert.equal(h.resumeId(), '9f2c4e6a8b0d1f35.8');
+  h.event('message.delta', delta(' two'), 10);
+  h.event('message.delta', delta(' three'), 11);
+  assert.equal(h.state().openChat.partial.text, 'one two three');
 });
 
 test('a removed chat leaves the list, the screen and the cache', async () => {

@@ -50,7 +50,11 @@ export class Sync {
   private buffers = new Set<Buffered[]>();
   private listStale = true;
   private openDirty = false;
-  private holdResume = false;
+  /** Set by a resync, until the list and the open chat have been read again. */
+  private resync: Cursor | null = null;
+  private lastSeen: Cursor | null = null;
+  private listCursor: Cursor | null = null;
+  private openCursor: { chatId: string; cursor: Cursor } | null = null;
   private rereadTimer: unknown = null;
   private retryTimer: unknown = null;
   private attempts = 0;
@@ -68,7 +72,8 @@ export class Sync {
     this.core.cancel(this.retryTimer);
     this.rereadTimer = this.retryTimer = null;
     this.listStale = true;
-    this.openDirty = this.holdResume = false;
+    this.openDirty = false;
+    this.resync = this.lastSeen = this.listCursor = this.openCursor = null;
     this.attempts = 0;
     this.helloWaiters.splice(0).forEach((done) => done());
   }
@@ -123,6 +128,7 @@ export class Sync {
     this.openDirty = false;
     this.core.update({ openChatId: null, open: null, openStale: false, openError: null });
     void this.core.platform.link.watchChat(null).catch(() => undefined);
+    this.settle();
   }
 
   /** The stream was reopened or JavaScript was paused: what is on screen may be old. */
@@ -134,7 +140,7 @@ export class Sync {
   handle(raw: StreamEvent): void {
     const event = parseEvent(raw);
     if (event) this.apply(event, raw.id);
-    if (raw.id && !this.holdResume) this.core.platform.link.setResumeId(raw.id);
+    if (raw.id && !this.resync) this.core.platform.link.setResumeId(raw.id);
   }
 
   private apply(event: ParsedEvent, id: string | null): void {
@@ -151,12 +157,17 @@ export class Sync {
     const cursor = id ? parseCursor(id) : null;
     for (const buffer of this.buffers) buffer.push({ event, cursor });
     if (event.type === 'resync') {
-      this.holdResume = true;
+      // An id that cannot be read is never covered, so none is kept until the next resync.
+      this.resync = cursor ?? { epoch: '', sequence: 0 };
+      this.lastSeen = null;
       this.core.platform.link.setResumeId(null);
       this.markStale();
       void this.catchUp();
       return;
     }
+    if (cursor) this.lastSeen = cursor;
+    // A resumed stream can repeat text that the snapshot of the chat already has.
+    if (event.type === 'message.delta' && this.isInSnapshot(event.chatId, cursor)) return;
     const open = data.open ? applyToOpen(data.open, event) : null;
     this.core.update({ chats: applyToList(data.chats, event), open });
     if (event.type === 'chat.updated') {
@@ -204,7 +215,6 @@ export class Sync {
     }
     if (result.ok && withOpen && this.openDirty && this.core.data.openChatId) result = await this.readOpen();
     if (result.ok) {
-      if (!this.openDirty && !this.listStale) this.holdResume = false;
       this.attempts = 0;
       return;
     }
@@ -213,6 +223,33 @@ export class Sync {
       const delay = this.core.retryDelay(result.failure, this.attempts++);
       this.retryTimer = this.core.later(() => void this.catchUp(), delay);
     }
+  }
+
+  private isInSnapshot(chatId: string, cursor: Cursor | null): boolean {
+    const read = this.openCursor;
+    if (!cursor || read?.chatId !== chatId) return false;
+    return cursor.epoch === read.cursor.epoch && cursor.sequence <= read.cursor.sequence;
+  }
+
+  /**
+   * After a resync, once the list and the open chat are both read again, hands the stream an id to resume
+   * from: the older of the two cursors, or a later event that has been applied since.
+   */
+  private settle(): void {
+    const { resync, listCursor } = this;
+    if (!resync) return;
+    const covers = (cursor: Cursor) => cursor.epoch === resync.epoch && cursor.sequence >= resync.sequence;
+    if (!listCursor || !covers(listCursor)) return;
+    const { openChatId, openError } = this.core.data;
+    let { sequence } = listCursor;
+    if (openChatId && openError?.code !== 'CHAT_NOT_FOUND') {
+      const read = this.openCursor;
+      if (this.openDirty || read?.chatId !== openChatId || !covers(read.cursor)) return;
+      sequence = Math.min(sequence, read.cursor.sequence);
+    }
+    if (this.lastSeen?.epoch === resync.epoch) sequence = Math.max(sequence, this.lastSeen.sequence);
+    this.resync = null;
+    this.core.platform.link.setResumeId(`${resync.epoch}.${sequence}`);
   }
 
   private scheduleReread(): void {
@@ -232,6 +269,7 @@ export class Sync {
     if (data.openChatId === chatId) {
       this.openDirty = false;
       this.core.update({ open: null, openError: { code: 'CHAT_NOT_FOUND', retryAfterMs: null } });
+      this.settle();
     }
     this.hooks.chatGone(chatId);
   }
@@ -250,7 +288,9 @@ export class Sync {
   }
 
   /** Reads a snapshot and collects the events that arrived after its cursor. */
-  private async snapshot<T extends { cursor: string }>(path: string): Promise<Result<{ body: T; later: ParsedEvent[] }>> {
+  private async snapshot<T extends { cursor: string }>(
+    path: string,
+  ): Promise<Result<{ body: T; cursor: Cursor; later: ParsedEvent[] }>> {
     for (let attempt = 0; attempt < EPOCH_ATTEMPTS; attempt += 1) {
       const buffer: Buffered[] = [];
       this.buffers.add(buffer);
@@ -260,7 +300,7 @@ export class Sync {
       if (!cursor) return failed('ROUTE_NOT_FOUND');
       if (buffer.some((entry) => entry.cursor && entry.cursor.epoch !== cursor.epoch)) continue;
       const later = buffer.filter((entry) => entry.cursor && entry.cursor.sequence > cursor.sequence);
-      return success({ body: result.value, later: later.map((entry) => entry.event) });
+      return success({ body: result.value, cursor, later: later.map((entry) => entry.event) });
     }
     return failed('UNAVAILABLE');
   }
@@ -268,13 +308,15 @@ export class Sync {
   private async fetchList(): Promise<Result> {
     const result = await this.snapshot<{ cursor: string; chats: Chat[]; truncated: boolean }>('/chats');
     if (!result.ok) return result;
-    const { body, later } = result.value;
+    const { body, cursor, later } = result.value;
     if (!Array.isArray(body.chats) || !body.chats.every(isChat)) return failed('ROUTE_NOT_FOUND');
     const chats = later.reduce(applyToList, body.chats);
     this.listStale = false;
+    this.listCursor = cursor;
     this.core.update({ chats, chatsTruncated: body.truncated === true, lastSyncAt: this.core.platform.now() });
     this.core.saveList();
     chats.forEach((chat) => this.hooks.chatSeen(chat));
+    this.settle();
     return success(undefined);
   }
 
@@ -286,7 +328,7 @@ export class Sync {
     const result = await this.snapshot<ChatSnapshot>(`/chats/${encodeURIComponent(chatId)}`);
     if (this.core.data.openChatId !== chatId) return success(undefined);
     if (!result.ok) return this.openFailed(chatId, result);
-    const { body, later } = result.value;
+    const { body, cursor, later } = result.value;
     if (!isChat(body.chat) || !Array.isArray(body.messages)) return failed('ROUTE_NOT_FOUND');
     const fresh: OpenData = {
       chat: body.chat,
@@ -300,6 +342,7 @@ export class Sync {
       this.openDirty = true;
       this.scheduleReread();
     }
+    this.openCursor = { chatId, cursor };
     this.core.update({
       open,
       openStale: false,
@@ -314,6 +357,7 @@ export class Sync {
     this.core.saveMessages();
     this.core.saveList();
     this.hooks.chatSeen(open.chat);
+    this.settle();
     return success(undefined);
   }
 
