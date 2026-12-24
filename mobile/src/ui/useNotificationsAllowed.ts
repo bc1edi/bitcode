@@ -1,21 +1,13 @@
 import { useEffect, useState } from 'react';
-import { AppState, PermissionsAndroid, Platform } from 'react-native';
+import { AppState } from 'react-native';
+import { nativeLink } from '../core/nativeLink';
 
-const ASKS_FROM = 33;
-
-/** Before Android 13 there is no permission to read. Checked again when the user comes back from the Android settings. */
+/** Read again when the user comes back, perhaps from the Android settings. */
 export function useNotificationsAllowed() {
-  const [isAllowed, setAllowed] = useState(true);
+  const [isAllowed, setAllowed] = useState(() => nativeLink.notificationsEnabled());
   useEffect(() => {
-    if (Platform.OS !== 'android' || Platform.Version < ASKS_FROM) return;
-    let isMounted = true;
-    const read = () => void PermissionsAndroid.check('android.permission.POST_NOTIFICATIONS').then((value) => isMounted && setAllowed(value));
-    read();
-    const subscription = AppState.addEventListener('change', (next) => next === 'active' && read());
-    return () => {
-      isMounted = false;
-      subscription.remove();
-    };
+    const subscription = AppState.addEventListener('change', (next) => next === 'active' && setAllowed(nativeLink.notificationsEnabled()));
+    return () => subscription.remove();
   }, []);
   return isAllowed;
 }
