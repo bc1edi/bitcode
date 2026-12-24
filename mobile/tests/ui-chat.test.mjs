@@ -30,7 +30,7 @@ test('blocks', () => {
   assert.deepEqual(blocks.map((block) => block.type), ['heading', 'paragraph', 'item', 'item', 'item', 'quote', 'rule', 'table', 'code', 'code']);
   assert.equal(blocks[1].lines.length, 2);
   assert.deepEqual(blocks.slice(2, 5).map(({ item }) => [item.marker, item.level]), [['•', 0], ['•', 1], ['3.', 0]]);
-  assert.equal(blocks[7].rows[0].length, 2);
+  assert.equal(blocks[7].rows[0].length, 1, 'missing cells are not invented');
   assert.deepEqual(blocks.slice(8).map(({ language, text: code, isOpen }) => [language, code, isOpen]), [['sh', 'ls', false], ['ts', 'const a', true]]);
 });
 
@@ -67,4 +67,17 @@ test('queued messages say why they wait', () => {
   assert.deepEqual(notes([queued('a'), queued('b')], false), ['offline', 'after']);
   assert.deepEqual(notes([queued('a')], true, 'running'), ['busy']);
   assert.deepEqual(notes([queued('a', 'needs_user'), queued('b')], true), ['waiting', 'blocked']);
+});
+
+const count = (blocks) => blocks.reduce((sum, block) => sum + (block.type === 'table' ? block.head.length + block.rows.flat().length : block.type === 'quote' ? 1 + count(block.blocks) : 1), 0);
+
+test('a hostile table or quote stays small', () => {
+  const table = (columns, rows) => `${'|a'.repeat(columns)}|\n${'|-'.repeat(columns)}|\n${'|\n'.repeat(rows)}`;
+  for (const source of [table(500, 24_000), table(20, 24_000), table(20, 40).repeat(300), `> ${table(20, 40).repeat(300).replaceAll('\n', '\n> ')}`, '> - a\n'.repeat(8000)]) {
+    const blocks = parseMarkdown(source);
+    assert.ok(count(blocks) < 4000, String(count(blocks)));
+  }
+  const [wide] = parseMarkdown(table(500, 1));
+  assert.equal(wide.type, 'code');
+  assert.match(wide.text, /^\|a\|a/);
 });
