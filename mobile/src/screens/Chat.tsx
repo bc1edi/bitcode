@@ -87,7 +87,9 @@ function Conversation({ open, onBack }: { open: OpenChat; onBack: () => void }) 
     toEnd();
   };
   const strip = <RunStrip chat={chat} isConnected={isConnected} isBrief={isWriting} />;
-  const isStripInList = isCramped && !isWriting && rows.length > 0;
+  // With large text the notice and the strip scroll with the messages, whole. The keyboard leaves room for one line of each.
+  const isInList = isCramped && !isWriting;
+  const isEmpty = chat.canSend && chat.state === 'idle';
   // Each letter typed changes the state: the list renders again only for its rows.
   const conversation = useMemo(
     () => (
@@ -108,32 +110,36 @@ function Conversation({ open, onBack }: { open: OpenChat; onBack: () => void }) 
         keyboardShouldPersistTaps="handled"
         initialNumToRender={FIRST_ROWS}
         windowSize={9}
-        ListFooterComponent={isStripInList ? strip : undefined}
-        ListFooterComponentStyle={styles.strip}
+        ListEmptyComponent={<View style={styles.middle}>{isEmpty ? <Text tone="secondary">{t('chat_empty')}</Text> : null}</View>}
+        ListFooterComponent={
+          isInList ? (
+            <>
+              <ConnectionNotice compact />
+              {strip}
+            </>
+          ) : undefined
+        }
+        ListFooterComponentStyle={styles.footer}
         contentContainerStyle={styles.list}
       />
     ),
-    [rows, chat, firstRow, isStripInList, isConnected],
+    [rows, chat, firstRow, isInList, isConnected, isEmpty, t],
   );
   const project = state.projects.find(({ projectId }) => projectId === chat.projectId)?.name;
   return (
     <Screen>
       <AppBar title={chat.name} subtitle={[project, modeText(t, chat.mode)].filter(Boolean).join(', ')} onBack={onBack} />
       <KeyboardAvoidingView behavior="padding" keyboardVerticalOffset={insets.top} style={styles.fill}>
-        <ConnectionNotice compact line={isWriting || isCramped} />
+        {isInList ? null : <ConnectionNotice compact line={isWriting} />}
         <View style={[styles.fill, { borderTopWidth: 1, borderColor: theme.line }]}>
-          {rows.length ? (
-            conversation
-          ) : (
-            <View style={styles.middle}>{chat.canSend && chat.state === 'idle' ? <Text tone="secondary">{t('chat_empty')}</Text> : null}</View>
-          )}
+          {conversation}
           {isFar ? (
             <View style={styles.jump}>
               <IconButton icon="chevronDown" filled="raised" label={t('chat_bottom')} onPress={goToEnd} />
             </View>
           ) : null}
         </View>
-        {isStripInList ? null : strip}
+        {isInList ? null : strip}
         <Composer chat={chat} queueLength={queue.length} isConnected={isConnected} onSent={goToEnd} />
       </KeyboardAvoidingView>
       {href ? <LinkDialog href={href} onClose={() => setHref(null)} /> : null}
@@ -151,6 +157,6 @@ const styles = StyleSheet.create({
   fill: { flex: 1 },
   middle: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: space.lg, gap: space.sm },
   list: { flexGrow: 1, justifyContent: 'flex-end', padding: space.base },
-  strip: { marginHorizontal: -space.base },
+  footer: { marginHorizontal: -space.base },
   jump: { position: 'absolute', right: space.base, bottom: space.xs },
 });

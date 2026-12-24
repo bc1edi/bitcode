@@ -60,6 +60,7 @@ export const scenes = define({
   chatApproval: { screen: 'chat', state: { openChat: open({ chat: chats[1]! }) } },
   chatUnattended: { screen: 'chat', state: { openChat: open({ chat: chats[4]! }) } },
   chatOffline: { screen: 'chat', state: { link: offline, openChat: open({ stale: true, queue: [queued(1, 'Poi aggiorna il changelog.'), queued(2, 'E prepara la versione 2.4.')] }) } },
+  chatCertificate: { screen: 'chat', state: { link: link('blocked', 'certificate_changed'), openChat: open({ chat: chats[1]!, stale: true }) } },
   chatEmpty: { screen: 'chat', state: { openChat: open({ messages: [] }) } },
   chatLong: { screen: 'chat', state: { openChat: open({ hasOlder: true, messages: [{ role: 'user', text: 'Questo è un messaggio lungo. '.repeat(120), truncated: false }, { role: 'assistant', text: LONG_ANSWER, truncated: true }], chat: { ...chat, lastRun: { runId: 'r0', outcome: 'cancelled', endedAt: NOW } } }) } },
   chatLoading: { screen: 'chat', state: {} },
