@@ -160,3 +160,69 @@ test('a phone without a screen lock does not flash the lock screen on return', a
   await returned;
   assert.equal(h.state().locked, false);
 });
+
+const saved = (h) => Object.fromEntries([...h.files].map(([name, text]) => [name, JSON.parse(text)]));
+const count = (h, name) => h.calls.filter(([call]) => call === name).length;
+
+test('data left after unlinking is said, and blocks a new link until it is deleted', async () => {
+  const h = harness();
+  await h.start();
+  h.phone.unlinkPartial = true;
+  assert.equal((await h.actions.unlink()).failure.code, 'ERASE_INCOMPLETE');
+  assert.equal(h.state().linked, false);
+  assert.equal(h.state().eraseIncomplete, true);
+  assert.deepEqual(h.state().chats, []);
+  await h.actions.pair(QR);
+  assert.equal(h.state().pairing.failure.code, 'ERASE_INCOMPLETE');
+  assert.equal(count(h, 'beginPairing'), 0);
+  h.phone.unlinkPartial = false;
+  assert.equal((await h.actions.unlink()).ok, true);
+  assert.equal(h.state().eraseIncomplete, false);
+  await h.actions.pair(QR);
+  assert.equal(count(h, 'beginPairing'), 1);
+});
+
+test('a restart does not show the chats that could not be deleted', async () => {
+  const before = harness();
+  await before.start();
+  before.phone.unlinkPartial = true;
+  await before.actions.unlink();
+
+  const still = harness({ linked: false, sealed: saved(before) });
+  still.phone.unlinkPartial = true;
+  await still.start();
+  assert.deepEqual(still.state().chats, []);
+  assert.equal(still.state().eraseIncomplete, true);
+
+  const finished = harness({ linked: false, sealed: saved(before) });
+  await finished.start();
+  assert.equal(finished.state().eraseIncomplete, false);
+  assert.deepEqual([...finished.files.keys()], ['settings']);
+});
+
+test('a phone that was never linked deletes nothing when it starts', async () => {
+  const h = harness({ linked: false });
+  await h.start();
+  assert.equal(count(h, 'unlink'), 0);
+  assert.equal(h.state().eraseIncomplete, false);
+});
+
+test('data left after the computer removes the phone is said too', async () => {
+  const h = harness();
+  await h.start();
+  h.phone.unlinkPartial = true;
+  h.event('closing', { reason: 'revoked' });
+  await flush();
+  assert.equal(h.state().linked, false);
+  assert.equal(h.state().removedByComputer, true);
+  assert.equal(h.state().eraseIncomplete, true);
+});
+
+test('the saved chats keep the names of their projects without the computer', async () => {
+  const before = harness();
+  await before.start();
+  const h = harness({ sealed: saved(before), startStatus: { phase: 'offline' } });
+  h.computer.answer = () => error('UNREACHABLE', 0);
+  await h.start();
+  assert.deepEqual(h.state().projects, [{ projectId: 'p_1', name: 'bitcode' }]);
+});

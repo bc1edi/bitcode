@@ -96,6 +96,7 @@ export class Sync {
     if (!result.ok) return result;
     if (!Array.isArray(result.value.projects)) return failed('ROUTE_NOT_FOUND');
     this.core.update({ projects: parseProjects(result.value.projects) });
+    this.core.saveList();
     return success(undefined);
   }
 

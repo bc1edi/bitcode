@@ -1,5 +1,6 @@
 package expo.modules.bitcodelink
 
+import java.io.IOException
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -30,15 +31,33 @@ internal class LinkStore(private val files: TextFiles) {
   }
 
   fun beginErase(byComputer: Boolean) {
-    writeLink(null, removed = if (byComputer) link else null, erasing = true)
-    saveStream(null)
+    removed = if (byComputer) link else null
+    link = null
+    isErasing = true
+    runCatching { saveStream(null) }
+    saveWithoutLink(erasing = true)
   }
 
-  fun endErase() = writeLink(null, removed = removed, erasing = false)
+  fun endErase() {
+    saveWithoutLink(erasing = false)
+    isErasing = false
+  }
+
+  /** A full disk refuses the new text and still deletes the old one, which would bring the link back. */
+  private fun saveWithoutLink(erasing: Boolean) = try {
+    writeLink(null, removed, erasing)
+  } catch (e: IOException) {
+    files.delete(LINK)
+  }
 
   fun saveStream(value: StreamOptions?) {
-    if (value == null) files.delete(STREAM) else files.write(STREAM, value.toJson().toString())
-    stream = value
+    if (value == null) {
+      stream = null
+      files.delete(STREAM)
+    } else {
+      files.write(STREAM, value.toJson().toString())
+      stream = value
+    }
   }
 
   private fun writeLink(value: Link?, removed: Link?, erasing: Boolean) {

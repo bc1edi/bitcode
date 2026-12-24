@@ -1,7 +1,9 @@
 package expo.modules.bitcodelink
 
+import java.io.IOException
 import java.security.KeyPair
 import java.security.KeyPairGenerator
+import java.security.ProviderException
 import java.security.Signature
 import java.security.spec.ECGenParameterSpec
 import java.util.concurrent.ConcurrentLinkedQueue
@@ -19,22 +21,33 @@ import okhttp3.tls.HeldCertificate
 
 internal class MemoryFiles : TextFiles {
   val texts = HashMap<String, String>()
+  /** A full disk refuses writes and still deletes. */
+  @Volatile var isFull = false
+  @Volatile var refusesClear = false
   @Synchronized override fun read(name: String) = texts[name]
-  @Synchronized override fun write(name: String, text: String) { texts[name] = text }
+  @Synchronized override fun write(name: String, text: String) {
+    if (isFull) throw IOException("No space left")
+    texts[name] = text
+  }
   @Synchronized override fun delete(name: String) { texts.remove(name) }
-  @Synchronized override fun clear() = texts.clear()
+  @Synchronized override fun clear() {
+    if (refusesClear) throw IOException("Cannot delete a file")
+    texts.clear()
+  }
 }
 
 internal class MemoryKeys : DeviceKeys {
   private val pairs = LinkedHashMap<String, KeyPair>()
   private var created = 0
+  @Volatile var isBroken = false
 
   @Synchronized override fun create(): String = "key-${created++}".also {
     pairs[it] = KeyPairGenerator.getInstance("EC").apply { initialize(ECGenParameterSpec("secp256r1")) }.generateKeyPair()
   }
   override fun publicKey(alias: String): ByteArray = pairs.getValue(alias).public.encoded
-  override fun sign(alias: String, statement: ByteArray) = pairs[alias]?.let {
-    Signature.getInstance("SHA256withECDSA").run { initSign(it.private); update(statement); sign() }
+  override fun sign(alias: String, statement: ByteArray): ByteArray? {
+    if (isBroken) throw ProviderException("Keystore operation failed")
+    return pairs[alias]?.let { Signature.getInstance("SHA256withECDSA").run { initSign(it.private); update(statement); sign() } }
   }
   @Synchronized override fun delete(alias: String) { pairs.remove(alias) }
   @Synchronized override fun aliases() = pairs.keys.toList()

@@ -25,6 +25,8 @@ Only the last two rows import Android classes. The rest is tested on the JVM.
 - When the computer removes the phone, the module deletes the key and the encrypted files at once. It reports `blocked` with `not_linked`, also after a restart, and `getLink` still answers until JavaScript calls `unlink`. A `writeSealed` that arrives in between is deleted by `unlink`.
 - `onStreamEvent` delivers every event except `ping`. After `watchChat` resolves, events come only from the new stream, starting with its `hello`.
 - An event can arrive twice, because the stream resumes from the last id given to `setResumeId`. The module forgets that id at every `resync`.
+- `unlink` rejects with `STORAGE_FAILED` when some data could not be deleted. The link is gone anyway, and calling `unlink` again deletes the rest. Pairing reports the same code and can be repeated.
+- `UNAVAILABLE` with status 0 means that Keystore could not sign. The stream retries by itself and nothing is deleted.
 - `startStream` does nothing without a link. The first time `background` is on, it asks for the notification permission. If the user refuses, the service still runs and Android shows no notifications.
 - Notifications appear only while the app is not on screen and `background` is on. JavaScript must not show its own.
 - `onNotificationOpened` waits for a listener, so a tap that starts the app is not lost.

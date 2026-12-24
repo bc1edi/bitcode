@@ -12,6 +12,7 @@ import { Heading, Text } from '../ui/Text';
 import { useTheme } from '../ui/theme';
 import { space } from '../ui/tokens.ts';
 import { Composer } from './chat/Composer';
+import { anchorAt, placeAt } from './chat/place.ts';
 import { chatRows, type ChatRow } from './chat/rows.ts';
 import { RowView } from './chat/RowView';
 import { RunStrip } from './chat/RunStrip';
@@ -48,10 +49,6 @@ export default function Chat({ onBack }: ChatProps) {
   );
 }
 
-const NEAR_BOTTOM = 48;
-const FAR_FROM_BOTTOM = 400;
-const KEEP_PLACE = { minIndexForVisible: 0, autoscrollToTopThreshold: NEAR_BOTTOM };
-
 function Conversation({ open, onBack }: { open: OpenChat; onBack: () => void }) {
   const t = useText();
   const theme = useTheme();
@@ -72,9 +69,9 @@ function Conversation({ open, onBack }: { open: OpenChat; onBack: () => void }) 
   const rows = useMemo(() => chatRows({ chat, messages, hasOlder, queue }, partial, isConnected), [chat, messages, hasOlder, queue, partial, isConnected]);
 
   const scrolled = ({ nativeEvent }: NativeSyntheticEvent<NativeScrollEvent>) => {
-    const { y } = nativeEvent.contentOffset;
-    setAtBottom(y < NEAR_BOTTOM);
-    setFar(y > FAR_FROM_BOTTOM);
+    const place = placeAt(nativeEvent.contentOffset.y);
+    setAtBottom(place.isAtBottom);
+    setFar(place.isFar);
   };
   const toBottom = useCallback((animated: boolean) => list.current?.scrollToOffset({ offset: 0, animated }), []);
   const project = state.projects.find(({ projectId }) => projectId === chat.projectId)?.name;
@@ -93,7 +90,7 @@ function Conversation({ open, onBack }: { open: OpenChat; onBack: () => void }) 
               renderItem={({ item }) => <RowView row={item} chat={chat} onLink={setHref} />}
               onScroll={scrolled}
               scrollEventThrottle={32}
-              maintainVisibleContentPosition={KEEP_PLACE}
+              maintainVisibleContentPosition={anchorAt(isAtBottom)}
               keyboardShouldPersistTaps="handled"
               initialNumToRender={16}
               windowSize={9}

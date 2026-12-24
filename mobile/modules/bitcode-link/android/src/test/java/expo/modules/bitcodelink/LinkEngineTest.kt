@@ -1,5 +1,6 @@
 package expo.modules.bitcodelink
 
+import java.util.concurrent.CopyOnWriteArrayList
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.runBlocking
@@ -11,6 +12,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Test
 
 class LinkEngineTest {
@@ -54,6 +56,9 @@ class LinkEngineTest {
     throw AssertionError("No failure")
   }
 
+  private suspend fun codeOfOrNull(block: suspend () -> Unit): String? =
+    try { block(); null } catch (e: LinkFailure) { e.code }
+
   private fun chat(run: String, pending: Int = 0) = JSONObject()
     .put("chatId", "chat-1")
     .put("pending", JSONArray().apply { if (pending > 0) put(JSONObject().put("kind", "command").put("count", pending)) })
@@ -63,10 +68,19 @@ class LinkEngineTest {
   private fun closing(reason: String) = "event: closing\ndata: {\"reason\":\"$reason\"}\n\n"
   private fun streams() = computer.requests.filter { it.path!!.startsWith("/api/v1/events") }
 
+  // On Android an exception that no one handles closes the app.
+  private val unhandled = CopyOnWriteArrayList<Throwable>()
+  private val previousHandler = Thread.getDefaultUncaughtExceptionHandler()
+
+  @Before
+  fun recordUnhandledExceptions() = Thread.setDefaultUncaughtExceptionHandler { _, e -> unhandled += e }
+
   @After
   fun stop() {
     runBlocking { engine.stopStream() }
     computer.server.shutdown()
+    Thread.setDefaultUncaughtExceptionHandler(previousHandler)
+    assertEquals(emptyList<Throwable>(), unhandled)
   }
 
   @Test
@@ -213,6 +227,82 @@ class LinkEngineTest {
     assertTrue(sealed.texts.isEmpty())
     assertTrue(keys.aliases().isEmpty())
     assertFalse(LinkStore(state).isErasing)
+  }
+
+  @Test
+  fun unlinkingWithAFullDiskStillDeletesEverything() = runBlocking {
+    link()
+    sealed.write("list", "secret")
+    state.isFull = true
+    engine.unlink()
+    assertTrue(keys.aliases().isEmpty())
+    assertTrue(sealed.texts.isEmpty())
+    assertEquals(LinkStatus("unlinked"), engine.status)
+    engine = newEngine()
+    assertNull(engine.getLink())
+  }
+
+  @Test
+  fun unlinkingSaysWhenDataIsLeftAndCanBeRepeated() = runBlocking {
+    link()
+    sealed.write("list", "secret")
+    sealed.refusesClear = true
+    assertEquals("STORAGE_FAILED", codeOf { engine.unlink() })
+    assertTrue(keys.aliases().isEmpty())
+    assertNull(engine.getLink())
+    sealed.refusesClear = false
+    engine.unlink()
+    assertTrue(sealed.texts.isEmpty())
+  }
+
+  @Test
+  fun revocationWithAFullDiskStillDeletesEverything() = runBlocking {
+    link()
+    sealed.write("list", "secret")
+    engine.startStream(inBackground)
+    eventually("connected") { engine.status.phase == "connected" }
+    state.isFull = true
+    computer.streams += closing("revoked")
+    engine.watchChat("chat-1")
+    eventually("removed or lost") { engine.status == LinkStatus("blocked", "not_linked") || unhandled.isNotEmpty() }
+    assertTrue(keys.aliases().isEmpty())
+    assertTrue(sealed.texts.isEmpty())
+    assertNull(platform.serviceOptions)
+  }
+
+  @Test
+  fun aNewLinkFirstEndsAnInterruptedErase() = runBlocking {
+    link()
+    sealed.write("list", "secret")
+    sealed.refusesClear = true
+    codeOfOrNull { engine.unlink() }
+    engine.beginPairing(request())
+    assertEquals("STORAGE_FAILED", codeOfOrNull { engine.pairingStatus() })
+    assertNull(engine.getLink())
+    sealed.refusesClear = false
+    assertEquals("approved", engine.pairingStatus().state)
+    assertNull(sealed.read("list"))
+  }
+
+  @Test
+  fun aKeyThatCannotSignNowIsRetriedAndDeletesNothing() = runBlocking {
+    link()
+    sealed.write("list", "secret")
+    keys.isBroken = true
+    engine.startStream(inBackground)
+    eventually("unavailable or lost") { engine.status == LinkStatus("offline", "unavailable") || unhandled.isNotEmpty() }
+    assertEquals("UNAVAILABLE", codeOf { engine.request("GET", "/chats", null) })
+    assertEquals("secret", sealed.read("list"))
+    keys.isBroken = false
+    eventually("connected") { engine.status.phase == "connected" }
+  }
+
+  @Test
+  fun aKeyThatCannotSignNowLetsPairingBeRepeated() = runBlocking {
+    keys.isBroken = true
+    assertEquals("UNAVAILABLE", codeOf { engine.beginPairing(request()) })
+    keys.isBroken = false
+    link()
   }
 
   @Test

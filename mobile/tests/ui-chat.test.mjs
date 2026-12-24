@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { anchorAt, placeAt } from '../src/screens/chat/place.ts';
 import { chatRows } from '../src/screens/chat/rows.ts';
 import { asciiAddress, hostOf, isWebAddress } from '../src/ui/markdown/address.ts';
 import { parseInline, parseMarkdown, plainText } from '../src/ui/markdown/parse.ts';
@@ -100,4 +101,10 @@ test('messages and outcomes of a newer Desktop do not break the list', () => {
   const messages = [null, { role: 'system', text: 7 }, { role: 'assistant', text: 'uno', truncated: false }];
   const rows = chatRows({ chat: { ...chat, lastRun: { runId: 'r', outcome: 'paused', endedAt: 0 } }, messages, hasOlder: false, queue: [] }, null, true);
   assert.deepEqual(kinds(rows), ['author', 'block']);
+});
+
+test('the list is anchored only while the user reads above the newest rows', () => {
+  assert.equal(anchorAt(placeAt(0).isAtBottom), undefined);
+  assert.deepEqual(anchorAt(placeAt(200).isAtBottom), { minIndexForVisible: 0 }, 'without a threshold that scrolls back down');
+  assert.deepEqual([placeAt(200).isFar, placeAt(2000).isFar], [false, true]);
 });

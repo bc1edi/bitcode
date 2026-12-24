@@ -64,7 +64,7 @@ export function harness({ linked = true, sealed = {}, lock = false, startStatus 
   let ids = 0;
 
   /** What can go wrong on the phone itself. */
-  const phone = { lock, lockError: false, authAnswer: true, asked: 0, clockShift: 0, unlinkError: false, unlinkGate: null, writeError: false };
+  const phone = { lock, lockError: false, authAnswer: true, asked: 0, clockShift: 0, unlinkError: false, unlinkPartial: false, unlinkGate: null, writeError: false };
 
   let statusGate = null;
   const cursor = () => `${EPOCH}.${computer.sequence}`;
@@ -108,6 +108,7 @@ export function harness({ linked = true, sealed = {}, lock = false, startStatus 
       await phone.unlinkGate;
       if (phone.unlinkError) throw new Error('disk full');
       link = null;
+      if (phone.unlinkPartial) throw new Error('STORAGE_FAILED');
       files.clear();
     },
     async request(method, path, text) {

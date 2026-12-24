@@ -24,6 +24,7 @@ export type Data = {
   ready: boolean;
   linked: boolean;
   removedByComputer: boolean;
+  eraseIncomplete: boolean;
   locked: boolean;
   link: LinkStatus;
   /** Set by APP_TOO_OLD or an unknown route: no request goes out until the user retries. */
@@ -54,6 +55,7 @@ export function emptyData(): Data {
     ready: false,
     linked: false,
     removedByComputer: false,
+    eraseIncomplete: false,
     locked: false,
     link: UNLINKED,
     halted: null,
@@ -94,6 +96,7 @@ function view(data: Data): BitcodeState {
     ready: data.ready,
     linked: data.linked,
     removedByComputer: data.removedByComputer,
+    eraseIncomplete: data.eraseIncomplete,
     locked: data.locked,
     link,
     hosts: data.hosts,
@@ -154,6 +157,20 @@ export class Core {
     for (const listener of this.listeners) listener();
   }
 
+  /**
+   * Deletes what the phone keeps. The module removes the link even when some data is left, so
+   * getLink tells the two failures apart.
+   */
+  async wipe(): Promise<'done' | 'link_kept' | 'data_left'> {
+    try {
+      await this.store.wipe();
+      return 'done';
+    } catch {
+      const info = await this.platform.link.getLink().catch(() => undefined);
+      return info === null ? 'data_left' : 'link_kept';
+    }
+  }
+
   later(run: () => void, ms: number): unknown {
     const timer = this.platform.setTimer(() => {
       this.timers.delete(timer);
@@ -179,8 +196,8 @@ export class Core {
   }
 
   saveList(): void {
-    const { chats, chatsTruncated: truncated, lastSyncAt } = this.data;
-    void this.store.write('list', { chats, truncated, lastSyncAt });
+    const { chats, projects, chatsTruncated: truncated, lastSyncAt } = this.data;
+    void this.store.write('list', { chats, projects, truncated, lastSyncAt });
   }
 
   saveMessages(): void {
@@ -192,8 +209,8 @@ export class Core {
   }
 
   saveSettings(): Promise<boolean> {
-    const { settings, removedByComputer } = this.data;
-    return this.store.write('settings', { settings, removedByComputer });
+    const { settings, removedByComputer, eraseIncomplete } = this.data;
+    return this.store.write('settings', { settings, removedByComputer, eraseIncomplete });
   }
 
   setQueue(chatId: string, queue: ChatQueue | null): void {

@@ -8,6 +8,7 @@ export const baseState: BitcodeState = {
   ready: true,
   linked: true,
   removedByComputer: false,
+  eraseIncomplete: false,
   locked: false,
   link: { phase: 'connected', reason: null, desktopVersion: '1.2.0', minAppVersion: null },
   hosts: ['192.168.1.20'],
