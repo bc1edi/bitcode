@@ -70,10 +70,10 @@ export function BlockView({ block, onLink }: { block: Block; onLink: OpenLink })
     case 'item':
       return (
         <View style={[styles.item, { paddingLeft: block.item.level * space.base }]}>
-          <Text tone="secondary" style={styles.marker}>
+          <Text tone="secondary" importantForAccessibility="no" style={styles.marker}>
             {block.item.marker}
           </Text>
-          <InlineText nodes={block.item.inline} onLink={onLink} style={styles.itemText} />
+          <InlineText nodes={block.item.inline} onLink={onLink} accessibilityLabel={`${block.item.marker} ${plainText(block.item.inline)}`} style={styles.itemText} />
         </View>
       );
     case 'quote':
