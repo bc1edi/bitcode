@@ -96,7 +96,7 @@ export async function startDesktop({ work, host, port, modelURL, shot }) {
       await svg.waitFor();
       const { side, outline } = await svg.evaluate(node => ({ side: Number(node.getAttribute('viewBox').split(' ')[2]), outline: node.querySelector('path').getAttribute('d') }));
       const dark = [...outline.matchAll(/M(\d+) (\d+)h/g)].map(([, x, y]) => [Number(x), Number(y)]);
-      return modulesPng(dark, side, { ...size, modulePx: Math.floor(Math.min(size.width, size.height) * 0.8 / side) });
+      return modulesPng(dark, side, { ...size, modulePx: Math.floor(Math.min(size.width, size.height) * 0.4 / side) });
     },
     /** The verification number of the phone that is waiting, as the window shows it. */
     async requestedNumber() {

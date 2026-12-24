@@ -20,8 +20,8 @@ const chunk = (type, data) => {
 };
 
 /** A greyscale PNG with the dark modules of a QR code centred on white. `side` counts modules, margin included. */
-export function modulesPng(dark, side, { width, height, modulePx }) {
-  const left = Math.floor((width - side * modulePx) / 2), top = Math.floor((height - side * modulePx) / 2);
+export function modulesPng(dark, side, { width, height, modulePx, centreX = width / 2, centreY = height / 2 }) {
+  const left = Math.floor(centreX - side * modulePx / 2), top = Math.floor(centreY - side * modulePx / 2);
   // One byte per pixel of grey, each row preceded by the "no filter" byte.
   const pixels = Buffer.alloc((width + 1) * height, 255);
   for (let y = 0; y < height; y++) pixels[y * (width + 1)] = 0;
