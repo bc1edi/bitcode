@@ -82,6 +82,31 @@ function Conversation({ open, onBack }: { open: OpenChat; onBack: () => void }) 
     setFar(false);
     toEnd();
   };
+  // Each letter typed changes the state: the list renders again only for its rows.
+  const conversation = useMemo(
+    () => (
+      <FlatList
+        ref={list}
+        data={rows}
+        initialScrollIndex={firstRow}
+        keyExtractor={(row) => row.key}
+        renderItem={({ item }) => <RowView row={item} chat={chat} onLink={setHref} />}
+        onScroll={scrolled}
+        onScrollBeginDrag={() => (isDragging.current = true)}
+        onScrollEndDrag={() => (isDragging.current = false)}
+        onContentSizeChange={follow}
+        onLayout={follow}
+        onScrollToIndexFailed={follow}
+        scrollEventThrottle={32}
+        maintainVisibleContentPosition={KEEP_READING_PLACE}
+        keyboardShouldPersistTaps="handled"
+        initialNumToRender={FIRST_ROWS}
+        windowSize={9}
+        contentContainerStyle={styles.list}
+      />
+    ),
+    [rows, chat, firstRow],
+  );
   const project = state.projects.find(({ projectId }) => projectId === chat.projectId)?.name;
   return (
     <Screen>
@@ -90,25 +115,7 @@ function Conversation({ open, onBack }: { open: OpenChat; onBack: () => void }) 
         <ConnectionNotice compact line={isWriting} />
         <View style={[styles.fill, { borderTopWidth: 1, borderColor: theme.line }]}>
           {rows.length ? (
-            <FlatList
-              ref={list}
-              data={rows}
-              initialScrollIndex={firstRow}
-              keyExtractor={(row) => row.key}
-              renderItem={({ item }) => <RowView row={item} chat={chat} onLink={setHref} />}
-              onScroll={scrolled}
-              onScrollBeginDrag={() => (isDragging.current = true)}
-              onScrollEndDrag={() => (isDragging.current = false)}
-              onContentSizeChange={follow}
-              onLayout={follow}
-              onScrollToIndexFailed={follow}
-              scrollEventThrottle={32}
-              maintainVisibleContentPosition={KEEP_READING_PLACE}
-              keyboardShouldPersistTaps="handled"
-              initialNumToRender={FIRST_ROWS}
-              windowSize={9}
-              contentContainerStyle={styles.list}
-            />
+            conversation
           ) : (
             <View style={styles.middle}>{chat.canSend && chat.state === 'idle' ? <Text tone="secondary">{t('chat_empty')}</Text> : null}</View>
           )}

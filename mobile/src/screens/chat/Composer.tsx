@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { StyleSheet, TextInput, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useBitcode } from '../../core/context';
@@ -24,9 +24,10 @@ export function Composer({ chat, queueLength, isConnected, onSent }: ComposerPro
   const theme = useTheme();
   const insets = useSafeAreaInsets();
   const { fontScale, height } = useWindowDimensions();
-  const { actions } = useBitcode();
+  const { state, actions } = useBitcode();
   const isKeyboardVisible = useKeyboardVisible();
-  const [text, setText] = useState('');
+  const text = state.drafts[chat.chatId] ?? '';
+  const isSending = useRef(false);
   const [failed, setFailed] = useState<string | null>(null);
   const paddingBottom = space.xs + (isKeyboardVisible ? 0 : insets.bottom);
 
@@ -48,13 +49,13 @@ export function Composer({ chat, queueLength, isConnected, onSent }: ComposerPro
         ? t('fail_QUEUE_FULL')
         : null;
   const send = async () => {
-    setText('');
+    if (isSending.current) return;
+    isSending.current = true;
     setFailed(null);
     onSent();
     const result = await actions.send(chat.chatId, text);
-    if (result.ok) return;
-    setText((current) => current || text);
-    setFailed(failureText(t, result.failure));
+    isSending.current = false;
+    if (!result.ok) setFailed(failureText(t, result.failure));
   };
   const problem = hint ?? failed;
   const willQueue = !isConnected || chat.state !== 'idle';
@@ -68,7 +69,7 @@ export function Composer({ chat, queueLength, isConnected, onSent }: ComposerPro
           underlineColorAndroid="transparent"
           value={text}
           onChangeText={(next) => {
-            setText(next);
+            actions.setDraft(chat.chatId, next);
             setFailed(null);
           }}
           placeholder={t('composer_placeholder')}
