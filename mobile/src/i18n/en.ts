@@ -129,6 +129,7 @@ export const en: Record<TextKey, string> = {
   queue_sending: 'Sending…',
   queue_too_old: 'Not sent: it has been queued for more than 24 hours.',
   queue_last_run_failed: 'Not sent: the previous answer did not finish.',
+  queue_last_run_unknown: 'Not sent: it is unclear how the previous answer ended.',
   queue_mode_changed: 'Not sent: the chat is now in {mode} mode.',
   queue_outcome_unknown: 'The computer may have received it. Check the chat before sending it again.',
   queue_refused: 'The computer did not accept the message.',

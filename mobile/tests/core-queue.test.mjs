@@ -67,7 +67,7 @@ test('messages wait for the run to succeed and leave one at a time, oldest first
 
 for (const [name, next, stop] of [
   ['a failed run', ended('run-a', 'error'), 'last_run_failed'],
-  ['a run with unknown outcome', chat(), 'outcome_unknown'],
+  ['a run with unknown outcome', chat(), 'last_run_unknown'],
   ['another mode', { ...ended('run-a'), mode: 'manual' }, 'mode_changed'],
   ['a chat now unattended', { ...ended('run-a'), mode: 'unattended', canSend: false }, 'mode_changed'],
 ]) {
@@ -199,3 +199,46 @@ test('stop cancels the active run', async () => {
   assert.deepEqual(await h.actions.stop(CHAT), { ok: true, value: 'stopping' });
   assert.equal(h.computer.requests.at(-1).path, '/runs/run-a/cancel');
 });
+
+/** Desktop closed and opened again: the event numbering changes and the run in progress is forgotten. */
+async function restartDesktop(h) {
+  await offline(h);
+  h.computer.chat = chat();
+  h.event('resync', {}, 1, '0123456789abcdef');
+  h.computer.answer = (method, url) =>
+    method === 'GET' && url !== '/projects'
+      ? {
+          ok: true,
+          status: 200,
+          body: JSON.stringify({ cursor: '0123456789abcdef.1', chats: [h.computer.chat], chat: h.computer.chat, messages: [], hasOlder: false, partial: null }),
+        }
+      : undefined;
+  await online(h);
+  await h.advance(1000);
+}
+
+test('a restart of the computer says the answer is unknown, not the message, and it can be sent', async () => {
+  const h = await opened(running('run-a'));
+  await h.actions.send(CHAT, 'waiting');
+  await restartDesktop(h);
+  assert.equal(h.posts().length, 0);
+  assert.equal(h.queue()[0].stop, 'last_run_unknown');
+  assert.equal(h.queue()[0].canDelete, true);
+  await h.actions.resend(CHAT, h.queue()[0].requestId);
+  await flush();
+  assert.deepEqual(h.posts().map((post) => post.body.text), ['waiting']);
+});
+
+for (const isRunSeen of [true, false]) {
+  test(`a message written after a restart goes at once, previous run seen: ${isRunSeen}`, async () => {
+    const h = await opened();
+    await h.actions.send(CHAT, 'first');
+    await flush();
+    if (isRunSeen) await change(h, running('run-1'));
+    await restartDesktop(h);
+    await h.actions.send(CHAT, 'second');
+    await flush();
+    assert.deepEqual(h.posts().map((post) => post.body.text), ['first', 'second']);
+    assert.deepEqual(h.queue(), []);
+  });
+}

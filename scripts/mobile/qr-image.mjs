@@ -19,22 +19,30 @@ const chunk = (type, data) => {
   return framed;
 };
 
+/** A greyscale PNG with the dark modules of a QR code centred on white. `side` counts modules, margin included. */
+export function modulesPng(dark, side, { width, height, modulePx, centreX = width / 2, centreY = height / 2 }) {
+  const left = Math.floor(centreX - side * modulePx / 2), top = Math.floor(centreY - side * modulePx / 2);
+  // One byte per pixel of grey, each row preceded by the "no filter" byte.
+  const pixels = Buffer.alloc((width + 1) * height, 255);
+  for (let y = 0; y < height; y++) pixels[y * (width + 1)] = 0;
+  for (const [column, row] of dark) {
+    for (let y = 0; y < modulePx; y++) {
+      const start = (top + row * modulePx + y) * (width + 1) + 1 + left + column * modulePx;
+      pixels.fill(0, start, start + modulePx);
+    }
+  }
+  const header = Buffer.alloc(13);
+  header.writeUInt32BE(width, 0);
+  header.writeUInt32BE(height, 4);
+  header[8] = 8;
+  return Buffer.concat([Buffer.from('89504e470d0a1a0a', 'hex'), chunk('IHDR', header), chunk('IDAT', deflateSync(pixels)), chunk('IEND', Buffer.alloc(0))]);
+}
+
 export async function qrPng(text) {
   const encoder = await loadEncoder();
   if (!encoder) return null;
   const { data, size } = encoder.encode(text, { ecc: 'M', border: 0 });
-  const side = (size + 2 * QUIET_ZONE) * MODULE_PX;
-  // One byte per pixel of grey, each row preceded by the "no filter" byte.
-  const pixels = Buffer.alloc((side + 1) * side, 255);
-  for (let y = 0; y < side; y++) {
-    pixels[y * (side + 1)] = 0;
-    for (let x = 0; x < side; x++) {
-      if (data[Math.floor(y / MODULE_PX) - QUIET_ZONE]?.[Math.floor(x / MODULE_PX) - QUIET_ZONE]) pixels[y * (side + 1) + 1 + x] = 0;
-    }
-  }
-  const header = Buffer.alloc(13);
-  header.writeUInt32BE(side, 0);
-  header.writeUInt32BE(side, 4);
-  header[8] = 8;
-  return Buffer.concat([Buffer.from('89504e470d0a1a0a', 'hex'), chunk('IHDR', header), chunk('IDAT', deflateSync(pixels)), chunk('IEND', Buffer.alloc(0))]);
+  const dark = data.flatMap((row, y) => row.map((isDark, x) => isDark && [x + QUIET_ZONE, y + QUIET_ZONE]).filter(Boolean));
+  const side = size + 2 * QUIET_ZONE;
+  return modulesPng(dark, side, { width: side * MODULE_PX, height: side * MODULE_PX, modulePx: MODULE_PX });
 }

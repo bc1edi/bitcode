@@ -20,6 +20,7 @@ export type SyncHooks = {
   chatSeen(chat: Chat): void;
   chatGone(chatId: string): void;
   connected(): void;
+  eventsLost(): void;
 };
 
 /** Runs one read at a time; a call made during a read asks for one more. */
@@ -161,6 +162,7 @@ export class Sync {
     if (event.type === 'resync') {
       // An id that cannot be read is never covered, so none is kept until the next resync.
       this.resync = cursor ?? { epoch: '', sequence: 0 };
+      this.hooks.eventsLost();
       this.lastSeen = null;
       this.core.platform.link.setResumeId(null);
       this.markStale();

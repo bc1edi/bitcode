@@ -127,6 +127,7 @@ export const it = {
   queue_sending: 'Invio…',
   queue_too_old: 'Non inviato: è in coda da più di 24 ore.',
   queue_last_run_failed: 'Non inviato: la risposta precedente non è finita bene.',
+  queue_last_run_unknown: 'Non inviato: non so come è finita la risposta precedente.',
   queue_mode_changed: 'Non inviato: la chat ora è in modalità {mode}.',
   queue_outcome_unknown: 'Non so se il computer l’ha ricevuto. Guarda la chat prima di inviarlo di nuovo.',
   queue_refused: 'Il computer non ha accettato il messaggio.',

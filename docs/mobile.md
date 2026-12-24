@@ -184,6 +184,7 @@ in Assisted mode changes files, until you revoke the phone.
 | The computer can’t start the answer. Check the model in Desktop. | Check the model of that chat on the computer. |
 | Not sent: it has been queued for more than 24 hours. | Press **Send anyway** or **Delete**. |
 | Not sent: the previous answer did not finish. | Read the chat, then press **Send anyway** or **Delete**. |
+| Not sent: it is unclear how the previous answer ended. | Read the chat, then press **Send anyway** or **Delete**. |
 | The computer may have received it. Check the chat before sending it again. | Look for your message in the chat before pressing **Send again**. |
 
 If the phone cannot reach a computer that is on, a firewall may be blocking the

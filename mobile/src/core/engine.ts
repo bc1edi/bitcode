@@ -36,6 +36,7 @@ export function createEngine(platform: Platform) {
       drafts.set(chatId, '');
     },
     connected: () => outbox.pumpAll(),
+    eventsLost: () => outbox.forgetSent(),
   });
   const outbox = new Outbox(core, (chatId) => {
     if (core.data.openChatId === chatId) void sync.readOpen();
