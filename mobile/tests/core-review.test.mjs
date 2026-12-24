@@ -160,3 +160,15 @@ test('a phone without a screen lock does not flash the lock screen on return', a
   await returned;
   assert.equal(h.state().locked, false);
 });
+
+const saved = (h) => Object.fromEntries([...h.files].map(([name, text]) => [name, JSON.parse(text)]));
+const count = (h, name) => h.calls.filter(([call]) => call === name).length;
+
+test('the saved chats keep the names of their projects without the computer', async () => {
+  const before = harness();
+  await before.start();
+  const h = harness({ sealed: saved(before), startStatus: { phase: 'offline' } });
+  h.computer.answer = () => error('UNREACHABLE', 0);
+  await h.start();
+  assert.deepEqual(h.state().projects, [{ projectId: 'p_1', name: 'bitcode' }]);
+});

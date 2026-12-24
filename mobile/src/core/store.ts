@@ -1,17 +1,17 @@
 import type { LinkPort } from './link.ts';
 import type { ChatQueue } from './queue.ts';
-import type { Chat, Message, NewChatMode, Settings } from './types.ts';
+import type { Chat, Message, NewChatMode, Project, Settings } from './types.ts';
 
 export const DEFAULT_SETTINGS: Settings = { language: 'system', theme: 'system', background: true, appLock: true };
 export const CACHED_CHATS_WITH_MESSAGES = 10;
 export const CACHED_MESSAGES = 30;
 export const CACHED_TEXT = 200_000;
 
-export type CachedList = { chats: Chat[]; truncated: boolean; lastSyncAt: number | null };
+export type CachedList = { chats: Chat[]; projects?: Project[]; truncated: boolean; lastSyncAt: number | null };
 export type CachedMessages = { chatId: string; messages: Message[]; hasOlder: boolean };
 export type PendingCreate = { requestId: string; projectId: string; mode: NewChatMode; firstAttemptAt: number };
 export type SavedQueue = { queues: Record<string, ChatQueue>; creating: PendingCreate | null };
-export type SavedSettings = { settings: Settings; removedByComputer: boolean };
+export type SavedSettings = { settings: Settings; removedByComputer: boolean; eraseIncomplete?: boolean };
 
 /** Keeps the newest messages of a chat within the limits of the cache. */
 export function rememberMessages(cache: CachedMessages[], entry: CachedMessages): CachedMessages[] {

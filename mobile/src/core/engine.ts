@@ -154,6 +154,7 @@ export function createEngine(platform: Platform) {
       port: info.port,
       link: link.getStatus(),
       chats: list?.chats ?? [],
+      projects: list?.projects ?? [],
       chatsTruncated: list?.truncated ?? false,
       lastSyncAt: list?.lastSyncAt ?? null,
       cachedMessages: messages ?? [],

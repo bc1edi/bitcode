@@ -179,8 +179,8 @@ export class Core {
   }
 
   saveList(): void {
-    const { chats, chatsTruncated: truncated, lastSyncAt } = this.data;
-    void this.store.write('list', { chats, truncated, lastSyncAt });
+    const { chats, projects, chatsTruncated: truncated, lastSyncAt } = this.data;
+    void this.store.write('list', { chats, projects, truncated, lastSyncAt });
   }
 
   saveMessages(): void {
