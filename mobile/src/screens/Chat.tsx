@@ -1,5 +1,5 @@
 import { useDeferredValue, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, FlatList, KeyboardAvoidingView, StyleSheet, View, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
+import { ActivityIndicator, FlatList, KeyboardAvoidingView, StyleSheet, useWindowDimensions, View, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useBitcode } from '../core/context';
 import type { OpenChat } from '../core/types';
@@ -63,6 +63,8 @@ function Conversation({ open, onBack }: { open: OpenChat; onBack: () => void }) 
   const { chat, messages, hasOlder, queue } = open;
   const isConnected = state.link.phase === 'connected';
   const isWriting = useKeyboardVisible();
+  const { height, fontScale } = useWindowDimensions();
+  const isCramped = height < CRAMPED * fontScale;
 
   const partial = useDeferredValue(open.partial);
   const rows = useMemo(() => chatRows({ chat, messages, hasOlder, queue }, partial, isConnected), [chat, messages, hasOlder, queue, partial, isConnected]);
@@ -84,6 +86,8 @@ function Conversation({ open, onBack }: { open: OpenChat; onBack: () => void }) 
     setFar(false);
     toEnd();
   };
+  const strip = <RunStrip chat={chat} isConnected={isConnected} isBrief={isWriting} />;
+  const isStripInList = isCramped && !isWriting && rows.length > 0;
   // Each letter typed changes the state: the list renders again only for its rows.
   const conversation = useMemo(
     () => (
@@ -104,17 +108,19 @@ function Conversation({ open, onBack }: { open: OpenChat; onBack: () => void }) 
         keyboardShouldPersistTaps="handled"
         initialNumToRender={FIRST_ROWS}
         windowSize={9}
+        ListFooterComponent={isStripInList ? strip : undefined}
+        ListFooterComponentStyle={styles.strip}
         contentContainerStyle={styles.list}
       />
     ),
-    [rows, chat, firstRow],
+    [rows, chat, firstRow, isStripInList, isConnected],
   );
   const project = state.projects.find(({ projectId }) => projectId === chat.projectId)?.name;
   return (
     <Screen>
       <AppBar title={chat.name} subtitle={[project, modeText(t, chat.mode)].filter(Boolean).join(', ')} onBack={onBack} />
       <KeyboardAvoidingView behavior="padding" keyboardVerticalOffset={insets.top} style={styles.fill}>
-        <ConnectionNotice compact line={isWriting} />
+        <ConnectionNotice compact line={isWriting || isCramped} />
         <View style={[styles.fill, { borderTopWidth: 1, borderColor: theme.line }]}>
           {rows.length ? (
             conversation
@@ -127,7 +133,7 @@ function Conversation({ open, onBack }: { open: OpenChat; onBack: () => void }) 
             </View>
           ) : null}
         </View>
-        <RunStrip chat={chat} isConnected={isConnected} isBrief={isWriting} />
+        {isStripInList ? null : strip}
         <Composer chat={chat} queueLength={queue.length} isConnected={isConnected} onSent={goToEnd} />
       </KeyboardAvoidingView>
       {href ? <LinkDialog href={href} onClose={() => setHref(null)} /> : null}
@@ -136,6 +142,8 @@ function Conversation({ open, onBack }: { open: OpenChat; onBack: () => void }) 
 }
 
 const FIRST_ROWS = 16;
+/** Below this height, at normal text size, the messages would have no room between the strips. */
+const CRAMPED = 480;
 /** Rows above that are measured or added must not move the text being read. */
 const KEEP_READING_PLACE = { minIndexForVisible: 0 };
 
@@ -143,5 +151,6 @@ const styles = StyleSheet.create({
   fill: { flex: 1 },
   middle: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: space.lg, gap: space.sm },
   list: { flexGrow: 1, justifyContent: 'flex-end', padding: space.base },
+  strip: { marginHorizontal: -space.base },
   jump: { position: 'absolute', right: space.base, bottom: space.xs },
 });
