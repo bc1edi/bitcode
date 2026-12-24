@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { CHAT, flush, harness } from './core-fake-link.mjs';
+import { CHAT, error, flush, harness } from './core-fake-link.mjs';
 
 const QR = JSON.stringify({
   t: 'bitcode',
@@ -96,4 +96,23 @@ test('turning the lock off asks who is holding the phone', async () => {
   h.phone.authAnswer = true;
   assert.equal((await h.actions.updateSettings({ appLock: false })).ok, true);
   assert.equal(h.state().settings.appLock, false);
+});
+
+test('a message that cannot be saved again stays stopped and is not sent', async () => {
+  const h = harness();
+  await h.start();
+  await h.open();
+  h.computer.answer = (method) => (method === 'POST' ? error('RUN_UNAVAILABLE', 503) : undefined);
+  await h.actions.send(CHAT, 'one');
+  await flush();
+  const { requestId } = h.queue()[0];
+  h.computer.answer = () => undefined;
+  h.phone.writeError = true;
+  assert.equal((await h.actions.resend(CHAT, requestId)).failure.code, 'STORAGE_FAILED');
+  h.phone.writeError = false;
+  h.status({ phase: 'offline' });
+  h.status({ phase: 'connected' });
+  await h.advance(60_000);
+  assert.equal(h.posts().length, 1);
+  assert.deepEqual(h.queue().map((item) => [item.requestId, item.state]), [[requestId, 'needs_user']]);
 });

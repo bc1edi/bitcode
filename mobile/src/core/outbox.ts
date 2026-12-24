@@ -61,8 +61,12 @@ export class Outbox {
     if (refusal) return failed(refusal);
     const item = newItem(this.core.platform.uuid(), head.text, chat.mode, this.core.platform.now());
     this.clearTimer(chatId);
+    const previous = this.core.data.queues[chatId] as ChatQueue;
     this.core.setQueue(chatId, { waitRunId: chat.runId, items: [item, ...rest] });
-    if (!(await this.core.saveQueue())) return failed('STORAGE_FAILED');
+    if (!(await this.core.saveQueue())) {
+      this.core.setQueue(chatId, previous);
+      return failed('STORAGE_FAILED');
+    }
     void this.pump(chatId);
     return success(undefined);
   }
