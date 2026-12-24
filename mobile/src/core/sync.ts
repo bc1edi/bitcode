@@ -56,6 +56,7 @@ export class Sync {
   private attempts = 0;
   private lastOpenRead = -REREAD_INTERVAL_MS;
   private helloWaiters: (() => void)[] = [];
+  private projectsRead: Promise<Result> | null = null;
 
   constructor(core: Core, hooks: SyncHooks) {
     this.core = core;
@@ -76,7 +77,15 @@ export class Sync {
 
   readOpen = coalesced(() => this.fetchOpen());
 
-  async readProjects(): Promise<Result> {
+  /** Callers that arrive while it is being read share the answer. */
+  readProjects(): Promise<Result> {
+    this.projectsRead ??= this.fetchProjects().finally(() => {
+      this.projectsRead = null;
+    });
+    return this.projectsRead;
+  }
+
+  private async fetchProjects(): Promise<Result> {
     const result = await this.core.call<{ projects: Project[] }>('GET', '/projects');
     if (!result.ok) return result;
     if (!Array.isArray(result.value.projects)) return failed('ROUTE_NOT_FOUND');
