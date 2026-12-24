@@ -1,4 +1,4 @@
-import { useCallback, useEffect } from 'react';
+import { useCallback, useEffect, useRef } from 'react';
 import { ActivityIndicator, BackHandler, StyleSheet, View } from 'react-native';
 import { useBitcode } from '../core/context';
 import type { PairingView } from '../core/types';
@@ -29,7 +29,12 @@ export default function Pairing({ onBack, onScanAgain }: PairingProps) {
   const { state, actions } = useBitcode();
   const { pairing } = state;
 
-  const cancel = useCallback(() => void actions.cancelPairing().then(onBack), [actions, onBack]);
+  const isLeaving = useRef(false);
+  const cancel = useCallback(() => {
+    if (isLeaving.current) return;
+    isLeaving.current = true;
+    void actions.cancelPairing().then(onBack);
+  }, [actions, onBack]);
   useEffect(() => {
     const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
       cancel();
