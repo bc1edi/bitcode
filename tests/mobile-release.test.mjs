@@ -8,7 +8,7 @@ import {
   checkAbis, checkContent, checkManifest, checkSignature, EXPORTED_COMPONENTS, hasSignatureData, PERMISSIONS, readZip, report,
 } from "../scripts/mobile/check-apk.mjs";
 import {
-  keystorePath, keytoolInstructions, parseAbis, parseArguments, prefixMapScript, releaseSigning, signArguments,
+  gradleArguments, keystorePath, keytoolInstructions, parseAbis, parseArguments, prefixMapScript, releaseSigning, signArguments,
 } from "../scripts/mobile/build-apk.mjs";
 
 const PACKAGE = "io.github.bc1edi.bitcode";
@@ -50,6 +50,28 @@ test("a manifest as intended passes", () => {
   assert.deepEqual(problems(), []);
   assert.deepEqual(checkManifest(manifest(), "1.2.3-beta.1"), []);
   assert.deepEqual(problems({ application: { usesCleartextTraffic: false, debuggable: false } }), []);
+});
+
+test("usage reporting to Google is refused", () => {
+  const reporting = [
+    { kind: "service", name: "com.google.android.datatransport.runtime.backends.TransportBackendDiscovery", exported: false },
+    { kind: "receiver", name: "com.google.android.datatransport.runtime.scheduling.jobscheduling.AlarmManagerSchedulerBroadcastReceiver", exported: false },
+    { kind: "provider", name: "com.google.firebase.provider.FirebaseInitProvider", exported: false },
+    { kind: "service", name: "com.google.firebase.components.ComponentDiscoveryService", exported: false },
+  ];
+  for (const component of reporting) {
+    assert.deepEqual(problems({ components: [component] }), [`usage reporting in the manifest: ${component.kind} ${component.name}`]);
+  }
+  // The meta-data through which ML Kit finds its own parts carries the firebase name and stays.
+  const registrar = [
+    "          E: service (line=90)",
+    '            A: http://schemas.android.com/apk/res/android:name(0x01010003)="com.google.mlkit.common.internal.MlKitComponentDiscoveryService" (Raw: "")',
+    "              E: meta-data (line=91)",
+    '                A: http://schemas.android.com/apk/res/android:name(0x01010003)="com.google.firebase.components:com.google.mlkit.VisionRegistrar" (Raw: "")',
+  ].join("\n");
+  assert.deepEqual(checkManifest(`${manifest()}\n${registrar}`, "1.2.3"), []);
+  const backend = registrar.replace("com.google.firebase.components:com.google.mlkit.VisionRegistrar", "backend:com.google.android.datatransport.cct.CctBackendFactory");
+  assert.match(checkManifest(`${manifest()}\n${backend}`, "1.2.3")[0], /^usage reporting in the manifest: meta-data backend:/);
 });
 
 test("each manifest check fails on its own", () => {
@@ -205,8 +227,11 @@ test("the release build loses the debug signature of the template", () => {
 });
 
 test("arguments: arm64 by default, no password accepted", () => {
-  assert.deepEqual(parseArguments([]), { command: "build", options: { abis: ["arm64-v8a"], debugSign: false } });
-  assert.deepEqual(parseArguments(["--abi", "arm64-v8a,x86_64", "--debug-sign"]).options, { abis: ["arm64-v8a", "x86_64"], debugSign: true });
+  assert.deepEqual(parseArguments([]), { command: "build", options: { abis: ["arm64-v8a"], debugSign: false, sdkDownload: false } });
+  assert.deepEqual(parseArguments(["--abi", "arm64-v8a,x86_64", "--debug-sign"]).options, { abis: ["arm64-v8a", "x86_64"], debugSign: true, sdkDownload: false });
+  assert.equal(parseArguments(["--sdk-download"]).options.sdkDownload, true);
+  assert.ok(gradleArguments(["x86"]).includes("-Pandroid.builder.sdkDownload=false"));
+  assert.ok(!gradleArguments(["x86"], { sdkDownload: true }).some(argument => argument.includes("sdkDownload")));
   assert.deepEqual(parseAbis("x86,x86"), ["x86"]);
   assert.throws(() => parseAbis("mips"), /architectures are/);
   assert.equal(parseArguments(["keytool"]).command, "keytool");

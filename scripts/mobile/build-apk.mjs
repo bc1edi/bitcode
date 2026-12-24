@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Builds the release APK of the Android app, unsigned, and signs it on request.
 //
-//   node scripts/mobile/build-apk.mjs [--abi arm64-v8a,x86_64] [--debug-sign]
+//   node scripts/mobile/build-apk.mjs [--abi arm64-v8a,x86_64] [--debug-sign] [--sdk-download]
 //   node scripts/mobile/build-apk.mjs keytool
 //   node scripts/mobile/build-apk.mjs sign --keystore PATH [--alias bitcode] [--apk APK]
 import { execFileSync, spawnSync } from 'node:child_process';
@@ -70,14 +70,15 @@ function run(command, args, options) {
   if (result.status !== 0) throw new Error(`${path.basename(command)} failed (${result.status ?? result.signal})`);
 }
 
-export const gradleArguments = abis => [
+export const gradleArguments = (abis, { sdkDownload = false } = {}) => [
   'app:assembleRelease',
   '--console=plain',
   '--no-daemon',
   `-PreactNativeArchitectures=${abis.join(',')}`,
   '-Pandroid.enableMinifyInReleaseBuilds=true',
   `-Pandroid.buildToolsVersion=${BUILD_TOOLS_VERSION}`,
-  '-Pandroid.builder.sdkDownload=false',
+  // By default a build installs nothing on the computer. CI asks for the download.
+  ...(sdkDownload ? [] : ['-Pandroid.builder.sdkDownload=false']),
 ];
 
 /**
@@ -125,7 +126,7 @@ function removeNativeBuilds() {
   }
 }
 
-function build({ abis, debugSign }) {
+function build({ abis, debugSign, sdkDownload }) {
   if (!existsSync(path.join(MOBILE, 'node_modules'))) throw new Error('run "npm ci" in mobile/ first');
   buildTool('aapt2'); // fails now rather than after the build
   const env = { ...process.env, NODE_ENV: 'production', EXPO_NO_TELEMETRY: '1', EXPO_NO_GIT_STATUS: '1' };
@@ -135,7 +136,7 @@ function build({ abis, debugSign }) {
   writeFileSync(gradleFile, releaseSigning(readFileSync(gradleFile, 'utf8'), debugSign));
   const initScript = path.join(ANDROID, 'path-map.gradle');
   writeFileSync(initScript, prefixMapScript(nativeFolders()));
-  run('./gradlew', [...gradleArguments(abis), '--init-script', initScript], { cwd: ANDROID, env });
+  run('./gradlew', [...gradleArguments(abis, { sdkDownload }), '--init-script', initScript], { cwd: ANDROID, env });
 
   const outputs = path.join(ANDROID, 'app', 'build', 'outputs');
   const built = path.join(outputs, 'apk', 'release', debugSign ? 'app-release.apk' : 'app-release-unsigned.apk');
@@ -193,20 +194,21 @@ Then build and sign:
   node scripts/mobile/build-apk.mjs sign --keystore ${keystore}
 `;
 
-const USAGE = `usage: node scripts/mobile/build-apk.mjs [--abi LIST] [--debug-sign]
+const USAGE = `usage: node scripts/mobile/build-apk.mjs [--abi LIST] [--debug-sign] [--sdk-download]
        node scripts/mobile/build-apk.mjs keytool
        node scripts/mobile/build-apk.mjs sign --keystore PATH [--alias NAME] [--apk APK] [--cert-sha256 HEX]`;
 
 export function parseArguments(args) {
   const command = ['sign', 'keytool'].includes(args[0]) ? args[0] : 'build';
   const rest = command === 'build' ? args : args.slice(1);
-  const options = command === 'sign' ? { alias: ALIAS } : command === 'build' ? { abis: ['arm64-v8a'], debugSign: false } : {};
+  const options = command === 'sign' ? { alias: ALIAS } : command === 'build' ? { abis: ['arm64-v8a'], debugSign: false, sdkDownload: false } : {};
   const values = command === 'sign'
     ? { '--keystore': 'keystore', '--alias': 'alias', '--apk': 'apk', '--cert-sha256': 'certificate' }
     : command === 'build' ? { '--abi': 'abis' } : {};
   for (let index = 0; index < rest.length; index++) {
     const arg = rest[index];
     if (command === 'build' && arg === '--debug-sign') options.debugSign = true;
+    else if (command === 'build' && arg === '--sdk-download') options.sdkDownload = true;
     else if (command === 'sign' && arg === '--test-key') options.testKey = true;
     else if (values[arg] && rest[index + 1]) options[values[arg]] = rest[++index];
     // The argument is not echoed: it could be a password typed in the wrong place.
