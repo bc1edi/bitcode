@@ -10,6 +10,7 @@
     "node": ">=22.0.0"
   },
   "scripts": {
+    "check:apk": "node scripts/mobile/check-apk.mjs",
     "desktop": "npm --prefix desktop start",
     "build:desktop": "npm --prefix desktop run build",
     "dist:desktop": "npm --prefix desktop run dist",
