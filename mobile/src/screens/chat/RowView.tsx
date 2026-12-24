@@ -6,6 +6,7 @@ import { failureText, stoppedText, useText } from '../../i18n';
 import { Mark } from '../../ui/Brand';
 import { Button, TOUCH } from '../../ui/Button';
 import { CopyButton } from '../../ui/CopyButton';
+import { Icon } from '../../ui/Icon';
 import { BlockView } from '../../ui/markdown/BlockView';
 import { Problem } from '../../ui/Problem';
 import { Text } from '../../ui/Text';
@@ -24,7 +25,7 @@ export const RowView = memo(function RowView({ row, chat, onLink }: RowViewProps
     case 'cut':
       return <Note text={t('chat_cut')} />;
     case 'outcome':
-      return <Note text={t(`outcome_${row.outcome}`)} />;
+      return row.outcome === 'error' ? <Failed text={t('outcome_error')} /> : <Note text={t(`outcome_${row.outcome}`)} />;
     case 'user':
       return (
         <View style={styles.user}>
@@ -57,6 +58,18 @@ const Note = ({ text }: { text: string }) => (
     {text}
   </Text>
 );
+
+function Failed({ text }: { text: string }) {
+  const theme = useTheme();
+  return (
+    <View style={styles.failed}>
+      <Icon name="issue" size={20} color={theme.danger} />
+      <Text variant="small" tone="danger" style={styles.name}>
+        {text}
+      </Text>
+    </View>
+  );
+}
 
 const LONG_TEXT = 900;
 const LONG_LINES = 16;
@@ -108,6 +121,7 @@ function Queued({ row: { message, note }, chat }: { row: QueuedRow; chat: Chat }
 }
 
 const styles = StyleSheet.create({
+  failed: { flexDirection: 'row', alignItems: 'center', gap: space.xs, paddingVertical: space.sm },
   note: { paddingVertical: space.sm },
   user: { alignItems: 'flex-end', marginTop: space.base, marginBottom: space.xs, paddingLeft: space.xxl },
   bubble: { borderRadius: radii.lg, borderBottomRightRadius: radii.xs, borderWidth: 1, paddingHorizontal: space.sm, paddingVertical: space.xs, maxWidth: '100%' },
