@@ -9,6 +9,7 @@ import { upsertChat } from './reducer.ts';
 import { DEFAULT_SETTINGS } from './store.ts';
 import type { CachedList, CachedMessages, SavedQueue, SavedSettings } from './store.ts';
 import { Sync } from './sync.ts';
+import { parseChat } from './validate.ts';
 import type { BitcodeActions, Chat, NewChatMode, Result, Settings } from './types.ts';
 import type { LinkStatus } from '../../modules/bitcode-link/src/BitcodeLink.types.ts';
 
@@ -180,10 +181,11 @@ export function createEngine(platform: Platform) {
     const { requestId, projectId, mode } = creating;
     const result = await core.call<{ chat: Chat }>('POST', '/chats', { requestId, projectId, mode });
     if (result.ok) {
-      core.update({ creating: null, chats: upsertChat(core.data.chats, result.value.chat) });
+      const chat = parseChat(result.value.chat);
+      core.update({ creating: null, chats: chat ? upsertChat(core.data.chats, chat) : core.data.chats });
       core.saveList();
       await core.saveQueue();
-      return success(result.value.chat);
+      return chat ? success(chat) : failed('ROUTE_NOT_FOUND');
     }
     const { code } = result.failure;
     if (!CREATE_UNDECIDED.includes(code)) {
