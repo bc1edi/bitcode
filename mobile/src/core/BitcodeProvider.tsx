@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
+import { useLayoutEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import type { ReactNode } from 'react';
 import { AppState } from 'react-native';
 import { BitcodeContext } from './context.ts';
@@ -21,7 +21,8 @@ export function BitcodeProvider({ link, children }: { link: LinkPort; children: 
   const [engine] = useState(() => engineFor(link));
   const state = useSyncExternalStore(engine.subscribe, engine.getState);
 
-  useEffect(() => {
+  // Before the first paint: a new activity must not show what the engine is about to lock.
+  useLayoutEffect(() => {
     void engine.start();
     const subscription = AppState.addEventListener('change', (next) => {
       if (next === 'active' || next === 'background') void engine.appState(next === 'active');

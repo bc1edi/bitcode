@@ -261,19 +261,29 @@ export function createEngine(platform: Platform) {
     link.reconnect();
   }
 
+  function noteLeft(): void {
+    backgroundSince ??= { at: elapsed() };
+  }
+
   /** Called when the app goes to the background and when it comes back. */
   async function appState(active: boolean): Promise<void> {
     if (!core.data.linked) return;
     if (!active) {
-      backgroundSince ??= { at: elapsed() };
+      noteLeft();
       drafts.flush();
       if (!core.data.settings.background) await link.stopStream().catch(() => undefined);
       else await link.watchChat(null).catch(() => undefined);
       return;
     }
+    await comeBack();
+  }
+
+  /** Does nothing unless the app had left. It locks, when due, before it awaits anything. */
+  async function comeBack(): Promise<void> {
     if (!backgroundSince) return;
     const { at } = backgroundSince;
     backgroundSince = null;
+    if (!core.data.linked) return;
     const back = elapsed();
     const isDue = at === null || back === null || back - at >= LOCK_AFTER_MS;
     // Lock before anything is awaited, so the content is not shown first.
@@ -348,17 +358,23 @@ export function createEngine(platform: Platform) {
         ];
       }
       loaded ??= load();
-      // Events that arrived while stopped are lost.
-      if (isRestart) {
-        void loaded.then(() => {
+      // A closed activity locks at once: an unknown time of leaving is always due.
+      const wasClosed = link.takeActivityFinished();
+      if (wasClosed) backgroundSince = { at: null };
+      // Events that arrived while stopped are lost, and so may be the return to the foreground.
+      if (isRestart || wasClosed) {
+        const resume = () => {
           onStatus(link.getStatus());
-          sync.markStale();
-          return sync.catchUp();
-        });
+          return comeBack();
+        };
+        // Once loaded nothing is awaited, so that the lock comes before the screens.
+        if (core.data.ready) void resume();
+        else void loaded.then(resume);
       }
       return loaded;
     },
     stop(): void {
+      noteLeft();
       subscriptions.splice(0).forEach((subscription) => subscription.remove());
     },
   };

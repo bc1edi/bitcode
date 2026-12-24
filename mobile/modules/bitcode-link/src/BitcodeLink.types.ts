@@ -100,6 +100,12 @@ export interface BitcodeLink {
   /** Hides the content in the recent apps view. */
   setContentHidden(hidden: boolean): Promise<void>;
 
+  /**
+   * True once after the user closed the activity while the process lived on. An activity that Android
+   * destroys to recreate it, or to free memory, does not count.
+   */
+  takeActivityFinished(): boolean;
+
   /** Milliseconds since the phone started, sleep included. Changing the date does not move it. */
   elapsedRealtimeMs(): number;
   /** Copies text that Android 13 and later does not show in the clipboard preview. */

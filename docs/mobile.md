@@ -163,9 +163,10 @@ does not start again after you restart bitcode, so that phone may never learn it
 was revoked.
 
 The app lock asks for your fingerprint, face or phone PIN when you open the app
-and after five minutes in the background. It is on by default if the phone has a
-screen lock. Someone who gets past it can read your chats and write to them, which
-in Assisted mode changes files, until you revoke the phone.
+after five minutes in the background, and each time you reopen it after closing it
+from the recent apps. It is on by default if the phone has a screen lock. Someone
+who gets past it can read your chats and write to them, which in Assisted mode
+changes files, until you revoke the phone.
 
 ## Common problems
 
