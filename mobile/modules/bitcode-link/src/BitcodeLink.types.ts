@@ -83,6 +83,8 @@ export interface BitcodeLink {
   request(method: 'GET' | 'POST', path: string, body: string | null): Promise<LinkResponse>;
 
   startStream(options: { background: boolean; texts: NotificationTexts }): Promise<void>;
+  /** False when the user has turned off the notifications of the app or only those about the chats. */
+  notificationsEnabled(): boolean;
   stopStream(): Promise<void>;
   /** Reconnects now, without waiting for the current delay. */
   reconnect(): void;

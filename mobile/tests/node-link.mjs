@@ -198,6 +198,7 @@ export function createNodeLink() {
     },
     elapsedRealtimeMs: () => performance.now(),
     async copyText() {},
+    notificationsEnabled: () => true,
     async setContentHidden() {},
 
     /** The id the next connection resumes from, for the tests. */
