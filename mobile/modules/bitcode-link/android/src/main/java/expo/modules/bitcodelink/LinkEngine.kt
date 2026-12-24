@@ -363,8 +363,10 @@ internal class LinkEngine(
   }
 
   private fun adopt(link: Link) {
+    // Saving a link removes the mark of an interrupted erase, and the old chats would stay.
+    if (store.isErasing && !finishErase()) throw LinkFailure(0, LinkFailure.STORAGE_FAILED)
     val previous = store.link
-    store.saveLink(link)
+    try { store.saveLink(link) } catch (e: IOException) { throw LinkFailure(0, LinkFailure.STORAGE_FAILED) }
     previous?.let { staleKeys += it.alias }
     deleteStaleKeys()
     refusal = null

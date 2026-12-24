@@ -96,6 +96,8 @@ internal class Pairing(
   }
 
   private fun finish(current: Pending): PairingStatus {
+    // Kept until the link is saved, so that asking again after a failure can still succeed.
+    current.isApproved = true
     onApproved(current.link)
     pending = null
     return PairingStatus("approved")

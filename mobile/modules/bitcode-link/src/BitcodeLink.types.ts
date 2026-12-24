@@ -35,7 +35,7 @@ export type LinkFailure = {
   ok: false;
   /** 0 when no HTTP response arrived. */
   status: number;
-  /** A code of the protocol, or one of the app's own: UNREACHABLE, CERTIFICATE_CHANGED, NOT_LINKED. */
+  /** A code of the protocol, or one of the app's own: UNREACHABLE, CERTIFICATE_CHANGED, NOT_LINKED, STORAGE_FAILED. */
   code: string;
   retryAfterMs: number | null;
   minAppVersion: string | null;

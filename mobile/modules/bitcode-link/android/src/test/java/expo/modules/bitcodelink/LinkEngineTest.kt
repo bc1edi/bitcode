@@ -56,6 +56,9 @@ class LinkEngineTest {
     throw AssertionError("No failure")
   }
 
+  private suspend fun codeOfOrNull(block: suspend () -> Unit): String? =
+    try { block(); null } catch (e: LinkFailure) { e.code }
+
   private fun chat(run: String, pending: Int = 0) = JSONObject()
     .put("chatId", "chat-1")
     .put("pending", JSONArray().apply { if (pending > 0) put(JSONObject().put("kind", "command").put("count", pending)) })
@@ -265,6 +268,20 @@ class LinkEngineTest {
     assertTrue(keys.aliases().isEmpty())
     assertTrue(sealed.texts.isEmpty())
     assertNull(platform.serviceOptions)
+  }
+
+  @Test
+  fun aNewLinkFirstEndsAnInterruptedErase() = runBlocking {
+    link()
+    sealed.write("list", "secret")
+    sealed.refusesClear = true
+    codeOfOrNull { engine.unlink() }
+    engine.beginPairing(request())
+    assertEquals("STORAGE_FAILED", codeOfOrNull { engine.pairingStatus() })
+    assertNull(engine.getLink())
+    sealed.refusesClear = false
+    assertEquals("approved", engine.pairingStatus().state)
+    assertNull(sealed.read("list"))
   }
 
   @Test
