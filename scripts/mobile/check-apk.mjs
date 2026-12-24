@@ -96,6 +96,15 @@ function compareLists(label, actual, expected) {
   return [...added, ...missing];
 }
 
+const COMPONENTS = ['activity', 'activity-alias', 'service', 'receiver', 'provider'];
+
+/** Usage reporting to Google, which ML Kit brings along and the app leaves out. */
+function reportingEntries(node) {
+  const { name = '' } = node.attributes;
+  const reports = /datatransport/i.test(name) || (COMPONENTS.includes(node.name) && /firebase/i.test(name));
+  return [...(reports ? [`usage reporting in the manifest: ${node.name} ${name}`] : []), ...node.children.flatMap(reportingEntries)];
+}
+
 export function checkManifest(xmlTree, version) {
   const manifest = parseXmlTree(xmlTree).children.find(node => node.name === 'manifest');
   if (!manifest) return ['the manifest cannot be read'];
@@ -113,6 +122,7 @@ export function checkManifest(xmlTree, version) {
   expect('targetSdkVersion', sdk.targetSdkVersion, TARGET_SDK);
   const permissions = manifest.children.filter(node => node.name.startsWith('uses-permission')).map(node => node.attributes.name);
   problems.push(...compareLists('permission', permissions, PERMISSIONS));
+  problems.push(...reportingEntries(manifest));
   if (!application) return [...problems, 'no application element'];
 
   const { allowBackup, usesCleartextTraffic = 'false', networkSecurityConfig, debuggable = 'false', testOnly = 'false' } = application.attributes;
@@ -124,7 +134,7 @@ export function checkManifest(xmlTree, version) {
   expect('testOnly', testOnly, 'false');
 
   const exported = application.children
-    .filter(node => ['activity', 'activity-alias', 'service', 'receiver', 'provider'].includes(node.name))
+    .filter(node => COMPONENTS.includes(node.name))
     // Without the attribute, a component with an intent filter is reachable on older Android versions.
     .filter(node => (node.attributes.exported ?? String(node.children.some(item => item.name === 'intent-filter'))) !== 'false')
     .map(node => [node.name, node.attributes.name, node.attributes.permission].filter(Boolean).join(' '));
@@ -272,7 +282,8 @@ export function main(args) {
     else apk = path.resolve(arg);
   }
   if (!apk) throw new Error(USAGE);
-  return report(apk, checkApk(apk, options), options);
+  // No checksum for a debug build: it is not one to publish.
+  return report(apk, checkApk(apk, options), { unsigned: options.unsigned || options.allowDebug });
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
