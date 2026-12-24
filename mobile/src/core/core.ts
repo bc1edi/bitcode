@@ -43,6 +43,8 @@ export type Data = {
   queues: Record<string, ChatQueue>;
   creating: PendingCreate | null;
   cachedMessages: CachedMessages[];
+  /** Text not yet sent, by chat. */
+  drafts: Record<string, string>;
   pairing: PairingView;
   settings: Settings;
   appLockAvailable: boolean;
@@ -73,6 +75,7 @@ export function emptyData(): Data {
     queues: {},
     creating: null,
     cachedMessages: [],
+    drafts: {},
     pairing: { step: 'idle' },
     settings: DEFAULT_SETTINGS,
     appLockAvailable: false,
@@ -105,6 +108,7 @@ function view(data: Data): BitcodeState {
     projects: data.projects,
     chats: data.chats,
     chatsTruncated: data.chatsTruncated,
+    drafts: data.drafts,
     openChat:
       open && open.chat.chatId === openChatId
         ? {

@@ -28,7 +28,8 @@
       "expo-image",
       "expo-localization",
       ["expo-camera", { "recordAudioAndroid": false }],
-      "expo-local-authentication"
+      "expo-local-authentication",
+      "./plugins/config-changes.cjs"
     ],
     "updates": {
       "enabled": false

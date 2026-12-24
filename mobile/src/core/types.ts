@@ -77,6 +77,8 @@ export type BitcodeState = {
   projects: Project[];
   chats: Chat[];
   chatsTruncated: boolean;
+  /** Text not yet sent, by chat; a chat without any has no entry. */
+  drafts: Record<string, string>;
   openChat: OpenChat | null;
   openChatError: Failure | null;
   pairing: PairingView;
@@ -99,6 +101,8 @@ export type BitcodeActions = {
   openChat(chatId: string): Promise<void>;
   closeChat(): void;
   createChat(input: { projectId: string; mode: NewChatMode }): Promise<Result<Chat>>;
+  /** Saved encrypted shortly after; an empty text removes it, and so does sending it. */
+  setDraft(chatId: string, text: string): void;
   send(chatId: string, text: string): Promise<Result>;
   resend(chatId: string, requestId: string): Promise<Result>;
   deleteQueued(chatId: string, requestId: string): Promise<void>;

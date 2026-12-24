@@ -88,6 +88,7 @@ function Gallery() {
         await wait(600);
         return { ok: false, failure: { code: 'OUTCOME_UNKNOWN', retryAfterMs: null } };
       },
+      setDraft: (chatId, text) => change({ drafts: { [chatId]: text } }),
       send: async (_chatId, text) => {
         changeChat(({ queue }) => ({ queue: [...queue, { requestId: String(Date.now()), text, createdAt: Date.now(), state: 'waiting', stop: null, canDelete: true }] }));
         return ok;

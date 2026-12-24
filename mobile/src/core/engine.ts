@@ -1,6 +1,7 @@
 import { isPrivateIpv4 } from './address.ts';
 import { Core, emptyData, failed, success } from './core.ts';
 import type { Platform } from './core.ts';
+import { Drafts, parseDrafts } from './drafts.ts';
 import { notificationTexts } from './notifications.ts';
 import { Outbox } from './outbox.ts';
 import { Pairing } from './pairing.ts';
@@ -26,9 +27,14 @@ export function createEngine(platform: Platform) {
   let subscriptions: { remove(): void }[] = [];
   let loaded: Promise<void> | null = null;
 
+  const drafts = new Drafts(core);
+
   const sync: Sync = new Sync(core, {
     chatSeen: (chat) => outbox.chatSeen(chat),
-    chatGone: (chatId) => outbox.drop(chatId),
+    chatGone: (chatId) => {
+      outbox.drop(chatId);
+      drafts.set(chatId, '');
+    },
     connected: () => outbox.pumpAll(),
   });
   const outbox = new Outbox(core, (chatId) => {
@@ -65,6 +71,7 @@ export function createEngine(platform: Platform) {
     core.cancelTimers();
     sync.reset();
     outbox.reset();
+    drafts.hold();
     const { settings, appLockAvailable } = core.data;
     core.update({ ...emptyData(), ready: true, settings, appLockAvailable, removedByComputer });
   }
@@ -84,9 +91,11 @@ export function createEngine(platform: Platform) {
   async function erase(removedByComputer: boolean): Promise<Result> {
     if (removedByComputer) clearPhone(true);
     await link.stopStream().catch(() => undefined);
+    drafts.hold();
     const outcome = await core.wipe();
     if (!removedByComputer) {
       if (outcome === 'link_kept') {
+        drafts.save();
         await startStream();
         return failed('UNLINK_FAILED');
       }
@@ -128,7 +137,7 @@ export function createEngine(platform: Platform) {
   /** Saved data without a link is what an interrupted deletion leaves behind. */
   async function isDataLeft(saved: SavedSettings | null): Promise<boolean> {
     if (saved?.eraseIncomplete) return true;
-    const files = await Promise.all((['list', 'messages', 'queue'] as const).map((name) => core.store.read(name)));
+    const files = await Promise.all((['list', 'messages', 'queue', 'drafts'] as const).map((name) => core.store.read(name)));
     return files.some((content) => content !== null);
   }
 
@@ -151,10 +160,11 @@ export function createEngine(platform: Platform) {
       core.update({ ready: true });
       return;
     }
-    const [list, messages, queue] = await Promise.all([
+    const [list, messages, queue, draft] = await Promise.all([
       core.store.read<CachedList>('list'),
       core.store.read<CachedMessages[]>('messages'),
       core.store.read<SavedQueue>('queue'),
+      core.store.read('drafts'),
     ]);
     // A send that was interrupted with the app is repeated with the same id.
     for (const { items } of Object.values(queue?.queues ?? {})) {
@@ -172,6 +182,7 @@ export function createEngine(platform: Platform) {
       chatsTruncated: list?.truncated ?? false,
       lastSyncAt: list?.lastSyncAt ?? null,
       cachedMessages: messages ?? [],
+      drafts: parseDrafts(draft),
       queues: queue?.queues ?? {},
       creating: queue?.creating ?? null,
       ready: true,
@@ -254,6 +265,7 @@ export function createEngine(platform: Platform) {
     if (!core.data.linked) return;
     if (!active) {
       backgroundSince ??= { at: elapsed() };
+      drafts.flush();
       if (!core.data.settings.background) await link.stopStream().catch(() => undefined);
       else await link.watchChat(null).catch(() => undefined);
       return;
@@ -289,7 +301,13 @@ export function createEngine(platform: Platform) {
     openChat: (chatId) => sync.open(chatId),
     closeChat: () => sync.close(),
     createChat,
-    send: (chatId, text) => outbox.send(chatId, text),
+    setDraft: (chatId, text) => drafts.set(chatId, text),
+    send: async (chatId, text) => {
+      const result = await outbox.send(chatId, text);
+      // What was typed while it was being saved stays.
+      if (result.ok && core.data.drafts[chatId] === text) drafts.set(chatId, '');
+      return result;
+    },
     resend: (chatId, requestId) => outbox.resend(chatId, requestId),
     deleteQueued: (chatId, requestId) => outbox.remove(chatId, requestId),
     stop: async (chatId) => {
