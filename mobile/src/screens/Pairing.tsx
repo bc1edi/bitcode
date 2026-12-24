@@ -11,6 +11,7 @@ import { AppBar, Centered, Screen } from '../ui/Screen';
 import { Heading, Text } from '../ui/Text';
 import { useTheme } from '../ui/theme';
 import { space } from '../ui/tokens.ts';
+import { useNotificationsAllowed } from '../ui/useNotificationsAllowed';
 
 /** onBack runs after the request has been cancelled. */
 export type PairingProps = { onBack(): void; onScanAgain(): void };
@@ -83,6 +84,7 @@ function Waiting({ text }: { text: string }) {
 function Compare({ digits, expiresAt }: { digits: string; expiresAt: number }) {
   const t = useText();
   const now = useNow(1000);
+  const willAsk = !useNotificationsAllowed();
   return (
     <>
       <Heading>{t('pair_confirm')}</Heading>
@@ -94,6 +96,7 @@ function Compare({ digits, expiresAt }: { digits: string; expiresAt: number }) {
       <Text tone="secondary" variant="small" style={styles.tabular}>
         {t('pair_timeLeft', { time: countdown(expiresAt - now) })}
       </Text>
+      {willAsk ? <Text variant="small">{t('pair_notifications')}</Text> : null}
     </>
   );
 }

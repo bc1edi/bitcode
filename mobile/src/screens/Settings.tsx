@@ -1,6 +1,6 @@
 import Constants from 'expo-constants';
 import { useState, type ReactNode } from 'react';
-import { Pressable, ScrollView, StyleSheet, Switch, View } from 'react-native';
+import { Linking, Pressable, ScrollView, StyleSheet, Switch, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useBitcode } from '../core/context';
 import type { BitcodeState, Settings as SettingsState } from '../core/types';
@@ -10,12 +10,14 @@ import { Button } from '../ui/Button';
 import { Choice } from '../ui/Choice';
 import { ConnectionNotice } from '../ui/ConnectionNotice';
 import { Dialog } from '../ui/Dialog';
+import { Notice } from '../ui/Notice';
 import { AppBar, Screen } from '../ui/Screen';
 import { Problem } from '../ui/Problem';
 import { Heading, Text } from '../ui/Text';
 import { useTheme } from '../ui/theme';
 import { space } from '../ui/tokens.ts';
 import { UnlinkDialog } from '../ui/UnlinkDialog';
+import { useNotificationsAllowed } from '../ui/useNotificationsAllowed';
 
 export type SettingsProps = { onBack(): void };
 
@@ -33,6 +35,7 @@ export default function Settings({ onBack }: SettingsProps) {
   const { settings, link } = state;
   const [dialog, setDialog] = useState<'address' | 'theme' | 'language' | 'unlink' | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
+  const isBlocked = !useNotificationsAllowed();
   const close = () => setDialog(null);
 
   const change = async (next: Partial<SettingsState>) => {
@@ -59,7 +62,15 @@ export default function Settings({ onBack }: SettingsProps) {
           <Item label={t('set_language')} value={languageName(settings.language)} onPress={() => setDialog('language')} />
         </Section>
         <Section title={t('set_notifications')}>
-          <Toggle label={t('set_background')} detail={t('set_backgroundBody')} value={settings.background} onChange={(background) => void change({ background })} />
+          <Toggle
+            label={t('set_background')}
+            detail={t(isBlocked ? 'set_backgroundBlocked' : 'set_backgroundBody')}
+            value={settings.background}
+            onChange={(background) => void change({ background })}
+          />
+          {isBlocked && settings.background ? (
+            <Notice title={t('set_blocked')} body={t('set_blockedBody')} actions={<Button variant="text" label={t('camera_settings')} onPress={() => void Linking.openSettings()} />} />
+          ) : null}
         </Section>
         <Section title={t('set_privacy')}>
           <Toggle
