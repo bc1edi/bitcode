@@ -50,25 +50,28 @@ the computer asks before files change.
 ## Install the APK
 
 Until an APK is published you have to build it. You need Node 22.13 or later, JDK
-17 and the Android SDK. From the repository:
+17 and the Android SDK with build-tools 36.0.0, with `ANDROID_HOME` pointing to
+it. From the repository:
 
 ```sh
-cd mobile
-npm ci --ignore-scripts
-EXPO_NO_TELEMETRY=1 npx --no-install expo prebuild --platform android --no-install
-cd android
-./gradlew :app:assembleRelease
+(cd mobile && npm ci --ignore-scripts)
+npm run build:apk -- --debug-sign
 ```
 
-The file is `mobile/android/app/build/outputs/apk/release/app-release.apk`. This
-build is signed with the debug key of the Expo template. Use it to try the app,
-not to distribute it.
+The build installs no missing SDK parts. If it stops because one is missing,
+install it with the SDK manager, or add `--sdk-download`.
+
+The file is `artifacts/mobile/bitcode-android-1.1.0-arm64-v8a-debug-signed.apk`,
+for the 64-bit ARM processor of current phones. For an emulator on a PC add
+`--abi x86_64`. `--debug-sign` signs with the public debug key of the Expo
+template: use this APK to try the app, not to distribute it. Without the option
+the APK is unsigned and Android does not install it.
 
 If you copy the APK from another machine, check that it arrived unchanged. Run
 this on both machines, or compare with the checksum published next to the file:
 
 ```sh
-sha256sum app-release.apk
+sha256sum bitcode-android-1.1.0-arm64-v8a-debug-signed.apk
 ```
 
 The two values must be identical. If they differ, delete the file. A matching
@@ -76,7 +79,7 @@ checksum does not tell you who built it, so take both from a source you trust.
 
 To install, copy the file to the phone and open it. Android asks you to allow
 installation from the app you opened it with. With USB debugging enabled you can
-use `adb install app-release.apk` instead. Android refuses to update an app with
+use `adb install` followed by the path of the file instead. Android refuses to update an app with
 a copy signed with a different key; unlink the phone and uninstall the old copy
 first.
 

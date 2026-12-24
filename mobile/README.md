@@ -25,3 +25,18 @@ npm run android                      # builds and installs on a device or emulat
 ```
 
 The app has its own native module, so it does not run in Expo Go.
+
+## Publishing a release
+
+Run these from the repository root. Create the signing key once and keep it outside the repository; the first command prints how.
+
+```sh
+node scripts/mobile/build-apk.mjs keytool
+npm run build:apk
+npm run sign:apk -- --keystore /path/to/bitcode-release.p12
+npm run check:apk -- artifacts/mobile/bitcode-android-1.1.0-arm64-v8a.apk --cert-sha256 FINGERPRINT
+```
+
+`build:apk` writes an unsigned APK and the R8 mapping file; keep the mapping file to read stack traces of that build. `apksigner` asks for the password of the key. `sign:apk` checks the signed APK and writes `SHA256SUMS` next to it, or deletes the APK if a check fails.
+
+The checks cover the package name, versions, permissions, exported components, backup and cleartext settings, usage reporting, test data, keys, paths of the build computer and the signature. When a dependency changes the permissions or components, update the lists in `scripts/mobile/check-apk.mjs` after reading what it adds.
