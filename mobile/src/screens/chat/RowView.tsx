@@ -124,7 +124,7 @@ const styles = StyleSheet.create({
   failed: { flexDirection: 'row', alignItems: 'center', gap: space.xs, paddingVertical: space.sm },
   note: { paddingVertical: space.sm },
   user: { alignItems: 'flex-end', marginTop: space.base, marginBottom: space.xs, paddingLeft: space.xxl },
-  bubble: { borderRadius: radii.lg, borderBottomRightRadius: radii.xs, borderWidth: 1, paddingHorizontal: space.sm, paddingVertical: space.xs, maxWidth: '100%' },
+  bubble: { borderRadius: radii.xl, borderBottomRightRadius: radii.xs, borderWidth: 1, paddingHorizontal: space.sm, paddingVertical: space.xs, maxWidth: '100%' },
   more: { alignSelf: 'flex-start', marginLeft: -space.sm },
   author: { flexDirection: 'row', alignItems: 'center', gap: space.xs, minHeight: TOUCH, marginRight: -space.sm },
   name: { flex: 1 },

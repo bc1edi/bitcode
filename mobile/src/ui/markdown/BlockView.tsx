@@ -7,7 +7,7 @@ import { font } from '../fonts';
 import { Text, type TextProps } from '../Text';
 import { useTheme } from '../theme';
 import { radii, space } from '../tokens.ts';
-import { plainText, type Block, type Inline } from './parse.ts';
+import { BULLET, plainText, type Block, type Inline } from './parse.ts';
 
 type OpenLink = (href: string) => void;
 
@@ -70,7 +70,7 @@ export function BlockView({ block, onLink }: { block: Block; onLink: OpenLink })
     case 'item':
       return (
         <View style={[styles.item, { paddingLeft: block.item.level * space.base }]}>
-          <Text tone="secondary" importantForAccessibility="no" style={styles.marker}>
+          <Text importantForAccessibility="no" style={[styles.marker, { color: block.item.marker === BULLET ? theme.accent : theme.secondary }]}>
             {block.item.marker}
           </Text>
           <InlineText nodes={block.item.inline} onLink={onLink} accessibilityLabel={`${block.item.marker} ${plainText(block.item.inline)}`} style={styles.itemText} />

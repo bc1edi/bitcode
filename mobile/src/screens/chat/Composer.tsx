@@ -28,6 +28,7 @@ export function Composer({ chat, queueLength, isConnected, onSent }: ComposerPro
   const isKeyboardVisible = useKeyboardVisible();
   const text = state.drafts[chat.chatId] ?? '';
   const isSending = useRef(false);
+  const [isFocused, setFocused] = useState(false);
   const [failed, setFailed] = useState<string | null>(null);
   const paddingBottom = space.xs + (isKeyboardVisible ? 0 : insets.bottom);
 
@@ -63,7 +64,7 @@ export function Composer({ chat, queueLength, isConnected, onSent }: ComposerPro
   return (
     <View style={[styles.composer, { paddingBottom }]}>
       <Problem text={problem} style={styles.problem} />
-      <View style={styles.row}>
+      <View style={[styles.field, { backgroundColor: theme.raised, borderColor: isFocused ? theme.accent : theme.lineStrong }]}>
         <TextInput
           multiline
           underlineColorAndroid="transparent"
@@ -72,14 +73,18 @@ export function Composer({ chat, queueLength, isConnected, onSent }: ComposerPro
             actions.setDraft(chat.chatId, next);
             setFailed(null);
           }}
+          onFocus={() => setFocused(true)}
+          onBlur={() => setFocused(false)}
           placeholder={t('composer_placeholder')}
           placeholderTextColor={theme.secondary}
           accessibilityLabel={t('composer_placeholder')}
           selectionColor={theme.accent}
           cursorColor={theme.accent}
-          style={[textStyles.body, styles.input, { color: theme.text, backgroundColor: theme.fill, borderColor: theme.lineStrong, maxHeight }]}
+          style={[textStyles.body, styles.input, { color: theme.text, maxHeight }]}
         />
-        <IconButton icon="send" filled="accent" label={t(willQueue ? 'composer_queue' : 'composer_send')} disabled={!text.trim() || hint !== null} onPress={() => void send()} />
+        <View style={styles.send}>
+          <IconButton icon="send" filled="accent" label={t(willQueue ? 'composer_queue' : 'composer_send')} disabled={!text.trim() || hint !== null} onPress={() => void send()} />
+        </View>
       </View>
     </View>
   );
@@ -87,8 +92,9 @@ export function Composer({ chat, queueLength, isConnected, onSent }: ComposerPro
 
 const styles = StyleSheet.create({
   composer: { paddingHorizontal: space.base, paddingTop: space.xs },
-  row: { flexDirection: 'row', alignItems: 'flex-end', gap: space.xs },
-  input: { flex: 1, minHeight: TOUCH, borderWidth: 1, borderRadius: radii.lg, paddingHorizontal: space.base, paddingVertical: space.sm },
+  field: { flexDirection: 'row', alignItems: 'flex-end', borderWidth: 1.5, borderRadius: radii.xl },
+  input: { flex: 1, minHeight: TOUCH + space.xs, paddingLeft: space.base, paddingRight: space.xs, paddingVertical: space.sm + 2 },
+  send: { padding: space.xxs },
   problem: { paddingBottom: space.xs },
   readOnly: { paddingHorizontal: space.base, paddingTop: space.base, borderTopWidth: 1 },
 });

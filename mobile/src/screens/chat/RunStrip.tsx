@@ -4,11 +4,12 @@ import { useBitcode } from '../../core/context';
 import type { Chat } from '../../core/types';
 import { failureText, pendingText, useText, type TextKey } from '../../i18n';
 import { Button, IconButton, TOUCH } from '../../ui/Button';
+import { Icon } from '../../ui/Icon';
 import { StateDot } from '../../ui/StateDot';
 import { Problem } from '../../ui/Problem';
 import { Text } from '../../ui/Text';
 import { useTheme } from '../../ui/theme';
-import { space } from '../../ui/tokens.ts';
+import { radii, space } from '../../ui/tokens.ts';
 
 const TITLES: Partial<Record<string, TextKey>> = { queued: 'run_queued', running: 'run_running', awaiting_approval: 'state_awaiting' };
 
@@ -54,17 +55,32 @@ export function RunStrip({ chat, isConnected, isBrief }: RunStripProps) {
       </View>
     );
   }
+  const stopButton = <Button icon="stop" iconColor={theme.danger} label={stopLabel} busy={isStopping} disabled={!isConnected} onPress={() => void stop()} style={isWaiting && styles.cardStop} />;
+  if (isWaiting) {
+    return (
+      <View style={[styles.card, { backgroundColor: theme.accentSoft }]}>
+        <View style={styles.cardTitle}>
+          <Icon name="remote" size={20} />
+          <Text variant="strong" style={styles.fill}>
+            {title}
+          </Text>
+        </View>
+        {pending ? <Text variant="small">{t('run_awaitingBody', { list: pending })}</Text> : null}
+        <Problem text={problem} />
+        {stopButton}
+      </View>
+    );
+  }
   return (
-    <View style={[styles.strip, fontScale >= STACK_FROM && styles.stacked, isWaiting && { backgroundColor: theme.accentSoft }]}>
+    <View style={[styles.strip, fontScale >= STACK_FROM && styles.stacked]}>
       <View style={[styles.state, fontScale < STACK_FROM && styles.fill]}>
         <StateDot state={chat.state} />
         <View style={styles.texts}>
-          <Text variant={isWaiting ? 'strong' : 'small'}>{title}</Text>
-          {isWaiting && pending ? <Text variant="small">{t('run_awaitingBody', { list: pending })}</Text> : null}
+          <Text variant="small">{title}</Text>
           <Problem text={problem} />
         </View>
       </View>
-      <Button icon="stop" label={stopLabel} busy={isStopping} disabled={!isConnected} onPress={() => void stop()} />
+      {stopButton}
     </View>
   );
 }
@@ -72,6 +88,9 @@ export function RunStrip({ chat, isConnected, isBrief }: RunStripProps) {
 /** From this text size on, the button goes on its own line. */
 const STACK_FROM = 1.5;
 const styles = StyleSheet.create({
+  card: { marginHorizontal: space.base, marginTop: space.xs, borderRadius: radii.xl, padding: space.base, gap: space.xs },
+  cardTitle: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
+  cardStop: { alignSelf: 'flex-start', marginTop: space.xxs },
   strip: { flexDirection: 'row', alignItems: 'center', gap: space.xs, minHeight: TOUCH, paddingHorizontal: space.base, paddingVertical: space.xs },
   brief: { paddingVertical: 0, gap: space.sm },
   stacked: { flexDirection: 'column', alignItems: 'stretch' },

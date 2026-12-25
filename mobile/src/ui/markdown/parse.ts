@@ -9,6 +9,8 @@ export type Inline =
   | { type: 'strong' | 'em' | 'del'; children: Inline[] }
   | { type: 'link'; href: string; children: Inline[]; image?: true };
 
+export const BULLET = '•';
+
 export type ListItem = { marker: string; level: number; inline: Inline[] };
 export type Block =
   | { type: 'heading'; level: number; inline: Inline[] }
@@ -108,7 +110,7 @@ export function parseMarkdown(source: string, depth = 0, budget = newBudget()): 
       const text = [item[3] ?? ''];
       for (index++; index < lines.length && /^\s+\S/.test(lines[index]!) && !startsBlock(lines[index]!); index++) text.push(lines[index]!.trim());
       const level = Math.min(MAX_DEPTH, Math.floor(item[1]!.replace(/\t/g, '  ').length / 2));
-      blocks.push({ type: 'item', item: { marker: /\d/.test(item[2]!) ? item[2]! : '•', level, inline: parseInline(text.join(' ')) } });
+      blocks.push({ type: 'item', item: { marker: /\d/.test(item[2]!) ? item[2]! : BULLET, level, inline: parseInline(text.join(' ')) } });
       continue;
     }
     const paragraph = [line];
