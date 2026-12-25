@@ -198,6 +198,7 @@ A chat has these fields and no others:
 | `canSend` | `false` for unattended chats. It does not say whether a run is active |
 | `updatedAt` | Time of the last change |
 | `lastRun` | `runId`, `outcome` and `endedAt` of the last finished run, or `null` if none finished since Desktop started |
+| `sat` | Optional. The Sat that answers: `node`, `script`, `hash` or `merkle`, or `null` for the general agent. During a run it is the Sat of that run, otherwise the one selected in the chat. The app treats a missing or unknown value as `null` |
 
 Desktop's run state `starting` is reported as `queued`. `pending` counts only the requests of the active run, and the state is `awaiting_approval` exactly when it is not empty. The controller must keep these rules:
 
@@ -293,7 +294,7 @@ These actions must produce events, wherever they start:
 
 | Event | Actions |
 | --- | --- |
-| `chat.updated` | Create, fork, rename by hand or by the model, change mode, move to another project, unarchive or reopen the project of a chat. Start a run, change its state or finish it. Open or close a pending request |
+| `chat.updated` | Create, fork, rename by hand or by the model, change mode, move to another project, unarchive or reopen the project of a chat. Select a Sat. Start a run, change its state or finish it. Open or close a pending request |
 | `chat.removed` | Delete one or more chats, expire, archive, or close the project |
 | `messages.changed` | Save a user message, save the agent's progress, compact the chat |
 
