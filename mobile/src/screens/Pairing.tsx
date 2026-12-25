@@ -89,9 +89,14 @@ function Compare({ digits, expiresAt }: { digits: string; expiresAt: number }) {
     <>
       <Heading>{t('pair_confirm')}</Heading>
       <Text>{t('pair_confirmBody')}</Text>
-      <Text tone="ink" maxFontSizeMultiplier={1.2} accessibilityLabel={t('pair_number', { digits: [...digits].join(' ') })} style={styles.number}>
-        {`${digits.slice(0, 3)} ${digits.slice(3)}`}
-      </Text>
+      <View accessible accessibilityLabel={t('pair_number', { digits: [...digits].join(' ') })} style={styles.digits}>
+        <Text tone="ink" maxFontSizeMultiplier={1.2} style={styles.digit}>
+          {digits.slice(0, 3)}
+        </Text>
+        <Text tone="ink" maxFontSizeMultiplier={1.2} style={styles.digit}>
+          {digits.slice(3)}
+        </Text>
+      </View>
       <Waiting text={t('pair_waiting')} />
       <Text tone="secondary" variant="small" style={styles.tabular}>
         {t('pair_timeLeft', { time: countdown(expiresAt - now) })}
@@ -104,6 +109,7 @@ function Compare({ digits, expiresAt }: { digits: string; expiresAt: number }) {
 const styles = StyleSheet.create({
   waiting: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
   shrink: { flexShrink: 1 },
-  number: { fontFamily: font.mono, fontSize: 52, lineHeight: 64, letterSpacing: 0, marginVertical: space.lg },
+  digits: { flexDirection: 'row', gap: space.xl, marginVertical: space.xl },
+  digit: { fontFamily: font.semibold, fontSize: 60, lineHeight: 72, letterSpacing: -1.2, fontVariant: ['tabular-nums'] },
   tabular: { fontVariant: ['tabular-nums'] },
 });
