@@ -2,9 +2,9 @@ import { useState } from 'react';
 import { ActivityIndicator, Pressable, RefreshControl, SectionList, StyleSheet, View, type SectionListRenderItemInfo } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useBitcode } from '../core/context';
-import type { Chat, ChatState } from '../core/types';
+import type { Chat } from '../core/types';
 import { statusText, useText, useTime } from '../i18n';
-import { Lockup, Sat, type SatPose } from '../ui/Brand';
+import { Lockup, Mark, Sat, SAT_NAMES } from '../ui/Brand';
 import { Button, IconButton } from '../ui/Button';
 import { ConnectionNotice } from '../ui/ConnectionNotice';
 import { Icon } from '../ui/Icon';
@@ -18,8 +18,8 @@ import { groupChatsByDay } from './chats/groupByDay.ts';
 
 export type ChatsProps = { onOpenChat(chatId: string): void; onNewChat(): void; onSettings(): void };
 
-const AVATAR: Record<ChatState, SatPose> = { idle: 'node', queued: 'merkle', running: 'script', awaiting_approval: 'hash' };
 const AVATAR_SIZE = 50;
+const MARK_HEIGHT = 30;
 const FLOATING_BUTTON_CLEARANCE = 104;
 
 export default function Chats({ onOpenChat, onNewChat, onSettings }: ChatsProps) {
@@ -101,7 +101,7 @@ function ChatRow({ chat, project, isFirst, isLast, onPress }: ChatRowProps) {
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={[chat.name, status, project, updated].filter(Boolean).join('. ')}
+      accessibilityLabel={[chat.name, status, chat.sat && SAT_NAMES[chat.sat], project, updated].filter(Boolean).join('. ')}
       onPress={onPress}
       android_ripple={{ color: theme.line }}
       style={[
@@ -111,7 +111,7 @@ function ChatRow({ chat, project, isFirst, isLast, onPress }: ChatRowProps) {
         isLast && styles.rowLast,
       ]}
     >
-      <Sat pose={AVATAR[chat.state]} size={AVATAR_SIZE} />
+      <View style={styles.avatar}>{chat.sat ? <Sat pose={chat.sat} size={AVATAR_SIZE} /> : <Mark height={MARK_HEIGHT} />}</View>
       <View style={styles.body}>
         <View style={styles.line}>
           <Text variant="strong" numberOfLines={1} style={styles.name}>
@@ -193,6 +193,7 @@ const styles = StyleSheet.create({
   },
   rowFirst: { borderTopWidth: CARD_BORDER, borderTopLeftRadius: CARD_RADIUS, borderTopRightRadius: CARD_RADIUS },
   rowLast: { borderBottomLeftRadius: CARD_RADIUS, borderBottomRightRadius: CARD_RADIUS },
+  avatar: { width: AVATAR_SIZE, height: AVATAR_SIZE, alignItems: 'center', justifyContent: 'center' },
   body: { flex: 1, minWidth: 0, gap: 2 },
   line: { flexDirection: 'row', gap: space.sm, alignItems: 'baseline' },
   name: { flex: 1 },

@@ -1,4 +1,5 @@
 import { Image } from 'expo-image';
+import type { SatId } from '../core/types';
 import { useTheme } from './theme';
 
 const lockup = { light: require('../../assets/logo/lockup.svg'), dark: require('../../assets/logo/lockup-on-dark.svg') };
@@ -11,6 +12,7 @@ const sats = {
   concerned: require('../../assets/sats/node-concerned.webp'),
 };
 export type SatPose = keyof typeof sats;
+export const SAT_NAMES: Record<SatId, string> = { node: 'Node', script: 'Script', hash: 'Hash', merkle: 'Merkle' };
 
 const LOCKUP_RATIO = 2245 / 500;
 const MARK_RATIO = 4 / 5;
