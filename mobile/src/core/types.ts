@@ -8,6 +8,8 @@ export type PendingKind = 'patch' | 'command' | 'network' | 'egress' | 'payment'
 
 export type Project = { projectId: string; name: string };
 
+export type SatId = 'node' | 'script' | 'hash' | 'merkle';
+
 export type Chat = {
   chatId: string;
   projectId: string;
@@ -19,6 +21,8 @@ export type Chat = {
   canSend: boolean;
   updatedAt: number;
   lastRun: { runId: string; outcome: RunOutcome; endedAt: number } | null;
+  /** The Sat that answers, or null for the general agent. */
+  sat: SatId | null;
 };
 
 export type Message = { role: 'user' | 'assistant'; text: string; truncated: boolean };

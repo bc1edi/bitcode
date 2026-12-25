@@ -16,6 +16,7 @@ export function chat(change = {}) {
     canSend: true,
     updatedAt: 1,
     lastRun: null,
+    sat: null,
     ...change,
   };
 }

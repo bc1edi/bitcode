@@ -27,6 +27,11 @@ test('a kind of request the app does not know becomes other', () => {
   assert.equal('extra' in event.chat, false);
 });
 
+test('a chat keeps a known Sat, and has none when the computer sends no Sat or an unknown one', () => {
+  assert.equal(updated(chat({ sat: 'hash' })).chat.sat, 'hash');
+  for (const sat of [undefined, null, 'satoshi', 4]) assert.equal(updated(chat({ sat })).chat.sat, null, String(sat));
+});
+
 test('malformed messages, projects and list entries are left out', async () => {
   const h = harness();
   h.computer.answer = (method, url) => {

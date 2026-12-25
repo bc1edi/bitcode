@@ -10,13 +10,13 @@ export const projects: Project[] = [
   { projectId: 'p3', name: 'una-cartella-con-un-nome-davvero-molto-lungo-che-non-sta-su-una-riga' },
 ];
 
-const base: Chat = { chatId: 'c1', projectId: 'p1', name: '', mode: 'manual', state: 'idle', runId: null, pending: [], canSend: true, updatedAt: NOW, lastRun: null };
+const base: Chat = { chatId: 'c1', projectId: 'p1', name: '', mode: 'manual', state: 'idle', runId: null, pending: [], canSend: true, updatedAt: NOW, lastRun: null, sat: null };
 
 export const chats: Chat[] = [
-  { ...base, chatId: 'c1', name: 'Correggi il totale del carrello', mode: 'assisted', state: 'running', runId: 'r1', updatedAt: NOW - MINUTE },
-  { ...base, chatId: 'c2', projectId: 'p2', name: 'Aggiungi i test per le note di credito', state: 'awaiting_approval', runId: 'r2', pending: [{ kind: 'command', count: 2 }, { kind: 'patch', count: 1 }], updatedAt: NOW - 12 * MINUTE },
+  { ...base, chatId: 'c1', name: 'Correggi il totale del carrello', mode: 'assisted', state: 'running', runId: 'r1', sat: 'script', updatedAt: NOW - MINUTE },
+  { ...base, chatId: 'c2', projectId: 'p2', name: 'Aggiungi i test per le note di credito', state: 'awaiting_approval', runId: 'r2', sat: 'hash', pending: [{ kind: 'command', count: 2 }, { kind: 'patch', count: 1 }], updatedAt: NOW - 12 * MINUTE },
   { ...base, chatId: 'c3', projectId: 'p3', name: 'Spiegami come funziona il caricamento delle immagini e perché ogni tanto la pagina prodotto resta vuota', updatedAt: NOW - 95 * MINUTE },
-  { ...base, chatId: 'c4', name: 'Aggiorna le dipendenze', lastRun: { runId: 'r0', outcome: 'error', endedAt: NOW - DAY }, updatedAt: NOW - DAY },
+  { ...base, chatId: 'c4', name: 'Aggiorna le dipendenze', sat: 'node', lastRun: { runId: 'r0', outcome: 'error', endedAt: NOW - DAY }, updatedAt: NOW - DAY },
   { ...base, chatId: 'c5', name: 'Pulizia notturna dei log', mode: 'unattended', canSend: false, updatedAt: NOW - 3 * DAY },
   { ...base, chatId: 'c6', projectId: 'p2', name: 'Leggi il PDF con pdfkit', updatedAt: NOW - 40 * DAY },
   ...Array.from({ length: 12 }, (_, index): Chat => ({ ...base, chatId: `x${index}`, name: `Bozza ${index + 1}`, updatedAt: NOW - (41 + index) * DAY })),

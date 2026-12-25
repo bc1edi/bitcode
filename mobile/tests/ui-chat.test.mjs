@@ -45,7 +45,7 @@ test('hostile text is read in a reasonable time', () => {
   assert.ok(performance.now() - started < 5000);
 });
 
-const chat = { chatId: 'c', projectId: 'p', name: 'n', mode: 'manual', state: 'idle', runId: null, pending: [], canSend: true, updatedAt: 0, lastRun: null };
+const chat = { chatId: 'c', projectId: 'p', name: 'n', mode: 'manual', state: 'idle', runId: null, pending: [], canSend: true, updatedAt: 0, lastRun: null, sat: null };
 const queued = (requestId, state = 'waiting') => ({ requestId, text: requestId, createdAt: 0, state, stop: state === 'needs_user' ? 'too_old' : null, canDelete: true });
 const kinds = (rows) => rows.map((row) => row.kind);
 

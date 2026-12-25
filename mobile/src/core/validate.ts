@@ -1,6 +1,6 @@
 // What the computer sends is checked field by field before a screen reads it. Unknown fields are
 // dropped, and an item that does not have the expected shape is refused.
-import type { Chat, ChatMode, ChatState, Message, PendingKind, Project, RunOutcome } from './types.ts';
+import type { Chat, ChatMode, ChatState, Message, PendingKind, Project, RunOutcome, SatId } from './types.ts';
 
 export type PartialAnswer = { runId: string; text: string; truncated: boolean };
 
@@ -9,6 +9,7 @@ export const PARTIAL_LIMIT = 50_000;
 const MODES: readonly ChatMode[] = ['manual', 'assisted', 'unattended'];
 const STATES: readonly ChatState[] = ['idle', 'queued', 'running', 'awaiting_approval'];
 const OUTCOMES: readonly RunOutcome[] = ['success', 'error', 'cancelled', 'interrupted'];
+const SATS: readonly SatId[] = ['node', 'script', 'hash', 'merkle'];
 const KINDS: readonly PendingKind[] = ['patch', 'command', 'network', 'egress', 'payment', 'install', 'other'];
 
 type Fields = Record<string, unknown>;
@@ -38,13 +39,13 @@ function parseLastRun(value: unknown): Chat['lastRun'] | undefined {
 }
 
 export function parseChat(value: unknown): Chat | null {
-  const { chatId, projectId, name, mode, state, runId, pending, canSend, updatedAt, lastRun } = fields(value) ?? {};
+  const { chatId, projectId, name, mode, state, runId, pending, canSend, updatedAt, lastRun, sat } = fields(value) ?? {};
   const requests = parsePending(pending);
   const ended = parseLastRun(lastRun);
   if (!isText(chatId) || !isText(projectId) || !isText(name)) return null;
   if (!oneOf(MODES, mode) || !oneOf(STATES, state) || !(runId === null || isText(runId))) return null;
   if (!requests || ended === undefined || typeof canSend !== 'boolean' || !isNumber(updatedAt)) return null;
-  return { chatId, projectId, name, mode, state, runId, pending: requests, canSend, updatedAt, lastRun: ended };
+  return { chatId, projectId, name, mode, state, runId, pending: requests, canSend, updatedAt, lastRun: ended, sat: oneOf(SATS, sat) ? sat : null };
 }
 
 export function parseChats(values: unknown[]): Chat[] {
