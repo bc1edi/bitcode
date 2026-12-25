@@ -249,7 +249,7 @@ export function createRuns(ctx) {
       if (arg === 'info') return { ...selected, ...satWorkspace(selected.id, { home }), history: satHistory(selected.id, { home, cwd: project(s.projectId).root }) };
       if (arg === 'workspace') return { workspace: satWorkspace(selected.id, { home }).workspace };
       if (ctx.sessionMeta(s).active) throw fail('BUSY', 'Wait for the active run before selecting a Sat');
-      s.satId = selected.id; saveMeta(); return { satId: selected.id, role: selected.role };
+      s.satId = selected.id; saveMeta(); ctx.chatSignal({ type: 'updated', chatId: sessionId }); return { satId: selected.id, role: selected.role };
     }
     const pending = ctx.approvals.list().filter(a => a.sessionId === sessionId);
     const pick = () => {
@@ -270,7 +270,7 @@ export function createRuns(ctx) {
       if (!PROFILES.includes(rest)) throw fail('INVALID_PARAMS', 'Use /profile code or /profile rgb');
       if (ctx.sessionMeta(s).active) throw fail('BUSY', 'Wait for the active run');
       const env = rest === 'rgb' ? (await rgb.prepare()).env : null;
-      ctx.loadMessages(s); s.profile = rest; s.rgbNetwork = env?.network || null; if (rest === 'rgb') s.satId = ''; ctx.persistSession(s);
+      ctx.loadMessages(s); s.profile = rest; s.rgbNetwork = env?.network || null; if (rest === 'rgb') s.satId = ''; ctx.persistSession(s); ctx.chatSignal({ type: 'updated', chatId: sessionId });
       return { profile: rest, ...(env ? { network: env.network, node: env.nodeUrl, height: env.height } : {}), session: ctx.sessionMeta(s) };
     }
     if (cmd === '/model') {

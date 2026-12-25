@@ -33,6 +33,26 @@ test('the phone read method returns only the fields of the contract', async () =
   } finally { c.shutdown(); }
 });
 
+test('the phone sees the Sat of the active run, then the one selected in the chat', async () => {
+  const { c, root, workers } = setup();
+  try {
+    const { s } = await sessionIn(c, root);
+    const satOf = () => c.deviceRead({ chatId: s.sessionId }).sat;
+    const signals = [];
+    c.onChatSignal(({ type }) => signals.push(type));
+    assert.equal(satOf(), null);
+    await c.invoke('chat.submit', { sessionId: s.sessionId, text: '/sat hash' }, 'ui:1');
+    assert.equal(satOf(), 'hash');
+    assert.deepEqual(signals, ['updated']);
+    await c.invoke('chat.submit', { sessionId: s.sessionId, text: 'go', agent: 'node' }, 'ui:1');
+    await until(() => workers.length);
+    assert.equal(satOf(), 'node');
+    workers[0].onMessage({ type: 'done', answer: 'ok' });
+    assert.equal(satOf(), 'hash');
+    assertMatches('ChatResponse', snapshot(c, s.sessionId));
+  } finally { c.shutdown(); }
+});
+
 test('messages leave out tools and keep the newest within the limits', async () => {
   const { c, root, workers } = setup();
   try {

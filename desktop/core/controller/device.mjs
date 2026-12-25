@@ -1,6 +1,6 @@
 import path from 'node:path';
 import { fail } from '../primitives.mjs';
-import { CHAT_NAME_LENGTH, DEVICE_CREATE_MODES, DEVICE_LIMITS, DEVICE_METHODS, DEVICE_PENDING_KINDS, truncateText } from './constants.mjs';
+import { CHAT_NAME_LENGTH, DEVICE_CREATE_MODES, DEVICE_LIMITS, DEVICE_METHODS, DEVICE_PENDING_KINDS, SATS, truncateText } from './constants.mjs';
 
 const onlyKeys = (params, allowed) => {
   if (Object.keys(params).some(key => !allowed.includes(key))) throw fail('INVALID_PARAMS', 'Unknown parameter');
@@ -27,6 +27,8 @@ export function createDeviceArea(ctx) {
     return DEVICE_PENDING_KINDS.filter(kind => counts.has(kind)).map(kind => ({ kind, count: counts.get(kind) }));
   };
 
+  const satOf = id => (SATS.includes(id) ? id : null);
+
   // Every field sent to a phone is listed here; controller objects are never copied.
   const chatView = s => {
     let active = null, last = null;
@@ -43,6 +45,7 @@ export function createDeviceArea(ctx) {
       state, runId: active?.runId || null, pending, canSend: s.mode !== 'unattended',
       updatedAt: Math.max(s.updatedAt || 0, active?.startedAt || 0, last?.endedAt || 0),
       lastRun: last ? { runId: last.runId, outcome: last.state, endedAt: last.endedAt } : null,
+      sat: satOf(active ? active.agentId : s.satId),
     };
   };
 
