@@ -30,10 +30,8 @@ export function createDeviceArea(ctx) {
   const satOf = id => (SATS.includes(id) ? id : null);
 
   // The model chosen for this chat, or null when the settings of Desktop decide: the order is the one of modelRequest.
-  const chosenModel = (s, sat) => {
-    const id = sat && settings.satModels?.[sat] ? s.satModels?.[sat] : (sat && s.satModels?.[sat]) || s.model;
-    return DEVICE_MODEL_ID.test(id || '') ? id : null;
-  };
+  const chosenModel = (s, sat) => (sat && settings.satModels?.[sat] ? s.satModels?.[sat] : (sat && s.satModels?.[sat]) || s.model) || null;
+  const shownModel = id => (DEVICE_MODEL_ID.test(id || '') ? id : null);
 
   // Every field sent to a phone is listed here; controller objects are never copied.
   const chatView = s => {
@@ -52,7 +50,7 @@ export function createDeviceArea(ctx) {
       state, runId: active?.runId || null, pending, canSend: s.mode !== 'unattended',
       updatedAt: Math.max(s.updatedAt || 0, active?.startedAt || 0, last?.endedAt || 0),
       lastRun: last ? { runId: last.runId, outcome: last.state, endedAt: last.endedAt } : null,
-      sat, model: chosenModel(s, sat),
+      sat, model: shownModel(chosenModel(s, sat)),
     };
   };
 
@@ -115,28 +113,36 @@ export function createDeviceArea(ctx) {
     return kept;
   };
 
+  // Set for the Sat too, or the model Desktop has for that Sat would be used instead.
+  const chosenFor = (satId, model) => ({ model, satModels: satId && model ? { [satId]: model } : {} });
+
   const checkChoice = ({ satId, model }) => {
     if (satId !== '' && !SATS.includes(satId)) throw fail('INVALID_PARAMS', 'Unknown Sat');
     if (model === null) return { model: null, satModels: {} };
     const ready = typeof model === 'string' && DEVICE_MODEL_ID.test(model) ? ctx.readyModel(model) : null;
     if (!ready) throw fail('MODEL_NOT_ALLOWED', 'Model not available to a phone');
-    // Set for the Sat too, or the model Desktop has for that Sat would be used instead.
-    return { model: ready.id, satModels: satId ? { [satId]: ready.id } : {} };
+    return chosenFor(satId, ready.id);
   };
 
   const commands = {
     'models.available': async params => {
       onlyKeys(params, []);
       const found = await ctx.readyModels();
-      const models = found.models.filter(({ id }) => DEVICE_MODEL_ID.test(id));
-      return { default: found.default, satDefaults: found.satDefaults, models: models.slice(0, DEVICE_LIMITS.models), truncated: models.length > DEVICE_LIMITS.models };
+      const shown = model => (shownModel(model?.id) ? model : null);
+      const models = found.models.filter(shown);
+      const satDefaults = Object.fromEntries(SATS.map(sat => [sat, shown(found.satDefaults[sat])]));
+      return { default: shown(found.default), satDefaults, models: models.slice(0, DEVICE_LIMITS.models), truncated: models.length > DEVICE_LIMITS.models };
     },
     'session.update': params => {
       onlyKeys(params, ['sessionId', 'satId', 'model']);
       const { sessionId, satId } = params, s = visibleChat(sessionId);
       if (!s) throw fail('NOT_FOUND', 'Unknown session');
       if (s.mode === 'unattended') throw fail('CHAT_READ_ONLY', 'Unattended chats are read-only on a phone');
-      const { model, satModels } = checkChoice(params);
+      const current = chosenModel(s, satOf(s.satId));
+      const isHidden = params.model === null && current && !shownModel(current);
+      const checked = checkChoice(params);
+      // The phone saw null for a model it cannot be told about, and sends it back when only the Sat changes.
+      const { model, satModels } = isHidden ? chosenFor(satId, current) : checked;
       if (satId && s.profile === 'rgb') throw fail('SAT_NOT_ALLOWED', 'Sats are not available in the RGB wallet profile');
       const meta = ctx.updateSession({ sessionId, satId, model, satModels });
       emit('session', { sessionId, type: 'updated', data: meta });

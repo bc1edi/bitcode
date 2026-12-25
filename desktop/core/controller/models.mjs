@@ -1,7 +1,7 @@
 import { loadConfig, saveConfig, resolveModel, allProviders } from '../../../src/config.mjs';
 import { localInventory, KNOWN_RUNTIMES, bestLocalModel, runtimeProvider } from '../../../src/local-inventory.mjs';
 import { createMemoryProbe } from '../../../src/local-memory.mjs';
-import { isLocalProvider, isLoopbackProvider, describeLocalModel, localSetupHint } from '../../../src/local-models.mjs';
+import { discoverLocalModels, isLocalProvider, isLoopbackProvider, describeLocalModel, localSetupHint } from '../../../src/local-models.mjs';
 import { providerModels } from '../../../src/model-catalog.mjs';
 import { findSat } from '../../../src/sats.mjs';
 import { COMPACT_SYSTEM, loadSkills, readSkillResource } from '../../../src/context.mjs';
@@ -11,6 +11,7 @@ import { runError } from '../run-errors.mjs';
 import { SATS } from './constants.mjs';
 
 const CLOUD_TTL = 10 * 60_000;
+const CLOUD_FAILURE_TTL = 60_000;
 const isPaneWidth = v => v === null || (Number.isInteger(v) && v >= 160 && v <= 2400);
 
 /** Create the model routing, settings, library, MCP catalog, transcription, and remote-advice controller area. */
@@ -46,11 +47,12 @@ export function createModels(ctx) {
   function pickAutoLocal(inv) { autoLocal = bestLocalModel(inv, config()); }
   const refreshAutoLocal = () => localInventory(config(), { timeoutMs: 1500, home: inventoryHome }).then(pickAutoLocal).catch(() => {});
 
-  async function cloudModels(name, provider, apiKey, hasKey, refresh) {
+  async function cloudModels(name, provider, apiKey, hasKey, { refresh = false, keepFailures = false } = {}) {
     const cacheKey = `${name}|${hasKey}`, hit = cloudCache.get(cacheKey);
-    if (hit && !refresh && now() - hit.at < CLOUD_TTL) return hit.listing;
+    if (hit && !refresh && (hit.listing.live || keepFailures) && now() - hit.at < (hit.listing.live ? CLOUD_TTL : CLOUD_FAILURE_TTL)) return hit.listing;
     const listing = await providerModels(name, provider, { apiKey: apiKey || undefined, timeoutMs: 5000, fetchImpl: modelsFetch });
-    if (listing.live) cloudCache.set(cacheKey, { at: now(), listing });
+    const isKnown = hit?.listing.live && now() - hit.at < CLOUD_TTL;
+    if (listing.live || !isKnown) cloudCache.set(cacheKey, { at: now(), listing });
     return listing;
   }
 
@@ -65,16 +67,18 @@ export function createModels(ctx) {
   const readyModel = spec => {
     try {
       const target = resolveTarget(spec), place = placeOf(target.providerName, target.provider);
+      // An alias of an alias: at the next call this id would mean another model.
+      if (resolveTarget(target.spec).spec !== target.spec) return null;
       return place && { id: target.spec, place };
     } catch { return null; }
   };
 
-  async function availableModels({ refresh = false, onlyWithKey = false } = {}) {
+  async function availableModels({ refresh = false } = {}) {
     const cfg = config(), providers = allProviders(cfg);
     // Each cloud provider lists the models it really serves (OpenRouter even without a key); the listing is cached.
-    const cloud = await Promise.all(Object.entries(providers).filter(([name, p]) => !isLocalProvider(p) && (!onlyWithKey || hasKey(name, p))).map(async ([name, p]) => {
+    const cloud = await Promise.all(Object.entries(providers).filter(([, p]) => !isLocalProvider(p)).map(async ([name, p]) => {
       const key = secrets.get(name), keyed = hasKey(name, p);
-      const listing = settings.localOnly ? { models: [] } : await cloudModels(name, p, key, keyed, refresh);
+      const listing = settings.localOnly ? { models: [] } : await cloudModels(name, p, key, keyed, { refresh });
       return {
         provider: name, spec: p.defaultModel ? `${name}/${p.defaultModel}` : null, model: p.defaultModel || null, hasKey: keyed, error: listing.error || null,
         models: listing.models.map(m => ({ spec: `${name}/${m.id}`, model: m.id, detail: m.hint || '' })),
@@ -89,16 +93,26 @@ export function createModels(ctx) {
     return { local: localList, idle: inv.idle, machine: inv.machine, cloud, current: describeModel(defaultSpec()).spec, auto: !settings.model && !config().model && !process.env.BITCODE_MODEL, localOnly: settings.localOnly };
   }
 
-  async function readyModels() {
-    const providers = allProviders(config());
-    const { local: servers, cloud } = await availableModels({ onlyWithKey: true });
-    const offered = [
-      ...servers.filter(server => server.configured).map(server => ({ name: server.provider, models: server.models })),
-      ...cloud.map(({ provider: name, models }) => ({ name, models })),
-    ];
-    const models = offered.flatMap(({ name, models }) => {
-      const place = placeOf(name, providers[name]);
-      return place ? models.map(({ spec }) => ({ id: spec, place })) : [];
+  let readyRead = null;
+
+  // Phones that ask together share one read.
+  function readyModels() {
+    readyRead ??= readReadyModels().finally(() => { readyRead = null; });
+    return readyRead;
+  }
+
+  async function readReadyModels() {
+    const cfg = config(), providers = Object.entries(allProviders(cfg));
+    if (!defaultSpec()) await refreshAutoLocal();
+    const [servers, cloud] = await Promise.all([
+      discoverLocalModels(cfg, { timeoutMs: 1500 }),
+      Promise.all(providers.filter(([name, p]) => !isLocalProvider(p) && placeOf(name, p) === 'cloud').map(async ([name, p]) => (
+        { name, provider: p, models: (await cloudModels(name, p, secrets.get(name), true, { keepFailures: true })).models }
+      ))),
+    ]);
+    const models = [...servers, ...cloud].flatMap(({ name, provider, models: listed }) => {
+      const place = placeOf(name, provider);
+      return place ? listed.map(({ id }) => ({ id: `${name}/${id}`, place })) : [];
     });
     const satDefaults = Object.fromEntries(SATS.map(sat => [sat, readyModel(settings.satModels?.[sat] || defaultSpec())]));
     return { default: readyModel(defaultSpec()), satDefaults, models };

@@ -201,7 +201,7 @@ A chat has these fields and no others:
 | `updatedAt` | Time of the last change |
 | `lastRun` | `runId`, `outcome` and `endedAt` of the last finished run, or `null` if none finished since Desktop started |
 | `sat` | Optional. The Sat that answers: `node`, `script`, `hash` or `merkle`, or `null` for the general agent. During a run it is the Sat of that run, otherwise the one selected in the chat. The app treats a missing or unknown value as `null` |
-| `model` | Optional. The id of the model chosen for the chat, or `null` when Desktop's settings decide. The app treats a missing value as `null` |
+| `model` | Optional. The id of the model chosen for the chat, or `null` when Desktop's settings decide or when the model is named by an absolute path. The app treats a missing value as `null` |
 
 Desktop's run state `starting` is reported as `queued`. `pending` counts only the requests of the active run, and the state is `awaiting_approval` exactly when it is not empty. The controller must keep these rules:
 
@@ -227,7 +227,7 @@ The server must flush the events it is holding back, call the read method and ta
 
 - `id` is the provider's name, a slash and the model's name, for example `ollama/qwen3-coder:30b`. It has at most 200 characters. Some local servers name a model by its file. Desktop leaves out a model named by an absolute path.
 - `place` is `computer` when the model runs on this computer and `cloud` otherwise.
-- `default` is the model Desktop uses when nothing else is chosen. `satDefaults` has the one for each Sat, which can differ. Either is `null` when that model cannot be used as described below.
+- `default` is the model Desktop uses when nothing else is chosen. `satDefaults` has the one for each Sat, which can differ. Either is `null` when that model cannot be used as described below or is named by an absolute path.
 
 The list has the models served by the local servers configured on Desktop, then those of the cloud providers whose key is already saved on the computer. In local-only mode there are no cloud models. The response never says which keys are missing and has no address, key or error text. It holds at most 1,000 models. Asking a provider for its models can take a few seconds.
 
@@ -243,7 +243,7 @@ In `assisted` mode file edits run without confirmation, and commands covered by 
 
 ### Choosing the Sat and the model
 
-`POST /chats/:chatId/options` has `sat` and `model`, with the same values as a new chat, and replaces both. The response has `chat`. The call can be repeated safely, so it has no `requestId`.
+`POST /chats/:chatId/options` has `sat` and `model`, with the same values as a new chat, and replaces both. If the chat's model could not be shown and was sent as `null`, a `null` that comes back leaves it as it is. The response has `chat`. The call can be repeated safely, so it has no `requestId`.
 
 The choice applies from the next message. During a run the answer is `CHAT_BUSY` and nothing changes. An unattended chat returns `CHAT_READ_ONLY`. An RGB chat has no Sats: any Sat is `SAT_NOT_ALLOWED`, while the model can change.
 

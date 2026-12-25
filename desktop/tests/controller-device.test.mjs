@@ -163,3 +163,45 @@ test('Sat and model cannot be changed from a phone in unattended or archived cha
     await assert.rejects(choose('hash'), { code: 'NOT_FOUND' });
   } finally { c.shutdown(); }
 });
+
+test('a model named by a path is never told to a phone, which cannot replace it by mistake', async () => {
+  const { c, root } = setup({ config: { ...config, model: 'ollama//home/someone/a.gguf' } });
+  try {
+    const { s } = await sessionIn(c, root), { sessionId } = s;
+    const { default: byDefault, satDefaults } = await phone(c, 'models.available', {});
+    assert.deepEqual([byDefault, ...Object.values(satDefaults)], [null, null, null, null, null]);
+    await c.invoke('chat.submit', { sessionId, text: '/model ollama//home/someone/b.gguf' }, 'ui:1');
+    assert.equal(c.deviceRead({ chatId: sessionId }).model, null);
+    const { model, satModels } = await phone(c, 'session.update', { sessionId, satId: 'hash', model: null });
+    assert.deepEqual([model, satModels.hash], ['ollama//home/someone/b.gguf', 'ollama//home/someone/b.gguf']);
+    assert.equal((await phone(c, 'session.update', { sessionId, satId: 'hash', model: 'ollama/test' })).model, 'ollama/test');
+  } finally { c.shutdown(); }
+});
+
+test('an alias of an alias is refused to a phone', async () => {
+  const { c, root } = setup({ config: { ...config, aliases: { 'ollama/a': 'ollama/b', 'ollama/b': 'cloud/big' } } });
+  try {
+    const { s } = await sessionIn(c, root);
+    await assert.rejects(phone(c, 'session.update', { sessionId: s.sessionId, satId: '', model: 'ollama/a' }), { code: 'MODEL_NOT_ALLOWED' });
+  } finally { c.shutdown(); }
+});
+
+test('phones that ask for the models share one read, and a provider that fails is not asked again at once', async () => {
+  let asked = 0;
+  const { c } = setup({ modelsFetch: async () => { asked++; throw new Error('down'); } });
+  try {
+    await Promise.all([phone(c, 'models.available', {}), phone(c, 'models.available', {})]);
+    await phone(c, 'models.available', {});
+    assert.equal(asked, 1);
+  } finally { c.shutdown(); }
+});
+
+test('a cloud model chosen on a phone is not used after Desktop goes local only', async () => {
+  const { c, root } = setup();
+  try {
+    const { s } = await sessionIn(c, root), { sessionId } = s;
+    await phone(c, 'session.update', { sessionId, satId: '', model: 'cloud/big' });
+    await c.invoke('settings.set', { key: 'localOnly', value: true }, 'ui:1');
+    await assert.rejects(phone(c, 'chat.submit', { sessionId, text: 'go' }), { code: 'LOCAL_ONLY' });
+  } finally { c.shutdown(); }
+});
