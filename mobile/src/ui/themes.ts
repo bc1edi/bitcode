@@ -10,6 +10,7 @@ export type Theme = {
   ink: string;
   text: string;
   secondary: string;
+  success: string;
   danger: string;
   accent: string;
   accentSoft: string;
@@ -26,6 +27,7 @@ const from = (palette: typeof color.light | typeof color.dark, isDark: boolean):
   ink: palette.ink,
   text: palette.text,
   secondary: palette.body,
+  success: palette.up,
   danger: palette.down,
   accent: color.accent,
   accentSoft: palette.accentSoft,

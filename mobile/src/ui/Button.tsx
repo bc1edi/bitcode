@@ -13,16 +13,18 @@ type ButtonProps = {
   disabled?: boolean;
   busy?: boolean;
   icon?: IconName;
+  size?: 'regular' | 'large';
+  iconColor?: string;
   style?: StyleProp<ViewStyle>;
 };
 
-export function Button({ label, onPress, variant = 'secondary', disabled = false, busy = false, icon, style }: ButtonProps) {
+export function Button({ label, onPress, variant = 'secondary', disabled = false, busy = false, icon, size = 'regular', iconColor, style }: ButtonProps) {
   const theme = useTheme();
   const isQuiet = variant === 'text' || variant === 'danger';
   const tone = disabled ? 'secondary' : variant === 'primary' ? 'onAccent' : variant === 'danger' ? 'danger' : 'ink';
   const backgroundColor = isQuiet ? 'transparent' : variant === 'primary' && !disabled ? theme.accent : theme.fill;
   return (
-    <View style={[styles.clip, style]}>
+    <View style={[styles.clip, size === 'large' && styles.largeClip, style]}>
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={label}
@@ -30,9 +32,9 @@ export function Button({ label, onPress, variant = 'secondary', disabled = false
         disabled={disabled || busy}
         onPress={onPress}
         android_ripple={{ color: theme.lineStrong }}
-        style={[styles.button, isQuiet && styles.quiet, { backgroundColor }]}
+        style={[styles.button, isQuiet && styles.quiet, size === 'large' && styles.large, { backgroundColor }]}
       >
-        {busy ? <ActivityIndicator size="small" color={theme[tone]} /> : icon ? <Icon name={icon} size={20} color={theme[tone]} /> : null}
+        {busy ? <ActivityIndicator size="small" color={theme[tone]} /> : icon ? <Icon name={icon} size={20} color={iconColor && !disabled ? iconColor : theme[tone]} /> : null}
         <Text variant="strong" tone={tone} style={styles.label}>
           {label}
         </Text>
@@ -83,6 +85,8 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: space.xs,
   },
+  largeClip: { borderRadius: radii.xl },
+  large: { minHeight: 56, paddingHorizontal: space.base },
   quiet: { paddingHorizontal: space.sm },
   label: { flexShrink: 1, textAlign: 'center' },
   iconClip: { borderRadius: radii.pill, overflow: 'hidden' },
