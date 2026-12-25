@@ -9,6 +9,7 @@ import { Button, IconButton } from '../ui/Button';
 import { ConnectionNotice } from '../ui/ConnectionNotice';
 import { Icon } from '../ui/Icon';
 import { useKeyboardVisible } from '../ui/motion';
+import { SearchField } from '../ui/SearchField';
 import { AppBar, Screen } from '../ui/Screen';
 import { font } from '../ui/fonts';
 import { StateDot } from '../ui/StateDot';
@@ -16,7 +17,6 @@ import { Heading, Text } from '../ui/Text';
 import { useTheme } from '../ui/theme';
 import { radii, space } from '../ui/tokens.ts';
 import { LinkState } from './chats/LinkState';
-import { SearchField } from './chats/SearchField';
 import { groupChats, searchChats, type ChatSection, type SectionKey } from './chats/sections.ts';
 import { useSteadySections } from './chats/useSteadySections';
 
@@ -103,7 +103,7 @@ export default function Chats({ isOnTop, onOpenChat, onNewChat, onSettings }: Ch
           keyboardDismissMode="on-drag"
         />
         <View style={[styles.dock, { paddingBottom: isTyping ? space.xs : insets.bottom + space.sm }]}>
-          {chats.length ? <SearchField value={query} onChange={setQuery} takesBack={isOnTop} /> : <View style={styles.fill} />}
+          {chats.length ? <SearchField label={t('chats_search')} value={query} onChange={setQuery} takesBack={isOnTop} /> : <View style={styles.fill} />}
           {isTyping ? null : fontScale >= LARGE_TEXT ? (
             <IconButton icon="plus" filled="accent" label={t('chats_new')} onPress={onNewChat} />
           ) : (

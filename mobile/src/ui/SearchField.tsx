@@ -1,17 +1,17 @@
 import { useEffect, useState } from 'react';
 import { BackHandler, StyleSheet, TextInput, View } from 'react-native';
-import { useText } from '../../i18n';
-import { IconButton } from '../../ui/Button';
-import { Icon } from '../../ui/Icon';
-import { font } from '../../ui/fonts';
-import { useTheme } from '../../ui/theme';
-import { radii, space } from '../../ui/tokens.ts';
+import { useText } from '../i18n';
+import { IconButton } from './Button';
+import { Icon } from './Icon';
+import { font } from './fonts';
+import { useTheme } from './theme';
+import { radii, space } from './tokens.ts';
 
 const HEIGHT = 56;
 
-type SearchFieldProps = { value: string; onChange: (value: string) => void; takesBack: boolean };
+type SearchFieldProps = { label: string; value: string; onChange: (value: string) => void; takesBack: boolean };
 
-export function SearchField({ value, onChange, takesBack }: SearchFieldProps) {
+export function SearchField({ label, value, onChange, takesBack }: SearchFieldProps) {
   const t = useText();
   const theme = useTheme();
   const [isFocused, setFocused] = useState(false);
@@ -28,13 +28,13 @@ export function SearchField({ value, onChange, takesBack }: SearchFieldProps) {
     <View style={[styles.field, { backgroundColor: theme.raised, borderColor: isFocused ? theme.accent : theme.lineStrong }]}>
       <Icon name="search" size={20} color={theme.secondary} />
       <TextInput
-        accessibilityLabel={t('chats_search')}
+        accessibilityLabel={label}
         accessibilityRole="search"
         value={value}
         onChangeText={onChange}
         onFocus={() => setFocused(true)}
         onBlur={() => setFocused(false)}
-        placeholder={t('chats_search')}
+        placeholder={label}
         placeholderTextColor={theme.secondary}
         selectionColor={theme.accent}
         cursorColor={theme.accent}
