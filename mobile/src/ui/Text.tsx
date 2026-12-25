@@ -11,6 +11,7 @@ const scale = (step: { size: number; tracking: number; line: number }, fontFamil
 });
 
 export const textStyles = {
+  stage: scale({ size: 32, tracking: -0.02, line: 1.2 }, font.semibold),
   display: scale(type['display-md'], font.semibold),
   title: scale(type['title-md'], font.semibold),
   body: scale(type['body-md'], font.regular),

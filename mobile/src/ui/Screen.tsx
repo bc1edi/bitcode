@@ -8,7 +8,7 @@ import { Heading, Text } from './Text';
 import { useNativeAppearance, useTheme } from './theme';
 import { space } from './tokens.ts';
 
-const MAX_WIDTH = 640;
+export const MAX_WIDTH = 640;
 
 /** Background, system bars, top and side insets. The content handles the bottom one, so lists can scroll under the bar. */
 export function Screen({ children }: { children: ReactNode }) {

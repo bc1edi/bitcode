@@ -48,9 +48,10 @@ type IconButtonProps = {
   disabled?: boolean;
   filled?: 'accent' | 'raised';
   size?: number;
+  color?: string;
 };
 
-export function IconButton({ icon, label, onPress, disabled = false, filled, size = 22 }: IconButtonProps) {
+export function IconButton({ icon, label, onPress, disabled = false, filled, size = 22, color }: IconButtonProps) {
   const theme = useTheme();
   const isAccent = filled === 'accent' && !disabled;
   const backgroundColor = isAccent ? theme.accent : filled ? theme.fill : 'transparent';
@@ -65,7 +66,7 @@ export function IconButton({ icon, label, onPress, disabled = false, filled, siz
         android_ripple={{ color: theme.lineStrong }}
         style={[styles.icon, { backgroundColor }, filled === 'raised' && { borderWidth: 1, borderColor: theme.lineStrong }]}
       >
-        <Icon name={icon} size={size} color={isAccent ? theme.onAccent : disabled ? theme.secondary : theme.text} />
+        <Icon name={icon} size={size} color={isAccent ? theme.onAccent : disabled ? theme.secondary : (color ?? theme.text)} />
       </Pressable>
     </View>
   );
