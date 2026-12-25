@@ -178,7 +178,7 @@ export const it = {
   set_backgroundBlocked: 'Il telefono resta collegato quando esci da bitcode.',
   set_blocked: 'Notifiche bloccate da Android',
   set_blockedBody: 'Non ricevi avvisi quando una risposta è pronta o serve la tua conferma. Puoi consentirli nelle impostazioni di Android.',
-  set_privacy: 'Privacy',
+  set_security: 'Sicurezza',
   set_lock: 'Blocca l’app',
   set_lockBody: 'Chiede impronta, volto o PIN del telefono quando apri bitcode.',
   set_unlink: 'Scollega il telefono',

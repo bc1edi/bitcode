@@ -180,7 +180,7 @@ export const en: Record<TextKey, string> = {
   set_backgroundBlocked: 'The phone stays connected when you leave bitcode.',
   set_blocked: 'Notifications blocked by Android',
   set_blockedBody: 'You get no alert when an answer is ready or your confirmation is needed. You can allow them in Android settings.',
-  set_privacy: 'Privacy',
+  set_security: 'Security',
   set_lock: 'Lock the app',
   set_lockBody: 'Asks for your fingerprint, face or phone PIN when you open bitcode.',
   set_unlink: 'Unlink this phone',
