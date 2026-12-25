@@ -5,12 +5,11 @@
   "role_it": "Analisi di sicurezza",
   "kami": "Spirit of security analysis: the careful one that checks twice before anything is trusted.",
   "local_love": [
-    "lime felt body",
-    "orange shield with a keyhole on the chest",
-    "three chest stripes, cream feet"
+    "lime felt hexagon",
+    "six even sides, a cell that closes on itself"
   ],
-  "flawed_physics": "Squints, leans in too far, wobbles when something looks wrong.",
-  "unpolished_kawaii": "Plush and soft-edged; never menacing, the shield is a sticker, not armor.",
+  "flawed_physics": "Leans in too far, wobbles when something looks wrong.",
+  "unpolished_kawaii": "Soft-edged and never menacing.",
   "personality": [
     "cautious",
     "precise",
@@ -30,5 +29,5 @@
     "happy",
     "concerned"
   ],
-  "shared_anatomy": "Felt plush body, black visor with two glowing eyes, cream feet, three chest stripes, one orange detail."
+  "shared_anatomy": "One shape of tennis-ball felt with two glossy black eyes. No arms, feet, visor or badge."
 }

@@ -5,12 +5,11 @@
   "role_it": "Implementazione",
   "kami": "Spirit of implementation: the hands that write and fix code.",
   "local_love": [
-    "orange felt body, the closest to the brand color",
-    "</> badge on the chest",
-    "red, green and blue dots on the visor edge"
+    "orange felt square, the closest to the brand color",
+    "rounded corners, a block of code"
   ],
-  "flawed_physics": "Types in bursts, trips over its own cursor, always catches itself.",
-  "unpolished_kawaii": "Plush, eager, a little too round; winks instead of smiling.",
+  "flawed_physics": "Bobs in bursts, tips over a corner, always catches itself.",
+  "unpolished_kawaii": "A cushion with soft corners, a little too eager to move.",
   "personality": [
     "eager",
     "hands-on",
@@ -30,5 +29,5 @@
     "happy",
     "concerned"
   ],
-  "shared_anatomy": "Felt plush body, black visor with two glowing eyes, cream feet, three chest stripes, one orange detail."
+  "shared_anatomy": "One shape of tennis-ball felt with two glossy black eyes. No arms, feet, visor or badge."
 }
