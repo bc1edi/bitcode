@@ -18,7 +18,7 @@ Type `help` while it runs to list the scenarios: delays, a cut stream, revocatio
 
 # End to end run
 
-`e2e.mjs` runs the real bitcode Desktop in Electron against the release APK on an Android emulator. A small model server on loopback gives the answers, so the run needs no model and no internet connection. It links the phone, reads and creates chats, follows a streamed answer, stops one, raises an approval that only Desktop can accept, queues a message while the LAN is off, restarts Desktop (also while an answer is being written), opens an unattended chat and revokes the phone.
+`e2e.mjs` runs the real bitcode Desktop in Electron against the release APK on an Android emulator. A small model server on loopback gives the answers, so the run needs no model and no internet connection. It links the phone, reads and creates chats, follows a streamed answer, changes the Sat and the model of a chat, stops one, raises an approval that only Desktop can accept, queues a message while the LAN is off, restarts Desktop (also while an answer is being written), opens an unattended chat and revokes the phone.
 
 It needs:
 

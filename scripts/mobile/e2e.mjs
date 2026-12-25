@@ -123,6 +123,27 @@ async function steps() {
     expect(chatName, 'The new chat did not take its name from the message');
   });
 
+  await step('scelta di Sat e modello dal telefono', async () => {
+    const chosen = async () => { const { satId, model: spec } = (await chats()).find(chat => chat.name === chatName); return `${satId} ${spec}`; };
+    const openOptions = () => phone.tap(new RegExp(`^${chatName}\\.`));
+    await openOptions();
+    await phone.tap(/^Hash\./);
+    await until('Hash on Desktop', async () => (await chosen()).startsWith('hash '));
+    await phone.tap(/^test\./);
+    await phone.tap(/^altro\./);
+    await until('the model on Desktop', async () => await chosen() === 'hash prova/altro');
+    await phone.waitFor(/^altro\./);
+    await phone.screenshot(shot('telefono-questa-chat'));
+    await phone.back();
+    await send('Domanda per Hash');
+    await answered('Domanda per Hash');
+    expect(model.lastModel() === 'altro', `Desktop asked ${model.lastModel()}`);
+    await openOptions();
+    await phone.tap(/^bitcode\./);
+    await until('bitcode on Desktop', async () => await chosen() === ' prova/altro');
+    await phone.back();
+  });
+
   await step('stop di una risposta', async () => {
     await send('Rispondi LENTO');
     await phone.waitFor(/^Riga lenta \d+\.$/);
@@ -200,7 +221,7 @@ async function steps() {
   await step('nessun errore nella finestra di Desktop', async () => { expect(!desktop.errors.length, desktop.errors.join('; ')); });
 }
 
-const STEPS = 13;
+const STEPS = 14;
 let failure = null;
 
 async function cleanUp() {

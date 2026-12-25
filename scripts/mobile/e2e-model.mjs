@@ -6,6 +6,7 @@ export const APPROVED_END = 'Comando eseguito dopo la conferma.';
 export const APPROVAL_COMMAND = 'touch approvato.txt';
 
 const PIECE_MS = 700;
+const MODELS = ['test', 'altro'];
 const answerEnd = number => `Fine della risposta ${number}.`;
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 
@@ -25,13 +26,15 @@ function plan(messages, number) {
 
 export async function startModel({ pieceMs = PIECE_MS } = {}) {
   const requests = [];
-  let openAnswers = 0;
+  let openAnswers = 0, lastModel = null;
   const server = createServer(async (req, res) => {
+    if (req.method === 'GET' && req.url.endsWith('/models')) return res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify({ data: MODELS.map(id => ({ id })) }));
     if (req.method !== 'POST' || !req.url.endsWith('/chat/completions')) return res.writeHead(404).end();
     let body = '';
     for await (const chunk of req) body += chunk;
-    const { messages } = JSON.parse(body);
+    const { messages, model } = JSON.parse(body);
     requests.push(messages);
+    lastModel = model;
     const { pieces = [], tool } = plan(messages, requests.length);
     res.writeHead(200, { 'content-type': 'text/event-stream' });
     openAnswers++;
@@ -50,6 +53,8 @@ export async function startModel({ pieceMs = PIECE_MS } = {}) {
   return {
     baseURL: `http://127.0.0.1:${server.address().port}/v1`,
     requests,
+    /** The model asked for in the latest request. */
+    lastModel: () => lastModel,
     /** The last line of the answer to the latest message holding `words`, or null before the model is asked. */
     endOf(words) {
       const index = requests.findLastIndex(messages => JSON.stringify(messages.findLast(message => message.role === 'user')).includes(words));
