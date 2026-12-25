@@ -1,35 +1,50 @@
-import { useState } from 'react';
-import { ActivityIndicator, Pressable, RefreshControl, SectionList, StyleSheet, View, type SectionListRenderItemInfo } from 'react-native';
+import { useMemo, useState } from 'react';
+import { ActivityIndicator, KeyboardAvoidingView, Pressable, RefreshControl, SectionList, StyleSheet, useWindowDimensions, View, type SectionListRenderItemInfo } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useBitcode } from '../core/context';
 import type { Chat } from '../core/types';
-import { statusText, useText, useTime } from '../i18n';
+import { statusText, useText, useTime, type TextKey } from '../i18n';
 import { Lockup, Mark, Sat, SAT_NAMES } from '../ui/Brand';
 import { Button, IconButton } from '../ui/Button';
 import { ConnectionNotice } from '../ui/ConnectionNotice';
 import { Icon } from '../ui/Icon';
+import { useKeyboardVisible } from '../ui/motion';
 import { AppBar, Screen } from '../ui/Screen';
 import { font } from '../ui/fonts';
 import { StateDot } from '../ui/StateDot';
 import { Heading, Text } from '../ui/Text';
 import { useTheme } from '../ui/theme';
 import { radii, space } from '../ui/tokens.ts';
-import { groupChatsByDay } from './chats/groupByDay.ts';
+import { LinkState } from './chats/LinkState';
+import { SearchField } from './chats/SearchField';
+import { groupChats, searchChats, type ChatSection, type SectionKey } from './chats/sections.ts';
+import { useSteadySections } from './chats/useSteadySections';
 
 export type ChatsProps = { onOpenChat(chatId: string): void; onNewChat(): void; onSettings(): void };
 
 const AVATAR_SIZE = 50;
 const MARK_HEIGHT = 30;
-const FLOATING_BUTTON_CLEARANCE = 104;
+/** From this text size on, the new chat button shows only its icon. */
+const LARGE_TEXT = 1.5;
+const TITLES: Record<Exclude<SectionKey, 'found'>, TextKey> = { waiting: 'chats_waiting', today: 'chats_today', yesterday: 'chats_yesterday', earlier: 'chats_earlier' };
 
 export default function Chats({ onOpenChat, onNewChat, onSettings }: ChatsProps) {
   const t = useText();
   const theme = useTheme();
   const insets = useSafeAreaInsets();
+  const { fontScale } = useWindowDimensions();
   const { state, actions } = useBitcode();
   const [isRefreshing, setRefreshing] = useState(false);
-  const projectNames = new Map(state.projects.map(({ projectId, name }) => [projectId, name]));
-  const sections = groupChatsByDay(state.chats, Date.now(), { today: t('chats_today'), yesterday: t('chats_yesterday'), earlier: t('chats_earlier') });
+  const [query, setQuery] = useState('');
+  const isTyping = useKeyboardVisible();
+  const isSearching = query.trim() !== '';
+  const { chats, projects } = state;
+  const projectNames = useMemo(() => new Map(projects.map(({ projectId, name }) => [projectId, name])), [projects]);
+  const found = isSearching ? searchChats(chats, projectNames, query) : [];
+  const groups: ChatSection[] = isSearching ? (found.length ? [{ key: 'found', data: found }] : []) : groupChats(chats, Date.now());
+  const { sections, handlers } = useSteadySections(groups, isSearching ? found : chats);
+  const titleOf = ({ key, data }: ChatSection) =>
+    key === 'found' ? t(data.length === 1 ? 'chats_found_one' : 'chats_found_other', { n: data.length }) : t(TITLES[key]);
   const refresh = async () => {
     setRefreshing(true);
     await actions.refresh();
@@ -37,54 +52,70 @@ export default function Chats({ onOpenChat, onNewChat, onSettings }: ChatsProps)
   };
   return (
     <Screen>
-      <AppBar leading={<Lockup height={24} />} trailing={<IconButton icon="settings" label={t('settings')} onPress={onSettings} />} />
-      <SectionList
-        sections={sections}
-        keyExtractor={(chat) => chat.chatId}
-        renderSectionHeader={({ section }) => (
-          <Text variant="small" tone="secondary" accessibilityRole="header" style={styles.sectionTitle}>
-            {section.title}
-          </Text>
-        )}
-        renderItem={({ item, index, section }: SectionListRenderItemInfo<Chat>) => (
-          <ChatRow
-            chat={item}
-            project={projectNames.get(item.projectId)}
-            isFirst={index === 0}
-            isLast={index === section.data.length - 1}
-            onPress={() => onOpenChat(item.chatId)}
-          />
-        )}
-        ListHeaderComponent={
+      <AppBar
+        leading={<Lockup height={24} />}
+        trailing={
           <>
-            <ConnectionNotice />
-            {state.chats.length ? (
-              <Text variant="display" tone="ink" accessibilityRole="header" style={styles.title}>
-                {t('chats_title')}
-              </Text>
-            ) : null}
+            <LinkState />
+            <IconButton icon="settings" label={t('settings')} onPress={onSettings} />
           </>
         }
-        ListEmptyComponent={<Empty />}
-        ListFooterComponent={
-          state.chatsTruncated && state.chats.length ? (
-            <Text variant="small" tone="secondary" style={styles.footer}>
-              {t('chats_truncated')}
+      />
+      <KeyboardAvoidingView behavior="padding" keyboardVerticalOffset={insets.top} style={styles.fill}>
+        <SectionList
+          {...handlers}
+          sections={sections}
+          keyExtractor={(chat) => chat.chatId}
+          renderSectionHeader={({ section }) => (
+            <Text variant="small" tone="secondary" accessibilityRole="header" style={styles.sectionTitle}>
+              {titleOf(section)}
             </Text>
-          ) : undefined
-        }
-        refreshControl={<RefreshControl refreshing={isRefreshing} onRefresh={refresh} colors={[theme.onAccent]} progressBackgroundColor={theme.accent} />}
-        contentContainerStyle={[styles.list, { paddingBottom: insets.bottom + FLOATING_BUTTON_CLEARANCE }]}
-        stickySectionHeadersEnabled={false}
-      />
-      <Button
-        variant="primary"
-        icon="plus"
-        label={t('chats_new')}
-        onPress={onNewChat}
-        style={[styles.floating, { bottom: insets.bottom + space.lg }]}
-      />
+          )}
+          renderItem={({ item, index, section }: SectionListRenderItemInfo<Chat, ChatSection>) => (
+            <ChatRow
+              chat={item}
+              project={projectNames.get(item.projectId)}
+              isFirst={index === 0}
+              isLast={index === section.data.length - 1}
+              onPress={() => onOpenChat(item.chatId)}
+            />
+          )}
+          ListHeaderComponent={<ConnectionNotice list />}
+          ListEmptyComponent={isSearching ? <NotFound /> : <Empty />}
+          ListFooterComponent={
+            state.chatsTruncated && chats.length ? (
+              <Text variant="small" tone="secondary" style={styles.footer}>
+                {t(isSearching ? 'chats_searchTruncated' : 'chats_truncated')}
+              </Text>
+            ) : undefined
+          }
+          refreshControl={<RefreshControl refreshing={isRefreshing} onRefresh={refresh} colors={[theme.onAccent]} progressBackgroundColor={theme.accent} />}
+          contentContainerStyle={styles.list}
+          stickySectionHeadersEnabled={false}
+          keyboardShouldPersistTaps="handled"
+          keyboardDismissMode="on-drag"
+        />
+        <View style={[styles.dock, { paddingBottom: isTyping ? space.xs : insets.bottom + space.sm }]}>
+          {chats.length ? <SearchField value={query} onChange={setQuery} /> : <View style={styles.fill} />}
+          {isTyping ? null : fontScale >= LARGE_TEXT ? (
+            <IconButton icon="plus" filled="accent" label={t('chats_new')} onPress={onNewChat} />
+          ) : (
+            <Button variant="primary" size="large" icon="plus" label={t('chats_new')} onPress={onNewChat} />
+          )}
+        </View>
+      </KeyboardAvoidingView>
     </Screen>
+  );
+}
+
+function NotFound() {
+  const t = useText();
+  return (
+    <View style={styles.empty}>
+      <Text accessibilityLiveRegion="polite" tone="secondary">
+        {t('chats_notFound')}
+      </Text>
+    </View>
   );
 }
 
@@ -94,9 +125,9 @@ function ChatRow({ chat, project, isFirst, isLast, onPress }: ChatRowProps) {
   const t = useText();
   const time = useTime();
   const theme = useTheme();
-  const status = statusText(t, chat);
-  const isDone = chat.state === 'idle' && chat.lastRun?.outcome === 'success';
   const needsDecision = chat.state === 'awaiting_approval';
+  const status = needsDecision ? t('chats_awaiting') : statusText(t, chat);
+  const isDone = chat.state === 'idle' && chat.lastRun?.outcome === 'success';
   const updated = time.short(chat.updatedAt);
   return (
     <Pressable
@@ -121,13 +152,24 @@ function ChatRow({ chat, project, isFirst, isLast, onPress }: ChatRowProps) {
             {updated}
           </Text>
         </View>
-        {project ? (
-          <Text variant="small" tone="secondary" numberOfLines={1}>
-            {project}
-          </Text>
+        {project || isDone ? (
+          <View style={styles.line}>
+            <Text variant="small" tone="secondary" numberOfLines={1} style={styles.name}>
+              {project}
+            </Text>
+            {isDone ? (
+              <View style={styles.done}>
+                <Icon name="check" size={15} color={theme.success} />
+                <Text variant="small" tone="secondary">
+                  {t('chat_done')}
+                </Text>
+              </View>
+            ) : null}
+          </View>
         ) : null}
-        {needsDecision && status ? (
+        {needsDecision ? (
           <View style={[styles.pill, { backgroundColor: theme.accentSoft }]}>
+            <Icon name="remote" size={16} />
             <Text variant="small" style={styles.strong}>
               {status}
             </Text>
@@ -136,13 +178,6 @@ function ChatRow({ chat, project, isFirst, isLast, onPress }: ChatRowProps) {
           <View style={styles.status}>
             <StateDot state={chat.state} />
             <Text variant="small">{status}</Text>
-          </View>
-        ) : isDone ? (
-          <View style={styles.status}>
-            <Icon name="check" size={15} color={theme.secondary} />
-            <Text variant="small" tone="secondary">
-              {t('chat_done')}
-            </Text>
           </View>
         ) : null}
       </View>
@@ -179,14 +214,13 @@ const CARD_RADIUS = radii.xl;
 
 const styles = StyleSheet.create({
   list: { flexGrow: 1, paddingHorizontal: space.base },
-  title: { paddingTop: space.sm, paddingBottom: space.xs },
   sectionTitle: { fontFamily: font.semibold, paddingHorizontal: space.xs, paddingTop: space.base, paddingBottom: space.xs },
   row: {
     flexDirection: 'row',
-    alignItems: 'center',
     gap: space.sm,
-    paddingHorizontal: space.base,
-    paddingVertical: space.sm,
+    paddingLeft: space.sm,
+    paddingRight: space.base,
+    paddingVertical: space.base,
     borderLeftWidth: CARD_BORDER,
     borderRightWidth: CARD_BORDER,
     borderBottomWidth: CARD_BORDER,
@@ -199,9 +233,11 @@ const styles = StyleSheet.create({
   name: { flex: 1 },
   strong: { fontFamily: font.semibold },
   status: { flexDirection: 'row', alignItems: 'center', gap: space.xs, marginTop: 4 },
-  pill: { alignSelf: 'flex-start', flexDirection: 'row', marginTop: 4, paddingHorizontal: space.sm, paddingVertical: 5, borderRadius: radii.md },
+  pill: { alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: space.xs, marginTop: 4, paddingHorizontal: space.sm, paddingVertical: 5, borderRadius: radii.md },
   footer: { padding: space.base },
-  floating: { position: 'absolute', right: space.base },
+  dock: { flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingHorizontal: space.base, paddingTop: space.xs },
+  fill: { flex: 1 },
+  done: { flexDirection: 'row', alignItems: 'center', gap: space.xxs },
   empty: { flexGrow: 1, alignItems: 'center', justifyContent: 'center', padding: space.xl, gap: space.xs },
   centered: { textAlign: 'center' },
 });

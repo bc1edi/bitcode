@@ -9,11 +9,16 @@ import { linkProblem } from './linkProblem.ts';
 import { Notice } from './Notice';
 import { Text } from './Text';
 import { useTheme } from './theme';
-import { space } from './tokens.ts';
+import { radii, space } from './tokens.ts';
 import { UnlinkDialog } from './UnlinkDialog';
 
-/** Compact: inside a chat, where only the reason and the age of the copy matter. Line: with the keyboard open. */
-export function ConnectionNotice({ compact = false, line = false }: { compact?: boolean; line?: boolean }) {
+type ConnectionNoticeProps = { compact?: boolean; line?: boolean; list?: boolean };
+
+/**
+ * Compact: inside a chat, where only the reason and the age of the copy matter. Line: with the keyboard open.
+ * List: above the chats, where a computer that does not answer takes one row and every other problem the whole notice.
+ */
+export function ConnectionNotice({ compact = false, line = false, list = false }: ConnectionNoticeProps) {
   const t = useText();
   const time = useTime();
   const theme = useTheme();
@@ -45,6 +50,16 @@ export function ConnectionNotice({ compact = false, line = false }: { compact?: 
     );
   }
   const isUnreachable = problem.title === 'link_offline';
+  if (list && isUnreachable) {
+    return (
+      <View style={[styles.row, { backgroundColor: theme.fill }]}>
+        <Text variant="small" style={styles.fill}>
+          {lastSyncAt === null ? t('link_offline') : t('link_copy', { time: time.moment(lastSyncAt) })}
+        </Text>
+        <Button variant="text" label={t('retry')} onPress={actions.reconnect} />
+      </View>
+    );
+  }
   const body = compact && isUnreachable ? '' : t(problem.body, { version: link.minAppVersion ?? '' });
   return (
     <>
@@ -71,4 +86,6 @@ export function ConnectionNotice({ compact = false, line = false }: { compact?: 
 const styles = StyleSheet.create({
   line: { flexDirection: 'row', gap: space.xs, alignItems: 'center', paddingHorizontal: space.base, paddingVertical: space.xs },
   shrink: { flexShrink: 1 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: space.xs, borderRadius: radii.lg, paddingLeft: space.base, marginVertical: space.xs },
+  fill: { flex: 1 },
 });
