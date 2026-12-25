@@ -108,8 +108,8 @@ function CodeBlock({ language, text, isOpen }: { language: string; text: string;
   const [isExpanded, setExpanded] = useState(false);
   const code = shortenCode(text, isExpanded || isOpen);
   return (
-    <View style={[styles.code, { backgroundColor: theme.fill }]}>
-      <View style={styles.codeHead}>
+    <View style={[styles.code, { backgroundColor: theme.raised, borderColor: theme.line }]}>
+      <View style={[styles.codeHead, { borderColor: theme.line }]}>
         <Text variant="small" tone="secondary" numberOfLines={1} style={styles.language}>
           {language || t('code')}
         </Text>
@@ -162,10 +162,10 @@ const styles = StyleSheet.create({
   marker: { minWidth: space.base, textAlign: 'right' },
   itemText: { flex: 1 },
   quote: { borderLeftWidth: 2, paddingLeft: space.sm, gap: space.xs },
-  code: { borderRadius: radii.md, overflow: 'hidden' },
-  codeHead: { flexDirection: 'row', alignItems: 'center', minHeight: 40, paddingLeft: space.sm },
+  code: { borderWidth: 1, borderRadius: radii.lg, overflow: 'hidden' },
+  codeHead: { flexDirection: 'row', alignItems: 'center', minHeight: 40, paddingLeft: space.sm, borderBottomWidth: 1 },
   language: { flex: 1 },
-  codeBody: { paddingHorizontal: space.sm, paddingBottom: space.sm },
+  codeBody: { padding: space.sm },
   more: { alignSelf: 'flex-start' },
   rule: { height: StyleSheet.hairlineWidth * 2, marginVertical: space.xs },
   tableRow: { flexDirection: 'row', borderBottomWidth: 1 },

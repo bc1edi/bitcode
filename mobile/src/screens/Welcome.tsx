@@ -36,7 +36,7 @@ export default function Welcome({ onScan }: WelcomeProps) {
         </Text>
         <Text tone="secondary">{t('welcome_body')}</Text>
       </View>
-      <Button variant="primary" icon="scan" label={t('scanCode')} onPress={onScan} />
+      <Button variant="primary" size="large" icon="scan" label={t('scanCode')} onPress={onScan} />
       <WhereIsTheCode />
     </StageScreen>
   );

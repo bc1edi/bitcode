@@ -12,6 +12,7 @@ const icons = {
   close: require('../../assets/icons/close.svg'),
   copy: require('../../assets/icons/copy.svg'),
   folder: require('../../assets/icons/folder.svg'),
+  info: require('../../assets/icons/info.svg'),
   issue: require('../../assets/icons/issue.svg'),
   language: require('../../assets/icons/language.svg'),
   lock: require('../../assets/icons/lock.svg'),

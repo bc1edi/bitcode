@@ -17,7 +17,8 @@ export function Card({ title, children, group = false }: { title?: string; child
       ) : null}
       <View accessibilityRole={group ? 'radiogroup' : undefined} style={[styles.card, { backgroundColor: theme.raised, borderColor: theme.line }]}>
         {Children.toArray(children).map((child, index) => (
-          <View key={index} style={index > 0 && { borderTopWidth: 1, borderColor: theme.line }}>
+          <View key={index}>
+            {index ? <View style={[styles.divider, { backgroundColor: theme.line }]} /> : null}
             {child}
           </View>
         ))}
@@ -29,5 +30,7 @@ export function Card({ title, children, group = false }: { title?: string; child
 const styles = StyleSheet.create({
   section: { paddingHorizontal: space.base, paddingTop: space.base },
   title: { fontFamily: font.semibold, paddingHorizontal: space.xxs, paddingBottom: space.xs },
+  /** From the text of the rows, which comes after an icon. */
+  divider: { height: 1, marginLeft: space.base + 22 + space.sm },
   card: { borderWidth: 1, borderRadius: radii.xl, overflow: 'hidden' },
 });

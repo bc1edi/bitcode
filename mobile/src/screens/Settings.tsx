@@ -89,7 +89,7 @@ export default function Settings({ onBack }: SettingsProps) {
           />
         </Card>
         <Card title={t('set_about')}>
-          <CardRow icon="issue" label={t('set_appVersion', { version: Constants.expoConfig?.version ?? '' })} detail={t('set_fonts')} />
+          <CardRow icon="info" label={t('set_appVersion', { version: Constants.expoConfig?.version ?? '' })} detail={t('set_fonts')} />
         </Card>
         <Card>
           <CardRow icon="unlink" danger label={t('set_unlink')} onPress={() => setDialog('unlink')} />

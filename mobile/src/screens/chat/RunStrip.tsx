@@ -51,11 +51,11 @@ export function RunStrip({ chat, isConnected, isBrief }: RunStripProps) {
           )}
           <Problem text={problem} />
         </View>
-        <IconButton icon="stop" label={stopLabel} disabled={!isConnected || isStopping} onPress={() => void stop()} />
+        <IconButton icon="stop" color={theme.danger} label={stopLabel} disabled={!isConnected || isStopping} onPress={() => void stop()} />
       </View>
     );
   }
-  const stopButton = <Button icon="stop" iconColor={theme.danger} label={stopLabel} busy={isStopping} disabled={!isConnected} onPress={() => void stop()} style={isWaiting && styles.cardStop} />;
+  const stopButton = <Button variant="outline" icon="stop" iconColor={theme.danger} label={stopLabel} busy={isStopping} disabled={!isConnected} onPress={() => void stop()} style={isWaiting && styles.cardStop} />;
   if (isWaiting) {
     return (
       <View style={[styles.card, { backgroundColor: theme.accentSoft }]}>
