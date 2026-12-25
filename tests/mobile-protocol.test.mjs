@@ -17,7 +17,7 @@ const problems = (name, value) => {
   return validate(value) ? null : ajv.errorsText(validate.errors);
 };
 const sha256 = value => createHash('sha256').update(value).digest();
-const FORBIDDEN_FIELDS = new Set(['digest', 'subject', 'root', 'path', 'worktree', 'shell', 'argv', 'args', 'unifiedDiff', 'diff', 'summary', 'readback', 'amount', 'prompt', 'model', 'error']);
+const FORBIDDEN_FIELDS = new Set(['digest', 'subject', 'root', 'path', 'worktree', 'shell', 'argv', 'args', 'unifiedDiff', 'diff', 'summary', 'readback', 'amount', 'prompt', 'error', 'baseURL', 'apiKey', 'hasKey']);
 
 test('every request and response example matches its schema', () => {
   for (const { name, request, response } of exchanges) {

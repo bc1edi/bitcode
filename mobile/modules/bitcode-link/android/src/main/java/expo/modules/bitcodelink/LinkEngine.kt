@@ -448,8 +448,8 @@ internal class LinkEngine(
     // Longer than the 25 seconds between two pings.
     const val QUIET_MS = 35_000L
     val DATA_ROUTES = listOf(
-      Regex("GET /(projects|chats|chats/[A-Za-z0-9_-]{1,128})"),
-      Regex("POST /(chats|chats/[A-Za-z0-9_-]{1,128}/messages|runs/[A-Za-z0-9_-]{1,128}/cancel)")
+      Regex("GET /(projects|models|chats|chats/[A-Za-z0-9_-]{1,128})"),
+      Regex("POST /(chats|chats/[A-Za-z0-9_-]{1,128}/(messages|options)|runs/[A-Za-z0-9_-]{1,128}/cancel)")
     )
   }
 }

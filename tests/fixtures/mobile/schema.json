@@ -438,6 +438,16 @@
             },
             "sat": {
               "$ref": "#/definitions/Sat"
+            },
+            "model": {
+              "anyOf": [
+                {
+                  "$ref": "#/definitions/ModelId"
+                },
+                {
+                  "type": "null"
+                }
+              ]
             }
           }
         },
@@ -498,6 +508,16 @@
             },
             "sat": {
               "$ref": "#/definitions/Sat"
+            },
+            "model": {
+              "anyOf": [
+                {
+                  "$ref": "#/definitions/ModelId"
+                },
+                {
+                  "type": "null"
+                }
+              ]
             }
           }
         },
@@ -564,6 +584,16 @@
             },
             "sat": {
               "$ref": "#/definitions/Sat"
+            },
+            "model": {
+              "anyOf": [
+                {
+                  "$ref": "#/definitions/ModelId"
+                },
+                {
+                  "type": "null"
+                }
+              ]
             }
           }
         },
@@ -627,6 +657,16 @@
             },
             "sat": {
               "$ref": "#/definitions/Sat"
+            },
+            "model": {
+              "anyOf": [
+                {
+                  "$ref": "#/definitions/ModelId"
+                },
+                {
+                  "type": "null"
+                }
+              ]
             }
           }
         },
@@ -694,6 +734,16 @@
             },
             "sat": {
               "$ref": "#/definitions/Sat"
+            },
+            "model": {
+              "anyOf": [
+                {
+                  "$ref": "#/definitions/ModelId"
+                },
+                {
+                  "type": "null"
+                }
+              ]
             }
           }
         },
@@ -758,6 +808,16 @@
             },
             "sat": {
               "$ref": "#/definitions/Sat"
+            },
+            "model": {
+              "anyOf": [
+                {
+                  "$ref": "#/definitions/ModelId"
+                },
+                {
+                  "type": "null"
+                }
+              ]
             }
           }
         }
@@ -793,7 +853,9 @@
       "required": [
         "requestId",
         "projectId",
-        "mode"
+        "mode",
+        "sat",
+        "model"
       ],
       "properties": {
         "requestId": {
@@ -806,6 +868,19 @@
           "enum": [
             "manual",
             "assisted"
+          ]
+        },
+        "sat": {
+          "$ref": "#/definitions/Sat"
+        },
+        "model": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/ModelId"
+            },
+            {
+              "type": "null"
+            }
           ]
         }
       }
@@ -1005,6 +1080,8 @@
                     "DEVICE_NOT_LINKED",
                     "CHAT_READ_ONLY",
                     "MODE_NOT_ALLOWED",
+                    "MODEL_NOT_ALLOWED",
+                    "SAT_NOT_ALLOWED",
                     "ROUTE_NOT_FOUND",
                     "PAIRING_NOT_FOUND",
                     "PROJECT_NOT_FOUND",
@@ -1339,6 +1416,149 @@
         "merkle",
         null
       ]
+    },
+    "ModelId": {
+      "type": "string",
+      "maxLength": 200,
+      "pattern": "^[A-Za-z0-9._-]+/(?![A-Za-z]:\\\\)[^\\s/\\\\~]\\S*$"
+    },
+    "Model": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "place"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/definitions/ModelId"
+        },
+        "place": {
+          "enum": [
+            "computer",
+            "cloud"
+          ]
+        }
+      }
+    },
+    "ModelsResponse": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "default",
+        "satDefaults",
+        "models",
+        "truncated"
+      ],
+      "properties": {
+        "default": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/Model"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "satDefaults": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "node",
+            "script",
+            "hash",
+            "merkle"
+          ],
+          "properties": {
+            "node": {
+              "anyOf": [
+                {
+                  "$ref": "#/definitions/Model"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "script": {
+              "anyOf": [
+                {
+                  "$ref": "#/definitions/Model"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "hash": {
+              "anyOf": [
+                {
+                  "$ref": "#/definitions/Model"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "merkle": {
+              "anyOf": [
+                {
+                  "$ref": "#/definitions/Model"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          }
+        },
+        "models": {
+          "type": "array",
+          "maxItems": 1000,
+          "items": {
+            "$ref": "#/definitions/Model"
+          }
+        },
+        "truncated": {
+          "type": "boolean"
+        }
+      }
+    },
+    "ChatOptionsRequest": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "sat",
+        "model"
+      ],
+      "properties": {
+        "sat": {
+          "$ref": "#/definitions/Sat"
+        },
+        "model": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/ModelId"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    },
+    "ChatOptionsResponse": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "chat"
+      ],
+      "properties": {
+        "chat": {
+          "$ref": "#/definitions/Chat"
+        }
+      }
     }
   }
 }

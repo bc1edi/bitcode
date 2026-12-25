@@ -2,6 +2,7 @@
 // Answers carry only the fixed texts below, so an internal error message, a code or a token cannot reach the phone.
 import { VERSION } from '../../src/version.mjs';
 import { isPrivateIPv4, requireFields } from './lan-devices.mjs';
+import { DEVICE_MODEL_ID, SATS } from './controller/constants.mjs';
 import { fail } from './primitives.mjs';
 
 export const MIN_APP_VERSION = '1.0.0';
@@ -12,6 +13,7 @@ const ERRORS = {
   ORIGIN_FORBIDDEN: [403, 'Browser requests are refused'], PRIVATE_NETWORK_ONLY: [403, 'Only private addresses are accepted'],
   PAIRING_CODE_INVALID: [403, 'Unknown pairing code'], DEVICE_NOT_LINKED: [403, 'This phone is not linked'],
   CHAT_READ_ONLY: [403, 'Unattended chats are read-only from a phone'], MODE_NOT_ALLOWED: [403, 'This mode is not available from a phone'],
+  MODEL_NOT_ALLOWED: [403, 'This model is not ready on the computer'], SAT_NOT_ALLOWED: [403, 'Sats are not available in this chat'],
   ROUTE_NOT_FOUND: [404, 'Unknown route'], PAIRING_NOT_FOUND: [404, 'Unknown pairing request'], PROJECT_NOT_FOUND: [404, 'Unknown project'],
   CHAT_NOT_FOUND: [404, 'Unknown chat'], RUN_NOT_FOUND: [404, 'Unknown run'], METHOD_NOT_ALLOWED: [405, 'Method not allowed'],
   PAIRING_CODE_USED: [409, 'Pairing code already used'], CHAT_BUSY: [409, 'A run is already active in this chat'], OUTCOME_UNKNOWN: [409, 'This request may already have been executed'],
@@ -26,8 +28,14 @@ const PARAMETERS = { chatId: CHAT_ID, runId: UUID };
 
 const matches = (pattern, value) => typeof value === 'string' && pattern.test(value);
 const requireValid = condition => { if (!condition) throw fail('INVALID_REQUEST'); };
+const requireChoice = ({ sat, model }) => requireValid((sat === null || SATS.includes(sat)) && (model === null || matches(DEVICE_MODEL_ID, model)));
+function checkOptions(body) {
+  requireFields(body, ['sat', 'model']);
+  requireChoice(body);
+}
 function checkNewChat(body) {
-  requireFields(body, ['requestId', 'projectId', 'mode']);
+  requireFields(body, ['requestId', 'projectId', 'mode', 'sat', 'model']);
+  requireChoice(body);
   requireValid(matches(UUID, body.requestId) && matches(PROJECT_ID, body.projectId) && ['manual', 'assisted', 'unattended'].includes(body.mode));
   if (body.mode === 'unattended') throw fail('MODE_NOT_ALLOWED');
 }
@@ -43,10 +51,12 @@ const ROUTES = [
   { route: 'POST /challenge', open: 'challenge', status: 200, maxBytes: KIB, perMinute: 20 },
   { route: 'POST /session', open: 'session', status: 200, maxBytes: 2 * KIB, perMinute: 20 },
   { route: 'GET /projects' },
+  { route: 'GET /models', perMinute: 20 },
   { route: 'GET /chats' },
   { route: 'POST /chats', maxBytes: 2 * KIB, perMinute: 10, check: checkNewChat },
   { route: 'GET /chats/:chatId' },
   { route: 'POST /chats/:chatId/messages', maxBytes: 256 * KIB, perMinute: 20, check: checkMessage },
+  { route: 'POST /chats/:chatId/options', maxBytes: KIB, perMinute: 20, check: checkOptions },
   { route: 'POST /runs/:runId/cancel', maxBytes: KIB, check: body => requireFields(body, []) },
   { route: 'GET /events', perMinute: 30, stream: true },
 ].map(entry => {

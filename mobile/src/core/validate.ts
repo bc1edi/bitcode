@@ -1,6 +1,6 @@
 // What the computer sends is checked field by field before a screen reads it. Unknown fields are
 // dropped, and an item that does not have the expected shape is refused.
-import type { Chat, ChatMode, ChatState, Message, PendingKind, Project, RunOutcome, SatId } from './types.ts';
+import type { Chat, ChatMode, ChatState, Message, Model, ModelList, PendingKind, Project, RunOutcome, SatId } from './types.ts';
 
 export type PartialAnswer = { runId: string; text: string; truncated: boolean };
 
@@ -11,6 +11,8 @@ const STATES: readonly ChatState[] = ['idle', 'queued', 'running', 'awaiting_app
 const OUTCOMES: readonly RunOutcome[] = ['success', 'error', 'cancelled', 'interrupted'];
 const SATS: readonly SatId[] = ['node', 'script', 'hash', 'merkle'];
 const KINDS: readonly PendingKind[] = ['patch', 'command', 'network', 'egress', 'payment', 'install', 'other'];
+
+const PLACES: readonly Model['place'][] = ['computer', 'cloud'];
 
 type Fields = Record<string, unknown>;
 
@@ -39,13 +41,13 @@ function parseLastRun(value: unknown): Chat['lastRun'] | undefined {
 }
 
 export function parseChat(value: unknown): Chat | null {
-  const { chatId, projectId, name, mode, state, runId, pending, canSend, updatedAt, lastRun, sat } = fields(value) ?? {};
+  const { chatId, projectId, name, mode, state, runId, pending, canSend, updatedAt, lastRun, sat, model } = fields(value) ?? {};
   const requests = parsePending(pending);
   const ended = parseLastRun(lastRun);
   if (!isText(chatId) || !isText(projectId) || !isText(name)) return null;
   if (!oneOf(MODES, mode) || !oneOf(STATES, state) || !(runId === null || isText(runId))) return null;
   if (!requests || ended === undefined || typeof canSend !== 'boolean' || !isNumber(updatedAt)) return null;
-  return { chatId, projectId, name, mode, state, runId, pending: requests, canSend, updatedAt, lastRun: ended, sat: oneOf(SATS, sat) ? sat : null };
+  return { chatId, projectId, name, mode, state, runId, pending: requests, canSend, updatedAt, lastRun: ended, sat: oneOf(SATS, sat) ? sat : null, model: isText(model) ? model : null };
 }
 
 export function parseChats(values: unknown[]): Chat[] {
@@ -65,6 +67,24 @@ export function parseProjects(values: unknown[]): Project[] {
     const { projectId, name } = fields(value) ?? {};
     return isText(projectId) && isText(name) ? [{ projectId, name }] : [];
   });
+}
+
+function parseModel(value: unknown): Model | null {
+  const { id, place } = fields(value) ?? {};
+  return isText(id) && oneOf(PLACES, place) ? { id, place } : null;
+}
+
+export function parseModels(value: unknown): ModelList | null {
+  const { default: main, satDefaults, models, truncated } = fields(value) ?? {};
+  const ofSats = fields(satDefaults);
+  if (!ofSats || !Array.isArray(models)) return null;
+  const { node, script, hash, merkle } = ofSats;
+  return {
+    default: parseModel(main),
+    satDefaults: { node: parseModel(node), script: parseModel(script), hash: parseModel(hash), merkle: parseModel(merkle) },
+    models: models.map(parseModel).filter((model) => model !== null),
+    truncated: truncated === true,
+  };
 }
 
 /** Adds text to the answer being written, up to the limit and without splitting a surrogate pair. */

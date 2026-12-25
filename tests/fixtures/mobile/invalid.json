@@ -146,17 +146,20 @@
     "value": {
       "requestId": "5e2d7f10-3b4c-4d5e-a6f7-8091a2b3c4d5",
       "projectId": "p_0f3a9c5d7e1b2a48",
-      "mode": "unattended"
+      "mode": "unattended",
+      "sat": null,
+      "model": null
     }
   },
   {
-    "name": "model chosen from a phone",
+    "name": "model without a provider",
     "schema": "CreateChatRequest",
     "value": {
       "requestId": "5e2d7f10-3b4c-4d5e-a6f7-8091a2b3c4d5",
       "projectId": "p_0f3a9c5d7e1b2a48",
       "mode": "manual",
-      "model": "x/y"
+      "model": "gpt-6-astra",
+      "sat": null
     }
   },
   {
@@ -251,7 +254,9 @@
       "requestId": "5e2d7f10-3b4c-4d5e-a6f7-8091a2b3c4d5",
       "projectId": "p_0f3a9c5d7e1b2a48",
       "mode": "manual",
-      "name": "Review"
+      "name": "Review",
+      "sat": null,
+      "model": null
     }
   },
   {
@@ -428,6 +433,38 @@
       "data": {
         "chatId": "2026-12-23T19-40-11-204Z-a1b2c3"
       }
+    }
+  },
+  {
+    "name": "model address in the list",
+    "schema": "Model",
+    "value": {
+      "id": "ollama/qwen3-coder:30b",
+      "place": "computer",
+      "baseURL": "http://127.0.0.1:11434/v1"
+    }
+  },
+  {
+    "name": "chat options without a model",
+    "schema": "ChatOptionsRequest",
+    "value": {
+      "sat": "node"
+    }
+  },
+  {
+    "name": "unknown Sat",
+    "schema": "ChatOptionsRequest",
+    "value": {
+      "sat": "satoshi",
+      "model": null
+    }
+  },
+  {
+    "name": "model named by its path",
+    "schema": "Model",
+    "value": {
+      "id": "llamacpp//home/user/models/small.gguf",
+      "place": "computer"
     }
   }
 ]

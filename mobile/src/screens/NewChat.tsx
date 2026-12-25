@@ -48,7 +48,7 @@ export default function NewChat({ onBack, onCreated }: NewChatProps) {
     isStarting.current = true;
     setBusy(true);
     setProblem(null);
-    const result = await startChat(actions, { projectId: project.projectId, mode }, text);
+    const result = await startChat(actions, { projectId: project.projectId, mode, sat: null, model: null }, text);
     isStarting.current = false;
     setBusy(false);
     if (result.ok) onCreated(result.value);

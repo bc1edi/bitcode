@@ -338,6 +338,65 @@
     }
   },
   {
+    "name": "list models",
+    "request": {
+      "method": "GET",
+      "path": "/api/v1/models",
+      "headers": {
+        "Bitcode-App": "android/1.2.0",
+        "Authorization": "Bearer 1aFcdNNlzfgh76sVKT3nrhg_lnMEoI9Qr5h7WDsXSZ4"
+      }
+    },
+    "response": {
+      "status": 200,
+      "headers": {
+        "Content-Type": "application/json; charset=utf-8",
+        "Cache-Control": "no-store",
+        "Bitcode-Protocols": "1"
+      },
+      "schema": "ModelsResponse",
+      "body": {
+        "default": {
+          "id": "ollama/qwen3-coder:30b",
+          "place": "computer"
+        },
+        "satDefaults": {
+          "node": {
+            "id": "ollama/qwen3-coder:30b",
+            "place": "computer"
+          },
+          "script": {
+            "id": "ollama/qwen3-coder:30b",
+            "place": "computer"
+          },
+          "hash": {
+            "id": "anthropic/claude-sonnet-4-6",
+            "place": "cloud"
+          },
+          "merkle": {
+            "id": "ollama/qwen3-coder:30b",
+            "place": "computer"
+          }
+        },
+        "models": [
+          {
+            "id": "ollama/qwen3-coder:30b",
+            "place": "computer"
+          },
+          {
+            "id": "ollama/gpt-oss:20b",
+            "place": "computer"
+          },
+          {
+            "id": "anthropic/claude-sonnet-4-6",
+            "place": "cloud"
+          }
+        ],
+        "truncated": false
+      }
+    }
+  },
+  {
     "name": "chats",
     "request": {
       "method": "GET",
@@ -407,7 +466,9 @@
       "body": {
         "requestId": "5e2d7f10-3b4c-4d5e-a6f7-8091a2b3c4d5",
         "projectId": "p_0f3a9c5d7e1b2a48",
-        "mode": "manual"
+        "mode": "manual",
+        "sat": "script",
+        "model": "ollama/qwen3-coder:30b"
       }
     },
     "response": {
@@ -430,7 +491,9 @@
           "pending": [],
           "canSend": true,
           "updatedAt": 1798056300000,
-          "lastRun": null
+          "lastRun": null,
+          "sat": "script",
+          "model": "ollama/qwen3-coder:30b"
         }
       }
     }
@@ -449,7 +512,9 @@
       "body": {
         "requestId": "5e2d7f10-3b4c-4d5e-a6f7-8091a2b3c4d5",
         "projectId": "p_0f3a9c5d7e1b2a48",
-        "mode": "manual"
+        "mode": "manual",
+        "sat": "script",
+        "model": "ollama/qwen3-coder:30b"
       }
     },
     "response": {
@@ -472,7 +537,51 @@
           "pending": [],
           "canSend": true,
           "updatedAt": 1798056300000,
-          "lastRun": null
+          "lastRun": null,
+          "sat": "script",
+          "model": "ollama/qwen3-coder:30b"
+        }
+      }
+    }
+  },
+  {
+    "name": "choose Sat and model",
+    "request": {
+      "method": "POST",
+      "path": "/api/v1/chats/2026-12-23T20-05-00-120Z-0a1b2c/options",
+      "headers": {
+        "Bitcode-App": "android/1.2.0",
+        "Authorization": "Bearer 1aFcdNNlzfgh76sVKT3nrhg_lnMEoI9Qr5h7WDsXSZ4",
+        "Content-Type": "application/json"
+      },
+      "schema": "ChatOptionsRequest",
+      "body": {
+        "sat": "hash",
+        "model": null
+      }
+    },
+    "response": {
+      "status": 200,
+      "headers": {
+        "Content-Type": "application/json; charset=utf-8",
+        "Cache-Control": "no-store",
+        "Bitcode-Protocols": "1"
+      },
+      "schema": "ChatOptionsResponse",
+      "body": {
+        "chat": {
+          "chatId": "2026-12-23T20-05-00-120Z-0a1b2c",
+          "projectId": "p_0f3a9c5d7e1b2a48",
+          "name": "New session",
+          "mode": "manual",
+          "state": "idle",
+          "runId": null,
+          "pending": [],
+          "canSend": true,
+          "updatedAt": 1798056300000,
+          "lastRun": null,
+          "sat": "hash",
+          "model": null
         }
       }
     }
@@ -998,7 +1107,9 @@
         "requestId": "5e2d7f10-3b4c-4d5e-a6f7-8091a2b3c4d5",
         "projectId": "p_0f3a9c5d7e1b2a48",
         "mode": "manual",
-        "model": "x/y"
+        "model": null,
+        "sat": null,
+        "name": "x"
       },
       "invalid": true
     },
@@ -1215,7 +1326,9 @@
       "body": {
         "requestId": "5e2d7f10-3b4c-4d5e-a6f7-8091a2b3c4d5",
         "projectId": "p_0f3a9c5d7e1b2a48",
-        "mode": "unattended"
+        "mode": "unattended",
+        "sat": null,
+        "model": null
       },
       "invalid": true
     },
@@ -1231,6 +1344,70 @@
         "error": {
           "code": "MODE_NOT_ALLOWED",
           "message": "This mode is not available from a phone"
+        }
+      }
+    }
+  },
+  {
+    "name": "model without a saved key",
+    "request": {
+      "method": "POST",
+      "path": "/api/v1/chats/2026-12-23T20-05-00-120Z-0a1b2c/options",
+      "headers": {
+        "Bitcode-App": "android/1.2.0",
+        "Authorization": "Bearer 1aFcdNNlzfgh76sVKT3nrhg_lnMEoI9Qr5h7WDsXSZ4",
+        "Content-Type": "application/json"
+      },
+      "schema": "ChatOptionsRequest",
+      "body": {
+        "sat": null,
+        "model": "openai/gpt-6-astra"
+      }
+    },
+    "response": {
+      "status": 403,
+      "headers": {
+        "Content-Type": "application/json; charset=utf-8",
+        "Cache-Control": "no-store",
+        "Bitcode-Protocols": "1"
+      },
+      "schema": "ErrorResponse",
+      "body": {
+        "error": {
+          "code": "MODEL_NOT_ALLOWED",
+          "message": "This model is not ready on the computer"
+        }
+      }
+    }
+  },
+  {
+    "name": "Sat in an RGB chat",
+    "request": {
+      "method": "POST",
+      "path": "/api/v1/chats/2026-12-23T20-05-00-120Z-0a1b2c/options",
+      "headers": {
+        "Bitcode-App": "android/1.2.0",
+        "Authorization": "Bearer 1aFcdNNlzfgh76sVKT3nrhg_lnMEoI9Qr5h7WDsXSZ4",
+        "Content-Type": "application/json"
+      },
+      "schema": "ChatOptionsRequest",
+      "body": {
+        "sat": "node",
+        "model": null
+      }
+    },
+    "response": {
+      "status": 403,
+      "headers": {
+        "Content-Type": "application/json; charset=utf-8",
+        "Cache-Control": "no-store",
+        "Bitcode-Protocols": "1"
+      },
+      "schema": "ErrorResponse",
+      "body": {
+        "error": {
+          "code": "SAT_NOT_ALLOWED",
+          "message": "Sats are not available in this chat"
         }
       }
     }
@@ -1305,7 +1482,9 @@
       "body": {
         "requestId": "5e2d7f10-3b4c-4d5e-a6f7-8091a2b3c4d5",
         "projectId": "p_0f3a9c5d7e1b2a48",
-        "mode": "manual"
+        "mode": "manual",
+        "sat": null,
+        "model": null
       }
     },
     "response": {

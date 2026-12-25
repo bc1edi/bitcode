@@ -32,6 +32,12 @@ export const STREAMED_ANSWER = `Ho letto i file del progetto.
 
 Se vuoi, **aggiungo i test del carrello** e li eseguo: è un intervento piccolo, di circa venti righe.`;
 
+export const MODELS = [
+  { id: 'ollama/qwen3-coder:30b', place: 'computer' },
+  { id: 'ollama/gpt-oss:20b', place: 'computer' },
+  { id: 'anthropic/claude-sonnet-4-6', place: 'cloud' },
+];
+
 export const PROJECTS = [
   { key: 'site', name: 'sito-vetrina' },
   { key: 'shop', name: 'gestionale-magazzino' },

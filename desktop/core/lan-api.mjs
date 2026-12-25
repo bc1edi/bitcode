@@ -2,6 +2,7 @@
 // The HTTP layer has already checked the token and limits; this module checks
 // the fields, runs each command once per requestId and reads through the
 // controller's single read method.
+import { DEVICE_MODEL_ID, SATS } from './controller/constants.mjs';
 import { canonical, fail, hash } from './primitives.mjs';
 
 const UUID_V4 = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
@@ -11,7 +12,7 @@ const MAX_MESSAGE_LENGTH = 32_768;
 // Refusals that save nothing: the same requestId can be tried again.
 const EXPECTED_ERRORS = new Set([
   'CHAT_BUSY', 'CHAT_NOT_FOUND', 'CHAT_READ_ONLY', 'COMMAND_NOT_ALLOWED', 'MODE_NOT_ALLOWED',
-  'PROJECT_NOT_FOUND', 'RUN_UNAVAILABLE', 'TOKEN_INVALID', 'UNAVAILABLE',
+  'MODEL_NOT_ALLOWED', 'PROJECT_NOT_FOUND', 'RUN_UNAVAILABLE', 'SAT_NOT_ALLOWED', 'TOKEN_INVALID', 'UNAVAILABLE',
 ]);
 
 const invalid = () => fail('INVALID_REQUEST', 'Invalid request');
@@ -20,6 +21,11 @@ const checkFields = (body, names) => {
   if (!body || typeof body !== 'object' || Array.isArray(body)) throw invalid();
   const keys = Object.keys(body);
   if (keys.length !== names.length || !names.every(name => keys.includes(name))) throw invalid();
+};
+
+const checkChoice = ({ sat, model }) => {
+  if (sat !== null && !SATS.includes(sat)) throw invalid();
+  if (model !== null && !(typeof model === 'string' && DEVICE_MODEL_ID.test(model))) throw invalid();
 };
 
 const PROTOCOL_ERRORS = new Set([
@@ -50,10 +56,20 @@ export function createDeviceApi({ controller, requests, hub }) {
 
   const createChat = async (body, isActive) => {
     try {
-      const meta = await command(isActive, 'session.create', { projectId: body.projectId, mode: body.mode });
+      const meta = await command(isActive, 'session.create', { projectId: body.projectId, mode: body.mode, satId: body.sat || '', model: body.model });
       return { chatId: meta.sessionId };
     } catch (e) {
       if (e.code === 'NOT_FOUND') throw fail('PROJECT_NOT_FOUND', 'Unknown project');
+      throw e;
+    }
+  };
+
+  const setOptions = async (chatId, { sat, model }, isActive) => {
+    try {
+      await command(isActive, 'session.update', { sessionId: chatId, satId: sat || '', model });
+    } catch (e) {
+      if (e.code === 'NOT_FOUND') throw fail('CHAT_NOT_FOUND', 'Unknown chat');
+      if (e.code === 'BUSY') throw fail('CHAT_BUSY', 'A run is active in this chat');
       throw e;
     }
   };
@@ -105,10 +121,12 @@ export function createDeviceApi({ controller, requests, hub }) {
 
   const routes = {
     'GET /projects': () => ok(controller.deviceRead({ projects: true })),
+    'GET /models': async ({ isActive }) => ok(await command(isActive, 'models.available', {})),
     'GET /chats': () => ok(snapshot(() => controller.deviceRead({ chats: true }))),
     'GET /chats/:chatId': ({ params }) => ok(snapshot(() => found(controller.deviceRead({ transcript: params.chatId }), 'CHAT_NOT_FOUND'))),
     'POST /chats': async ({ body, deviceId, path, isActive }) => {
-      checkFields(body, ['requestId', 'projectId', 'mode']);
+      checkFields(body, ['requestId', 'projectId', 'mode', 'sat', 'model']);
+      checkChoice(body);
       const { requestId, projectId, mode } = body;
       if (!UUID_V4.test(requestId) || typeof projectId !== 'string' || !PROJECT_ID.test(projectId)) throw invalid();
       if (mode === 'unattended') throw fail('MODE_NOT_ALLOWED', 'Mode not allowed');
@@ -123,6 +141,12 @@ export function createDeviceApi({ controller, requests, hub }) {
       if (text.trim().startsWith('/')) throw fail('COMMAND_NOT_ALLOWED', 'Commands are not available from a phone');
       const { duplicate, result } = await once({ deviceId, requestId, method: 'POST', path, body, execute: () => sendMessage(params.chatId, body, isActive) });
       return ok({ duplicate, chatId: result.chatId, runId: result.runId }, duplicate ? 200 : 202);
+    },
+    'POST /chats/:chatId/options': async ({ params, body, isActive }) => {
+      checkFields(body, ['sat', 'model']);
+      checkChoice(body);
+      await setOptions(params.chatId, body, isActive);
+      return ok({ chat: chat(params.chatId) });
     },
     'POST /runs/:runId/cancel': async ({ params, body, isActive }) => {
       checkFields(body, []);

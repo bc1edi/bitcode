@@ -11,8 +11,8 @@ import { upsertChat } from './reducer.ts';
 import { DEFAULT_SETTINGS } from './store.ts';
 import type { CachedList, CachedMessages, SavedQueue, SavedSettings } from './store.ts';
 import { Sync } from './sync.ts';
-import { parseChat } from './validate.ts';
-import type { BitcodeActions, Chat, NewChatMode, Result, Settings } from './types.ts';
+import { parseChat, parseChats, parseModels } from './validate.ts';
+import type { BitcodeActions, Chat, ChatOptions, NewChat, Result, Settings } from './types.ts';
 import type { LinkStatus } from '../../modules/bitcode-link/src/BitcodeLink.types.ts';
 
 export const LOCK_AFTER_MS = 5 * 60 * 1000;
@@ -76,10 +76,10 @@ export function createEngine(platform: Platform) {
     outbox.reset();
     drafts.hold();
     const { settings, appLockAvailable } = core.data;
-    core.update({ ...emptyData(), ready: true, settings, appLockAvailable, removedByComputer });
+    core.update({ ...emptyData(), ready: true, settings: { ...settings, newChatModel: null }, appLockAvailable, removedByComputer });
   }
 
-  /** The settings hold nothing about the computer, so they are written again after a wipe. */
+  /** What is left of the settings says nothing about the computer, so they are written again after a wipe. */
   async function erased(outcome: 'done' | 'link_kept' | 'data_left'): Promise<Result> {
     core.update({ eraseIncomplete: outcome === 'data_left' });
     await core.saveSettings();
@@ -180,7 +180,8 @@ export function createEngine(platform: Platform) {
       hosts: info.hosts,
       port: info.port,
       link: link.getStatus(),
-      chats: list?.chats ?? [],
+      // An older version of the app may have saved fewer fields.
+      chats: parseChats(list?.chats ?? []),
       projects: list?.projects ?? [],
       chatsTruncated: list?.truncated ?? false,
       lastSyncAt: list?.lastSyncAt ?? null,
@@ -198,17 +199,19 @@ export function createEngine(platform: Platform) {
     void sync.catchUp();
   }
 
-  async function createChat(input: { projectId: string; mode: NewChatMode }): Promise<Result<Chat>> {
+  async function createChat({ projectId, mode, sat, model }: NewChat): Promise<Result<Chat>> {
+    const input = { projectId, mode, sat, model };
     const previous = core.data.creating;
     const reuse =
-      previous?.projectId === input.projectId &&
-      previous.mode === input.mode &&
+      previous?.projectId === projectId &&
+      previous.mode === mode &&
+      previous.sat === sat &&
+      previous.model === model &&
       platform.now() - previous.firstAttemptAt <= MAX_AGE_MS;
     const creating = reuse ? previous : { ...input, requestId: platform.uuid(), firstAttemptAt: platform.now() };
     core.update({ creating });
     if (!(await core.saveQueue())) return failed('STORAGE_FAILED');
-    const { requestId, projectId, mode } = creating;
-    const result = await core.call<{ chat: Chat }>('POST', '/chats', { requestId, projectId, mode });
+    const result = await core.call<{ chat: Chat }>('POST', '/chats', { requestId: creating.requestId, ...input });
     if (result.ok) {
       const chat = parseChat(result.value.chat);
       core.update({ creating: null, chats: chat ? upsertChat(core.data.chats, chat) : core.data.chats });
@@ -222,8 +225,44 @@ export function createEngine(platform: Platform) {
       await core.saveQueue();
       if (code === 'OUTCOME_UNKNOWN' || code === 'CHAT_NOT_FOUND') void sync.readList();
       if (code === 'PROJECT_NOT_FOUND') void sync.readProjects();
+      if (code === 'MODEL_NOT_ALLOWED') void loadModels();
     }
     return result;
+  }
+
+  async function setChatOptions(chatId: string, { sat, model }: ChatOptions): Promise<Result> {
+    const result = await core.call<{ chat: Chat }>('POST', `/chats/${encodeURIComponent(chatId)}/options`, { sat, model });
+    if (!result.ok) {
+      const { code } = result.failure;
+      if (code === 'MODEL_NOT_ALLOWED') void loadModels();
+      else if (code === 'CHAT_BUSY' || code === 'CHAT_NOT_FOUND' || code === 'CHAT_READ_ONLY') void sync.refresh();
+      return result;
+    }
+    const chat = parseChat(result.value.chat);
+    if (!chat) return failed('ROUTE_NOT_FOUND');
+    const { open, chats } = core.data;
+    core.update({ chats: upsertChat(chats, chat), open: open?.chat.chatId === chatId ? { ...open, chat } : open });
+    core.saveList();
+    return success(undefined);
+  }
+
+  let modelsRead: Promise<Result> | null = null;
+
+  /** Callers that arrive while it is being read share the answer. */
+  function loadModels(): Promise<Result> {
+    modelsRead ??= readModels().finally(() => {
+      modelsRead = null;
+    });
+    return modelsRead;
+  }
+
+  async function readModels(): Promise<Result> {
+    const result = await core.call('GET', '/models');
+    if (!result.ok) return result;
+    const models = parseModels(result.value);
+    if (!models) return failed('ROUTE_NOT_FOUND');
+    core.update({ models });
+    return success(undefined);
   }
 
   async function updateSettings(change: Partial<Settings>): Promise<Result> {
@@ -314,6 +353,8 @@ export function createEngine(platform: Platform) {
     openChat: (chatId) => sync.open(chatId),
     closeChat: () => sync.close(),
     createChat,
+    setChatOptions,
+    loadModels,
     setDraft: (chatId, text) => drafts.set(chatId, text),
     send: async (chatId, text) => {
       const result = await outbox.send(chatId, text);

@@ -124,11 +124,26 @@ test('a message is sent once and the answer arrives in pieces', async (t) => {
 test('a new chat takes its name from the first message', async (t) => {
   const app = await linked(t);
   const { projectId } = app.state().projects[0];
-  const created = await app.actions.createChat({ projectId, mode: 'manual' });
+  const created = await app.actions.createChat({ projectId, mode: 'manual', sat: 'script', model: 'ollama/gpt-oss:20b' });
   assert.equal(created.ok, true);
+  assert.deepEqual([created.value.sat, created.value.model], ['script', 'ollama/gpt-oss:20b']);
   await app.actions.openChat(created.value.chatId);
   await app.actions.send(created.value.chatId, 'Elenca i file');
   await until(() => app.open()?.chat.name === 'Elenca i file', 'the name');
+});
+
+test('the Sat and the model of a chat change on the computer', async (t) => {
+  const app = await opened(t, { autoAnswer: false });
+  assert.equal((await app.actions.loadModels()).ok, true);
+  const { models } = app.state().models;
+  assert.deepEqual(models.map(({ place }) => place), ['computer', 'computer', 'cloud']);
+  assert.deepEqual(await app.actions.setChatOptions(CHAT, { sat: 'merkle', model: models[2].id }), { ok: true, value: undefined });
+  assert.deepEqual([app.open().chat.sat, app.open().chat.model], ['merkle', models[2].id]);
+  assert.equal((await app.actions.setChatOptions(CHAT, { sat: null, model: 'openai/missing' })).failure.code, 'MODEL_NOT_ALLOWED');
+  await app.actions.send(CHAT, 'Lavora');
+  await until(() => app.open().chat.state === 'running', 'the run');
+  assert.equal((await app.actions.setChatOptions(CHAT, { sat: null, model: null })).failure.code, 'CHAT_BUSY');
+  assert.equal(app.open().chat.sat, 'merkle');
 });
 
 test('stop ends the run', async (t) => {

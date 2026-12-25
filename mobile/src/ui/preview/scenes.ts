@@ -1,5 +1,5 @@
 import type { BitcodeState, OpenChat, QueuedMessage, QueueStop } from '../../core/types';
-import { ANSWER, chat, chats, LONG_ANSWER, messages, NOW, projects } from './data';
+import { ANSWER, chat, chats, LONG_ANSWER, messages, models, NOW, projects } from './data';
 
 type ScreenName = 'welcome' | 'scan' | 'pairing' | 'chats' | 'chat' | 'newChat' | 'settings' | 'lock';
 type Scene = { screen: ScreenName; state: Partial<BitcodeState> };
@@ -17,11 +17,12 @@ export const baseState: BitcodeState = {
   projects,
   chats,
   chatsTruncated: true,
+  models,
   drafts: {},
   openChat: null,
   openChatError: null,
   pairing: { step: 'idle' },
-  settings: { language: 'system', theme: 'system', background: true, appLock: false },
+  settings: { language: 'system', theme: 'system', background: true, appLock: false, newChatSat: null, newChatModel: null },
   appLockAvailable: true,
 };
 

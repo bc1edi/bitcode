@@ -1,4 +1,4 @@
-import type { Chat, Message, Project } from '../../core/types';
+import type { Chat, Message, Model, ModelList, Project } from '../../core/types';
 
 export const NOW = Date.now();
 const MINUTE = 60_000;
@@ -10,7 +10,22 @@ export const projects: Project[] = [
   { projectId: 'p3', name: 'una-cartella-con-un-nome-davvero-molto-lungo-che-non-sta-su-una-riga' },
 ];
 
-const base: Chat = { chatId: 'c1', projectId: 'p1', name: '', mode: 'manual', state: 'idle', runId: null, pending: [], canSend: true, updatedAt: NOW, lastRun: null, sat: null };
+const local: Model = { id: 'ollama/qwen3-coder:30b', place: 'computer' };
+
+export const models: ModelList = {
+  default: local,
+  satDefaults: { node: local, script: local, hash: local, merkle: local },
+  models: [
+    local,
+    { id: 'ollama/gpt-oss:20b', place: 'computer' },
+    { id: 'lmstudio/gemma3:12b', place: 'computer' },
+    { id: 'anthropic/claude-sonnet-5-6', place: 'cloud' },
+    { id: 'anthropic/claude-haiku-5-5', place: 'cloud' },
+  ],
+  truncated: false,
+};
+
+const base: Chat = { chatId: 'c1', projectId: 'p1', name: '', mode: 'manual', state: 'idle', runId: null, pending: [], canSend: true, updatedAt: NOW, lastRun: null, sat: null, model: null };
 
 export const chats: Chat[] = [
   { ...base, chatId: 'c1', name: 'Correggi il totale del carrello', mode: 'assisted', state: 'running', runId: 'r1', sat: 'script', updatedAt: NOW - MINUTE },

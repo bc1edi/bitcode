@@ -208,6 +208,8 @@ export const en: Record<TextKey, string> = {
   fail_RUN_NOT_FOUND: 'The run has already ended.',
   fail_CHAT_NOT_FOUND: 'The chat is no longer available.',
   fail_CHAT_READ_ONLY: 'This chat is read-only on the phone.',
+  fail_MODEL_NOT_ALLOWED: 'This model is not ready on the computer. Choose another one.',
+  fail_SAT_NOT_ALLOWED: 'Only bitcode can answer in this chat.',
   fail_TOO_LARGE: 'The message is too long.',
   fail_RUN_UNAVAILABLE: 'The computer can’t start the answer. Check the model in Desktop.',
   fail_UNAVAILABLE: 'bitcode can’t answer now. Try again shortly.',

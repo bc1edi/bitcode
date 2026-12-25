@@ -21,10 +21,12 @@ export const HUMAN = /^(ui:\d+|tray)$/;
 // LAN access may only send plain chat messages; approvals and every other human-only action stay on the desktop.
 export const REMOTE_METHODS = new Set(['chat.submit']);
 // A linked phone may only create a chat, send a message and stop a run.
-export const DEVICE_METHODS = new Set(['session.create', 'chat.submit', 'run.cancel']);
+export const DEVICE_METHODS = new Set(['session.create', 'session.update', 'models.available', 'chat.submit', 'run.cancel']);
 export const DEVICE_CREATE_MODES = ['manual', 'assisted'];
 export const DEVICE_PENDING_KINDS = ['patch', 'command', 'network', 'egress', 'payment', 'install', 'other'];
-export const DEVICE_LIMITS = { projects: 200, chats: 100, messages: 200, messageLength: 50_000, transcriptLength: 1_000_000 };
+export const DEVICE_LIMITS = { projects: 200, chats: 100, messages: 200, messageLength: 50_000, transcriptLength: 1_000_000, models: 1000 };
+// A model a phone can name: provider, slash, model. Some local servers name a model by its file, and an absolute path stays on the computer.
+export const DEVICE_MODEL_ID = /^(?=.{3,200}$)[A-Za-z0-9._-]+\/(?![A-Za-z]:\\)[^\s\/\\~]\S*$/;
 // CLI attach may inspect sessions and forward plain chat prompts; human-only approvals and financial operations stay on the desktop.
 export const ATTACH_METHODS = new Set(['chat.submit', 'session.list', 'session.open']);
 // Slash commands available in the desktop chat. `run` = handled here, `ui` =

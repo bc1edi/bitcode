@@ -103,7 +103,7 @@ test('every shared example gets the documented answer', async t => {
   await expect(['challenge', 'session', 'session with a used challenge', 'app too old', 'cut JSON', 'body over the limit', 'form body']);
   assert.deepEqual(api.closed.pop(), [deviceId, 'replaced']);
 
-  const byApi = new Set(['CHAT_BUSY', 'CHAT_READ_ONLY', 'OUTCOME_UNKNOWN', 'PROJECT_NOT_FOUND', 'CHAT_NOT_FOUND', 'RUN_NOT_FOUND', 'REQUEST_ID_REUSED', 'RUN_UNAVAILABLE', 'INTERNAL']);
+  const byApi = new Set(['CHAT_BUSY', 'CHAT_READ_ONLY', 'MODEL_NOT_ALLOWED', 'SAT_NOT_ALLOWED', 'OUTCOME_UNKNOWN', 'PROJECT_NOT_FOUND', 'CHAT_NOT_FOUND', 'RUN_NOT_FOUND', 'REQUEST_ID_REUSED', 'RUN_UNAVAILABLE', 'INTERNAL']);
   for (const { name, request, response } of exchanges.filter(entry => entry.request.headers.Authorization && !['expired token', 'rate limited'].includes(entry.name))) {
     const error = response.body.error, before = api.calls.length;
     api.reply = async () => { if (error) throw Object.assign(new Error(SECRET), error.code === 'INTERNAL' ? { code: 'ENOENT' } : { code: error.code }); return { status: response.status, body: response.body }; };
@@ -168,7 +168,7 @@ test('fields, ids and queries outside the contract never reach the api', async t
     ['INVALID_JSON', { ...message(), rawBody: Buffer.from([0x22, 0xff, 0x22]) }], ['INVALID_JSON', { ...message(), rawBody: '' }],
     ['TOO_LARGE', { ...message(), rawBody: 'x'.repeat(256 * 1024 + 1) }], ['TOO_LARGE', { ...message(), headers: { ...APP, ...JSON_TYPE, 'Transfer-Encoding': 'chunked' }, rawBody: 'x'.repeat(256 * 1024 + 1) }],
     ['UNSUPPORTED_MEDIA_TYPE', { ...message(), headers: APP, rawBody: '{}' }], ['UNSUPPORTED_MEDIA_TYPE', { ...message({ requestId: REQUEST, text }), headers: { ...APP, 'Content-Type': 'application/json; charset=latin1' } }],
-    ['INVALID_REQUEST', post('/chats', { requestId: REQUEST, projectId, mode: 'other' })], ['INVALID_REQUEST', post('/chats', { requestId: REQUEST, projectId: '../x', mode: 'manual' })],
+    ['INVALID_REQUEST', post('/chats', { requestId: REQUEST, projectId, mode: 'other', sat: null, model: null })], ['INVALID_REQUEST', post('/chats', { requestId: REQUEST, projectId: '../x', mode: 'manual', sat: null, model: null })],
     ['INVALID_REQUEST', post('/runs/x/cancel', {})], ['INVALID_REQUEST', post(`/runs/${RUN}/cancel`, { force: true })], ['INVALID_REQUEST', get('/chats?limit=5')], ['INVALID_REQUEST', get('/events?token=x')], ['INVALID_REQUEST', get('/events?chat=a&chat=b')],
   ];
   for (const [code, request] of cases) {
@@ -212,7 +212,7 @@ test('limits per minute for addresses, phones, new chats, messages and streams',
   };
   await count(post('/challenge', { deviceId: a.deviceId }), 20);
   const token = a.login();
-  await count(withToken(token, post('/chats', { requestId: REQUEST, projectId: 'p_0f3a9c5d7e1b2a48', mode: 'manual' })), 10);
+  await count(withToken(token, post('/chats', { requestId: REQUEST, projectId: 'p_0f3a9c5d7e1b2a48', mode: 'manual', sat: null, model: null })), 10);
   await count(withToken(token, post(`/chats/${CHAT}/messages`, { requestId: REQUEST, text: 'x' })), 20);
   await count(get('/events?chat=missing', token), 30);
   await count(get('/projects', token), 120);

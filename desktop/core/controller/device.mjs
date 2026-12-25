@@ -1,6 +1,6 @@
 import path from 'node:path';
 import { fail } from '../primitives.mjs';
-import { CHAT_NAME_LENGTH, DEVICE_CREATE_MODES, DEVICE_LIMITS, DEVICE_METHODS, DEVICE_PENDING_KINDS, SATS, truncateText } from './constants.mjs';
+import { CHAT_NAME_LENGTH, DEVICE_CREATE_MODES, DEVICE_LIMITS, DEVICE_METHODS, DEVICE_MODEL_ID, DEVICE_PENDING_KINDS, SATS, truncateText } from './constants.mjs';
 
 const onlyKeys = (params, allowed) => {
   if (Object.keys(params).some(key => !allowed.includes(key))) throw fail('INVALID_PARAMS', 'Unknown parameter');
@@ -10,7 +10,7 @@ const WAITING_STATES = new Set(['queued', 'starting']);
 
 /** Create the area serving linked phones: a narrow command allowlist and one read method with explicit fields. */
 export function createDeviceArea(ctx) {
-  const { projects, sessions, runs, redactor, project, saveMeta, emit } = ctx;
+  const { projects, sessions, runs, settings, redactor, project, saveMeta, emit } = ctx;
 
   const visibleChat = sessionId => {
     const s = sessions.get(sessionId);
@@ -29,6 +29,12 @@ export function createDeviceArea(ctx) {
 
   const satOf = id => (SATS.includes(id) ? id : null);
 
+  // The model chosen for this chat, or null when the settings of Desktop decide: the order is the one of modelRequest.
+  const chosenModel = (s, sat) => {
+    const id = sat && settings.satModels?.[sat] ? s.satModels?.[sat] : (sat && s.satModels?.[sat]) || s.model;
+    return DEVICE_MODEL_ID.test(id || '') ? id : null;
+  };
+
   // Every field sent to a phone is listed here; controller objects are never copied.
   const chatView = s => {
     let active = null, last = null;
@@ -38,6 +44,7 @@ export function createDeviceArea(ctx) {
       else if (!last || r.endedAt >= last.endedAt) last = r;
     }
     const pending = pendingOf(active);
+    const sat = satOf(active ? active.agentId : s.satId);
     let state = 'idle';
     if (active) state = pending.length ? 'awaiting_approval' : WAITING_STATES.has(active.state) ? 'queued' : 'running';
     return {
@@ -45,7 +52,7 @@ export function createDeviceArea(ctx) {
       state, runId: active?.runId || null, pending, canSend: s.mode !== 'unattended',
       updatedAt: Math.max(s.updatedAt || 0, active?.startedAt || 0, last?.endedAt || 0),
       lastRun: last ? { runId: last.runId, outcome: last.state, endedAt: last.endedAt } : null,
-      sat: satOf(active ? active.agentId : s.satId),
+      sat, model: chosenModel(s, sat),
     };
   };
 
@@ -108,16 +115,43 @@ export function createDeviceArea(ctx) {
     return kept;
   };
 
+  const checkChoice = ({ satId, model }) => {
+    if (satId !== '' && !SATS.includes(satId)) throw fail('INVALID_PARAMS', 'Unknown Sat');
+    if (model === null) return { model: null, satModels: {} };
+    const ready = typeof model === 'string' && DEVICE_MODEL_ID.test(model) ? ctx.readyModel(model) : null;
+    if (!ready) throw fail('MODEL_NOT_ALLOWED', 'Model not available to a phone');
+    // Set for the Sat too, or the model Desktop has for that Sat would be used instead.
+    return { model: ready.id, satModels: satId ? { [satId]: ready.id } : {} };
+  };
+
   const commands = {
+    'models.available': async params => {
+      onlyKeys(params, []);
+      const found = await ctx.readyModels();
+      const models = found.models.filter(({ id }) => DEVICE_MODEL_ID.test(id));
+      return { default: found.default, satDefaults: found.satDefaults, models: models.slice(0, DEVICE_LIMITS.models), truncated: models.length > DEVICE_LIMITS.models };
+    },
+    'session.update': params => {
+      onlyKeys(params, ['sessionId', 'satId', 'model']);
+      const { sessionId, satId } = params, s = visibleChat(sessionId);
+      if (!s) throw fail('NOT_FOUND', 'Unknown session');
+      if (s.mode === 'unattended') throw fail('CHAT_READ_ONLY', 'Unattended chats are read-only on a phone');
+      const { model, satModels } = checkChoice(params);
+      if (satId && s.profile === 'rgb') throw fail('SAT_NOT_ALLOWED', 'Sats are not available in the RGB wallet profile');
+      const meta = ctx.updateSession({ sessionId, satId, model, satModels });
+      emit('session', { sessionId, type: 'updated', data: meta });
+      return meta;
+    },
     'session.create': async params => {
-      onlyKeys(params, ['projectId', 'mode']);
-      const { projectId, mode } = params;
+      onlyKeys(params, ['projectId', 'mode', 'satId', 'model']);
+      const { projectId, mode, satId } = params;
       if (mode === 'unattended') throw fail('MODE_NOT_ALLOWED', 'Mode not allowed');
       if (!DEVICE_CREATE_MODES.includes(mode)) throw fail('INVALID_PARAMS', 'Unknown mode');
       project(projectId);
-      const meta = await ctx.createSession({ projectId, mode });
+      const { model, satModels } = checkChoice(params);
+      const meta = await ctx.createSession({ projectId, mode, satId, model });
       // The phone cannot name a chat: its first message does.
-      sessions.get(meta.sessionId).namePending = true;
+      Object.assign(sessions.get(meta.sessionId), { satModels, namePending: true });
       saveMeta();
       emit('session', { sessionId: meta.sessionId, type: 'created', data: meta });
       return meta;

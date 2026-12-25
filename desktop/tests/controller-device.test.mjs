@@ -14,7 +14,7 @@ test('a phone can create a chat, send its first message and stop the run', async
   const { c, root, events, workers } = setup();
   try {
     const p = await c.invoke('project.open', { path: root });
-    const meta = await phone(c, 'session.create', { projectId: p.projectId, mode: 'manual' });
+    const meta = await phone(c, 'session.create', { projectId: p.projectId, mode: 'manual', satId: '', model: null });
     assert.equal(meta.name, 'New session');
     assert.ok(events.some(([channel, e]) => channel === 'session' && e.type === 'created' && e.sessionId === meta.sessionId));
     const sent = await phone(c, 'chat.submit', { sessionId: meta.sessionId, text: 'Fix the   login test\nand explain why it failed, in detail please' });
@@ -31,7 +31,7 @@ test('every other method is refused to a phone', async () => {
   try {
     const { s } = await sessionIn(c, root);
     for (const method of ['approval.resolve', 'approval.list', 'finance.approve', 'settings.set', 'settings.get', 'mode.set',
-      'session.update', 'session.open', 'session.list', 'session.delete', 'run.start', 'project.open', 'policy.propose']) {
+      'session.open', 'session.list', 'session.delete', 'run.start', 'project.open', 'policy.propose']) {
       await assert.rejects(phone(c, method, { sessionId: s.sessionId }), e => ['FORBIDDEN_ORIGIN', 'NOT_FOUND'].includes(e.code), method);
     }
   } finally { c.shutdown(); }
@@ -42,10 +42,14 @@ test('a phone cannot choose more than the protocol allows', async () => {
   try {
     const { p, s } = await sessionIn(c, root);
     const { projectId } = p;
-    await assert.rejects(phone(c, 'session.create', { projectId, mode: 'unattended' }), { code: 'MODE_NOT_ALLOWED' });
+    await assert.rejects(phone(c, 'session.create', { projectId, mode: 'unattended', satId: '', model: null }), { code: 'MODE_NOT_ALLOWED' });
     await assert.rejects(phone(c, 'session.create', { projectId }), { code: 'INVALID_PARAMS' });
-    for (const extra of [{ name: 'x' }, { model: 'cloud/big' }, { satId: 'hash' }]) {
-      await assert.rejects(phone(c, 'session.create', { projectId, mode: 'manual', ...extra }), { code: 'INVALID_PARAMS' });
+    const choice = { satId: '', model: null };
+    for (const extra of [{ name: 'x' }, { satId: 'satoshi' }, { profile: 'rgb' }]) {
+      await assert.rejects(phone(c, 'session.create', { projectId, mode: 'manual', ...choice, ...extra }), { code: 'INVALID_PARAMS' });
+    }
+    for (const extra of [{ name: 'x' }, { archived: true }, { satModels: {} }, { goal: 'x' }]) {
+      await assert.rejects(phone(c, 'session.update', { sessionId: s.sessionId, ...choice, ...extra }), { code: 'INVALID_PARAMS' });
     }
     await assert.rejects(phone(c, 'chat.submit', { sessionId: s.sessionId, text: ' /approve abc' }), { code: 'COMMAND_NOT_ALLOWED' });
     await assert.rejects(phone(c, 'chat.submit', { sessionId: s.sessionId, text: 'hi', agent: 'hash' }), { code: 'INVALID_PARAMS' });
@@ -87,5 +91,75 @@ test('a chat switched to unattended while a message is being prepared is read-on
     release();
     await assert.rejects(sent, { code: 'CHAT_READ_ONLY' });
     assert.deepEqual(await c.invoke('run.list'), []);
+  } finally { c.shutdown(); }
+});
+
+test('a phone gets the models of this computer and those of the cloud whose key is saved', async () => {
+  const saved = config.providers, noKey = { api: 'openai', baseURL: 'https://nokey.example/v1', defaultModel: 'x' }, otherComputer = { api: 'openai', baseURL: 'http://192.168.1.50:11434/v1', local: true, defaultModel: 'x' };
+  const asked = [];
+  const modelsFetch = async url => { asked.push(new URL(url).hostname); return { ok: true, json: async () => ({ data: [{ id: 'big' }, { id: 'small' }] }) }; };
+  const { c, root } = setup({ modelsFetch, config: { ...config, providers: { ...saved, nokey: noKey, lan: otherComputer } }, secrets: { get: name => (name === 'groq' ? 'sk-ring' : undefined) } });
+  try {
+    const { p, s } = await sessionIn(c, root);
+    const choose = model => phone(c, 'session.update', { sessionId: s.sessionId, satId: '', model });
+    const listed = await phone(c, 'models.available', {});
+    const providers = [...new Set(listed.models.filter(({ place }) => place === 'cloud').map(({ id }) => id.split('/')[0]))];
+    assert.deepEqual(providers.sort(), ['cloud', 'groq']);
+    assert.ok(!asked.includes('nokey.example') && !asked.includes('openrouter.ai'), 'providers without a key are not asked');
+    assert.ok(listed.models.every(model => Object.keys(model).join() === 'id,place'));
+    await assert.rejects(phone(c, 'models.available', { refresh: true }), { code: 'INVALID_PARAMS' });
+    for (const model of ['nokey/x', 'lan/x', 'missing/x', 'big', 3]) await assert.rejects(choose(model), { code: 'MODEL_NOT_ALLOWED' }, String(model));
+    assert.equal((await choose('groq/small')).model, 'groq/small');
+
+    await c.invoke('settings.set', { key: 'localOnly', value: true }, 'ui:1');
+    assert.ok((await phone(c, 'models.available', {})).models.every(({ place }) => place === 'computer'));
+    await assert.rejects(choose('cloud/big'), { code: 'MODEL_NOT_ALLOWED' });
+    await assert.rejects(phone(c, 'session.create', { projectId: p.projectId, mode: 'manual', satId: '', model: 'cloud/big' }), { code: 'MODEL_NOT_ALLOWED' });
+    assert.equal((await choose('ollama/test')).model, 'ollama/test');
+  } finally { c.shutdown(); }
+});
+
+test('the model chosen on a phone is the one the Sat uses, until Desktop chooses another', async () => {
+  const called = [];
+  const { c, root, workers } = setup({ callModelImpl: async ({ model }) => { called.push(model); return { text: 'ok', toolCalls: [] }; } });
+  try {
+    const { s } = await sessionIn(c, root), { sessionId } = s;
+    const shown = () => c.deviceRead({ chatId: sessionId }).model;
+    const used = async () => {
+      const started = workers.length;
+      await c.invoke('chat.submit', { sessionId, text: 'go' }, 'ui:1');
+      await until(() => workers.length > started);
+      const worker = workers.at(-1);
+      await worker.request('model.request', { agent: 'hash', messages: [], tools: [] });
+      worker.onMessage({ type: 'done', answer: 'ok' }); worker.stop();
+      await until(() => !c.activeRuns().length);
+      return called.at(-1);
+    };
+    // From a cloud model to another no confirmation is needed on the computer.
+    await c.invoke('settings.set', { key: 'model', value: 'cloud/first' }, 'ui:1');
+    await c.invoke('settings.set', { key: 'satModels', value: { hash: 'cloud/big' } }, 'ui:1');
+    await phone(c, 'session.update', { sessionId, satId: 'hash', model: null });
+    assert.equal(shown(), null);
+    assert.equal(await used(), 'big');
+    await phone(c, 'session.update', { sessionId, satId: 'hash', model: 'cloud/small' });
+    assert.equal(shown(), 'cloud/small');
+    assert.equal(await used(), 'small');
+    await c.invoke('chat.submit', { sessionId, text: '/model cloud/other' }, 'ui:1');
+    assert.equal(shown(), null, 'the Sat goes back to the model of the settings');
+    assert.equal(await used(), 'big');
+  } finally { c.shutdown(); }
+});
+
+test('Sat and model cannot be changed from a phone in unattended or archived chats', async () => {
+  const { c, root } = setup();
+  gitProject(root);
+  try {
+    const { s } = await sessionIn(c, root), { sessionId } = s;
+    const choose = satId => phone(c, 'session.update', { sessionId, satId, model: null });
+    await c.invoke('mode.set', { sessionId, mode: 'unattended' }, 'ui:1');
+    await assert.rejects(choose('hash'), { code: 'CHAT_READ_ONLY' });
+    await c.invoke('mode.set', { sessionId, mode: 'manual' }, 'ui:1');
+    await c.invoke('session.update', { sessionId, archived: true }, 'ui:1');
+    await assert.rejects(choose('hash'), { code: 'NOT_FOUND' });
   } finally { c.shutdown(); }
 });

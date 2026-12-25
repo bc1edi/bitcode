@@ -21,7 +21,7 @@ import Welcome from '../../screens/Welcome';
 import { Button } from '../Button';
 import { Screen } from '../Screen';
 import { useAnnouncements } from '../useAnnouncements';
-import { LONG_ANSWER } from './data';
+import { LONG_ANSWER, models } from './data';
 import { baseState, scenes, type SceneName } from './scenes';
 
 const ok: Result = { ok: true, value: undefined };
@@ -87,6 +87,16 @@ function Gallery() {
       createChat: async () => {
         await wait(600);
         return { ok: false, failure: { code: 'OUTCOME_UNKNOWN', retryAfterMs: null } };
+      },
+      setChatOptions: async (_chatId, options) => {
+        await wait(500);
+        changeChat(({ chat }) => ({ chat: { ...chat, ...options } }));
+        return ok;
+      },
+      loadModels: async () => {
+        await wait(500);
+        setState((current) => ({ ...current, models: current.models ?? models }));
+        return ok;
       },
       setDraft: (chatId, text) => change({ drafts: { [chatId]: text } }),
       send: async (_chatId, text) => {

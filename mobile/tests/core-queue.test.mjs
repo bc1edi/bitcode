@@ -186,12 +186,22 @@ test('the queue survives a restart and an interrupted send keeps its id', async 
 test('a new chat whose answer is lost is asked again with the same id', async () => {
   const h = await opened();
   h.computer.answer = (method) => (method === 'POST' ? error('UNREACHABLE', 0) : undefined);
-  const input = { projectId: 'p_1', mode: 'manual' };
+  const input = { projectId: 'p_1', mode: 'manual', sat: 'hash', model: null };
   assert.equal((await h.actions.createChat(input)).ok, false);
   h.computer.answer = () => undefined;
   assert.equal((await h.actions.createChat(input)).value.chatId, 'chat-2');
+  const posts = h.computer.requests.filter((r) => r.method === 'POST').map((r) => r.body);
+  assert.equal(posts[0].requestId, posts[1].requestId);
+  assert.deepEqual(posts[1], { requestId: posts[0].requestId, ...input });
+});
+
+test('after a lost answer another Sat or model is another chat', async () => {
+  const h = await opened();
+  h.computer.answer = (method) => (method === 'POST' ? error('UNREACHABLE', 0) : undefined);
+  const input = { projectId: 'p_1', mode: 'manual', sat: 'hash', model: null };
+  for (const change of [{}, { sat: null }, { sat: null, model: 'ollama/small' }]) await h.actions.createChat({ ...input, ...change });
   const ids = h.computer.requests.filter((r) => r.method === 'POST').map((r) => r.body.requestId);
-  assert.equal(ids[0], ids[1]);
+  assert.equal(new Set(ids).size, 3);
 });
 
 test('stop cancels the active run', async () => {

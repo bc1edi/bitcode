@@ -4,6 +4,8 @@ import { createEngine } from '../src/core/engine.ts';
 export const CHAT = 'chat-1';
 export const EPOCH = '9f2c4e6a8b0d1f35';
 
+export const MODEL = { id: 'ollama/small', place: 'computer' };
+
 export function chat(change = {}) {
   return {
     chatId: CHAT,
@@ -17,6 +19,7 @@ export function chat(change = {}) {
     updatedAt: 1,
     lastRun: null,
     sat: null,
+    model: null,
     ...change,
   };
 }
@@ -47,6 +50,7 @@ export function harness({ linked = true, sealed = {}, lock = false, startStatus 
   const computer = {
     chat: chat(),
     messages: [],
+    models: { default: MODEL, satDefaults: { node: MODEL, script: MODEL, hash: null, merkle: MODEL }, models: [MODEL], truncated: false },
     partial: null,
     sequence: 1,
     requests: [],
@@ -77,6 +81,11 @@ export function harness({ linked = true, sealed = {}, lock = false, startStatus 
     if (path.endsWith('/messages')) {
       computer.sent.push(body);
       return ok({ duplicate: false, chatId: CHAT, runId: `run-${computer.sent.length}` });
+    }
+    if (path === '/models') return ok(computer.models);
+    if (path.endsWith('/options')) {
+      computer.chat = { ...computer.chat, ...body };
+      return ok({ chat: computer.chat });
     }
     if (path.endsWith('/cancel')) return ok({ runId: computer.chat.runId, state: 'stopping' });
     return ok({ cursor: cursor(), chat: computer.chat, messages: computer.messages, hasOlder: false, partial: computer.partial });

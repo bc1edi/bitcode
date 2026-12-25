@@ -6,7 +6,7 @@ import type { ChatQueue } from './queue.ts';
 import { queueView } from './queue.ts';
 import { DEFAULT_SETTINGS, createStore } from './store.ts';
 import type { CachedMessages, PendingCreate, Store } from './store.ts';
-import type { BitcodeState, Chat, Failure, PairingView, Project, Result, Settings } from './types.ts';
+import type { BitcodeState, Chat, Failure, ModelList, PairingView, Project, Result, Settings } from './types.ts';
 import type { LinkStatus } from '../../modules/bitcode-link/src/BitcodeLink.types.ts';
 
 export type Platform = {
@@ -37,6 +37,7 @@ export type Data = {
   projects: Project[];
   chats: Chat[];
   chatsTruncated: boolean;
+  models: ModelList | null;
   openChatId: string | null;
   open: OpenData | null;
   openStale: boolean;
@@ -69,6 +70,7 @@ export function emptyData(): Data {
     projects: [],
     chats: [],
     chatsTruncated: false,
+    models: null,
     openChatId: null,
     open: null,
     openStale: false,
@@ -109,6 +111,7 @@ function view(data: Data): BitcodeState {
     projects: data.projects,
     chats: data.chats,
     chatsTruncated: data.chatsTruncated,
+    models: data.models,
     drafts: data.drafts,
     openChat:
       open && open.chat.chatId === openChatId

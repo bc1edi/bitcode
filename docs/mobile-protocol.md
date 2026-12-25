@@ -4,7 +4,7 @@ This is the contract between bitcode Desktop and the Android app. The server sid
 
 The folder also has the QR text (`qr.json`), the error codes with their status (`errors.json`) and values that both sides must refuse to produce (`invalid.json`).
 
-The phone can list and read chats, create a chat, send a message, stop a run and follow progress. Approvals and payments happen only on the computer. Models, files, wallets and nodes never leave it.
+The phone can list and read chats, create a chat, choose the Sat and the model that answer in it, send a message, stop a run and follow progress. Approvals and payments happen only on the computer. Provider keys, files, wallets and nodes never leave it.
 
 "Must" marks a requirement. Everything else describes behavior that follows from the requirements.
 
@@ -160,14 +160,16 @@ Unless noted, a route needs a token and has the common errors `INVALID_JSON`, `I
 | `POST /challenge` | No | 200 | 1 KiB | `DEVICE_NOT_LINKED` |
 | `POST /session` | No | 200 | 2 KiB | `DEVICE_NOT_LINKED`, `CHALLENGE_INVALID`, `SIGNATURE_INVALID` |
 | `GET /projects` | Yes | 200 | | |
+| `GET /models` | Yes | 200 | | |
 | `GET /chats` | Yes | 200 | | |
-| `POST /chats` | Yes | 201 | 2 KiB | `PROJECT_NOT_FOUND`, `MODE_NOT_ALLOWED`, `REQUEST_ID_REUSED`, `OUTCOME_UNKNOWN` |
+| `POST /chats` | Yes | 201 | 2 KiB | `PROJECT_NOT_FOUND`, `MODE_NOT_ALLOWED`, `MODEL_NOT_ALLOWED`, `REQUEST_ID_REUSED`, `OUTCOME_UNKNOWN` |
 | `GET /chats/:chatId` | Yes | 200 | | `CHAT_NOT_FOUND` |
 | `POST /chats/:chatId/messages` | Yes | 202 | 256 KiB | `CHAT_NOT_FOUND`, `CHAT_READ_ONLY`, `CHAT_BUSY`, `COMMAND_NOT_ALLOWED`, `RUN_UNAVAILABLE`, `REQUEST_ID_REUSED`, `OUTCOME_UNKNOWN` |
+| `POST /chats/:chatId/options` | Yes | 200 | 1 KiB | `CHAT_NOT_FOUND`, `CHAT_READ_ONLY`, `CHAT_BUSY`, `MODEL_NOT_ALLOWED`, `SAT_NOT_ALLOWED` |
 | `POST /runs/:runId/cancel` | Yes | 202 or 200 | 1 KiB | `RUN_NOT_FOUND` |
 | `GET /events` | Yes | 200 | | `CHAT_NOT_FOUND` |
 
-The controller gives phones one synchronous read method. It returns projects, chats or one chat with exactly the fields listed below, and the server calls it directly because `invoke` is asynchronous. New chats, messages and stops go through `invoke` with the origin `device`. The controller has a separate allowlist for that origin and refuses everything else, such as `approval.*`, `finance.*`, `settings.*`, `mode.set`, `session.update` and `run.start`.
+The controller gives phones one synchronous read method. It returns projects, chats or one chat with exactly the fields listed below, and the server calls it directly because `invoke` is asynchronous. The list of models, new chats, chat options, messages and stops go through `invoke` with the origin `device`. The controller has a separate allowlist for that origin and refuses everything else, such as `approval.*`, `finance.*`, `settings.*`, `mode.set` and `run.start`. `session.create` and `session.update` accept from a phone only the fields described here.
 
 ### Linking and session bodies
 
@@ -199,6 +201,7 @@ A chat has these fields and no others:
 | `updatedAt` | Time of the last change |
 | `lastRun` | `runId`, `outcome` and `endedAt` of the last finished run, or `null` if none finished since Desktop started |
 | `sat` | Optional. The Sat that answers: `node`, `script`, `hash` or `merkle`, or `null` for the general agent. During a run it is the Sat of that run, otherwise the one selected in the chat. The app treats a missing or unknown value as `null` |
+| `model` | Optional. The id of the model chosen for the chat, or `null` when Desktop's settings decide. The app treats a missing value as `null` |
 
 Desktop's run state `starting` is reported as `queued`. `pending` counts only the requests of the active run, and the state is `awaiting_approval` exactly when it is not empty. The controller must keep these rules:
 
@@ -218,13 +221,35 @@ The kinds are `patch`, `command`, `network`, `egress`, `payment`, `install` and 
 
 The server must flush the events it is holding back, call the read method and take `cursor` in one synchronous step, so that the snapshot includes every event up to the cursor and none after it. `GET /chats` follows the same rule.
 
+### Models
+
+`GET /models` returns `default`, `satDefaults`, `models` and `truncated`. A model has only `id` and `place`.
+
+- `id` is the provider's name, a slash and the model's name, for example `ollama/qwen3-coder:30b`. It has at most 200 characters. Some local servers name a model by its file. Desktop leaves out a model named by an absolute path.
+- `place` is `computer` when the model runs on this computer and `cloud` otherwise.
+- `default` is the model Desktop uses when nothing else is chosen. `satDefaults` has the one for each Sat, which can differ. Either is `null` when that model cannot be used as described below.
+
+The list has the models served by the local servers configured on Desktop, then those of the cloud providers whose key is already saved on the computer. In local-only mode there are no cloud models. The response never says which keys are missing and has no address, key or error text. It holds at most 1,000 models. Asking a provider for its models can take a few seconds.
+
+The phone cannot add a key or a provider. Naming a model that does not run on the computer and has no saved key is `MODEL_NOT_ALLOWED`, and so is any cloud model in local-only mode. Desktop does not check that the provider still offers the model.
+
 ### Creating a chat
 
-The request has `requestId`, `projectId` and `mode`. The mode is `manual` or `assisted`; `unattended` gets `MODE_NOT_ALLOWED` and any other value `INVALID_REQUEST`. The phone cannot choose the name, the model, the Sat or the profile. Desktop names the chat from the first 48 characters of its first message, as described above. The chat uses Desktop's defaults, which may be a cloud model.
+The request has `requestId`, `projectId`, `mode`, `sat` and `model`. The mode is `manual` or `assisted`; `unattended` gets `MODE_NOT_ALLOWED` and any other value `INVALID_REQUEST`. `sat` is a Sat or `null` for the general agent. `model` is the id of a model or `null` for Desktop's default, which may be a cloud model. The phone cannot choose the name or the profile. Desktop names the chat from the first 48 characters of its first message, as described above.
 
 The response has `duplicate` and `chat`. The first message is a separate request.
 
 In `assisted` mode file edits run without confirmation, and commands covered by the project policy do too. The app must say so where the user picks the mode.
+
+### Choosing the Sat and the model
+
+`POST /chats/:chatId/options` has `sat` and `model`, with the same values as a new chat, and replaces both. The response has `chat`. The call can be repeated safely, so it has no `requestId`.
+
+The choice applies from the next message. During a run the answer is `CHAT_BUSY` and nothing changes. An unattended chat returns `CHAT_READ_ONLY`. An RGB chat has no Sats: any Sat is `SAT_NOT_ALLOWED`, while the model can change.
+
+A model chosen on the phone also replaces the one Desktop's settings have for that Sat, in this chat only. If the user then chooses a model on Desktop, the last choice wins.
+
+The app must say, where the user picks a model, that a cloud model receives the chat and the files the agent reads, and that the provider may charge for it.
 
 ### Sending a message
 
@@ -294,7 +319,7 @@ These actions must produce events, wherever they start:
 
 | Event | Actions |
 | --- | --- |
-| `chat.updated` | Create, fork, rename by hand or by the model, change mode, move to another project, unarchive or reopen the project of a chat. Select a Sat. Start a run, change its state or finish it. Open or close a pending request |
+| `chat.updated` | Create, fork, rename by hand or by the model, change mode, move to another project, unarchive or reopen the project of a chat. Select a Sat or a model. Start a run, change its state or finish it. Open or close a pending request |
 | `chat.removed` | Delete one or more chats, expire, archive, or close the project |
 | `messages.changed` | Save a user message, save the agent's progress, compact the chat |
 
@@ -342,6 +367,8 @@ A limit exceeded by a phone or an address returns `RATE_LIMITED` with `retryAfte
 | `/challenge` and `/session` | 20 each per minute per address |
 | Requests with a token | 120 per minute per phone |
 | New chats | 10 per minute per phone |
+| Lists of models | 20 per minute per phone |
+| Choices of Sat and model | 20 per minute per phone |
 | Messages | 20 per minute per phone |
 | Opening the stream | 30 per minute per phone |
 | Time to send the headers, and then the body | 10 seconds each |
@@ -374,6 +401,8 @@ Every error has the same form. `message` is short English text for diagnosis. It
 | `DEVICE_NOT_LINKED` | 403 | `unlink` |
 | `CHAT_READ_ONLY` | 403 | `tell_user` |
 | `MODE_NOT_ALLOWED` | 403 | `stop` |
+| `MODEL_NOT_ALLOWED` | 403 | `tell_user` |
+| `SAT_NOT_ALLOWED` | 403 | `tell_user` |
 | `ROUTE_NOT_FOUND` | 404 | `update_desktop` |
 | `PAIRING_NOT_FOUND` | 404 | `try_session` |
 | `PROJECT_NOT_FOUND` | 404 | `reread` |
@@ -453,7 +482,7 @@ What it does not protect against:
 
 - Photographed QR code. Whoever scans it first can request the link. The confirmation, the name and the number help the user notice, because their own phone shows `PAIRING_CODE_USED` and no number. A user who confirms without checking links the wrong phone.
 - Relayed QR code. An attacker who can make the user scan another QR code, and who also has the real one, can stand between the two during linking. There are only a million numbers, so an ordinary computer can also find a key that gives the same six digits in the time available. The number helps catch mistakes and does not stop this attack. The user has to scan the code directly from their own computer's screen.
-- Stolen phone that is unlocked. The app lock slows access, but an attacker who gets past it can read chats, create them, send messages and change files through `assisted` mode until the phone is revoked. A revoked phone that stays offline keeps the chats it has cached. The server cannot tell whether the app lock was used.
+- Stolen phone that is unlocked. The app lock slows access, but an attacker who gets past it can read chats, create them, send messages and change files through `assisted` mode until the phone is revoked. They can also choose a cloud model whose key is saved on the computer, which sends it the chat and can cost money. A revoked phone that stays offline keeps the chats it has cached. The server cannot tell whether the app lock was used.
 - Compromised phone. Keystore keeps the key from being exported where the hardware supports it. Malware that controls the app can still use the key and read the screen.
 - Another process of the same user on the computer. It can read the certificate's private key and the chats, add a phone to the list or change Desktop's files. The `0600` permission stops other users only.
 - Denial of service. Any device on the network can use up connections or trigger the limits for its own address.

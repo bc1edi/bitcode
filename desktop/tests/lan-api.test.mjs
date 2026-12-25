@@ -107,7 +107,7 @@ test('expected refusals free the request id', async () => {
     await assert.rejects(phone.create(5, { isActive: () => false }), { code: 'TOKEN_INVALID' });
     await phone.c.invoke('mode.set', { sessionId: chatId, mode: 'manual' }, 'ui:1');
     assert.equal(phone.requests.records.size, 2);
-    await assert.rejects(phone.call('POST /chats', { body: { requestId: uuid(6), projectId: 'p_0000000000000000', mode: 'manual' } }), { code: 'PROJECT_NOT_FOUND' });
+    await assert.rejects(phone.call('POST /chats', { body: { requestId: uuid(6), projectId: 'p_0000000000000000', mode: 'manual', sat: null, model: null } }), { code: 'PROJECT_NOT_FOUND' });
     assert.equal(phone.requests.records.size, 2);
   } finally { phone.close(); }
 });

@@ -13,6 +13,8 @@ export const ERROR_ACTIONS = {
   DEVICE_NOT_LINKED: 'unlink',
   CHAT_READ_ONLY: 'tell_user',
   MODE_NOT_ALLOWED: 'stop',
+  MODEL_NOT_ALLOWED: 'tell_user',
+  SAT_NOT_ALLOWED: 'tell_user',
   ROUTE_NOT_FOUND: 'update_desktop',
   PAIRING_NOT_FOUND: 'try_session',
   PROJECT_NOT_FOUND: 'reread',

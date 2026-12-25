@@ -106,6 +106,7 @@ export function createController({
   const runsArea = createRuns(ctx); Object.assign(ctx, runsArea);
   const projectsArea = createProjects(ctx);
   ctx.createSession = sessionsArea.methods['session.create'];
+  ctx.updateSession = sessionsArea.methods['session.update'];
   const device = createDeviceArea(ctx);
   ctx.collectAnswer = device.collectAnswer;
 

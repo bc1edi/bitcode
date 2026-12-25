@@ -2,9 +2,9 @@
 // The fields a phone sees still come from the real device area of Desktop, so they cannot drift.
 import { createHash, randomUUID } from 'node:crypto';
 import { createDeviceArea } from '../../desktop/core/controller/device.mjs';
-import { FIRST_MESSAGE_NAME_LENGTH, truncateText } from '../../desktop/core/controller/constants.mjs';
+import { FIRST_MESSAGE_NAME_LENGTH, SATS, truncateText } from '../../desktop/core/controller/constants.mjs';
 import { fail } from '../../desktop/core/primitives.mjs';
-import { CHATS, PROJECTS, STREAMED_ANSWER } from './fake-data.mjs';
+import { CHATS, MODELS, PROJECTS, STREAMED_ANSWER } from './fake-data.mjs';
 
 const PIECE_LENGTH = 18;
 
@@ -76,11 +76,20 @@ export function createFakeController({ now = Date.now, autoAnswer = true, chunkM
     return { runId: run.runId };
   };
 
-  const createSession = async ({ projectId, mode }) => {
+  const createSession = async ({ projectId, mode, satId, model }) => {
     const sessionId = randomUUID();
-    sessions.set(sessionId, { sessionId, projectId, name: 'Nuova chat', mode, archived: false, updatedAt: now(), messages: [] });
+    sessions.set(sessionId, { sessionId, projectId, name: 'Nuova chat', mode, satId, model, archived: false, updatedAt: now(), messages: [] });
     return { sessionId };
   };
+
+  const updateSession = ({ sessionId, satId, model, satModels }) => {
+    if (activeRun(sessionId)) throw fail('BUSY', 'A run is already active');
+    Object.assign(chatOf(sessionId), { satId, model, satModels });
+    return { sessionId };
+  };
+
+  const readyModel = id => MODELS.find(model => model.id === id) || null;
+  const readyModels = async () => ({ default: MODELS[0], satDefaults: Object.fromEntries(SATS.map(sat => [sat, MODELS[0]])), models: MODELS });
 
   const cancelRun = async runId => {
     const run = runs.get(runId);
@@ -91,7 +100,7 @@ export function createFakeController({ now = Date.now, autoAnswer = true, chunkM
   const project = projectId => projects.get(projectId) || (() => { throw fail('NOT_FOUND', 'Unknown project'); })();
 
   const device = createDeviceArea({
-    projects, sessions, runs, project, createSession, startRun, cancelRun,
+    projects, sessions, runs, settings: {}, project, createSession, updateSession, readyModel, readyModels, startRun, cancelRun,
     redactor: { text: text => text }, redactKnownKeys: () => {}, saveMeta: () => {}, loadMessages: s => s.messages,
     approvals: { list: () => approvals },
     emit: (channel, payload) => { if (channel === 'session') updated(payload.sessionId); },

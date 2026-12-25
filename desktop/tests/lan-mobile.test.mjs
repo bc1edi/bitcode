@@ -30,6 +30,7 @@ const RESPONSES = [
   [/^POST \/pair$/, 'PairResponse'], [/^POST \/pair\/status$/, 'PairStatusResponse'], [/^POST \/challenge$/, 'ChallengeResponse'],
   [/^POST \/session$/, 'SessionResponse'], [/^GET \/projects$/, 'ProjectsResponse'], [/^GET \/chats$/, 'ChatsResponse'],
   [/^POST \/chats$/, 'CreateChatResponse'], [/^GET \/chats\/[^/]+$/, 'ChatResponse'],
+  [/^GET \/models$/, 'ModelsResponse'], [/^POST \/chats\/[^/]+\/options$/, 'ChatOptionsResponse'],
   [/^POST \/chats\/[^/]+\/messages$/, 'SendMessageResponse'], [/^POST \/runs\/[^/]+\/cancel$/, 'CancelRunResponse'],
 ];
 function assertContract(phone) {
@@ -148,7 +149,7 @@ test('a phone links, chats and follows the answer while it is written', async t 
 
   assert.equal((await phone.call('GET', '/projects')).body.projects[0].projectId, projectId);
   assert.equal((await phone.call('GET', '/chats')).body.chats[0].chatId, chatId);
-  const created = await phone.call('POST', '/chats', { requestId: randomUUID(), projectId, mode: 'manual' });
+  const created = await phone.call('POST', '/chats', { requestId: randomUUID(), projectId, mode: 'manual', sat: null, model: null });
   assert.equal(created.status, 201);
 
   const chat = created.body.chat.chatId, stream = await phone.events({ chat });
@@ -321,7 +322,7 @@ test('a repeated request runs once, also after a lost response and a Desktop res
   const other = await app.openChat();
   assert.equal((await phone.send(other.chatId, 'only once', requestId)).code, 'REQUEST_ID_REUSED');
 
-  const creation = { requestId: randomUUID(), projectId, mode: 'manual' };
+  const creation = { requestId: randomUUID(), projectId, mode: 'manual', sat: null, model: null };
   const [one, two] = await Promise.all([phone.call('POST', '/chats', creation), phone.call('POST', '/chats', creation)]);
   assert.deepEqual([one.status, two.status].sort(), [200, 201]);
   assert.equal(one.body.chat.chatId, two.body.chat.chatId);
@@ -453,11 +454,40 @@ test('a phone stops a run, and the queue waits for the user after it', async t =
   assert.equal((await phone.call('POST', `/runs/${randomUUID()}/cancel`, {})).code, 'RUN_NOT_FOUND');
 });
 
+test('a phone chooses who answers a chat and with which model', async t => {
+  const app = await desktop(t, { modelsFetch: async () => ({ ok: true, json: async () => ({ data: [{ id: 'big' }] }) }) });
+  const { projectId, chatId } = await app.openChat(), phone = await app.link('a');
+  const { body: offered } = await phone.call('GET', '/models');
+  assert.deepEqual(offered.models.filter(({ id }) => id.startsWith('cloud/')), [{ id: 'cloud/big', place: 'cloud' }]);
+  assert.deepEqual(offered.default, { id: 'ollama/test', place: 'computer' });
+  assert.doesNotMatch(JSON.stringify(offered), /http|sk-/);
+
+  const stream = await phone.events();
+  const options = body => phone.call('POST', `/chats/${chatId}/options`, body);
+  const chosen = await options({ sat: 'hash', model: 'cloud/big' });
+  assert.deepEqual([chosen.status, chosen.body.chat.sat, chosen.body.chat.model], [200, 'hash', 'cloud/big']);
+  await stream.wait('chat.updated', ({ data }) => data.chat.sat === 'hash' && data.chat.model === 'cloud/big');
+  assert.equal((await options({ sat: null, model: 'openai/big' })).code, 'MODEL_NOT_ALLOWED');
+  assert.equal((await options({ sat: 'satoshi', model: null })).code, 'INVALID_REQUEST');
+  assert.equal((await options({ sat: null })).code, 'INVALID_REQUEST');
+
+  const created = await phone.call('POST', '/chats', { requestId: randomUUID(), projectId, mode: 'manual', sat: 'script', model: 'ollama/test' });
+  assert.deepEqual([created.body.chat.sat, created.body.chat.model], ['script', 'ollama/test']);
+
+  await phone.send(chatId, 'go');
+  const worker = await app.worker();
+  assert.equal((await options({ sat: null, model: null })).code, 'CHAT_BUSY');
+  await app.finish(worker);
+  const back = await options({ sat: null, model: null });
+  assert.deepEqual([back.body.chat.sat, back.body.chat.model], [null, null]);
+  assert.equal((await phone.call('POST', '/chats/missing/options', { sat: null, model: null })).code, 'CHAT_NOT_FOUND');
+});
+
 test('unattended chats are read-only and a mode change reaches the phone', async t => {
   const app = await desktop(t);
   gitProject(app.root);
   const { chatId, projectId } = await app.openChat(), phone = await app.link('a'), stream = await phone.events();
-  const refused = await phone.call('POST', '/chats', { requestId: randomUUID(), projectId, mode: 'unattended' });
+  const refused = await phone.call('POST', '/chats', { requestId: randomUUID(), projectId, mode: 'unattended', sat: null, model: null });
   assert.equal(refused.code, 'MODE_NOT_ALLOWED');
 
   await app.c.invoke('mode.set', { sessionId: chatId, mode: 'unattended' }, 'ui:1');
@@ -665,7 +695,7 @@ test('no answer or event carries paths, commands, diffs, digests, amounts or int
   await phone.chat(chatId);
 
   // Errors raised inside the controller while a phone command is prepared or saved.
-  await app.c.invoke('session.update', { sessionId: chatId, model: 'PLANTPROVIDER/model' });
+  await app.c.invoke('session.update', { sessionId: chatId, model: 'PLANTPROVIDER//home/PLANTMODEL' });
   assert.equal((await phone.send(chatId, 'again')).code, 'RUN_UNAVAILABLE');
   await app.c.invoke('session.update', { sessionId: chatId, model: null });
   const sessions = sessionsDir(project, { home: app.home });

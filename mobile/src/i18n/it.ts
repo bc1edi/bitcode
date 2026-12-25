@@ -206,6 +206,8 @@ export const it = {
   fail_RUN_NOT_FOUND: 'L’attività è già finita.',
   fail_CHAT_NOT_FOUND: 'La chat non è più disponibile.',
   fail_CHAT_READ_ONLY: 'Dal telefono questa chat si può solo leggere.',
+  fail_MODEL_NOT_ALLOWED: 'Questo modello non è pronto sul computer. Scegline un altro.',
+  fail_SAT_NOT_ALLOWED: 'In questa chat risponde solo bitcode.',
   fail_TOO_LARGE: 'Il messaggio è troppo lungo.',
   fail_RUN_UNAVAILABLE: 'Il computer non può avviare la risposta. Controlla il modello su Desktop.',
   fail_UNAVAILABLE: 'bitcode non può rispondere ora. Riprova tra poco.',
