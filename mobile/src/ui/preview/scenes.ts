@@ -71,6 +71,7 @@ export const scenes = define({
   queueMode: stopped('mode_changed'),
   queueUnknown: stopped('outcome_unknown'),
   queueRefused: stopped('refused'),
+  chatSat: { screen: 'chat', state: { openChat: open({ chat: { ...chat, sat: 'script', model: models.models[0]!.id } }) } },
   newChat: { screen: 'newChat', state: {} },
   newChatOffline: { screen: 'newChat', state: { link: offline } },
   newChatEmpty: { screen: 'newChat', state: { projects: [] } },

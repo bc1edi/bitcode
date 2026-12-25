@@ -13,6 +13,7 @@ import { AppBar, Centered, Screen } from '../ui/Screen';
 import { Heading, Text } from '../ui/Text';
 import { useTheme } from '../ui/theme';
 import { space } from '../ui/tokens.ts';
+import { ChatOptions } from './chat/ChatOptions';
 import { Composer } from './chat/Composer';
 import { placeAfter, START } from './chat/place.ts';
 import { chatRows, PAGE, renumber, startIndex, startKey, type ChatRow } from './chat/rows.ts';
@@ -61,6 +62,7 @@ function Conversation({ open, onBack }: { open: OpenChat; onBack: () => void }) 
   const size = useRef({ content: 0, viewport: 0 });
   const isDragging = useRef(false);
   const [href, setHref] = useState<string | null>(null);
+  const [isOptionsOpen, setOptionsOpen] = useState(false);
   const [isFar, setFar] = useState(false);
   const [round, setRound] = useState(0);
   const [placed, setPlaced] = useState<string | null>(null);
@@ -162,7 +164,7 @@ function Conversation({ open, onBack }: { open: OpenChat; onBack: () => void }) 
   const project = state.projects.find(({ projectId }) => projectId === chat.projectId)?.name;
   return (
     <Screen>
-      <AppBar avatar={<ChatFace sat={chat.sat} size={38} />} title={chat.name} subtitle={[project, modeText(t, chat.mode)].filter(Boolean).join(', ')} onBack={onBack} />
+      <AppBar avatar={<ChatFace sat={chat.sat} size={38} />} title={chat.name} subtitle={[project, modeText(t, chat.mode)].filter(Boolean).join(', ')} onBack={onBack} onTitle={{ label: t('options_open'), press: () => setOptionsOpen(true) }} />
       <KeyboardAvoidingView behavior="padding" keyboardVerticalOffset={insets.top} style={styles.fill}>
         {isInList ? null : <ConnectionNotice compact line={isWriting} />}
         <View style={[styles.fill, { borderTopWidth: 1, borderColor: theme.line }]}>
@@ -179,6 +181,7 @@ function Conversation({ open, onBack }: { open: OpenChat; onBack: () => void }) 
         {isInList ? null : strip}
         <Composer chat={chat} queueLength={queue.length} isConnected={isConnected} onSent={goToEnd} />
       </KeyboardAvoidingView>
+      {isOptionsOpen ? <ChatOptions chat={chat} isConnected={isConnected} onClose={() => setOptionsOpen(false)} /> : null}
       {href ? <LinkDialog href={href} onClose={() => setHref(null)} /> : null}
     </Screen>
   );

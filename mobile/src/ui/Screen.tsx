@@ -1,12 +1,13 @@
 import { StatusBar } from 'expo-status-bar';
 import type { ReactNode } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useText } from '../i18n';
 import { IconButton } from './Button';
+import { Icon } from './Icon';
 import { Heading, Text } from './Text';
 import { useNativeAppearance, useTheme } from './theme';
-import { space } from './tokens.ts';
+import { radii, space } from './tokens.ts';
 
 export const MAX_WIDTH = 640;
 
@@ -23,13 +24,13 @@ export function Screen({ children }: { children: ReactNode }) {
   );
 }
 
-type AppBarProps = { title?: string; subtitle?: string; onBack?: () => void; avatar?: ReactNode; leading?: ReactNode; trailing?: ReactNode };
+type AppBarProps = { title?: string; subtitle?: string; onBack?: () => void; avatar?: ReactNode; leading?: ReactNode; trailing?: ReactNode; onTitle?: { label: string; press: () => void } };
 
-export function AppBar({ title, subtitle, onBack, avatar, leading, trailing }: AppBarProps) {
+export function AppBar({ title, subtitle, onBack, avatar, leading, trailing, onTitle }: AppBarProps) {
   const t = useText();
-  return (
-    <View style={styles.bar}>
-      {onBack ? <IconButton icon="back" label={t('back')} onPress={onBack} /> : <View style={styles.edge} />}
+  const theme = useTheme();
+  const titles = (
+    <>
       {avatar ? <View style={styles.avatar}>{avatar}</View> : null}
       <View style={styles.titles}>
         {leading}
@@ -40,6 +41,26 @@ export function AppBar({ title, subtitle, onBack, avatar, leading, trailing }: A
           </Text>
         ) : null}
       </View>
+    </>
+  );
+  return (
+    <View style={styles.bar}>
+      {onBack ? <IconButton icon="back" label={t('back')} onPress={onBack} /> : <View style={styles.edge} />}
+      {onTitle ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={[title, subtitle].filter(Boolean).join('. ')}
+          accessibilityHint={onTitle.label}
+          onPress={onTitle.press}
+          android_ripple={{ color: theme.line }}
+          style={styles.pressable}
+        >
+          {titles}
+          <Icon name="chevronDown" size={20} color={theme.secondary} />
+        </Pressable>
+      ) : (
+        titles
+      )}
       {trailing ?? <View style={styles.edge} />}
     </View>
   );
@@ -61,6 +82,7 @@ const styles = StyleSheet.create({
   column: { flex: 1, width: '100%', maxWidth: MAX_WIDTH },
   bar: { minHeight: 56, flexDirection: 'row', alignItems: 'center', padding: space.xxs, gap: space.xxs },
   edge: { width: space.xs },
+  pressable: { flex: 1, minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: space.xxs, paddingRight: space.xs, borderRadius: radii.lg, overflow: 'hidden' },
   avatar: { width: 38, height: 38, marginRight: space.xs, alignItems: 'center', justifyContent: 'center' },
   titles: { flex: 1, justifyContent: 'center' },
   centered: { flexGrow: 1, paddingHorizontal: space.lg, paddingTop: space.lg, gap: space.xl },

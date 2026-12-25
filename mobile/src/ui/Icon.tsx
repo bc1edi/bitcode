@@ -16,6 +16,7 @@ const icons = {
   issue: require('../../assets/icons/issue.svg'),
   language: require('../../assets/icons/language.svg'),
   lock: require('../../assets/icons/lock.svg'),
+  model: require('../../assets/icons/model.svg'),
   plus: require('../../assets/icons/plus.svg'),
   remote: require('../../assets/icons/remote.svg'),
   scan: require('../../assets/icons/scan.svg'),

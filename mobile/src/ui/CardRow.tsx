@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import type { ReactElement, ReactNode } from 'react';
 import { Pressable, StyleSheet, View, type AccessibilityRole, type AccessibilityState } from 'react-native';
 import { Icon, type IconName } from './Icon';
 import { Text } from './Text';
@@ -6,7 +6,7 @@ import { useTheme } from './theme';
 import { space } from './tokens.ts';
 
 type CardRowProps = {
-  icon: IconName;
+  icon: IconName | ReactElement;
   label: string;
   detail?: string;
   trailing?: ReactNode;
@@ -22,9 +22,9 @@ export function CardRow({ icon, label, detail, trailing, danger = false, disable
   const accessibilityLabel = detail ? `${label}. ${detail}` : label;
   const content = (
     <>
-      <Icon name={icon} size={22} color={danger ? theme.danger : theme.secondary} />
+      {typeof icon === 'string' ? <Icon name={icon} size={22} color={danger ? theme.danger : theme.secondary} /> : <View style={styles.face}>{icon}</View>}
       <View style={styles.texts}>
-        <Text tone={danger ? 'danger' : 'text'}>{label}</Text>
+        <Text tone={danger ? 'danger' : disabled ? 'secondary' : 'text'}>{label}</Text>
         {detail ? (
           <Text variant="small" tone="secondary">
             {detail}
@@ -58,5 +58,7 @@ export function CardRow({ icon, label, detail, trailing, danger = false, disable
 
 const styles = StyleSheet.create({
   row: { minHeight: 60, flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingHorizontal: space.base, paddingVertical: space.sm },
+  /** As wide as an icon, so that the texts stay in line. */
+  face: { width: 22, height: 22, alignItems: 'center', justifyContent: 'center' },
   texts: { flex: 1, gap: 2 },
 });
