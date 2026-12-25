@@ -3,7 +3,7 @@ import { KeyboardAvoidingView, ScrollView, StyleSheet, TextInput, View } from 'r
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useBitcode } from '../core/context';
 import { MAX_MESSAGE_LENGTH } from '../core/queue.ts';
-import type { NewChatMode } from '../core/types';
+import type { ChatOptions, NewChatMode } from '../core/types';
 import { failureText, useText } from '../i18n';
 import { Button } from '../ui/Button';
 import { Card } from '../ui/Card';
@@ -11,9 +11,12 @@ import { CardRow } from '../ui/CardRow';
 import { Choice } from '../ui/Choice';
 import { ConnectionNotice } from '../ui/ConnectionNotice';
 import { Icon } from '../ui/Icon';
+import { ModelPicker } from '../ui/ModelPicker';
+import { ModelRow } from '../ui/ModelRow';
 import { useKeyboardVisible } from '../ui/motion';
 import { AppBar, Screen } from '../ui/Screen';
 import { Problem } from '../ui/Problem';
+import { SatPicker } from '../ui/SatPicker';
 import { Heading, Text, textStyles } from '../ui/Text';
 import { useTheme } from '../ui/theme';
 import { radii, space } from '../ui/tokens.ts';
@@ -29,6 +32,8 @@ export default function NewChat({ onBack, onCreated }: NewChatProps) {
   const [mode, setMode] = useState<NewChatMode>('manual');
   const [chosenProject, setChosenProject] = useState<string | null>(null);
   const [isChoosing, setChoosing] = useState(false);
+  const [isChoosingModel, setChoosingModel] = useState(false);
+  const [chosen, setChosen] = useState<Partial<ChatOptions>>({});
   const [isFocused, setFocused] = useState(false);
   const [isBusy, setBusy] = useState(false);
   const isStarting = useRef(false);
@@ -37,6 +42,11 @@ export default function NewChat({ onBack, onCreated }: NewChatProps) {
   const text = state.drafts[NEW_CHAT] ?? '';
   const isConnected = state.link.phase === 'connected';
   const project = state.projects.find(({ projectId }) => projectId === chosenProject) ?? state.projects[0];
+  const options: ChatOptions = { sat: state.settings.newChatSat, model: state.settings.newChatModel, ...chosen };
+  const choose = (next: Partial<ChatOptions>) => {
+    setChosen({ ...chosen, ...next });
+    setProblem(null);
+  };
   const hint = text.trimStart().startsWith('/')
     ? t('composer_command')
     : text.length > MAX_MESSAGE_LENGTH
@@ -48,7 +58,7 @@ export default function NewChat({ onBack, onCreated }: NewChatProps) {
     isStarting.current = true;
     setBusy(true);
     setProblem(null);
-    const result = await startChat(actions, { projectId: project.projectId, mode, sat: null, model: null }, text);
+    const result = await startChat(actions, { projectId: project.projectId, mode, ...options }, text);
     isStarting.current = false;
     setBusy(false);
     if (result.ok) onCreated(result.value);
@@ -92,9 +102,10 @@ export default function NewChat({ onBack, onCreated }: NewChatProps) {
             cursorColor={theme.accent}
             style={[textStyles.body, styles.input, { color: theme.text, backgroundColor: theme.raised, borderColor: isFocused ? theme.accent : theme.lineStrong }]}
           />
-          <Card title={t('new_project')} group={isChoosing}>
-            {isChoosing ? (
-              state.projects.map(({ projectId, name }) => (
+          <SatPicker title={t('sat_who')} selected={options.sat} onSelect={(sat) => choose({ sat })} />
+          {isChoosing ? (
+            <Card title={t('new_project')} group>
+              {state.projects.map(({ projectId, name }) => (
                 <Choice
                   key={projectId}
                   label={name}
@@ -104,16 +115,21 @@ export default function NewChat({ onBack, onCreated }: NewChatProps) {
                     setChoosing(false);
                   }}
                 />
-              ))
-            ) : (
+              ))}
+            </Card>
+          ) : null}
+          <Card>
+            {isChoosing ? null : (
               <CardRow
                 icon="folder"
                 label={project.name}
+                detail={t('new_project')}
                 state={{ expanded: false }}
                 trailing={<Icon name="chevronDown" size={20} color={theme.secondary} />}
                 onPress={() => setChoosing(true)}
               />
             )}
+            <ModelRow options={options} onPress={() => setChoosingModel(true)} />
           </Card>
           <Card title={t('new_mode')} group>
             <Choice label={t('manual')} detail={t('new_manualBody')} selected={mode === 'manual'} onPress={() => setMode('manual')} />
@@ -133,11 +149,12 @@ export default function NewChat({ onBack, onCreated }: NewChatProps) {
           />
         </View>
       </KeyboardAvoidingView>
+      {isChoosingModel ? <ModelPicker options={options} onSelect={(model) => choose({ model })} onClose={() => setChoosingModel(false)} /> : null}
     </Screen>
   );
 }
 
-const INPUT_HEIGHT = 144;
+const INPUT_HEIGHT = 112;
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
