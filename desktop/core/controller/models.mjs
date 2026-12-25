@@ -54,6 +54,56 @@ export function createModels(ctx) {
     return listing;
   }
 
+  const hasKey = (name, provider) => !!(secrets.get(name) || (provider.keyEnv && process.env[provider.keyEnv]) || provider.apiKey);
+
+  const placeOf = (name, provider) => {
+    if (isLoopbackProvider(provider)) return 'computer';
+    return !settings.localOnly && hasKey(name, provider) ? 'cloud' : null;
+  };
+
+  // A model that can answer without anything else to set up: served on this computer, or in the cloud with a key already saved here.
+  const readyModel = spec => {
+    try {
+      const target = resolveTarget(spec), place = placeOf(target.providerName, target.provider);
+      return place && { id: target.spec, place };
+    } catch { return null; }
+  };
+
+  async function availableModels({ refresh = false, onlyWithKey = false } = {}) {
+    const cfg = config(), providers = allProviders(cfg);
+    // Each cloud provider lists the models it really serves (OpenRouter even without a key); the listing is cached.
+    const cloud = await Promise.all(Object.entries(providers).filter(([name, p]) => !isLocalProvider(p) && (!onlyWithKey || hasKey(name, p))).map(async ([name, p]) => {
+      const key = secrets.get(name), keyed = hasKey(name, p);
+      const listing = settings.localOnly ? { models: [] } : await cloudModels(name, p, key, keyed, refresh);
+      return {
+        provider: name, spec: p.defaultModel ? `${name}/${p.defaultModel}` : null, model: p.defaultModel || null, hasKey: keyed, error: listing.error || null,
+        models: listing.models.map(m => ({ spec: `${name}/${m.id}`, model: m.id, detail: m.hint || '' })),
+      };
+    }));
+    const inv = await localInventory(cfg, { timeoutMs: 1500, home: inventoryHome }); pickAutoLocal(inv);
+    const localList = inv.servers.map(sv => ({
+      provider: sv.name, label: sv.label, baseURL: sv.baseURL, configured: sv.configured, running: sv.running,
+      hint: sv.models.length ? null : localSetupHint(sv.name, sv.running),
+      models: sv.models.map(m => ({ spec: m.spec, model: m.id, detail: describeLocalModel(m), size: m.size || 0, fit: m.fit })),
+    }));
+    return { local: localList, idle: inv.idle, machine: inv.machine, cloud, current: describeModel(defaultSpec()).spec, auto: !settings.model && !config().model && !process.env.BITCODE_MODEL, localOnly: settings.localOnly };
+  }
+
+  async function readyModels() {
+    const providers = allProviders(config());
+    const { local: servers, cloud } = await availableModels({ onlyWithKey: true });
+    const offered = [
+      ...servers.filter(server => server.configured).map(server => ({ name: server.provider, models: server.models })),
+      ...cloud.map(({ provider: name, models }) => ({ name, models })),
+    ];
+    const models = offered.flatMap(({ name, models }) => {
+      const place = placeOf(name, providers[name]);
+      return place ? models.map(({ spec }) => ({ id: spec, place })) : [];
+    });
+    const satDefaults = Object.fromEntries(SATS.map(sat => [sat, readyModel(settings.satModels?.[sat] || defaultSpec())]));
+    return { default: readyModel(defaultSpec()), satDefaults, models };
+  }
+
   const describeModel = spec => {
     try { const t = resolveTarget(spec); return { spec: t.spec, locality: t.locality }; }
     catch (e) { return { spec: spec || null, locality: 'unknown', error: e.message }; }
@@ -138,28 +188,10 @@ export function createModels(ctx) {
     },
     'models.list': () => Object.entries(allProviders(config())).map(([name, p]) => ({
       name, defaultModel: p.defaultModel || null, locality: isLoopbackProvider(p) ? 'local' : 'cloud',
-      hasKey: !!(secrets.get(name) || (p.keyEnv && process.env[p.keyEnv]) || p.apiKey) || isLocalProvider(p),
+      hasKey: hasKey(name, p) || isLocalProvider(p),
     })),
     'model.describe': ({ spec }) => describeModel(spec),
-    'models.available': async ({ refresh = false } = {}) => {
-      const cfg = config(), providers = allProviders(cfg);
-      // Each cloud provider lists the models it really serves (OpenRouter even without a key); the listing is cached.
-      const cloud = await Promise.all(Object.entries(providers).filter(([, p]) => !isLocalProvider(p)).map(async ([name, p]) => {
-        const key = secrets.get(name), hasKey = !!(key || (p.keyEnv && process.env[p.keyEnv]) || p.apiKey);
-        const listing = settings.localOnly ? { models: [] } : await cloudModels(name, p, key, hasKey, refresh);
-        return {
-          provider: name, spec: p.defaultModel ? `${name}/${p.defaultModel}` : null, model: p.defaultModel || null, hasKey, error: listing.error || null,
-          models: listing.models.map(m => ({ spec: `${name}/${m.id}`, model: m.id, detail: m.hint || '' })),
-        };
-      }));
-      const inv = await localInventory(cfg, { timeoutMs: 1500, home: inventoryHome }); pickAutoLocal(inv);
-      const localList = inv.servers.map(sv => ({
-        provider: sv.name, label: sv.label, baseURL: sv.baseURL, configured: sv.configured, running: sv.running,
-        hint: sv.models.length ? null : localSetupHint(sv.name, sv.running),
-        models: sv.models.map(m => ({ spec: m.spec, model: m.id, detail: describeLocalModel(m), size: m.size || 0, fit: m.fit })),
-      }));
-      return { local: localList, idle: inv.idle, machine: inv.machine, cloud, current: describeModel(defaultSpec()).spec, auto: !settings.model && !config().model && !process.env.BITCODE_MODEL, localOnly: settings.localOnly };
-    },
+    'models.available': ({ refresh = false } = {}) => availableModels({ refresh }),
     'models.addLocalProvider': ({ name, baseURL }) => {
       const known = KNOWN_RUNTIMES.find(r => r.name === name && r.baseURL === baseURL);
       if (!known) throw fail('INVALID_PARAMS', 'Unknown local runtime');
@@ -224,5 +256,5 @@ export function createModels(ctx) {
     },
   };
 
-  return { askModel, redactKnownKeys, resolveTarget, pickAutoLocal, refreshAutoLocal, describeModel, defaultSpec, modelRequest, methods };
+  return { askModel, redactKnownKeys, resolveTarget, pickAutoLocal, refreshAutoLocal, describeModel, defaultSpec, readyModel, readyModels, modelRequest, methods };
 }
