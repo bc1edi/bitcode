@@ -17,7 +17,7 @@ import { Problem } from '../ui/Problem';
 import { Heading, Text, textStyles } from '../ui/Text';
 import { useTheme } from '../ui/theme';
 import { radii, space } from '../ui/tokens.ts';
-import { startChat } from './newChat/startChat.ts';
+import { NEW_CHAT, startChat } from './newChat/startChat.ts';
 
 export type NewChatProps = { onBack(): void; onCreated(chatId: string): void };
 
@@ -26,7 +26,6 @@ export default function NewChat({ onBack, onCreated }: NewChatProps) {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
   const { state, actions } = useBitcode();
-  const [text, setText] = useState('');
   const [mode, setMode] = useState<NewChatMode>('manual');
   const [chosenProject, setChosenProject] = useState<string | null>(null);
   const [isChoosing, setChoosing] = useState(false);
@@ -35,6 +34,7 @@ export default function NewChat({ onBack, onCreated }: NewChatProps) {
   const isStarting = useRef(false);
   const [problem, setProblem] = useState<string | null>(null);
   const isTyping = useKeyboardVisible();
+  const text = state.drafts[NEW_CHAT] ?? '';
   const isConnected = state.link.phase === 'connected';
   const project = state.projects.find(({ projectId }) => projectId === chosenProject) ?? state.projects[0];
   const hint = text.trimStart().startsWith('/')
@@ -74,11 +74,12 @@ export default function NewChat({ onBack, onCreated }: NewChatProps) {
         <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.content}>
           <ConnectionNotice compact />
           <TextInput
+            autoFocus
             multiline
             underlineColorAndroid="transparent"
             value={text}
             onChangeText={(next) => {
-              setText(next);
+              actions.setDraft(NEW_CHAT, next);
               setProblem(null);
             }}
             onFocus={() => setFocused(true)}

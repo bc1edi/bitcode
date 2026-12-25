@@ -17,7 +17,7 @@ function actions({ created = { ok: true, value: { chatId: 'c' } }, sent = { ok: 
 test('the first message goes to the chat just created', async () => {
   const fake = actions();
   assert.deepEqual(await startChat(fake, input, 'Ciao'), { ok: true, value: 'c' });
-  assert.deepEqual(fake.calls, [['createChat', input], ['send', 'c', 'Ciao']]);
+  assert.deepEqual(fake.calls, [['createChat', input], ['send', 'c', 'Ciao'], ['setDraft', 'new', '']]);
 });
 
 test('a message that cannot be sent becomes the draft of the chat that exists', async () => {

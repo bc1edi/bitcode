@@ -1,5 +1,8 @@
 import type { Bitcode, NewChatMode, Result } from '../../core/types.ts';
 
+/** Where the first message is kept until its chat exists. */
+export const NEW_CHAT = 'new';
+
 type Actions = Pick<Bitcode['actions'], 'createChat' | 'send' | 'setDraft'>;
 
 /**
@@ -11,6 +14,7 @@ export async function startChat(actions: Actions, input: { projectId: string; mo
   if (!created.ok) return created;
   const { chatId } = created.value;
   const sent = await actions.send(chatId, text);
+  actions.setDraft(NEW_CHAT, '');
   if (!sent.ok) actions.setDraft(chatId, text);
   return { ok: true, value: chatId };
 }
