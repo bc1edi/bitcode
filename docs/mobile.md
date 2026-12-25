@@ -13,7 +13,9 @@ The app lists the 100 most recently updated chats that are not archived and whos
 project is open in Desktop. It opens a chat, sends messages, shows the answer
 while it is written and stops a run, including one started on the computer. It
 starts chats in Manual or Assisted mode in an open project, with their first
-message. Chats that wait for you come first, and the search looks at the names of
+message. You choose who answers, bitcode or one of the Sats, and with which
+model: when you start a chat, later by tapping its name, or once for all new
+chats in the settings. Chats that wait for you come first, and the search looks at the names of
 chats and projects.
 
 Messages you write while the computer is unreachable, or while bitcode is still
@@ -29,7 +31,7 @@ how many are waiting and of what kind.
 
 The phone does not receive your files, diffs, tool output or model reasoning, and
 it has no wallet, node or settings pages for the computer. It cannot choose the
-model or the name of a new chat. Messages are text only, commands that start with
+name of a new chat, and you cannot type a provider key on it. Messages are text only, commands that start with
 `/` are refused, and Unattended chats are read-only.
 
 It works on the local network only. There is no relay or cloud account, and no
@@ -38,6 +40,16 @@ iPhone version.
 In an Assisted chat, a message sent from the phone can change files without
 asking you first, and run the commands the project already allows. In Manual mode
 the computer asks before files change.
+
+## Models in the cloud
+
+The app offers the models served on the computer and those of the cloud
+providers whose key is already saved there. The keys never reach the phone. If
+Desktop is set to local models only, the app shows no cloud models.
+
+With a cloud model, the text of the chat and the files bitcode reads leave the
+computer, and the provider may charge you. **Same as the computer** follows the
+settings of Desktop, so it can also be a cloud model; the app says so when it is.
 
 ## Requirements
 
@@ -168,7 +180,8 @@ The app lock asks for your fingerprint, face or phone PIN when you open the app
 after five minutes in the background, and each time you reopen it after closing it
 from the recent apps. It is on by default if the phone has a screen lock. Someone
 who gets past it can read your chats and write to them, which in Assisted mode
-changes files, until you revoke the phone.
+changes files, until you revoke the phone. They can also pick a cloud model
+whose key is on the computer, which can cost you money.
 
 ## Common problems
 
@@ -184,7 +197,8 @@ changes files, until you revoke the phone.
 | Update the app | The computer needs a newer app. Saved chats stay on the phone. |
 | Update bitcode on the computer | The installed Desktop does not support this app. |
 | Chat not available | The chat was deleted or archived, or its project is closed in Desktop. |
-| The computer can’t start the answer. Check the model in Desktop. | Check the model of that chat on the computer. |
+| The computer can’t start the answer. Check the model in Desktop. | Tap the name of the chat and choose another model, or check it on the computer. |
+| This model is not ready on the computer. Choose another one. | Its key was removed, or Desktop now allows local models only. |
 | Not sent: it has been queued for more than 24 hours. | Press **Send anyway** or **Delete**. |
 | Not sent: the previous answer did not finish. | Read the chat, then press **Send anyway** or **Delete**. |
 | Not sent: it is unclear how the previous answer ended. | Read the chat, then press **Send anyway** or **Delete**. |
