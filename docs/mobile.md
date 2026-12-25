@@ -12,7 +12,9 @@ No APK is published yet. The app needs a version of bitcode Desktop newer than
 The app lists the 100 most recently updated chats that are not archived and whose
 project is open in Desktop. It opens a chat, sends messages, shows the answer
 while it is written and stops a run, including one started on the computer. It
-creates chats in Manual or Assisted mode in an open project.
+starts chats in Manual or Assisted mode in an open project, with their first
+message. Chats that wait for you come first, and the search looks at the names of
+chats and projects.
 
 Messages you write while the computer is unreachable, or while bitcode is still
 answering, wait in a queue on the phone. The app can notify you when an answer is
