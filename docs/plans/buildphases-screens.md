@@ -1,6 +1,6 @@
 # Build phase: dal design alla schermata
 
-Aggiornato al 25/12/2026. Stato: in corso. Branch: `feat/mobile-chat-list-design`. Riguarda `mobile/`, con una piccola aggiunta al protocollo in S1.
+Aggiornato al 25/12/2026. Stato: in corso. Branch: `feat/mobile-chat-sat`, che parte da `feat/mobile-chat-list-design`. Riguarda `mobile/`, con una piccola aggiunta al protocollo in S1.
 
 ## Obiettivo
 
@@ -27,13 +27,14 @@ Restano fuori sfondi animati, vetro sfocato, temi personalizzati e menu laterale
 | --- | --- | --- | --- |
 | Benvenuto | `05-benvenuto` | `f572f58` | L'immagine è un quadrato di 260 punti al centro. Nel mockup il feltro riempie la parte alta |
 | Confronto del numero | `05b-confronta-numero` | `0b13ed4` | Le cifre sono a posto, manca la fascia di Script |
-| Lista delle chat | `01-lista-chat` | `4b5ccf1`, `ae35c1f` | Sat veri, "Ti aspetta", ricerca, stato "Collegato" |
-| Scansione del QR | Da fare | Versione precedente | Tutto |
-| Chat, conferma richiesta | Da fare | Versione precedente | Tutto |
-| Nuova chat | Da fare | Versione precedente | Tutto |
-| Impostazioni, computer non raggiungibile | Da fare | Versione precedente | Tutto |
+| Lista delle chat | `01b-ti-aspetta`, `01c-cerca` | `4b5ccf1`, `ae35c1f`, `e42a3de` | "Ti aspetta", ricerca, stato "Collegato" |
+| Scansione del QR | `05c-scansione` | Versione precedente | Tutto |
+| Chat, conferma richiesta | `02-chat`, `02b-conferma` | Versione precedente | Tutto |
+| Nuova chat | `03-nuova-chat` | Versione precedente | Tutto |
+| Impostazioni, computer non raggiungibile | `04-impostazioni`, `01d-non-raggiungibile` | Versione precedente | Tutto |
+| Fine del collegamento | `05d-collegato`, `05e-scaduto` | Versione precedente | Script contento e preoccupato |
 
-Nella lista c'è un errore da correggere per primo. `Chats.tsx` sceglie il Sat dallo stato della chat: Script se è in corso, Hash se aspetta una conferma. Chi guarda crede che stia lavorando quel Sat, mentre può essere un altro. Il telefono oggi non riceve il Sat della chat, quindi fino a S1 le righe mostrano il simbolo di bitcode.
+I mockup `01b`, `01c`, `01d`, `02`, `02b`, `03`, `04`, `05c`, `05d` e `05e` sono del 25/12/2026 e aspettano l'approvazione di Edi.
 
 ## Regole del ciclo
 
@@ -126,17 +127,17 @@ Chi rivede l'aspetto non è chi ha scritto la schermata. Push, PR e pubblicazion
 
 ## Decisioni di Edi
 
-| Domanda | Proposta |
+| Domanda | Risposta del 25/12/2026 |
 | --- | --- |
-| Script sempre, o un Sat diverso a ogni apertura? | Script: il suo arancione è il colore di bitcode, e serve un solo gruppo di immagini |
-| Aggiungere `sat` al protocollo? | Sì. Senza, la lista mostra il simbolo di bitcode su ogni riga |
-| Mostrare i passaggi dell'agente? | Più avanti, con una revisione di sicurezza e solo il tipo di passaggio, senza nomi di file |
+| Script sempre, o un Sat diverso a ogni apertura? | Script sempre |
+| Aggiungere `sat` al protocollo? | Sì. Durante una risposta è il Sat che sta lavorando, altrimenti quello scelto nella chat |
+| Mostrare i passaggi dell'agente? | Ancora da decidere. Proposta: più avanti, con una revisione di sicurezza e solo il tipo di passaggio, senza nomi di file |
 
 ## Stato
 
 | Fase | Stato |
 | --- | --- |
-| S1 | Da iniziare |
+| S1 | Finita: `f5167ec`, `7c91cf3`, `649b973`, `e29c15c`, `e42a3de`. Le righe nuove si guardano sull'emulatore in S3 |
 | S2 | In corso: prima versione di benvenuto e confronto del numero |
 | S3 | In corso: gruppi per giorno, riquadri e pulsante in basso |
 | S4, S5, S6 | Da iniziare |
