@@ -200,6 +200,7 @@ export function createNodeLink() {
     async copyText() {},
     notificationsEnabled: () => true,
     takeActivityFinished: () => false,
+    phoneName: () => 'Test phone',
     async setContentHidden() {},
 
     /** The id the next connection resumes from, for the tests. */

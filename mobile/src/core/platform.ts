@@ -1,5 +1,4 @@
 import { uuid } from 'expo';
-import Constants from 'expo-constants';
 import * as LocalAuthentication from 'expo-local-authentication';
 import { getLocales } from 'expo-localization';
 import type { Platform } from './core.ts';
@@ -19,7 +18,7 @@ export function devicePlatform(link: LinkPort): Platform {
     clearTimer: (timer) => clearTimeout(timer as ReturnType<typeof setTimeout>),
     uuid: () => uuid.v4(),
     random: () => Math.random(),
-    deviceName: Constants.deviceName?.trim() || 'Android',
+    deviceName: link.phoneName() || 'Android',
     systemLanguage: () => getLocales()[0].languageCode,
   };
 }

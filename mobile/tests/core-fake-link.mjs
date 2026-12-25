@@ -141,6 +141,7 @@ export function harness({ linked = true, sealed = {}, lock = false, startStatus 
       files.delete(name);
     },
     elapsedRealtimeMs: () => time,
+    phoneName: () => 'Test phone',
     takeActivityFinished() {
       const finished = phone.activityFinished;
       phone.activityFinished = false;

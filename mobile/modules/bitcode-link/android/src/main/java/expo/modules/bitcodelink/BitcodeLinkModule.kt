@@ -9,6 +9,7 @@ import android.content.pm.PackageManager
 import android.os.Build
 import android.os.PersistableBundle
 import android.os.SystemClock
+import android.provider.Settings
 import android.view.WindowManager
 import expo.modules.kotlin.exception.CodedException
 import expo.modules.kotlin.exception.Exceptions
@@ -135,6 +136,7 @@ class BitcodeLinkModule : Module() {
     AsyncFunction("writeSealed") Coroutine { name: String, text: String -> withFile(name) { hub.sealed.write(it, text) } }
     AsyncFunction("deleteSealed") Coroutine { name: String -> withFile(name) { hub.sealed.delete(it) } }
 
+    Function("phoneName") { phoneName() }
     Function("elapsedRealtimeMs") { SystemClock.elapsedRealtime().toDouble() }
     AsyncFunction("copyText") Coroutine { text: String -> withContext(Dispatchers.Main) { copy(text) } }
 
@@ -145,6 +147,12 @@ class BitcodeLinkModule : Module() {
         Unit
       }
     }
+  }
+
+  /** The name shown in the settings of the phone: on many phones the model is only a code. */
+  private fun phoneName(): String {
+    val context = appContext.reactContext ?: throw Exceptions.ReactContextLost()
+    return Settings.Global.getString(context.contentResolver, Settings.Global.DEVICE_NAME)?.trim().orEmpty().ifEmpty { Build.MODEL }
   }
 
   private fun copy(text: String) {

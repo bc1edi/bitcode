@@ -106,6 +106,8 @@ export interface BitcodeLink {
    */
   takeActivityFinished(): boolean;
 
+  /** The name of the phone in its settings, or its model. */
+  phoneName(): string;
   /** Milliseconds since the phone started, sleep included. Changing the date does not move it. */
   elapsedRealtimeMs(): number;
   /** Copies text that Android 13 and later does not show in the clipboard preview. */
