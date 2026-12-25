@@ -27,7 +27,7 @@ export function createFakeController({ now = Date.now, autoAnswer = true, chunkM
   const chatOf = chatId => sessions.get(chatId) || (() => { throw fail('NOT_FOUND', 'Unknown chat'); })();
 
   const newRun = (chatId, at = now()) => {
-    const run = { runId: randomUUID(), sessionId: chatId, state: 'queued', startedAt: at, endedAt: null, partial: null, agentId: 'bitcode', delegating: false };
+    const run = { runId: randomUUID(), sessionId: chatId, state: 'queued', startedAt: at, endedAt: null, partial: null, agentId: sessions.get(chatId)?.satId || 'bitcode', delegating: false };
     runs.set(run.runId, run);
     return run;
   };
@@ -109,9 +109,9 @@ export function createFakeController({ now = Date.now, autoAnswer = true, chunkM
       const projectId = projectIdOf(key);
       projects.set(projectId, { projectId, root: `/fake/${name}`, openedAt: now() - index * 1000 });
     });
-    for (const { chatId, project: key, name, mode, age, messages, lastOutcome, pending } of CHATS) {
+    for (const { chatId, project: key, name, mode, age, messages, lastOutcome, pending, sat = '' } of CHATS) {
       const at = now() - age;
-      sessions.set(chatId, { sessionId: chatId, projectId: projectIdOf(key), name, mode, archived: false, updatedAt: at, messages: messages.map(message => ({ ...message })) });
+      sessions.set(chatId, { sessionId: chatId, projectId: projectIdOf(key), name, mode, satId: sat, archived: false, updatedAt: at, messages: messages.map(message => ({ ...message })) });
       if (lastOutcome) Object.assign(newRun(chatId, at - 30_000), { state: lastOutcome, endedAt: at });
       if (pending) { const run = newRun(chatId, at); run.state = 'running'; approvals.push({ runId: run.runId, kind: pending }); }
     }

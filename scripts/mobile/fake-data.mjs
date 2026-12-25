@@ -43,7 +43,7 @@ const assistant = content => ({ role: 'assistant', content });
 
 export const CHATS = [
   {
-    chatId: 'chat-contact-form', project: 'site', name: "Controlla l'email nel modulo di contatto", mode: 'assisted', age: HOUR / 6,
+    chatId: 'chat-contact-form', project: 'site', name: "Controlla l'email nel modulo di contatto", mode: 'assisted', sat: 'script', age: HOUR / 6,
     messages: [user('Nel modulo di contatto accetta solo indirizzi email veri, con un test.'), assistant(MARKDOWN_ANSWER)],
     lastOutcome: 'success',
   },
@@ -53,7 +53,7 @@ export const CHATS = [
     lastOutcome: 'success',
   },
   {
-    chatId: 'chat-update-deps', project: 'shop', name: 'Aggiorna le dipendenze del gestionale', mode: 'manual', age: 2 * HOUR,
+    chatId: 'chat-update-deps', project: 'shop', name: 'Aggiorna le dipendenze del gestionale', mode: 'manual', sat: 'hash', age: 2 * HOUR,
     messages: [user('Aggiorna le dipendenze e dimmi se i test passano.')],
     pending: 'command',
   },
