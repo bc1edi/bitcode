@@ -1,6 +1,7 @@
 // Development-only asset build. Install sharp locally or set SATS_SHARP_MODULE.
 // Runtime consumes committed outputs and never runs this script.
 import { SAT, THEME } from "../../src/design-tokens.mjs";
+import { eyesSvg } from "./faces.mjs";
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 import fs from "node:fs/promises";
@@ -10,6 +11,8 @@ const require = createRequire(import.meta.url);
 const sharp = require(process.env.SATS_SHARP_MODULE || "sharp");
 const root = fileURLToPath(new URL("../../", import.meta.url));
 const base = path.join(root, "assets/sats");
+// Four times the largest Sat in Desktop.
+const DESKTOP_WIDTH = 240;
 const poses = ["idle", "focus", "working", "ask", "happy", "concerned"];
 const agents = [
   { id: "node", name: "Node", role: "Infrastruttura Bitcoin", color: SAT.node },
@@ -26,72 +29,34 @@ const blank = (width, height) =>
       background: { r: 0, g: 0, b: 0, alpha: 0 },
     },
   });
-async function normalize(input) {
-  const { data, info } = await sharp(input)
-    .ensureAlpha()
-    .raw()
-    .toBuffer({ resolveWithObject: true });
-  let left = info.width,
-    top = info.height,
-    right = 0,
-    bottom = 0;
-  for (let y = 0; y < info.height; y++)
-    for (let x = 0; x < info.width; x++) {
-      if (data[(y * info.width + x) * 4 + 3] > 8) {
-        left = Math.min(left, x);
-        top = Math.min(top, y);
-        right = Math.max(right, x);
-        bottom = Math.max(bottom, y);
-      }
-    }
-  if (left > right || top > bottom) throw new Error("Empty sprite");
-  const sprite = await sharp(input)
-    .extract({ left, top, width: right - left + 1, height: bottom - top + 1 })
-    .resize({ width: 800, height: 856, fit: "inside" })
+// Bodies without eyes, rendered from the 3D felt Sats with the framing of FACE_VIEW.
+const FELT = { width: 1000, height: 1040 };
+const MASTER = 1024;
+async function drawPose(felt, pose) {
+  const drawn = await sharp(felt).composite([{ input: eyesSvg(pose, FELT.width) }]).png().toBuffer();
+  return blank(FELT.height, FELT.height)
+    .composite([{ input: drawn, left: (FELT.height - FELT.width) / 2, top: 0 }])
     .png()
-    .toBuffer();
-  const m = await sharp(sprite).metadata();
-  return blank(1024, 1024)
-    .composite([
-      {
-        input: sprite,
-        left: Math.round((1024 - m.width) / 2),
-        top: 920 - m.height,
-      },
-    ])
-    .png()
-    .toBuffer();
+    .toBuffer()
+    .then(square => sharp(square).resize(MASTER, MASTER).png().toBuffer());
 }
 const sizes = [];
 for (const agent of agents) {
   const dir = path.join(base, agent.id);
   await fs.mkdir(path.join(dir, "masters"), { recursive: true });
-  const atlas = path.join(base, "sources", `${agent.id}-atlas.png`);
-  const meta = await sharp(atlas).metadata();
-  if (!meta.hasAlpha || meta.width % 3 || meta.height % 2)
-    throw new Error(`Invalid atlas: ${agent.id}`);
+  const felt = path.join(base, "sources", `${agent.id}-felt.png`);
+  const meta = await sharp(felt).metadata();
+  if (!meta.hasAlpha || meta.width !== FELT.width || meta.height !== FELT.height)
+    throw new Error(`Invalid felt body: ${agent.id}`);
+  await sharp(felt).resize({ width: DESKTOP_WIDTH }).webp({ quality: 90 }).toFile(path.join(root, "desktop/ui/felt", `${agent.id}.webp`));
   agent.poses = {};
   for (let i = 0; i < poses.length; i++) {
     const pose = poses[i];
-    const input =
-      i === 0
-        ? await fs.readFile(
-            path.join(base, "sources", `${agent.id}-original.png`),
-          )
-        : await sharp(atlas)
-            .extract({
-              left: (i % 3) * (meta.width / 3),
-              top: Math.floor(i / 3) * (meta.height / 2),
-              width: meta.width / 3,
-              height: meta.height / 2,
-            })
-            .png()
-            .toBuffer();
-    const master = await normalize(input);
+    const master = await drawPose(felt, pose);
     await fs.writeFile(path.join(dir, "masters", `${pose}-1024.png`), master);
     const webp = await sharp(master)
       .resize(256, 256)
-      .webp({ lossless: true, effort: 6 })
+      .webp({ quality: 92, effort: 6 })
       .toBuffer();
     await fs.writeFile(path.join(dir, `${pose}-256.webp`), webp);
     // Static fallbacks for every expression, not just idle.
@@ -102,9 +67,10 @@ for (const agent of agents) {
     sizes.push({ agent: agent.id, pose, bytes: webp.length });
     agent.poses[pose] = `/assets/sats/${agent.id}/${pose}-256.webp`;
     if (pose === "idle") {
-      // Dedicated head crop; the small avatar intentionally prioritises visor/eyes.
+      await sharp(master).resize(1000, 1000).webp({ quality: 88 }).toFile(path.join(root, "assets/wallpapers/desktop/sats-scenes/assets", `${agent.id}.webp`));
+      // Closer than the poses: at this size the empty border would shrink the eyes.
       await sharp(master)
-        .extract({ left: 192, top: 180, width: 640, height: 640 })
+        .extract({ left: 56, top: 56, width: 912, height: 912 })
         .resize(96, 96)
         .png()
         .toFile(path.join(dir, "avatar-96.png"));
@@ -116,6 +82,8 @@ for (const agent of agents) {
   await fs.mkdir(frames, { recursive: true });
   const sprite = await sharp(path.join(dir, "masters/working-1024.png"))
     .resize(492, 492)
+    // Single fibres would not compress and are not visible at this size.
+    .blur(1.4)
     .png()
     .toBuffer();
   for (let i = 0; i < 48; i++) {
@@ -143,7 +111,7 @@ for (const agent of agents) {
       "-i",
       path.join(frames, "%03d.png"),
       "-filter_complex",
-      "[0:v]split[a][b];[a]palettegen=max_colors=64:reserve_transparent=1[p];[b][p]paletteuse=dither=bayer:bayer_scale=5",
+      "[0:v]split[a][b];[a]palettegen=max_colors=48:reserve_transparent=1[p];[b][p]paletteuse=dither=none",
       "-loop",
       "0",
       "-gifflags",
@@ -157,7 +125,7 @@ for (const agent of agents) {
   if ((await fs.stat(gif)).size > 2 * 1024 * 1024)
     throw new Error(`GIF budget exceeded: ${agent.id}`);
   await fs.copyFile(gif, path.join(dir, "working.gif"));
-  // Product brand cards use actual bitcode tokens. Lettering remains separate from the mascot.
+  // Product brand cards use actual bitcode tokens. Lettering remains separate from the Sat.
   const pose = await sharp(path.join(dir, "masters/idle-1024.png"))
     .resize(820, 820)
     .png()
@@ -176,9 +144,8 @@ for (const agent of agents) {
   }
 }
 const report = {
-  sourceCellPixels: 512,
   masterPixels: 1024,
-  note: "Non-idle masters are normalised/resampled from 512px cells; retain source atlases.",
+  note: "Every pose is the same felt body with other eyes, see scripts/sats/faces.mjs.",
   runtimeWebpBytes: sizes.reduce((n, a) => n + a.bytes, 0),
   initialIdleBytes: sizes
     .filter((a) => a.pose === "idle")

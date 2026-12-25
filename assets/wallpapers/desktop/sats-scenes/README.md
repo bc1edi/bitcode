@@ -13,7 +13,7 @@ L'indirizzo è http://127.0.0.1:4187/. Nessuna compilazione o dipendenza runtime
 - `index.html`: quattro sezioni in italiano con descrizioni e limiti ripresi dal sito esistente.
 - `scenes.css`: composizioni responsive, prospettiva CSS 3D, luci, ombre, ingressi e oscillazione.
 - `scenes.js`: parallasse al mouse e allo scroll, navigazione di sezione, pausa persistente e sospensione fuori schermo / scheda nascosta.
-- `assets/`: quattro WebP trasparenti derivati dagli originali Sats (circa 553 KiB complessivi), font locali e licenze.
+- `assets/`: quattro WebP trasparenti dei Sats in feltro, scritti da `npm run build:sats` (circa 510 KiB complessivi), font locali e licenze.
 
 I personaggi sono immagini su piani in profondità, non modelli 3D ruotabili. La pagina non usa servizi esterni, tracking, WebGL o video.
 

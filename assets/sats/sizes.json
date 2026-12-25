@@ -1,129 +1,128 @@
 {
-  "sourceCellPixels": 512,
   "masterPixels": 1024,
-  "note": "Non-idle masters are normalised/resampled from 512px cells; retain source atlases.",
-  "runtimeWebpBytes": 977926,
-  "initialIdleBytes": 165650,
+  "note": "Every pose is the same felt body with other eyes, see scripts/sats/faces.mjs.",
+  "runtimeWebpBytes": 309856,
+  "initialIdleBytes": 51008,
   "files": [
     {
       "agent": "node",
       "pose": "idle",
-      "bytes": 36550
+      "bytes": 11742
     },
     {
       "agent": "node",
       "pose": "focus",
-      "bytes": 38708
+      "bytes": 12490
     },
     {
       "agent": "node",
       "pose": "working",
-      "bytes": 35994
+      "bytes": 12676
     },
     {
       "agent": "node",
       "pose": "ask",
-      "bytes": 40926
+      "bytes": 12360
     },
     {
       "agent": "node",
       "pose": "happy",
-      "bytes": 41306
+      "bytes": 12920
     },
     {
       "agent": "node",
       "pose": "concerned",
-      "bytes": 37640
+      "bytes": 12716
     },
     {
       "agent": "script",
       "pose": "idle",
-      "bytes": 44992
+      "bytes": 12566
     },
     {
       "agent": "script",
       "pose": "focus",
-      "bytes": 44022
+      "bytes": 11568
     },
     {
       "agent": "script",
       "pose": "working",
-      "bytes": 44334
+      "bytes": 12794
     },
     {
       "agent": "script",
       "pose": "ask",
-      "bytes": 45666
+      "bytes": 11700
     },
     {
       "agent": "script",
       "pose": "happy",
-      "bytes": 46506
+      "bytes": 13174
     },
     {
       "agent": "script",
       "pose": "concerned",
-      "bytes": 41492
+      "bytes": 11880
     },
     {
       "agent": "hash",
       "pose": "idle",
-      "bytes": 48140
+      "bytes": 14668
     },
     {
       "agent": "hash",
       "pose": "focus",
-      "bytes": 48332
+      "bytes": 14510
     },
     {
       "agent": "hash",
       "pose": "working",
-      "bytes": 47468
+      "bytes": 14810
     },
     {
       "agent": "hash",
       "pose": "ask",
-      "bytes": 42426
+      "bytes": 14474
     },
     {
       "agent": "hash",
       "pose": "happy",
-      "bytes": 37484
+      "bytes": 15126
     },
     {
       "agent": "hash",
       "pose": "concerned",
-      "bytes": 37876
+      "bytes": 14774
     },
     {
       "agent": "merkle",
       "pose": "idle",
-      "bytes": 35968
+      "bytes": 12032
     },
     {
       "agent": "merkle",
       "pose": "focus",
-      "bytes": 35830
+      "bytes": 12042
     },
     {
       "agent": "merkle",
       "pose": "working",
-      "bytes": 35420
+      "bytes": 12132
     },
     {
       "agent": "merkle",
       "pose": "ask",
-      "bytes": 37816
+      "bytes": 12044
     },
     {
       "agent": "merkle",
       "pose": "happy",
-      "bytes": 37382
+      "bytes": 12434
     },
     {
       "agent": "merkle",
       "pose": "concerned",
-      "bytes": 35648
+      "bytes": 12224
     }
   ]
 }
