@@ -17,6 +17,7 @@ export const en: Record<TextKey, string> = {
   scanCode: 'Scan the QR code',
   welcome_title: 'Your chats, on your phone',
   welcome_body: 'Read your chats, write and follow the answers from your computer. Approvals and payments stay there.',
+  welcome_where: 'Where do I find the code?',
   welcome_how: 'In bitcode Desktop, open Remote access and choose “Link a phone”.',
   welcome_network: 'The phone and the computer must be on the same network.',
   removed_title: 'This phone is no longer linked',

@@ -9,6 +9,7 @@ const icons = {
   issue: require('../../assets/icons/issue.svg'),
   plus: require('../../assets/icons/plus.svg'),
   remote: require('../../assets/icons/remote.svg'),
+  scan: require('../../assets/icons/scan.svg'),
   send: require('../../assets/icons/send.svg'),
   settings: require('../../assets/icons/settings.svg'),
   stop: require('../../assets/icons/stop.svg'),
