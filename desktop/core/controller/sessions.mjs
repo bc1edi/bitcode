@@ -87,7 +87,8 @@ export function createSessions(ctx) {
       if (typeof keep === 'boolean') s.keep = keep;
       if (typeof archived === 'boolean') s.archived = archived;
       if (typeof goal === 'string') s.goal = goal.trim().slice(0, 2000);
-      if (model !== undefined) s.model = model || null;
+      // The last choice wins: a model given earlier to one Sat of this chat would hide the new one.
+      if (model !== undefined) { s.model = model || null; s.satModels = {}; }
       if (satModels && typeof satModels === 'object') for (const a of SATS) if (a in satModels) s.satModels = { ...s.satModels, [a]: satModels[a] || null };
       persistSession(s); changed(s); return sessionMeta(s);
     },
