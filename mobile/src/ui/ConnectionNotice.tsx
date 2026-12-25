@@ -62,7 +62,7 @@ export function ConnectionNotice({ compact = false, line = false, list = false }
   }
   const body = compact && isUnreachable ? '' : t(problem.body, { version: link.minAppVersion ?? '' });
   return (
-    <>
+    <View style={list && styles.inList}>
       <Notice
         icon={isUnreachable ? 'remote' : 'issue'}
         title={t(problem.title)}
@@ -79,7 +79,7 @@ export function ConnectionNotice({ compact = false, line = false, list = false }
       />
       {dialog === 'address' ? <AddressDialog onClose={() => setDialog(null)} /> : null}
       {dialog === 'unlink' ? <UnlinkDialog onClose={() => setDialog(null)} /> : null}
-    </>
+    </View>
   );
 }
 
@@ -88,4 +88,5 @@ const styles = StyleSheet.create({
   shrink: { flexShrink: 1 },
   row: { flexDirection: 'row', alignItems: 'center', gap: space.xs, borderRadius: radii.lg, paddingLeft: space.base, marginVertical: space.xs },
   fill: { flex: 1 },
+  inList: { marginHorizontal: -space.base },
 });
