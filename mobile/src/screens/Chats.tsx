@@ -1,20 +1,26 @@
 import { useState } from 'react';
-import { ActivityIndicator, FlatList, Pressable, RefreshControl, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Pressable, RefreshControl, SectionList, StyleSheet, View, type SectionListRenderItemInfo } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useBitcode } from '../core/context';
-import type { Chat } from '../core/types';
+import type { Chat, ChatState } from '../core/types';
 import { statusText, useText, useTime } from '../i18n';
-import { Lockup, Sat } from '../ui/Brand';
+import { Lockup, Sat, type SatPose } from '../ui/Brand';
 import { Button, IconButton } from '../ui/Button';
 import { ConnectionNotice } from '../ui/ConnectionNotice';
+import { Icon } from '../ui/Icon';
 import { AppBar, Screen } from '../ui/Screen';
 import { font } from '../ui/fonts';
 import { StateDot } from '../ui/StateDot';
 import { Heading, Text } from '../ui/Text';
 import { useTheme } from '../ui/theme';
-import { space } from '../ui/tokens.ts';
+import { radii, space } from '../ui/tokens.ts';
+import { groupChatsByDay } from './chats/groupByDay.ts';
 
 export type ChatsProps = { onOpenChat(chatId: string): void; onNewChat(): void; onSettings(): void };
+
+const AVATAR: Record<ChatState, SatPose> = { idle: 'node', queued: 'merkle', running: 'script', awaiting_approval: 'hash' };
+const AVATAR_SIZE = 50;
+const FLOATING_BUTTON_CLEARANCE = 104;
 
 export default function Chats({ onOpenChat, onNewChat, onSettings }: ChatsProps) {
   const t = useText();
@@ -23,6 +29,7 @@ export default function Chats({ onOpenChat, onNewChat, onSettings }: ChatsProps)
   const { state, actions } = useBitcode();
   const [isRefreshing, setRefreshing] = useState(false);
   const projectNames = new Map(state.projects.map(({ projectId, name }) => [projectId, name]));
+  const sections = groupChatsByDay(state.chats, Date.now(), { today: t('chats_today'), yesterday: t('chats_yesterday'), earlier: t('chats_earlier') });
   const refresh = async () => {
     setRefreshing(true);
     await actions.refresh();
@@ -31,10 +38,23 @@ export default function Chats({ onOpenChat, onNewChat, onSettings }: ChatsProps)
   return (
     <Screen>
       <AppBar leading={<Lockup height={24} />} trailing={<IconButton icon="settings" label={t('settings')} onPress={onSettings} />} />
-      <FlatList
-        data={state.chats}
+      <SectionList
+        sections={sections}
         keyExtractor={(chat) => chat.chatId}
-        renderItem={({ item }) => <ChatRow chat={item} project={projectNames.get(item.projectId)} onPress={() => onOpenChat(item.chatId)} />}
+        renderSectionHeader={({ section }) => (
+          <Text variant="small" tone="secondary" accessibilityRole="header" style={styles.sectionTitle}>
+            {section.title}
+          </Text>
+        )}
+        renderItem={({ item, index, section }: SectionListRenderItemInfo<Chat>) => (
+          <ChatRow
+            chat={item}
+            project={projectNames.get(item.projectId)}
+            isFirst={index === 0}
+            isLast={index === section.data.length - 1}
+            onPress={() => onOpenChat(item.chatId)}
+          />
+        )}
         ListHeaderComponent={
           <>
             <ConnectionNotice />
@@ -54,20 +74,29 @@ export default function Chats({ onOpenChat, onNewChat, onSettings }: ChatsProps)
           ) : undefined
         }
         refreshControl={<RefreshControl refreshing={isRefreshing} onRefresh={refresh} colors={[theme.onAccent]} progressBackgroundColor={theme.accent} />}
-        contentContainerStyle={styles.list}
+        contentContainerStyle={[styles.list, { paddingBottom: insets.bottom + FLOATING_BUTTON_CLEARANCE }]}
+        stickySectionHeadersEnabled={false}
       />
-      <View style={[styles.bar, { paddingBottom: insets.bottom + space.sm, borderColor: theme.line }]}>
-        <Button variant="primary" icon="plus" label={t('chats_new')} onPress={onNewChat} />
-      </View>
+      <Button
+        variant="primary"
+        icon="plus"
+        label={t('chats_new')}
+        onPress={onNewChat}
+        style={[styles.floating, { bottom: insets.bottom + space.lg }]}
+      />
     </Screen>
   );
 }
 
-function ChatRow({ chat, project, onPress }: { chat: Chat; project: string | undefined; onPress: () => void }) {
+type ChatRowProps = { chat: Chat; project: string | undefined; isFirst: boolean; isLast: boolean; onPress: () => void };
+
+function ChatRow({ chat, project, isFirst, isLast, onPress }: ChatRowProps) {
   const t = useText();
   const time = useTime();
   const theme = useTheme();
   const status = statusText(t, chat);
+  const isDone = chat.state === 'idle' && chat.lastRun?.outcome === 'success';
+  const needsDecision = chat.state === 'awaiting_approval';
   const updated = time.short(chat.updatedAt);
   return (
     <Pressable
@@ -75,29 +104,48 @@ function ChatRow({ chat, project, onPress }: { chat: Chat; project: string | und
       accessibilityLabel={[chat.name, status, project, updated].filter(Boolean).join('. ')}
       onPress={onPress}
       android_ripple={{ color: theme.line }}
-      style={styles.row}
+      style={[
+        styles.row,
+        { backgroundColor: theme.raised, borderColor: theme.line },
+        isFirst && styles.rowFirst,
+        isLast && styles.rowLast,
+      ]}
     >
-      <View style={styles.line}>
-        <Text variant="strong" numberOfLines={2} style={styles.name}>
-          {chat.name}
-        </Text>
-        <Text variant="small" tone="secondary">
-          {updated}
-        </Text>
-      </View>
-      {project ? (
-        <Text variant="small" tone="secondary" numberOfLines={1}>
-          {project}
-        </Text>
-      ) : null}
-      {status ? (
-        <View style={styles.status}>
-          <StateDot state={chat.state} />
-          <Text variant="small" style={[styles.name, chat.state === 'awaiting_approval' && styles.strong]}>
-            {status}
+      <Sat pose={AVATAR[chat.state]} size={AVATAR_SIZE} />
+      <View style={styles.body}>
+        <View style={styles.line}>
+          <Text variant="strong" numberOfLines={1} style={styles.name}>
+            {chat.name}
+          </Text>
+          <Text variant="small" tone="secondary">
+            {updated}
           </Text>
         </View>
-      ) : null}
+        {project ? (
+          <Text variant="small" tone="secondary" numberOfLines={1}>
+            {project}
+          </Text>
+        ) : null}
+        {needsDecision && status ? (
+          <View style={[styles.pill, { backgroundColor: theme.accentSoft }]}>
+            <Text variant="small" style={styles.strong}>
+              {status}
+            </Text>
+          </View>
+        ) : status ? (
+          <View style={styles.status}>
+            <StateDot state={chat.state} />
+            <Text variant="small">{status}</Text>
+          </View>
+        ) : isDone ? (
+          <View style={styles.status}>
+            <Icon name="check" size={15} color={theme.secondary} />
+            <Text variant="small" tone="secondary">
+              {t('chat_done')}
+            </Text>
+          </View>
+        ) : null}
+      </View>
     </Pressable>
   );
 }
@@ -126,16 +174,33 @@ function Empty() {
   );
 }
 
+const CARD_BORDER = 1;
+const CARD_RADIUS = radii.xl;
+
 const styles = StyleSheet.create({
-  list: { flexGrow: 1 },
-  title: { paddingHorizontal: space.base, paddingTop: space.sm, paddingBottom: space.xs },
-  row: { paddingHorizontal: space.base, paddingVertical: space.sm, gap: 2 },
+  list: { flexGrow: 1, paddingHorizontal: space.base },
+  title: { paddingTop: space.sm, paddingBottom: space.xs },
+  sectionTitle: { fontFamily: font.semibold, paddingHorizontal: space.xs, paddingTop: space.base, paddingBottom: space.xs },
+  row: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.sm,
+    paddingHorizontal: space.base,
+    paddingVertical: space.sm,
+    borderLeftWidth: CARD_BORDER,
+    borderRightWidth: CARD_BORDER,
+    borderBottomWidth: CARD_BORDER,
+  },
+  rowFirst: { borderTopWidth: CARD_BORDER, borderTopLeftRadius: CARD_RADIUS, borderTopRightRadius: CARD_RADIUS },
+  rowLast: { borderBottomLeftRadius: CARD_RADIUS, borderBottomRightRadius: CARD_RADIUS },
+  body: { flex: 1, minWidth: 0, gap: 2 },
   line: { flexDirection: 'row', gap: space.sm, alignItems: 'baseline' },
   name: { flex: 1 },
   strong: { fontFamily: font.semibold },
-  status: { flexDirection: 'row', alignItems: 'center', gap: space.xs, marginTop: 2 },
+  status: { flexDirection: 'row', alignItems: 'center', gap: space.xs, marginTop: 4 },
+  pill: { alignSelf: 'flex-start', flexDirection: 'row', marginTop: 4, paddingHorizontal: space.sm, paddingVertical: 5, borderRadius: radii.md },
   footer: { padding: space.base },
-  bar: { borderTopWidth: 1, paddingHorizontal: space.base, paddingTop: space.sm },
+  floating: { position: 'absolute', right: space.base },
   empty: { flexGrow: 1, alignItems: 'center', justifyContent: 'center', padding: space.xl, gap: space.xs },
   centered: { textAlign: 'center' },
 });
