@@ -65,5 +65,4 @@ for(const id of ['installation','configuration','features']){
  const times=s=>s.split('\n').filter(l=>l.includes('-->'));assert.deepEqual(times(english),times(italian));
 }
 assert.equal(JSON.parse(await read('vercel.json')).buildCommand,'');
-for(const id of ['node','script','hash','merkle']){const f=`assets/sats/${id}/idle-256.webp`;assert.ok((await readFile(new URL(f,root))).equals(await readFile(new URL(pub+f,root))),`Stale Sat copy: ${f}`);}
 console.log(`✓ ${Object.keys(en).length} i18n keys; missing/extra key rejection; deterministic generated files; anchors, SEO, captions and assets; unchanged design tokens; original CLI excerpts; no Vercel build`);

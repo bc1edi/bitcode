@@ -1,5 +1,5 @@
 // Authoring only. Generated HTML is committed; Vercel has no build step.
-import { readFile, writeFile, mkdir, copyFile } from 'node:fs/promises';
+import { readFile, writeFile, mkdir } from 'node:fs/promises';
 import { existsSync, readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
@@ -80,6 +80,4 @@ for(const [lang,t] of catalogs){
 const base='https://bitcode-agent.vercel.app';
 const alternates=`<xhtml:link rel="alternate" hreflang="en" href="${base}/"/><xhtml:link rel="alternate" hreflang="it" href="${base}/it/"/><xhtml:link rel="alternate" hreflang="x-default" href="${base}/"/>`;
 await writeFile(pub('sitemap.xml'),`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml"><url><loc>${base}/</loc>${alternates}</url><url><loc>${base}/it/</loc>${alternates}</url></urlset>\n`);
-// Vercel serves only site/public; the Sats the page shows are copied from the CLI's assets/sats.
-for(const id of ['node','script','hash','merkle']){await mkdir(pub(`assets/sats/${id}`),{recursive:true});await copyFile(path.join(root,`assets/sats/${id}/idle-256.webp`),pub(`assets/sats/${id}/idle-256.webp`));}
 await writeFile(pub('robots.txt'),`User-agent: *\nAllow: /\nSitemap: ${base}/sitemap.xml\n`);
