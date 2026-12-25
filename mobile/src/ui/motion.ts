@@ -1,12 +1,19 @@
 import { useEffect, useRef, useState } from 'react';
 import { AccessibilityInfo, Animated, Easing, Keyboard } from 'react-native';
 
+/** Known from the first read on, so a screen opened later starts without moving. */
+let knownReduced = false;
+
 export function useReducedMotion() {
-  const [isReduced, setReduced] = useState(false);
+  const [isReduced, setReduced] = useState(knownReduced);
   useEffect(() => {
     let isMounted = true;
-    void AccessibilityInfo.isReduceMotionEnabled().then((value) => isMounted && setReduced(value));
-    const subscription = AccessibilityInfo.addEventListener('reduceMotionChanged', setReduced);
+    const update = (value: boolean) => {
+      knownReduced = value;
+      if (isMounted) setReduced(value);
+    };
+    void AccessibilityInfo.isReduceMotionEnabled().then(update);
+    const subscription = AccessibilityInfo.addEventListener('reduceMotionChanged', update);
     return () => {
       isMounted = false;
       subscription.remove();
