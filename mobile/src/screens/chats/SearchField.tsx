@@ -9,19 +9,21 @@ import { radii, space } from '../../ui/tokens.ts';
 
 const HEIGHT = 56;
 
-export function SearchField({ value, onChange }: { value: string; onChange: (value: string) => void }) {
+type SearchFieldProps = { value: string; onChange: (value: string) => void; takesBack: boolean };
+
+export function SearchField({ value, onChange, takesBack }: SearchFieldProps) {
   const t = useText();
   const theme = useTheme();
   const [isFocused, setFocused] = useState(false);
   const isEmpty = value === '';
   useEffect(() => {
-    if (isEmpty) return;
+    if (isEmpty || !takesBack) return;
     const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
       onChange('');
       return true;
     });
     return () => subscription.remove();
-  }, [isEmpty, onChange]);
+  }, [isEmpty, takesBack, onChange]);
   return (
     <View style={[styles.field, { backgroundColor: theme.raised, borderColor: isFocused ? theme.accent : theme.lineStrong }]}>
       <Icon name="search" size={20} color={theme.secondary} />

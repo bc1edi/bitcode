@@ -14,18 +14,16 @@ export function useSteadySections(sections: ChatSection[], chats: Chat[]) {
     if (!isScrolling.current) setHeld(false);
   };
   const handlers = {
-    onTouchStart: hold,
+    // Android does not tell the end of a drag it takes away, so every touch starts afresh.
+    onTouchStart: () => {
+      isScrolling.current = false;
+      hold();
+    },
     onTouchEnd: release,
     onTouchCancel: release,
     onScrollBeginDrag: () => {
       isScrolling.current = true;
       hold();
-    },
-    // Without speed left, no event tells that the scroll is over.
-    onScrollEndDrag: ({ nativeEvent }: { nativeEvent: { velocity?: { y: number } } }) => {
-      if (nativeEvent.velocity?.y) return;
-      isScrolling.current = false;
-      setHeld(false);
     },
     onMomentumScrollEnd: () => {
       isScrolling.current = false;

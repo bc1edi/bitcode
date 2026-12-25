@@ -151,7 +151,7 @@ function Scene({ name, open }: { name: SceneName; open: Open }) {
     case 'pairing':
       return <Pairing onBack={leave} onScanAgain={() => open('scan')} />;
     case 'chats':
-      return <Chats onOpenChat={() => open('chat')} onNewChat={() => open('newChat')} onSettings={() => open('settings')} />;
+      return <Chats isOnTop onOpenChat={() => open('chat')} onNewChat={() => open('newChat')} onSettings={() => open('settings')} />;
     case 'chat':
       return <Chat onBack={leave} />;
     case 'newChat':

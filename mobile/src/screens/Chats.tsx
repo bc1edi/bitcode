@@ -1,5 +1,5 @@
-import { useMemo, useState } from 'react';
-import { ActivityIndicator, KeyboardAvoidingView, Pressable, RefreshControl, SectionList, StyleSheet, useWindowDimensions, View, type SectionListRenderItemInfo } from 'react-native';
+import { useEffect, useMemo, useState } from 'react';
+import { AccessibilityInfo, ActivityIndicator, KeyboardAvoidingView, Pressable, RefreshControl, SectionList, StyleSheet, useWindowDimensions, View, type SectionListRenderItemInfo } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useBitcode } from '../core/context';
 import type { Chat } from '../core/types';
@@ -20,14 +20,16 @@ import { SearchField } from './chats/SearchField';
 import { groupChats, searchChats, type ChatSection, type SectionKey } from './chats/sections.ts';
 import { useSteadySections } from './chats/useSteadySections';
 
-export type ChatsProps = { onOpenChat(chatId: string): void; onNewChat(): void; onSettings(): void };
+export type ChatsProps = { isOnTop: boolean; onOpenChat(chatId: string): void; onNewChat(): void; onSettings(): void };
 
 const AVATAR_SIZE = 50;
 /** From this text size on, the new chat button shows only its icon. */
 const LARGE_TEXT = 1.5;
+/** Long enough that TalkBack does not talk over every letter typed in the search. */
+const ANNOUNCE_DELAY_MS = 700;
 const TITLES: Record<Exclude<SectionKey, 'found'>, TextKey> = { waiting: 'chats_waiting', today: 'chats_today', yesterday: 'chats_yesterday', earlier: 'chats_earlier' };
 
-export default function Chats({ onOpenChat, onNewChat, onSettings }: ChatsProps) {
+export default function Chats({ isOnTop, onOpenChat, onNewChat, onSettings }: ChatsProps) {
   const t = useText();
   const theme = useTheme();
   const insets = useSafeAreaInsets();
@@ -44,6 +46,12 @@ export default function Chats({ onOpenChat, onNewChat, onSettings }: ChatsProps)
   const { sections, handlers } = useSteadySections(groups, isSearching ? found : chats);
   const titleOf = ({ key, data }: ChatSection) =>
     key === 'found' ? t(data.length === 1 ? 'chats_found_one' : 'chats_found_other', { n: data.length }) : t(TITLES[key]);
+  const result = !isSearching ? '' : found.length ? titleOf({ key: 'found', data: found }) : t('chats_notFound');
+  useEffect(() => {
+    if (!result) return;
+    const timer = setTimeout(() => AccessibilityInfo.announceForAccessibility(result), ANNOUNCE_DELAY_MS);
+    return () => clearTimeout(timer);
+  }, [query, result]);
   const refresh = async () => {
     setRefreshing(true);
     await actions.refresh();
@@ -95,7 +103,7 @@ export default function Chats({ onOpenChat, onNewChat, onSettings }: ChatsProps)
           keyboardDismissMode="on-drag"
         />
         <View style={[styles.dock, { paddingBottom: isTyping ? space.xs : insets.bottom + space.sm }]}>
-          {chats.length ? <SearchField value={query} onChange={setQuery} /> : <View style={styles.fill} />}
+          {chats.length ? <SearchField value={query} onChange={setQuery} takesBack={isOnTop} /> : <View style={styles.fill} />}
           {isTyping ? null : fontScale >= LARGE_TEXT ? (
             <IconButton icon="plus" filled="accent" label={t('chats_new')} onPress={onNewChat} />
           ) : (
@@ -111,9 +119,7 @@ function NotFound() {
   const t = useText();
   return (
     <View style={styles.empty}>
-      <Text accessibilityLiveRegion="polite" tone="secondary">
-        {t('chats_notFound')}
-      </Text>
+      <Text tone="secondary">{t('chats_notFound')}</Text>
     </View>
   );
 }
@@ -127,11 +133,12 @@ function ChatRow({ chat, project, isFirst, isLast, onPress }: ChatRowProps) {
   const needsDecision = chat.state === 'awaiting_approval';
   const status = needsDecision ? t('chats_awaiting') : statusText(t, chat);
   const isDone = chat.state === 'idle' && chat.lastRun?.outcome === 'success';
+  const isLarge = useWindowDimensions().fontScale >= LARGE_TEXT;
   const updated = time.short(chat.updatedAt);
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={[chat.name, status, chat.sat && SAT_NAMES[chat.sat], project, updated].filter(Boolean).join('. ')}
+      accessibilityLabel={[chat.name, isDone ? t('chat_done') : status, chat.sat && SAT_NAMES[chat.sat], project, updated].filter(Boolean).join('. ')}
       onPress={onPress}
       android_ripple={{ color: theme.line }}
       style={[
@@ -141,12 +148,13 @@ function ChatRow({ chat, project, isFirst, isLast, onPress }: ChatRowProps) {
         isLast && styles.rowLast,
       ]}
     >
+      {isFirst ? null : <View style={[styles.divider, { backgroundColor: theme.line }]} />}
       <View style={styles.avatar}>
         <ChatFace sat={chat.sat} size={AVATAR_SIZE} />
       </View>
       <View style={styles.body}>
-        <View style={styles.line}>
-          <Text variant="strong" numberOfLines={1} style={styles.name}>
+        <View style={isLarge ? undefined : styles.line}>
+          <Text variant="strong" numberOfLines={isLarge ? 2 : 1} style={isLarge ? undefined : styles.name}>
             {chat.name}
           </Text>
           <Text variant="small" tone="secondary">
@@ -215,7 +223,7 @@ const CARD_RADIUS = radii.xl;
 
 const styles = StyleSheet.create({
   list: { flexGrow: 1, paddingHorizontal: space.base },
-  sectionTitle: { fontFamily: font.semibold, paddingHorizontal: space.xs, paddingTop: space.base, paddingBottom: space.xs },
+  sectionTitle: { fontFamily: font.semibold, paddingHorizontal: space.xxs, paddingTop: space.base, paddingBottom: space.xs },
   row: {
     flexDirection: 'row',
     gap: space.sm,
@@ -224,10 +232,10 @@ const styles = StyleSheet.create({
     paddingVertical: space.base,
     borderLeftWidth: CARD_BORDER,
     borderRightWidth: CARD_BORDER,
-    borderBottomWidth: CARD_BORDER,
   },
   rowFirst: { borderTopWidth: CARD_BORDER, borderTopLeftRadius: CARD_RADIUS, borderTopRightRadius: CARD_RADIUS },
-  rowLast: { borderBottomLeftRadius: CARD_RADIUS, borderBottomRightRadius: CARD_RADIUS },
+  rowLast: { borderBottomWidth: CARD_BORDER, borderBottomLeftRadius: CARD_RADIUS, borderBottomRightRadius: CARD_RADIUS },
+  divider: { position: 'absolute', top: 0, right: 0, left: space.sm + AVATAR_SIZE + space.sm, height: CARD_BORDER },
   avatar: { width: AVATAR_SIZE, height: AVATAR_SIZE, alignItems: 'center', justifyContent: 'center' },
   body: { flex: 1, minWidth: 0, gap: 2 },
   line: { flexDirection: 'row', gap: space.sm, alignItems: 'baseline' },
