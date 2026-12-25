@@ -32,6 +32,7 @@ await Promise.all([
 
 cpSync(path.join(here, 'ui/index.html'), path.join(dist, 'ui/index.html'));
 cpSync(path.join(here, 'ui/styles.css'), path.join(dist, 'ui/styles.css'));
+cpSync(path.join(here, 'ui/felt'), path.join(dist, 'ui/felt'), { recursive: true });
 cpSync(path.join(here, 'node_modules/@xterm/xterm/css/xterm.css'), path.join(dist, 'ui/xterm.css'));
 cpSync(path.join(repo, 'ui/sats/fonts'), path.join(dist, 'ui/fonts'), { recursive: true });
 writeFileSync(path.join(dist, 'ui/icon.png'), iconPng(256));
