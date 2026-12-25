@@ -108,13 +108,14 @@ async function steps() {
   await step('nuova chat', async () => {
     const before = (await chats()).length;
     await phone.tap(it.chats_new);
-    await phone.tap(it.new_create);
+    await phone.type(it.new_placeholder, 'Ciao dal telefono');
+    await phone.hideKeyboard();
+    await phone.tap(it.composer_send);
     await phone.waitFor(it.composer_placeholder);
     await until('the new chat on Desktop', async () => (await chats()).length === before + 1);
   });
 
-  await step('invio e risposta a pezzi', async () => {
-    await send('Ciao dal telefono');
+  await step('primo messaggio e risposta a pezzi', async () => {
     await phone.waitFor(/^Pezzo numero \d\.$/);
     expect(!await phone.has(model.endOf('Ciao dal telefono')), 'The answer arrived in one piece');
     await answered('Ciao dal telefono');

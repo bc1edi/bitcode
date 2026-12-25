@@ -159,7 +159,7 @@ export const en: Record<TextKey, string> = {
   new_mode: 'Mode',
   new_manualBody: 'bitcode asks for confirmation on the computer before it changes files.',
   new_assistedBody: 'bitcode changes files without asking you, and runs the commands the project already allows.',
-  new_create: 'Create chat',
+  new_placeholder: 'What should bitcode do?',
   new_noProjects: 'No open projects',
   new_noProjectsBody: 'Open a project folder in Desktop.',
   new_unknown: 'The chat may have been created. Check the list before trying again.',

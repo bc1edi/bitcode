@@ -157,7 +157,7 @@ export const it = {
   new_mode: 'Modalità',
   new_manualBody: 'bitcode chiede conferma sul computer prima di modificare file.',
   new_assistedBody: 'bitcode modifica i file senza chiederti conferma, ed esegue i comandi già ammessi nel progetto.',
-  new_create: 'Crea chat',
+  new_placeholder: 'Cosa deve fare bitcode?',
   new_noProjects: 'Nessun progetto aperto',
   new_noProjectsBody: 'Apri la cartella di un progetto su Desktop.',
   new_unknown: 'Non so se la chat è stata creata. Guarda l’elenco prima di riprovare.',

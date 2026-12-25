@@ -1,17 +1,23 @@
-import { useState } from 'react';
-import { FlatList, StyleSheet, View } from 'react-native';
+import { useRef, useState } from 'react';
+import { KeyboardAvoidingView, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useBitcode } from '../core/context';
+import { MAX_MESSAGE_LENGTH } from '../core/queue.ts';
 import type { NewChatMode } from '../core/types';
 import { failureText, useText } from '../i18n';
 import { Button } from '../ui/Button';
+import { Card } from '../ui/Card';
+import { CardRow } from '../ui/CardRow';
 import { Choice } from '../ui/Choice';
 import { ConnectionNotice } from '../ui/ConnectionNotice';
+import { Icon } from '../ui/Icon';
+import { useKeyboardVisible } from '../ui/motion';
 import { AppBar, Screen } from '../ui/Screen';
 import { Problem } from '../ui/Problem';
-import { Heading, Text } from '../ui/Text';
+import { Heading, Text, textStyles } from '../ui/Text';
 import { useTheme } from '../ui/theme';
-import { space } from '../ui/tokens.ts';
+import { radii, space } from '../ui/tokens.ts';
+import { startChat } from './newChat/startChat.ts';
 
 export type NewChatProps = { onBack(): void; onCreated(chatId: string): void };
 
@@ -20,58 +26,122 @@ export default function NewChat({ onBack, onCreated }: NewChatProps) {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
   const { state, actions } = useBitcode();
+  const [text, setText] = useState('');
   const [mode, setMode] = useState<NewChatMode>('manual');
   const [chosenProject, setChosenProject] = useState<string | null>(null);
+  const [isChoosing, setChoosing] = useState(false);
+  const [isFocused, setFocused] = useState(false);
   const [isBusy, setBusy] = useState(false);
+  const isStarting = useRef(false);
   const [problem, setProblem] = useState<string | null>(null);
+  const isTyping = useKeyboardVisible();
   const isConnected = state.link.phase === 'connected';
   const project = state.projects.find(({ projectId }) => projectId === chosenProject) ?? state.projects[0];
+  const hint = text.trimStart().startsWith('/')
+    ? t('composer_command')
+    : text.length > MAX_MESSAGE_LENGTH
+      ? t('composer_tooLong', { n: text.length - MAX_MESSAGE_LENGTH })
+      : null;
 
-  const create = async () => {
-    if (!project) return;
+  const start = async () => {
+    if (!project || isStarting.current) return;
+    isStarting.current = true;
     setBusy(true);
     setProblem(null);
-    const result = await actions.createChat({ projectId: project.projectId, mode });
+    const result = await startChat(actions, { projectId: project.projectId, mode }, text);
+    isStarting.current = false;
     setBusy(false);
-    if (result.ok) onCreated(result.value.chatId);
+    if (result.ok) onCreated(result.value);
     else setProblem(result.failure.code === 'OUTCOME_UNKNOWN' ? t('new_unknown') : failureText(t, result.failure));
   };
 
+  if (!project) {
+    return (
+      <Screen>
+        <AppBar title={t('chats_new')} onBack={onBack} />
+        <ConnectionNotice compact />
+        <View style={styles.empty}>
+          <Heading>{t('new_noProjects')}</Heading>
+          <Text tone="secondary">{t('new_noProjectsBody')}</Text>
+        </View>
+      </Screen>
+    );
+  }
   return (
     <Screen>
       <AppBar title={t('chats_new')} onBack={onBack} />
-      <FlatList
-        data={state.projects}
-        keyExtractor={({ projectId }) => projectId}
-        renderItem={({ item }) => <Choice label={item.name} selected={item === project} onPress={() => setChosenProject(item.projectId)} />}
-        ListHeaderComponent={
-          <>
-            <ConnectionNotice compact />
-            <Heading style={styles.heading}>{t('new_mode')}</Heading>
-            <View accessibilityRole="radiogroup">
-              <Choice label={t('manual')} detail={t('new_manualBody')} selected={mode === 'manual'} onPress={() => setMode('manual')} />
-              <Choice label={t('assisted')} detail={t('new_assistedBody')} selected={mode === 'assisted'} onPress={() => setMode('assisted')} />
-            </View>
-            {project ? <Heading style={styles.heading}>{t('new_project')}</Heading> : null}
-          </>
-        }
-        ListEmptyComponent={
-          <View style={styles.empty}>
-            <Heading>{t('new_noProjects')}</Heading>
-            <Text tone="secondary">{t('new_noProjectsBody')}</Text>
-          </View>
-        }
-      />
-      <View style={[styles.footer, { paddingBottom: insets.bottom + space.base, borderColor: theme.line }]}>
-        <Problem text={problem} />
-        <Button variant="primary" label={t('new_create')} busy={isBusy} disabled={!project || !isConnected} onPress={() => void create()} />
-      </View>
+      <KeyboardAvoidingView behavior="padding" keyboardVerticalOffset={insets.top} style={styles.fill}>
+        <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.content}>
+          <ConnectionNotice compact />
+          <TextInput
+            multiline
+            underlineColorAndroid="transparent"
+            value={text}
+            onChangeText={(next) => {
+              setText(next);
+              setProblem(null);
+            }}
+            onFocus={() => setFocused(true)}
+            onBlur={() => setFocused(false)}
+            editable={!isBusy}
+            placeholder={t('new_placeholder')}
+            placeholderTextColor={theme.secondary}
+            accessibilityLabel={t('new_placeholder')}
+            selectionColor={theme.accent}
+            cursorColor={theme.accent}
+            style={[textStyles.body, styles.input, { color: theme.text, backgroundColor: theme.raised, borderColor: isFocused ? theme.accent : theme.lineStrong }]}
+          />
+          <Card title={t('new_project')} group={isChoosing}>
+            {isChoosing ? (
+              state.projects.map(({ projectId, name }) => (
+                <Choice
+                  key={projectId}
+                  label={name}
+                  selected={projectId === project.projectId}
+                  onPress={() => {
+                    setChosenProject(projectId);
+                    setChoosing(false);
+                  }}
+                />
+              ))
+            ) : (
+              <CardRow
+                icon="folder"
+                label={project.name}
+                state={{ expanded: false }}
+                trailing={<Icon name="chevronDown" size={20} color={theme.secondary} />}
+                onPress={() => setChoosing(true)}
+              />
+            )}
+          </Card>
+          <Card title={t('new_mode')} group>
+            <Choice label={t('manual')} detail={t('new_manualBody')} selected={mode === 'manual'} onPress={() => setMode('manual')} />
+            <Choice label={t('assisted')} detail={t('new_assistedBody')} selected={mode === 'assisted'} onPress={() => setMode('assisted')} />
+          </Card>
+        </ScrollView>
+        <View style={[styles.footer, { paddingBottom: isTyping ? space.xs : insets.bottom + space.base }]}>
+          <Problem text={hint ?? problem} />
+          <Button
+            variant="primary"
+            size="large"
+            icon="send"
+            label={t('composer_send')}
+            busy={isBusy}
+            disabled={!isConnected || !text.trim() || hint !== null}
+            onPress={() => void start()}
+          />
+        </View>
+      </KeyboardAvoidingView>
     </Screen>
   );
 }
 
+const INPUT_HEIGHT = 144;
+
 const styles = StyleSheet.create({
-  heading: { paddingHorizontal: space.base, paddingTop: space.base, paddingBottom: space.xxs },
+  fill: { flex: 1 },
+  content: { paddingBottom: space.base },
+  input: { minHeight: INPUT_HEIGHT, marginHorizontal: space.base, marginTop: space.xs, borderWidth: 1.5, borderRadius: radii.xl, padding: space.base, textAlignVertical: 'top' },
   empty: { padding: space.base, gap: space.xxs },
-  footer: { borderTopWidth: 1, paddingHorizontal: space.base, paddingTop: space.sm, gap: space.xs },
+  footer: { paddingHorizontal: space.base, paddingTop: space.xs, gap: space.xs },
 });
