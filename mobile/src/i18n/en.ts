@@ -42,6 +42,7 @@ export const en: Record<TextKey, string> = {
   pair_timeLeft: 'Time left: {time}',
   pair_notifications: 'Android may ask you whether to show notifications. They let you know when an answer is ready or your confirmation is needed.',
   pair_done: 'Phone linked',
+  pair_doneBody: 'Now reading the chats from the computer.',
   pair_again: 'Scan a new code',
   pair_denied: 'Request denied',
   pair_deniedBody: 'The link was denied on the computer. If that was a mistake, create a new code.',

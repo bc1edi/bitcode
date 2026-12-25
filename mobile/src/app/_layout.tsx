@@ -9,6 +9,7 @@ import { useKeptRoute } from '../core/useKeptRoute';
 import Lock from '../screens/Lock';
 import { useReducedMotion } from '../ui/motion';
 import { useAnnouncements } from '../ui/useAnnouncements';
+import { useLinkedMoment } from '../ui/useLinkedMoment';
 
 export default function RootLayout() {
   return (
@@ -23,6 +24,8 @@ function Routes() {
   const router = useRouter();
   const open = state.ready && state.linked;
   const isReduced = useReducedMotion();
+  const isJustLinked = useLinkedMoment(state.pairing.step);
+  const fade = { animation: isReduced ? 'none' : 'fade' } as const;
   useKeptRoute(state.ready, state.linked);
   useAnnouncements();
 
@@ -42,9 +45,9 @@ function Routes() {
       <View style={{ flex: 1, display: state.locked ? 'none' : 'flex' }}>
         <Stack screenOptions={{ headerShown: false, animation: isReduced ? 'none' : 'default' }}>
           <Stack.Screen name="index" />
-          <Stack.Protected guard={!state.linked}>
-            <Stack.Screen name="scan" />
-            <Stack.Screen name="pairing" />
+          <Stack.Protected guard={!state.linked || isJustLinked}>
+            <Stack.Screen name="scan" options={fade} />
+            <Stack.Screen name="pairing" options={fade} />
           </Stack.Protected>
           <Stack.Protected guard={state.linked}>
             <Stack.Screen name="chat/[chatId]" />

@@ -1,14 +1,13 @@
 import { useCallback, useEffect, useRef } from 'react';
 import { ActivityIndicator, BackHandler, StyleSheet, View } from 'react-native';
 import { useBitcode } from '../core/context';
+import type { BitcodeState } from '../core/types';
 import { countdown, pairingFailureText, useText } from '../i18n';
-import { Sat } from '../ui/Brand';
 import { Button } from '../ui/Button';
 import { font } from '../ui/fonts';
-import { Icon } from '../ui/Icon';
 import { useNow } from '../ui/motion';
-import { AppBar, Centered, Screen } from '../ui/Screen';
-import { Heading, Text } from '../ui/Text';
+import { StageScreen } from '../ui/SatStage';
+import { Text } from '../ui/Text';
 import { useTheme } from '../ui/theme';
 import { space } from '../ui/tokens.ts';
 import { useNotificationsAllowed } from '../ui/useNotificationsAllowed';
@@ -35,37 +34,51 @@ export default function Pairing({ onBack, onScanAgain }: PairingProps) {
     return () => subscription.remove();
   }, [cancel]);
 
-  if (pairing.step === 'failed') {
-    const isOldApp = pairing.reason === 'unknown_version';
-    const { title, body } = pairingFailureText(t, pairing);
+  const mood = pairing.step === 'failed' ? 'worried' : pairing.step === 'done' ? 'happy' : 'down';
+  return (
+    <StageScreen shape="band" mood={mood}>
+      {pairing.step === 'failed' ? (
+        <Failed pairing={pairing} onCancel={cancel} onScanAgain={onScanAgain} />
+      ) : pairing.step === 'done' ? (
+        <Texts title={t('pair_done')} body={t('pair_doneBody')} />
+      ) : (
+        <>
+          {pairing.step === 'confirm' ? <Compare digits={pairing.verificationNumber} expiresAt={pairing.expiresAt} /> : <Waiting text={t('pair_requesting')} />}
+          <Button variant="text" label={t('cancel')} onPress={cancel} style={styles.action} />
+        </>
+      )}
+    </StageScreen>
+  );
+}
+
+const Texts = ({ title, body }: { title: string; body: string }) => (
+  <>
+    <Text variant="stage" tone="ink" accessibilityRole="header">
+      {title}
+    </Text>
+    <Text tone="secondary">{body}</Text>
+  </>
+);
+
+type FailedProps = { pairing: Extract<BitcodeState['pairing'], { step: 'failed' }>; onCancel: () => void; onScanAgain: () => void };
+
+function Failed({ pairing, onCancel, onScanAgain }: FailedProps) {
+  const t = useText();
+  const { title, body } = pairingFailureText(t, pairing);
+  if (pairing.reason === 'unknown_version') {
     return (
-      <Screen>
-        <AppBar onBack={cancel} />
-        <Centered actions={isOldApp ? <Button label={t('close')} onPress={cancel} /> : <Button variant="primary" label={t('pair_again')} onPress={onScanAgain} />}>
-          <Sat pose="concerned" size={120} />
-          <Heading>{title}</Heading>
-          <Text>{body}</Text>
-        </Centered>
-      </Screen>
-    );
-  }
-  if (pairing.step === 'done') {
-    return (
-      <Screen>
-        <Centered>
-          <Icon name="check" size={48} />
-          <Heading>{t('pair_done')}</Heading>
-        </Centered>
-      </Screen>
+      <>
+        <Texts title={title} body={body} />
+        <Button label={t('close')} onPress={onCancel} style={styles.action} />
+      </>
     );
   }
   return (
-    <Screen>
-      <AppBar onBack={cancel} />
-      <Centered actions={<Button label={t('cancel')} onPress={cancel} />}>
-        {pairing.step === 'confirm' ? <Compare digits={pairing.verificationNumber} expiresAt={pairing.expiresAt} /> : <Waiting text={t('pair_requesting')} />}
-      </Centered>
-    </Screen>
+    <>
+      <Texts title={title} body={body} />
+      <Button variant="primary" icon="scan" label={t('pair_again')} onPress={onScanAgain} style={styles.action} />
+      <Button variant="text" label={t('cancel')} onPress={onCancel} />
+    </>
   );
 }
 
@@ -73,7 +86,7 @@ function Waiting({ text }: { text: string }) {
   const theme = useTheme();
   return (
     <View style={styles.waiting}>
-      <ActivityIndicator color={theme.secondary} />
+      <ActivityIndicator color={theme.accent} />
       <Text tone="secondary" style={styles.shrink}>
         {text}
       </Text>
@@ -87,8 +100,7 @@ function Compare({ digits, expiresAt }: { digits: string; expiresAt: number }) {
   const willAsk = !useNotificationsAllowed();
   return (
     <>
-      <Heading>{t('pair_confirm')}</Heading>
-      <Text>{t('pair_confirmBody')}</Text>
+      <Texts title={t('pair_confirm')} body={t('pair_confirmBody')} />
       <View accessible accessibilityLabel={t('pair_number', { digits: [...digits].join(' ') })} style={styles.digits}>
         <Text tone="ink" maxFontSizeMultiplier={1.2} style={styles.digit}>
           {digits.slice(0, 3)}
@@ -109,7 +121,8 @@ function Compare({ digits, expiresAt }: { digits: string; expiresAt: number }) {
 const styles = StyleSheet.create({
   waiting: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
   shrink: { flexShrink: 1 },
-  digits: { flexDirection: 'row', gap: space.xl, marginVertical: space.xl },
+  action: { marginTop: space.lg },
+  digits: { flexDirection: 'row', gap: space.xl, marginVertical: space.base },
   digit: { fontFamily: font.semibold, fontSize: 60, lineHeight: 72, letterSpacing: -1.2, fontVariant: ['tabular-nums'] },
   tabular: { fontVariant: ['tabular-nums'] },
 });

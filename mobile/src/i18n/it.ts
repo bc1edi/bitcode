@@ -40,6 +40,7 @@ export const it = {
   pair_timeLeft: 'Tempo rimasto: {time}',
   pair_notifications: 'Android può chiederti se mostrare le notifiche. Servono ad avvisarti quando una risposta è pronta o serve la tua conferma.',
   pair_done: 'Telefono collegato',
+  pair_doneBody: 'Ora leggo le chat dal computer.',
   pair_again: 'Inquadra un nuovo codice',
   pair_denied: 'Richiesta rifiutata',
   pair_deniedBody: 'Il collegamento è stato rifiutato sul computer. Se è stato un errore, crea un nuovo codice.',
