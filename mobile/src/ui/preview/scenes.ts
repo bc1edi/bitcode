@@ -1,5 +1,5 @@
 import type { BitcodeState, OpenChat, QueuedMessage, QueueStop } from '../../core/types';
-import { ANSWER, chat, chats, LONG_ANSWER, messages, models, NOW, projects } from './data';
+import { ANSWER, chat, chats, LONG_ANSWER, manyModels, messages, models, NOW, projects } from './data';
 
 type ScreenName = 'welcome' | 'scan' | 'pairing' | 'chats' | 'chat' | 'newChat' | 'settings' | 'lock';
 type Scene = { screen: ScreenName; state: Partial<BitcodeState> };
@@ -76,6 +76,8 @@ export const scenes = define({
   newChatOffline: { screen: 'newChat', state: { link: offline } },
   newChatEmpty: { screen: 'newChat', state: { projects: [] } },
   settings: { screen: 'settings', state: {} },
+  settingsManyModels: { screen: 'settings', state: { models: manyModels } },
+  settingsNoModels: { screen: 'settings', state: { models: { ...models, default: null, models: [] } } },
   settingsOffline: { screen: 'settings', state: { link: offline, appLockAvailable: false } },
   lock: { screen: 'lock', state: { locked: true } },
 });

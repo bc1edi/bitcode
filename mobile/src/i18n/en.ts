@@ -194,6 +194,7 @@ export const en: Record<TextKey, string> = {
   set_notConnected: 'Not connected',
   set_connecting: 'Connecting…',
   set_port: 'port {port}',
+  set_newChats: 'New chats',
   set_appearance: 'Appearance',
   set_theme: 'Theme',
   set_language: 'Language',

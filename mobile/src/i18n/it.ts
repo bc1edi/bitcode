@@ -192,6 +192,7 @@ export const it = {
   set_notConnected: 'Non collegato',
   set_connecting: 'Collegamento…',
   set_port: 'porta {port}',
+  set_newChats: 'Nuove chat',
   set_appearance: 'Aspetto',
   set_theme: 'Tema',
   set_language: 'Lingua',

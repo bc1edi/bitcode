@@ -3,9 +3,11 @@ import { useState } from 'react';
 import { Linking, ScrollView, StyleSheet, Switch, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useBitcode } from '../core/context';
+import { modelName } from '../core/models.ts';
 import type { BitcodeState, Settings as SettingsState } from '../core/types';
 import { failureText, useText, type TextKey } from '../i18n';
 import { AddressDialog } from '../ui/AddressDialog';
+import { ChatFace } from '../ui/Brand';
 import { Button } from '../ui/Button';
 import { Card } from '../ui/Card';
 import { CardRow } from '../ui/CardRow';
@@ -14,6 +16,9 @@ import { ConnectionNotice } from '../ui/ConnectionNotice';
 import { Dialog } from '../ui/Dialog';
 import { Icon, type IconName } from '../ui/Icon';
 import { Notice } from '../ui/Notice';
+import { ModelPicker } from '../ui/ModelPicker';
+import { SatPicker, whoName } from '../ui/SatPicker';
+import { Sheet } from '../ui/Sheet';
 import { AppBar, Screen } from '../ui/Screen';
 import { Problem } from '../ui/Problem';
 import { useTheme } from '../ui/theme';
@@ -36,13 +41,17 @@ export default function Settings({ onBack }: SettingsProps) {
   const insets = useSafeAreaInsets();
   const { state, actions } = useBitcode();
   const { settings, link } = state;
-  const [dialog, setDialog] = useState<'address' | 'theme' | 'language' | 'unlink' | null>(null);
+  const [dialog, setDialog] = useState<'address' | 'sat' | 'model' | 'theme' | 'language' | 'unlink' | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
+  const options = { sat: settings.newChatSat, model: settings.newChatModel };
   const isBlocked = !useNotificationsAllowed();
   const close = () => setDialog(null);
 
-  const change = async (next: Partial<SettingsState>) => {
+  const change = (next: Partial<SettingsState>) => {
     close();
+    return save(next);
+  };
+  const save = async (next: Partial<SettingsState>) => {
     setProblem(null);
     const result = await actions.updateSettings(next);
     if (!result.ok) setProblem(failureText(t, result.failure));
@@ -61,6 +70,16 @@ export default function Settings({ onBack }: SettingsProps) {
         <Card title={t('set_computer')}>
           <CardRow icon="remote" label={t(connectionKey(link.phase))} detail={link.desktopVersion ? `bitcode Desktop ${link.desktopVersion}` : undefined} />
           <CardRow icon="address" label={t('address')} detail={address} trailing={more} onPress={() => setDialog('address')} />
+        </Card>
+        <Card title={t('set_newChats')}>
+          <CardRow icon={<ChatFace sat={options.sat} size={26} />} label={t('sat_who')} detail={whoName(options.sat)} trailing={more} onPress={() => setDialog('sat')} />
+          <CardRow
+            icon="model"
+            label={t('model')}
+            detail={options.model === null ? t('model_asComputer') : modelName(options.model)}
+            trailing={more}
+            onPress={() => setDialog('model')}
+          />
         </Card>
         <Card title={t('set_appearance')}>
           <CardRow icon="appearance" label={t('set_theme')} detail={t(THEMES[settings.theme])} trailing={more} onPress={() => setDialog('theme')} />
@@ -97,6 +116,12 @@ export default function Settings({ onBack }: SettingsProps) {
       </ScrollView>
       {dialog === 'address' ? <AddressDialog onClose={close} /> : null}
       {dialog === 'unlink' ? <UnlinkDialog onClose={close} /> : null}
+      {dialog === 'sat' ? (
+        <Sheet title={t('set_newChats')} onClose={close}>
+          <SatPicker title={t('sat_who')} selected={options.sat} onSelect={(newChatSat) => void save({ newChatSat })} />
+        </Sheet>
+      ) : null}
+      {dialog === 'model' ? <ModelPicker options={options} onSelect={(newChatModel) => void save({ newChatModel })} onClose={close} /> : null}
       {dialog === 'theme' ? (
         <Options
           title={t('set_theme')}

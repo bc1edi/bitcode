@@ -25,6 +25,12 @@ export const models: ModelList = {
   truncated: false,
 };
 
+/** As with a key of OpenRouter, which offers hundreds of models. */
+export const manyModels: ModelList = {
+  ...models,
+  models: [...models.models, ...Array.from({ length: 300 }, (_, index): Model => ({ id: `openrouter/vendor-${index % 20}/model-${index}-with-a-rather-long-name`, place: 'cloud' }))],
+};
+
 const base: Chat = { chatId: 'c1', projectId: 'p1', name: '', mode: 'manual', state: 'idle', runId: null, pending: [], canSend: true, updatedAt: NOW, lastRun: null, sat: null, model: null };
 
 export const chats: Chat[] = [
