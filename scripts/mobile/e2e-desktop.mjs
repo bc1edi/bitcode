@@ -32,8 +32,10 @@ export async function startDesktop({ work, host, port, modelURL, shot }) {
   git('init', '-q');
   git('add', '.');
   git('commit', '-q', '-m', 'first');
-  writeFileSync(path.join(state, 'config.json'), JSON.stringify({ model: 'prova/test', providers: { prova: { api: 'openai', baseURL: modelURL, defaultModel: 'test', local: true } } }), { mode: 0o600 });
-  writeFileSync(path.join(state, 'desktop', 'settings.json'), JSON.stringify({ lang: 'it', theme: 'light', remoteMode: 'lan', model: 'prova/test', notifyRuns: false, notifyApprovals: false }));
+  // The models that this computer really serves must not appear on the phone.
+  const absent = Object.fromEntries(['ollama', 'lmstudio', 'qvac'].map(name => [name, { baseURL: 'http://127.0.0.1:9/v1' }]));
+  writeFileSync(path.join(state, 'config.json'), JSON.stringify({ model: 'prova/test', providers: { ...absent, prova: { api: 'openai', baseURL: modelURL, defaultModel: 'test', local: true } } }), { mode: 0o600 });
+  writeFileSync(path.join(state, 'desktop', 'settings.json'), JSON.stringify({ lang: 'it', theme: 'light', remoteMode: 'lan', model: 'prova/test', localOnly: true, notifyRuns: false, notifyApprovals: false }));
   writeFileSync(path.join(state, 'desktop', 'lan.json'), JSON.stringify({ host, port }));
 
   // A home of its own keeps every per-user file of Electron and of the agent away from the real ones.
