@@ -21,20 +21,20 @@ Da OpenBot si prendono solo idee. La sua licenza (PolyForm Noncommercial) non è
 
 Restano fuori sfondi animati, vetro sfocato, temi personalizzati e menu laterale. Approvazioni e pagamenti si fanno solo sul computer: nessuna schermata ha un pulsante per approvare o pagare.
 
-## Punto di partenza
+## Mockup
 
-| Schermata | Mockup | Codice sul branch | Cosa manca |
-| --- | --- | --- | --- |
-| Benvenuto | `05-benvenuto` | `f572f58` | L'immagine è un quadrato di 260 punti al centro. Nel mockup il feltro riempie la parte alta |
-| Confronto del numero | `05b-confronta-numero` | `0b13ed4` | Le cifre sono a posto, manca la fascia di Script |
-| Lista delle chat | `01b-ti-aspetta`, `01c-cerca` | `4b5ccf1`, `ae35c1f`, `e42a3de` | "Ti aspetta", ricerca, stato "Collegato" |
-| Scansione del QR | `05c-scansione` | Versione precedente | Tutto |
-| Chat, conferma richiesta | `02-chat`, `02b-conferma` | Versione precedente | Tutto |
-| Nuova chat | `03-nuova-chat` | Versione precedente | Tutto |
-| Impostazioni, computer non raggiungibile | `04-impostazioni`, `01d-non-raggiungibile` | Versione precedente | Tutto |
-| Fine del collegamento | `05d-collegato`, `05e-scaduto` | Versione precedente | Script contento e preoccupato |
+Edi ha approvato tutti i mockup il 25/12/2026.
 
-I mockup `01b`, `01c`, `01d`, `02`, `02b`, `03`, `04`, `05c`, `05d` e `05e` sono del 25/12/2026 e aspettano l'approvazione di Edi.
+| Schermata | Mockup | Commit |
+| --- | --- | --- |
+| Benvenuto e scansione | `05-benvenuto`, `05c-scansione` | `6a274e2` |
+| Confronto del numero, fine, codice scaduto | `05b-confronta-numero`, `05d-collegato`, `05e-scaduto` | `731bea6` |
+| Lista, ricerca, computer non raggiungibile | `01b-ti-aspetta`, `01c-cerca`, `01d-non-raggiungibile` | `05c5d30`, `e5bff47`, `711d9e7` |
+| Chat e conferma richiesta | `02-chat`, `02b-conferma` | `69f51b5`, `fdbf561` |
+| Nuova chat | `03-nuova-chat` | `47892ce`, `3142497` |
+| Impostazioni | `04-impostazioni` | `11789d1` |
+
+Differenze volute: chi lavora ha un punto arancione al posto dell'anello che gira, e restano l'ingranaggio, la freccia per tornare indietro e il logo completo dell'app.
 
 ## Regole del ciclo
 
@@ -137,7 +137,11 @@ Chi rivede l'aspetto non è chi ha scritto la schermata. Push, PR e pubblicazion
 
 | Fase | Stato |
 | --- | --- |
-| S1 | Finita: `f5167ec`, `7c91cf3`, `649b973`, `e29c15c`, `e42a3de`. Le righe nuove si guardano sull'emulatore in S3 |
-| S2 | In corso: prima versione di benvenuto e confronto del numero |
-| S3 | In corso: gruppi per giorno, riquadri e pulsante in basso |
-| S4, S5, S6 | Da iniziare |
+| S1 | Finita: `f5167ec`, `7c91cf3`, `649b973`, `e29c15c`, `e42a3de` |
+| S2 | Finita: `332cf0b`, `b9e9cf9`, `6a274e2`, `731bea6` |
+| S3 | Finita: `98723ca`, `05c5d30`, `e5bff47`, `964f757`, `711d9e7` |
+| S4 | Finita: `69f51b5`, `fdbf561`. L'apertura di una chat da 200 messaggi lunghi non è stata riprovata |
+| S5 | Finita: `d3bc2f0`, `47892ce`, `11789d1`, `3142497` |
+| S6 | Aperta: mancano TalkBack, lo sblocco dell'app e la prova sullo Xiaomi |
+
+Da decidere: il bordo dei campi ha poco contrasto con il bianco (1,6:1 a riposo, 2,3:1 in arancione), come nei mockup.
