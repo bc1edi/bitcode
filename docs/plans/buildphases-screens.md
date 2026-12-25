@@ -112,6 +112,14 @@ Chiusura: test per invio riuscito, chat creata con messaggio fallito ed esito sc
 
 Il confronto con il mockup è manuale: `adb exec-out screencap -p` accanto al PNG. Gli screenshot dal telefono di Edi si fanno solo con bitcode in primo piano, perché una notifica può finire nell'immagine.
 
+## S7: scelta di Sat e modello
+
+Edi l'ha chiesta il 25/12/2026, dopo aver provato l'app: scegliere chi risponde e con quale modello, in una chat, in una nuova chat e nelle impostazioni.
+
+1. Desktop: elenco dei modelli pronti, scelta di una chat, regole del protocollo.
+2. App: foglio "Questa chat" dal nome della chat, scelta in "Nuova chat", gruppo "Nuove chat" nelle impostazioni.
+3. Prova end to end con cambio di Sat e modello.
+
 ## Ordine
 
 S1 e S2 possono andare in parallelo: non hanno file in comune, tranne i testi. S3 viene dopo S1. S4 e S5 vengono dopo S3, perché ne riusano barra, righe e riquadri. S6 chiude.
@@ -131,6 +139,7 @@ Chi rivede l'aspetto non è chi ha scritto la schermata. Push, PR e pubblicazion
 | --- | --- |
 | Script sempre, o un Sat diverso a ogni apertura? | Script sempre |
 | Aggiungere `sat` al protocollo? | Sì. Durante una risposta è il Sat che sta lavorando, altrimenti quello scelto nella chat |
+| Modelli in cloud dal telefono? | Solo se la chiave è già salvata sul computer |
 | Mostrare i passaggi dell'agente? | Ancora da decidere. Proposta: più avanti, con una revisione di sicurezza e solo il tipo di passaggio, senza nomi di file |
 
 ## Stato
@@ -143,5 +152,6 @@ Chi rivede l'aspetto non è chi ha scritto la schermata. Push, PR e pubblicazion
 | S4 | Finita: `69f51b5`, `fdbf561`. L'apertura di una chat da 200 messaggi lunghi non è stata riprovata |
 | S5 | Finita: `d3bc2f0`, `47892ce`, `11789d1`, `3142497` |
 | S6 | Aperta: mancano TalkBack, lo sblocco dell'app e la prova sullo Xiaomi |
+| S7 | Finita sull'emulatore, tre giri di `e2e.mjs` riusciti. Manca la prova sullo Xiaomi |
 
 Da decidere: il bordo dei campi ha poco contrasto con il bianco (1,6:1 a riposo, 2,3:1 in arancione), come nei mockup.
