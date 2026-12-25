@@ -9,6 +9,8 @@ import { Button, IconButton } from '../ui/Button';
 import { ConnectionNotice } from '../ui/ConnectionNotice';
 import { LinkDialog } from '../ui/LinkDialog';
 import { useKeyboardVisible } from '../ui/motion';
+import { Problem } from '../ui/Problem';
+import { whoName } from '../ui/SatPicker';
 import { AppBar, Centered, Screen } from '../ui/Screen';
 import { Heading, Text } from '../ui/Text';
 import { useTheme } from '../ui/theme';
@@ -19,6 +21,7 @@ import { placeAfter, START } from './chat/place.ts';
 import { chatRows, PAGE, renumber, startIndex, startKey, type ChatRow } from './chat/rows.ts';
 import { RowView } from './chat/RowView';
 import { RunStrip } from './chat/RunStrip';
+import { useChatOptions } from './chat/useChatOptions';
 
 /** Shows state.openChat: the route opens and closes the chat. */
 export type ChatProps = { onBack(): void };
@@ -67,6 +70,7 @@ function Conversation({ open, onBack }: { open: OpenChat; onBack: () => void }) 
   const [round, setRound] = useState(0);
   const [placed, setPlaced] = useState<string | null>(null);
   const { chat, messages, hasOlder, queue } = open;
+  const choice = useChatOptions(chat);
   const isConnected = state.link.phase === 'connected';
   const isWriting = useKeyboardVisible();
   const { height, fontScale } = useWindowDimensions();
@@ -123,6 +127,10 @@ function Conversation({ open, onBack }: { open: OpenChat; onBack: () => void }) 
     }
     setFar(false);
   };
+  const openOptions = () => {
+    choice.forget();
+    setOptionsOpen(true);
+  };
   const strip = <RunStrip chat={chat} isConnected={isConnected} isBrief={isWriting} />;
   // With large text the notice and the strip scroll with the messages, whole. The keyboard leaves room for one line of each.
   const isInList = isCramped && !isWriting;
@@ -164,7 +172,13 @@ function Conversation({ open, onBack }: { open: OpenChat; onBack: () => void }) 
   const project = state.projects.find(({ projectId }) => projectId === chat.projectId)?.name;
   return (
     <Screen>
-      <AppBar avatar={<ChatFace sat={chat.sat} size={38} />} title={chat.name} subtitle={[project, modeText(t, chat.mode)].filter(Boolean).join(', ')} onBack={onBack} onTitle={{ label: t('options_open'), press: () => setOptionsOpen(true) }} />
+      <AppBar
+        avatar={<ChatFace sat={chat.sat} size={38} />}
+        title={chat.name}
+        subtitle={[project, modeText(t, chat.mode)].filter(Boolean).join(', ')}
+        onBack={onBack}
+        onTitle={{ detail: whoName(chat.sat), hint: t('options_open'), press: openOptions }}
+      />
       <KeyboardAvoidingView behavior="padding" keyboardVerticalOffset={insets.top} style={styles.fill}>
         {isInList ? null : <ConnectionNotice compact line={isWriting} />}
         <View style={[styles.fill, { borderTopWidth: 1, borderColor: theme.line }]}>
@@ -179,9 +193,10 @@ function Conversation({ open, onBack }: { open: OpenChat; onBack: () => void }) 
           ) : null}
         </View>
         {isInList ? null : strip}
-        <Composer chat={chat} queueLength={queue.length} isConnected={isConnected} onSent={goToEnd} />
+        {isOptionsOpen ? null : <Problem text={choice.problem} style={styles.problem} />}
+        <Composer chat={chat} queueLength={queue.length} isConnected={isConnected} isHeld={choice.isSaving} onSent={goToEnd} />
       </KeyboardAvoidingView>
-      {isOptionsOpen ? <ChatOptions chat={chat} isConnected={isConnected} onClose={() => setOptionsOpen(false)} /> : null}
+      {isOptionsOpen ? <ChatOptions chat={chat} isConnected={isConnected} choice={choice} onClose={() => setOptionsOpen(false)} /> : null}
       {href ? <LinkDialog href={href} onClose={() => setHref(null)} /> : null}
     </Screen>
   );
@@ -200,5 +215,6 @@ const styles = StyleSheet.create({
   middle: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: space.lg, gap: space.sm },
   list: { flexGrow: 1, justifyContent: 'flex-end', padding: space.base },
   footer: { marginHorizontal: -space.base },
+  problem: { paddingHorizontal: space.base, paddingTop: space.xs },
   jump: { position: 'absolute', right: space.base, bottom: space.xs },
 });

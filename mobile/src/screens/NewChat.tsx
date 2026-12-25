@@ -102,7 +102,7 @@ export default function NewChat({ onBack, onCreated }: NewChatProps) {
             cursorColor={theme.accent}
             style={[textStyles.body, styles.input, { color: theme.text, backgroundColor: theme.raised, borderColor: isFocused ? theme.accent : theme.lineStrong }]}
           />
-          <SatPicker title={t('sat_who')} selected={options.sat} onSelect={(sat) => choose({ sat })} />
+          <SatPicker title={t('sat_who')} selected={options.sat} disabled={isBusy} onSelect={(sat) => choose({ sat })} />
           {isChoosing ? (
             <Card title={t('new_project')} group>
               {state.projects.map(({ projectId, name }) => (
@@ -129,7 +129,7 @@ export default function NewChat({ onBack, onCreated }: NewChatProps) {
                 onPress={() => setChoosing(true)}
               />
             )}
-            <ModelRow options={options} onPress={() => setChoosingModel(true)} />
+            <ModelRow options={options} disabled={isBusy} onPress={() => setChoosingModel(true)} />
           </Card>
           <Card title={t('new_mode')} group>
             <Choice label={t('manual')} detail={t('new_manualBody')} selected={mode === 'manual'} onPress={() => setMode('manual')} />

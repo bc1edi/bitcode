@@ -24,7 +24,7 @@ export function Screen({ children }: { children: ReactNode }) {
   );
 }
 
-type AppBarProps = { title?: string; subtitle?: string; onBack?: () => void; avatar?: ReactNode; leading?: ReactNode; trailing?: ReactNode; onTitle?: { label: string; press: () => void } };
+type AppBarProps = { title?: string; subtitle?: string; onBack?: () => void; avatar?: ReactNode; leading?: ReactNode; trailing?: ReactNode; onTitle?: { detail: string; hint: string; press: () => void } };
 
 export function AppBar({ title, subtitle, onBack, avatar, leading, trailing, onTitle }: AppBarProps) {
   const t = useText();
@@ -49,8 +49,8 @@ export function AppBar({ title, subtitle, onBack, avatar, leading, trailing, onT
       {onTitle ? (
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel={[title, subtitle].filter(Boolean).join('. ')}
-          accessibilityHint={onTitle.label}
+          accessibilityLabel={[title, subtitle, onTitle.detail].filter(Boolean).join('. ')}
+          accessibilityHint={onTitle.hint}
           onPress={onTitle.press}
           android_ripple={{ color: theme.line }}
           style={styles.pressable}

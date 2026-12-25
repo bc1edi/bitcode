@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { Linking, ScrollView, StyleSheet, Switch, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useBitcode } from '../core/context';
-import { modelName } from '../core/models.ts';
+import { modelName, usedModel } from '../core/models.ts';
 import type { BitcodeState, Settings as SettingsState } from '../core/types';
 import { failureText, useText, type TextKey } from '../i18n';
 import { AddressDialog } from '../ui/AddressDialog';
@@ -17,6 +17,7 @@ import { Dialog } from '../ui/Dialog';
 import { Icon, type IconName } from '../ui/Icon';
 import { Notice } from '../ui/Notice';
 import { ModelPicker } from '../ui/ModelPicker';
+import { useModels } from '../ui/ModelRow';
 import { SatPicker, whoName } from '../ui/SatPicker';
 import { Sheet } from '../ui/Sheet';
 import { AppBar, Screen } from '../ui/Screen';
@@ -44,6 +45,8 @@ export default function Settings({ onBack }: SettingsProps) {
   const [dialog, setDialog] = useState<'address' | 'sat' | 'model' | 'theme' | 'language' | 'unlink' | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const options = { sat: settings.newChatSat, model: settings.newChatModel };
+  const models = useModels();
+  const isMissing = models !== null && !usedModel(models, options)?.place;
   const isBlocked = !useNotificationsAllowed();
   const close = () => setDialog(null);
 
@@ -66,7 +69,7 @@ export default function Settings({ onBack }: SettingsProps) {
       <AppBar title={t('settings')} onBack={onBack} />
       <ScrollView contentContainerStyle={{ paddingBottom: insets.bottom + space.xl }}>
         {link.phase === 'offline' || link.phase === 'blocked' ? <ConnectionNotice compact /> : null}
-        <Problem text={problem} style={styles.problem} />
+        <Problem text={dialog === 'sat' ? null : problem} style={styles.problem} />
         <Card title={t('set_computer')}>
           <CardRow icon="remote" label={t(connectionKey(link.phase))} detail={link.desktopVersion ? `bitcode Desktop ${link.desktopVersion}` : undefined} />
           <CardRow icon="address" label={t('address')} detail={address} trailing={more} onPress={() => setDialog('address')} />
@@ -76,7 +79,7 @@ export default function Settings({ onBack }: SettingsProps) {
           <CardRow
             icon="model"
             label={t('model')}
-            detail={options.model === null ? t('model_asComputer') : modelName(options.model)}
+            detail={options.model === null ? t('model_asComputer') : `${modelName(options.model)}${isMissing ? `. ${t('model_notListed')}` : ''}`}
             trailing={more}
             onPress={() => setDialog('model')}
           />
@@ -119,6 +122,7 @@ export default function Settings({ onBack }: SettingsProps) {
       {dialog === 'sat' ? (
         <Sheet title={t('set_newChats')} onClose={close}>
           <SatPicker title={t('sat_who')} selected={options.sat} onSelect={(newChatSat) => void save({ newChatSat })} />
+          <Problem text={problem} style={styles.problem} />
         </Sheet>
       ) : null}
       {dialog === 'model' ? <ModelPicker options={options} onSelect={(newChatModel) => void save({ newChatModel })} onClose={close} /> : null}

@@ -17,9 +17,9 @@ const MAX_SCALE = 1.5;
 /** Of the window: with the keyboard open a short screen keeps room for the rest. */
 const MAX_SHARE = 0.2;
 
-type ComposerProps = { chat: Chat; queueLength: number; isConnected: boolean; onSent: () => void };
+type ComposerProps = { chat: Chat; queueLength: number; isConnected: boolean; /** The Sat or the model is changing: a message now could go to the previous one. */ isHeld: boolean; onSent: () => void };
 
-export function Composer({ chat, queueLength, isConnected, onSent }: ComposerProps) {
+export function Composer({ chat, queueLength, isConnected, isHeld, onSent }: ComposerProps) {
   const t = useText();
   const theme = useTheme();
   const insets = useSafeAreaInsets();
@@ -83,7 +83,7 @@ export function Composer({ chat, queueLength, isConnected, onSent }: ComposerPro
           style={[textStyles.body, styles.input, { color: theme.text, maxHeight }]}
         />
         <View style={styles.send}>
-          <IconButton icon="send" filled="accent" label={t(willQueue ? 'composer_queue' : 'composer_send')} disabled={!text.trim() || hint !== null} onPress={() => void send()} />
+          <IconButton icon="send" filled="accent" label={t(willQueue ? 'composer_queue' : 'composer_send')} disabled={!text.trim() || hint !== null || isHeld} onPress={() => void send()} />
         </View>
       </View>
     </View>

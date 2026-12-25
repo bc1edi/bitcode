@@ -4,6 +4,7 @@ import { useText, type TextKey } from '../i18n';
 import { ChatFace, SAT_NAMES } from './Brand';
 import { Card } from './Card';
 import { font } from './fonts';
+import { MAX_WIDTH } from './Screen';
 import { Text } from './Text';
 import { useTheme } from './theme';
 import { radii, space } from './tokens.ts';
@@ -18,7 +19,8 @@ type SatPickerProps = { title?: string; selected: SatId | null; onSelect: (sat: 
 export function SatPicker({ title, selected, onSelect, disabled = false }: SatPickerProps) {
   const t = useText();
   const theme = useTheme();
-  const { fontScale } = useWindowDimensions();
+  const { fontScale, width } = useWindowDimensions();
+  const isOneRow = (Math.min(width, MAX_WIDTH) - EDGES) / WHO.length >= LONGEST_NAME * fontScale;
   const role = (sat: SatId | null) => t(ROLES[sat ?? 'bitcode']);
   return (
     <Card title={title} group>
@@ -34,7 +36,7 @@ export function SatPicker({ title, selected, onSelect, disabled = false }: SatPi
                 accessibilityLabel={`${whoName(sat)}. ${role(sat)}`}
                 disabled={disabled}
                 onPress={() => onSelect(sat)}
-                style={[styles.choice, { minWidth: CHOICE * Math.min(fontScale, 1.6) }, disabled && !isSelected && styles.off]}
+                style={[styles.choice, { width: isOneRow ? '20%' : '33%' }, disabled && !isSelected && styles.off]}
               >
                 <View style={[styles.face, isSelected && { borderColor: theme.accent, backgroundColor: theme.accentSoft }]}>
                   <ChatFace sat={sat} size={42} />
@@ -56,11 +58,13 @@ export function SatPicker({ title, selected, onSelect, disabled = false }: SatPi
   );
 }
 
-const CHOICE = 60;
+const LONGEST_NAME = 50;
+/** Between the screen and the faces, on both sides. */
+const EDGES = 2 * (space.base + 1 + space.xxs);
 const FACE = 58;
 
 const styles = StyleSheet.create({
-  faces: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-evenly', paddingHorizontal: space.xxs, paddingVertical: space.sm, rowGap: space.xs },
+  faces: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', paddingHorizontal: space.xxs, paddingVertical: space.sm, rowGap: space.xs },
   choice: { alignItems: 'center', gap: space.xxs },
   off: { opacity: 0.45 },
   face: { width: FACE, height: FACE, borderRadius: radii.xl, borderWidth: 2, borderColor: 'transparent', alignItems: 'center', justifyContent: 'center' },

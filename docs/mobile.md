@@ -197,7 +197,7 @@ whose key is on the computer, which can cost you money.
 | Update the app | The computer needs a newer app. Saved chats stay on the phone. |
 | Update bitcode on the computer | The installed Desktop does not support this app. |
 | Chat not available | The chat was deleted or archived, or its project is closed in Desktop. |
-| The computer can’t start the answer. Check the model in Desktop. | Tap the name of the chat and choose another model, or check it on the computer. |
+| The computer can’t start the answer. Choose another model, or check it in Desktop. | Tap the name of the chat and choose another model, or check it on the computer. |
 | This model is not ready on the computer. Choose another one. | Its key was removed, or Desktop now allows local models only. |
 | Not sent: it has been queued for more than 24 hours. | Press **Send anyway** or **Delete**. |
 | Not sent: the previous answer did not finish. | Read the chat, then press **Send anyway** or **Delete**. |

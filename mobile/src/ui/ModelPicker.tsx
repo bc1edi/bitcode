@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
-import { ActivityIndicator, Modal, SectionList, StyleSheet, View } from 'react-native';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { ActivityIndicator, KeyboardAvoidingView, Modal, SectionList, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useBitcode } from '../core/context';
 import { modelName, providerName, searchModels, usedModel } from '../core/models.ts';
@@ -47,12 +47,19 @@ export function ModelPicker({ options, onSelect, onClose }: ModelPickerProps) {
     return (['computer', 'cloud'] as const).map((place) => ({ place, data: found.filter((model) => model.place === place) })).filter(({ data }) => data.length > 0);
   }, [list, query, isLong]);
 
+  const results = useRef<SectionList<Model, Section>>(null);
+  const search = (next: string) => {
+    setQuery(next);
+    results.current?.getScrollResponder()?.scrollTo({ y: 0, animated: false });
+  };
   const choose = (model: string | null) => {
     onSelect(model);
     onClose();
   };
   const computer = usedModel(list, { ...options, model: null });
-  const isListed = options.model === null || !list || list.models.some(({ id }) => id === options.model);
+  const isListed = !list || list.models.some(({ id }) => id === options.model);
+  // In a long list the choice in use could be far from the start.
+  const isShownFirst = options.model !== null && (!isListed || isLong);
   const cloudNote = (
     <Text variant="small" tone="secondary" style={styles.note}>
       {t('model_cloudNote')}
@@ -64,23 +71,25 @@ export function ModelPicker({ options, onSelect, onClose }: ModelPickerProps) {
     <>
       <Problem text={problem} style={styles.note} />
       {problem ? <Button variant="text" label={t('retry')} onPress={() => void load()} style={styles.retry} /> : null}
-      <Card group>
-        <Choice
-          label={t('model_asComputer')}
-          detail={computer ? t(computer.place === 'cloud' ? 'model_nowCloud' : 'model_now', { model: modelName(computer.id) }) : undefined}
-          selected={options.model === null}
-          onPress={() => choose(null)}
-        />
-        {isListed ? null : <Choice label={modelName(options.model ?? '')} detail={t('model_notListed')} selected onPress={onClose} />}
-      </Card>
+      {query ? null : (
+        <Card group>
+          <Choice
+            label={t('model_asComputer')}
+            detail={computer ? t(computer.place === 'cloud' ? 'model_nowCloud' : 'model_now', { model: modelName(computer.id) }) : undefined}
+            selected={options.model === null}
+            onPress={() => choose(null)}
+          />
+          {isShownFirst ? <Choice label={modelName(options.model ?? '')} detail={isListed ? providerName(options.model ?? '') : t('model_notListed')} selected onPress={onClose} /> : null}
+        </Card>
+      )}
     </>
   );
   const empty = list ? (
-    <Text tone="secondary" style={styles.note}>
+    <Text tone="secondary" accessibilityLiveRegion="polite" style={styles.note}>
       {t(query ? 'model_notFound' : 'model_none')}
     </Text>
   ) : problem ? undefined : (
-    <View style={styles.loading}>
+    <View accessible accessibilityLiveRegion="polite" accessibilityLabel={t('model_loading')} style={styles.loading}>
       <ActivityIndicator color={theme.secondary} />
       <Text tone="secondary">{t('model_loading')}</Text>
     </View>
@@ -90,45 +99,49 @@ export function ModelPicker({ options, onSelect, onClose }: ModelPickerProps) {
     <Modal statusBarTranslucent navigationBarTranslucent animationType={isReduced ? 'none' : 'slide'} onRequestClose={query ? () => setQuery('') : onClose}>
       <Screen>
         <AppBar title={t('model')} onBack={onClose} />
-        {isLong ? (
-          <View style={styles.search}>
-            <SearchField label={t('model_search')} value={query} onChange={setQuery} takesBack={false} />
-          </View>
-        ) : null}
-        <SectionList
-          sections={sections}
-          keyExtractor={({ id }) => id}
-          keyboardShouldPersistTaps="handled"
-          stickySectionHeadersEnabled={false}
-          initialNumToRender={16}
-          contentContainerStyle={{ paddingBottom: insets.bottom + space.xl }}
-          ListHeaderComponent={header}
-          ListEmptyComponent={empty}
-          ListFooterComponent={
-            <>
-              {hasCloud && !isLong ? cloudNote : null}
-              {list?.truncated ? (
-                <Text variant="small" tone="secondary" style={styles.note}>
-                  {t('model_truncated')}
-                </Text>
-              ) : null}
-            </>
-          }
-          renderSectionHeader={({ section: { place } }) => (
-            <View>
-              <Text variant="small" tone="secondary" accessibilityRole="header" style={styles.title}>
-                {t(place === 'cloud' ? 'model_cloud' : 'model_computer')}
-              </Text>
-              {/* In a long list a note at the end would not be seen before choosing. */}
-              {place === 'cloud' && isLong ? <View style={styles.above}>{cloudNote}</View> : null}
+        <KeyboardAvoidingView behavior="padding" keyboardVerticalOffset={insets.top} style={styles.fill}>
+          {isLong ? (
+            <View style={styles.search}>
+              <SearchField label={t('model_search')} value={query} onChange={search} takesBack={false} />
             </View>
-          )}
-          renderItem={({ item, index, section }) => (
-            <Row isFirst={index === 0} isLast={index === section.data.length - 1}>
-              <Choice label={modelName(item.id)} detail={providerName(item.id)} selected={item.id === options.model} onPress={() => choose(item.id)} />
-            </Row>
-          )}
-        />
+          ) : null}
+          <SectionList
+            ref={results}
+            keyboardDismissMode="on-drag"
+            sections={sections}
+            keyExtractor={({ id }) => id}
+            keyboardShouldPersistTaps="handled"
+            stickySectionHeadersEnabled={false}
+            initialNumToRender={16}
+            contentContainerStyle={{ paddingBottom: insets.bottom + space.xl }}
+            ListHeaderComponent={header}
+            ListEmptyComponent={empty}
+            ListFooterComponent={
+              <>
+                {hasCloud && !isLong ? cloudNote : null}
+                {list?.truncated ? (
+                  <Text variant="small" tone="secondary" style={styles.note}>
+                    {t('model_truncated')}
+                  </Text>
+                ) : null}
+              </>
+            }
+            renderSectionHeader={({ section: { place } }) => (
+              <View>
+                <Text variant="small" tone="secondary" accessibilityRole="header" style={styles.title}>
+                  {t(place === 'cloud' ? 'model_cloud' : 'model_computer')}
+                </Text>
+                {/* In a long list a note at the end would not be seen before choosing. */}
+                {place === 'cloud' && isLong ? <View style={styles.above}>{cloudNote}</View> : null}
+              </View>
+            )}
+            renderItem={({ item, index, section }) => (
+              <Row isFirst={index === 0} isLast={index === section.data.length - 1}>
+                <Choice label={modelName(item.id)} detail={providerName(item.id)} selected={item.id === options.model} onPress={() => choose(item.id)} />
+              </Row>
+            )}
+          />
+        </KeyboardAvoidingView>
       </Screen>
     </Modal>
   );
@@ -146,6 +159,7 @@ function Row({ isFirst, isLast, children }: { isFirst: boolean; isLast: boolean;
 }
 
 const styles = StyleSheet.create({
+  fill: { flex: 1 },
   search: { flexDirection: 'row', paddingHorizontal: space.base, paddingTop: space.xs },
   note: { paddingHorizontal: space.base + space.xxs, paddingTop: space.base },
   above: { marginTop: -space.base, paddingBottom: space.xs },
