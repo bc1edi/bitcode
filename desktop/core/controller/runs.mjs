@@ -277,7 +277,7 @@ export function createRuns(ctx) {
       if (!rest) return { model: ctx.describeModel(s.model || ctx.defaultSpec()) };
       const m = ctx.describeModel(rest); if (m.error) throw fail('PROVIDER_UNAVAILABLE', m.error);
       if (settings.localOnly && m.locality !== 'local') throw fail('LOCAL_ONLY', 'Local-only mode rejects cloud models');
-      ctx.loadMessages(s); s.model = m.spec; s.satModels = {}; ctx.persistSession(s); ctx.chatSignal({ type: 'updated', chatId: sessionId }); return { model: m, session: ctx.sessionMeta(s) };
+      ctx.loadMessages(s); s.model = m.spec; s.satModels = s.satId ? { [s.satId]: m.spec } : {}; ctx.persistSession(s); ctx.chatSignal({ type: 'updated', chatId: sessionId }); return { model: m, session: ctx.sessionMeta(s) };
     }
     if (cmd === '/status') {
       const usage = [...runs.values()].filter(r => r.sessionId === sessionId).reduce((u, r) => ({ inputTokens: u.inputTokens + r.usage.inputTokens, outputTokens: u.outputTokens + r.usage.outputTokens }), { inputTokens: 0, outputTokens: 0 });

@@ -145,8 +145,8 @@ test('the model chosen on a phone is the one the Sat uses, until Desktop chooses
     assert.equal(shown(), 'cloud/small');
     assert.equal(await used(), 'small');
     await c.invoke('chat.submit', { sessionId, text: '/model cloud/other' }, 'ui:1');
-    assert.equal(shown(), null, 'the Sat goes back to the model of the settings');
-    assert.equal(await used(), 'big');
+    assert.equal(shown(), 'cloud/other', 'the last choice wins over the settings too');
+    assert.equal(await used(), 'other');
   } finally { c.shutdown(); }
 });
 
