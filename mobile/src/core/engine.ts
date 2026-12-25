@@ -231,6 +231,8 @@ export function createEngine(platform: Platform) {
   }
 
   async function setChatOptions(chatId: string, { sat, model }: ChatOptions): Promise<Result> {
+    const known = () => (core.data.open?.chat.chatId === chatId ? core.data.open.chat : core.data.chats.find((other) => other.chatId === chatId));
+    const before = known();
     const result = await core.call<{ chat: Chat }>('POST', `/chats/${encodeURIComponent(chatId)}/options`, { sat, model });
     if (!result.ok) {
       const { code } = result.failure;
@@ -240,6 +242,12 @@ export function createEngine(platform: Platform) {
     }
     const chat = parseChat(result.value.chat);
     if (!chat) return failed('ROUTE_NOT_FOUND');
+    const current = known();
+    if (current !== before) {
+      // An event came first and may say more than this answer, for example that a run has started.
+      if (current?.sat !== chat.sat || current.model !== chat.model) void sync.refresh();
+      return success(undefined);
+    }
     const { open, chats } = core.data;
     core.update({ chats: upsertChat(chats, chat), open: open?.chat.chatId === chatId ? { ...open, chat } : open });
     core.saveList();

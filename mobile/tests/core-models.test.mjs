@@ -27,6 +27,25 @@ test('who answers is shown at once in the chat and in the list', async () => {
   assert.deepEqual([openChat.chat.sat, openChat.chat.model, chats[0].sat, chats[0].model], ['hash', MODEL.id, 'hash', MODEL.id]);
 });
 
+test('an answer that arrives after an event does not hide what the event said', async () => {
+  const h = await started();
+  await h.open();
+  let release;
+  h.computer.answer = async (method, path) => {
+    if (!path.endsWith('/options')) return undefined;
+    await new Promise((resolve) => (release = resolve));
+    return { ok: true, status: 200, body: JSON.stringify({ chat: chat({ sat: 'hash' }) }) };
+  };
+  const chosen = h.actions.setChatOptions(CHAT, { sat: 'hash', model: null });
+  await flush();
+  h.computer.chat = { ...running('run-1'), sat: 'hash' };
+  h.event('chat.updated', { chat: h.computer.chat }, 2);
+  release();
+  assert.equal((await chosen).ok, true);
+  assert.equal(h.state().openChat.chat.state, 'running');
+  assert.equal(h.state().chats[0].state, 'running');
+});
+
 test('a refused model reads the models again, a busy chat reads the chat again', async () => {
   const h = await started();
   await h.open();
