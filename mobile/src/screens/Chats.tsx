@@ -4,7 +4,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useBitcode } from '../core/context';
 import type { Chat } from '../core/types';
 import { statusText, useText, useTime, type TextKey } from '../i18n';
-import { Lockup, Mark, Sat, SAT_NAMES } from '../ui/Brand';
+import { ChatFace, Lockup, SAT_NAMES } from '../ui/Brand';
 import { Button, IconButton } from '../ui/Button';
 import { ConnectionNotice } from '../ui/ConnectionNotice';
 import { Icon } from '../ui/Icon';
@@ -23,7 +23,6 @@ import { useSteadySections } from './chats/useSteadySections';
 export type ChatsProps = { onOpenChat(chatId: string): void; onNewChat(): void; onSettings(): void };
 
 const AVATAR_SIZE = 50;
-const MARK_HEIGHT = 30;
 /** From this text size on, the new chat button shows only its icon. */
 const LARGE_TEXT = 1.5;
 const TITLES: Record<Exclude<SectionKey, 'found'>, TextKey> = { waiting: 'chats_waiting', today: 'chats_today', yesterday: 'chats_yesterday', earlier: 'chats_earlier' };
@@ -142,7 +141,9 @@ function ChatRow({ chat, project, isFirst, isLast, onPress }: ChatRowProps) {
         isLast && styles.rowLast,
       ]}
     >
-      <View style={styles.avatar}>{chat.sat ? <Sat pose={chat.sat} size={AVATAR_SIZE} /> : <Mark height={MARK_HEIGHT} />}</View>
+      <View style={styles.avatar}>
+        <ChatFace sat={chat.sat} size={AVATAR_SIZE} />
+      </View>
       <View style={styles.body}>
         <View style={styles.line}>
           <Text variant="strong" numberOfLines={1} style={styles.name}>
@@ -170,7 +171,7 @@ function ChatRow({ chat, project, isFirst, isLast, onPress }: ChatRowProps) {
         {needsDecision ? (
           <View style={[styles.pill, { backgroundColor: theme.accentSoft }]}>
             <Icon name="remote" size={16} />
-            <Text variant="small" style={styles.strong}>
+            <Text variant="small" style={[styles.strong, styles.shrink]}>
               {status}
             </Text>
           </View>
@@ -200,7 +201,7 @@ function Empty() {
   }
   return (
     <View style={styles.empty}>
-      <Sat pose="node" size={120} />
+      <ChatFace sat="node" size={112} />
       <Heading>{t('chats_empty')}</Heading>
       <Text tone="secondary" style={styles.centered}>
         {t(phase === 'connected' ? 'chats_emptyBody' : 'chats_emptyOffline')}
@@ -231,9 +232,10 @@ const styles = StyleSheet.create({
   body: { flex: 1, minWidth: 0, gap: 2 },
   line: { flexDirection: 'row', gap: space.sm, alignItems: 'baseline' },
   name: { flex: 1 },
+  shrink: { flexShrink: 1 },
   strong: { fontFamily: font.semibold },
   status: { flexDirection: 'row', alignItems: 'center', gap: space.xs, marginTop: 4 },
-  pill: { alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: space.xs, marginTop: 4, paddingHorizontal: space.sm, paddingVertical: 5, borderRadius: radii.md },
+  pill: { alignSelf: 'flex-start', maxWidth: '100%', flexDirection: 'row', alignItems: 'center', gap: space.xs, marginTop: 4, paddingHorizontal: space.sm, paddingVertical: 5, borderRadius: radii.md },
   footer: { padding: space.base },
   dock: { flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingHorizontal: space.base, paddingTop: space.xs },
   fill: { flex: 1 },

@@ -19,12 +19,8 @@ test('tokens equal brand/tokens/tokens.json', () => {
   for (const [name, copy] of Object.entries({ color, radii, space, type })) assertCopied(copy, brand[name], name);
 });
 
-test('logo and Sats equal their originals', () => {
+test('the logo equals its original', () => {
   for (const name of readdirSync(new URL('mobile/assets/logo/', root))) assert.deepEqual(read(`mobile/assets/logo/${name}`), read(`brand/logo/${name}`), name);
-  for (const name of readdirSync(new URL('mobile/assets/sats/', root))) {
-    const [sat, pose] = name.replace('.webp', '').split('-');
-    assert.deepEqual(read(`mobile/assets/sats/${name}`), read(`assets/sats/${sat}/${pose}-256.webp`), name);
-  }
 });
 
 test('every font has its license', () => {

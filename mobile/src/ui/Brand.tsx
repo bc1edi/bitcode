@@ -4,14 +4,12 @@ import { useTheme } from './theme';
 
 const lockup = { light: require('../../assets/logo/lockup.svg'), dark: require('../../assets/logo/lockup-on-dark.svg') };
 const mark = { light: require('../../assets/logo/mark.svg'), dark: require('../../assets/logo/mark-on-dark.svg') };
-const sats = {
-  node: require('../../assets/sats/node-idle.webp'),
-  script: require('../../assets/sats/script-idle.webp'),
-  hash: require('../../assets/sats/hash-idle.webp'),
-  merkle: require('../../assets/sats/merkle-idle.webp'),
-  concerned: require('../../assets/sats/node-concerned.webp'),
+const faces: Record<SatId, number> = {
+  node: require('../../assets/faces/node.webp'),
+  script: require('../../assets/faces/script.webp'),
+  hash: require('../../assets/faces/hash.webp'),
+  merkle: require('../../assets/faces/merkle.webp'),
 };
-export type SatPose = keyof typeof sats;
 export const SAT_NAMES: Record<SatId, string> = { node: 'Node', script: 'Script', hash: 'Hash', merkle: 'Merkle' };
 
 const LOCKUP_RATIO = 2245 / 500;
@@ -36,6 +34,8 @@ export function Mark({ height }: { height: number }) {
   return <Image source={isDark ? mark.dark : mark.light} style={{ height, width: height * MARK_RATIO }} contentFit="contain" accessible={false} />;
 }
 
-export function Sat({ pose, size }: { pose: SatPose; size: number }) {
-  return <Image source={sats[pose]} style={{ width: size, height: size }} contentFit="contain" accessible={false} />;
+/** The Sat of a chat, or the mark of bitcode for the general agent. */
+export function ChatFace({ sat, size }: { sat: SatId | null; size: number }) {
+  if (!sat) return <Mark height={size * 0.6} />;
+  return <Image source={faces[sat]} style={{ width: size, height: size }} contentFit="contain" accessible={false} />;
 }

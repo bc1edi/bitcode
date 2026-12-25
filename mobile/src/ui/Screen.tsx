@@ -23,13 +23,14 @@ export function Screen({ children }: { children: ReactNode }) {
   );
 }
 
-type AppBarProps = { title?: string; subtitle?: string; onBack?: () => void; leading?: ReactNode; trailing?: ReactNode };
+type AppBarProps = { title?: string; subtitle?: string; onBack?: () => void; avatar?: ReactNode; leading?: ReactNode; trailing?: ReactNode };
 
-export function AppBar({ title, subtitle, onBack, leading, trailing }: AppBarProps) {
+export function AppBar({ title, subtitle, onBack, avatar, leading, trailing }: AppBarProps) {
   const t = useText();
   return (
     <View style={styles.bar}>
       {onBack ? <IconButton icon="back" label={t('back')} onPress={onBack} /> : <View style={styles.edge} />}
+      {avatar ? <View style={styles.avatar}>{avatar}</View> : null}
       <View style={styles.titles}>
         {leading}
         {title ? <Heading numberOfLines={1}>{title}</Heading> : null}
@@ -60,6 +61,7 @@ const styles = StyleSheet.create({
   column: { flex: 1, width: '100%', maxWidth: MAX_WIDTH },
   bar: { minHeight: 56, flexDirection: 'row', alignItems: 'center', padding: space.xxs, gap: space.xxs },
   edge: { width: space.xs },
+  avatar: { width: 38, height: 38, marginRight: space.xs, alignItems: 'center', justifyContent: 'center' },
   titles: { flex: 1, justifyContent: 'center' },
   centered: { flexGrow: 1, paddingHorizontal: space.lg, paddingTop: space.lg, gap: space.xl },
   middle: { flexGrow: 1, justifyContent: 'center', gap: space.sm },
