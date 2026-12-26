@@ -20,7 +20,8 @@ The rest is in the `engine` package.
 | --- | --- |
 | `WalletCore.kt`, `EngineFiles.kt`, `History.kt` | Rules of the wallet, data on disk, list of movements |
 | `ReviewChecks.kt`, `SignedPsbt.kt`, `WitnessRecipient.kt` | Checks of a transaction before and after the signature |
-| `ChainServer.kt`, `TestAssets.kt` | Recognises Mutinynet, looks for a transaction, reads the list of test assets |
+| `ChainServer.kt` | Recognises Mutinynet, looks for a transaction or for the one that spent a coin |
+| `TestAssets.kt`, `TokenCatalog.kt` | Reads the list of test tokens, keeps the contracts already seen |
 | `Ledger.kt`, `RgbLibLedger.kt` | What the engine asks of rgb-lib, and rgb-lib itself |
 | `WalletHost.kt`, `CopyActivity.kt` | Joins vault, engine and screens; password and file of the encrypted copy |
 
@@ -29,9 +30,14 @@ The rest is in the `engine` package.
 1. `prepareSend` asks rgb-lib for a transaction, reads it back and compares recipient, amount, fee and change with the request. For an asset it also compares the asset and the amount inside the RGB data and the invoice. Any difference is `REVIEW_MISMATCH`. The review lasts 2 minutes and takes at most 100 sat/vB and 50,000 sats of fee.
 2. `confirmSend` takes only the id. It checks again, asks for the fingerprint or the PIN, and signs in a second wallet that never goes online. rgb-lib does not report a wrong key, so the engine looks for the signatures itself and checks that the transaction is the reviewed one.
 3. The send is written to disk, then handed to the network. From that moment the outcome is `sent` or `uncertain`, never an error. Every other error means that nothing has left.
-4. An `uncertain` send is never repeated. `refresh` looks for it on the chain, and until it appears its coins stay locked.
+4. An `uncertain` send is never repeated by itself. `refresh` looks for it on the chain, and until it appears its coins stay locked.
+5. `retryUncertain` asks for the fingerprint or the PIN and sends the same signed transaction again, so it cannot pay twice. The signed transaction stays on disk only while the send is in doubt. The send fails, with `SERVER_REFUSED`, and its coins are free again when another transaction has spent one of them at least 6 blocks deep, when rgb-lib had already withdrawn an asset from its proxy, or when an expired asset is unknown to a proxy that would still remember it. In every other case it stays `uncertain`.
 
 Sending an asset needs sats on the keychain of the assets. `prepareReserve` prepares 10,000 of them and shows the fee; `confirmSend` approves it.
+
+## Test tokens
+
+A token is recognised by its contract. The service that issues the test tokens can replace a contract, as it did with USDT in December 2026. `TokenCatalog.kt` keeps every contract that a downloaded list has named, with the ticker and precision seen first, so an old token can still be received and sent. `tokens` returns those of the latest list. It answers from the saved list, and uses the network only when there is none.
 
 ## Restoring
 
@@ -46,7 +52,7 @@ A copy is compared with the chain before use. If its coins were spent later, the
 - Inside those blocks do not call the vault or the network, and do not keep the phrase. Throw `WalletFailure` to choose the error code. Any other exception reaches the caller as `INTERNAL`, without its message.
 - If the process dies between storing the phrase and `onPhrase`, the vault is `UNCONFIRMED` and the engine has no data. Rebuild it with `withPhrase` and `OPEN_WALLET`.
 - Delete the engine data in the `alsoErase` block of `erase`. It runs after the prompt and before the phrase goes, so an error there can be retried.
-- The state `KEY_INVALIDATED` is the phase `key_lost` of the contract. The file stays until the user erases the wallet and restores it from paper. If the key answers again when the user erases, `erase` fails once with `STORAGE_FAILED` and deletes nothing: read the state again.
+- The state `KEY_INVALIDATED` is the phase `key_lost` of the contract. `restore` then asks for the same 12 words, compares their public keys with the saved ones and seals them again under a new key. Assets and attempted sends stay as they are, and so do the servers: the argument is ignored. Words of another wallet give `PHRASE_INVALID`. If the data of the engine is missing or damaged the answer is `WALLET_DAMAGED`, before any question. An interruption leaves the phase `key_lost`. If the key answers again when the user erases, `erase` fails once with `STORAGE_FAILED` and deletes nothing: read the state again.
 - `create`, `restore` and `show` return the state of the vault whenever the phrase was reached, even if something failed later. A screen that Android does not open within 5 seconds, or a prompt nobody answers for 2 minutes, ends with `AUTH_CANCELLED`.
 
 ## Protection of the phrase
@@ -59,7 +65,7 @@ The file is in `noBackupFilesDir`, so Android leaves it out of cloud backups and
 | 7 to 10 | Screen lock, through the system screen. The key then works for 5 seconds, because these versions cannot tie one operation to a PIN |
 | No screen lock | `SCREEN_LOCK_REQUIRED`, and nothing is written |
 
-Removing the screen lock destroys the key. The app cannot prevent it, so the 12 words on paper are the only way back, and the screen before the words says so. A key counts as lost only when two readings of Keystore agree. Any doubt is `STORAGE_FAILED`.
+Removing the screen lock destroys the key. The app cannot prevent it, so the 12 words on paper are the only way to unlock the wallet again, and the screen before the words says so. A key counts as lost only when two readings of Keystore agree. Any doubt is `STORAGE_FAILED`.
 
 The words close when the user leaves the app. After 3 minutes without a touch they are hidden, the phone can turn its screen off, and seeing them again needs a new unlock.
 
@@ -81,6 +87,11 @@ The key does not use `setUnlockedDeviceRequired`. From Android 11 every use alre
 - Once the app targets Android 17, a server on the home network will need the `ACCESS_LOCAL_NETWORK` permission. Today the app does not ask for it.
 - The mark that says the three words were checked is not encrypted. It only decides whether the app asks again.
 
+- The engine believes the Esplora server when it says that a coin was spent by another transaction. A dishonest server could make a payment look failed, and the user could then pay again.
+- An asset send still in doubt 23 hours after its expiry can stay `uncertain` for good, with its coins locked, when the proxy no longer knows it. By then the proxy may have forgotten a transfer that it did deliver.
+- While an asset send is in doubt, other expired asset transfers stay open too.
+- A new phone knows the two USDT contracts written in the code and those of today's list. Other tokens that left the list are `unknown` there.
+
 ## Tests
 
 ```sh
@@ -95,6 +106,6 @@ The device tests set and remove the PIN, so they run only on an emulator without
 ./gradlew :bitcode-wallet:connectedDebugAndroidTest
 ```
 
-`RegtestTest` moves real transactions on a local regtest. It expects, on the computer that runs the emulator, Esplora on port 13002, bitcoind on 19443 with a wallet called `miner`, and rgb-proxy-server 0.4.0 on 3000. `WalletHostTest` uses the public Mutinynet servers with an empty wallet of its own.
+`RegtestTest` moves real transactions on a local regtest. It expects, on the computer that runs the emulator, Esplora on port 13002, bitcoind on 19443 with a wallet called `miner`, and rgb-proxy-server 0.4.0 on 3000. `RecoveryTest` uses the same servers and deletes the real key from Keystore. `WalletHostTest` uses the public Mutinynet servers with an empty wallet of its own.
 
 `RestartTest` needs two runs with a restart in between. Its comment has the arguments.

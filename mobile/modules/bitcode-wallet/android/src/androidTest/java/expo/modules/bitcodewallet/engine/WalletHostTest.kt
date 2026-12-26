@@ -49,10 +49,7 @@ class WalletHostTest {
     Device.requireEmulator()
     Device.setPin()
     wipe()
-    val name = "${Device.context.packageName}/${RootActivity::class.java.name}"
-    Device.shell("am start -a ${Intent.ACTION_MAIN} -c ${Intent.CATEGORY_LAUNCHER} -n $name")
-    Device.waitUntil("the app") { Device.resumed() is RootActivity }
-    root = Device.resumed() as RootActivity
+    root = screens.openApp()
     host.style = screens.style
     Device.instrumentation.addMonitor(picker)
   }
@@ -73,7 +70,8 @@ class WalletHostTest {
       val core = host.ready(root)
       core.refresh()
       assertFails(WalletErrorCode.ASSET_UNKNOWN) { core.receive("rgb:unknown", null) }
-      val token = TestAssets.download().first { it.ticker == "USDT" }
+      val token = host.tokens().first()
+      assertEquals("USDT", token.ticker)
       core.receive(BITCOIN, null).text to core.receive(token.id, "1000000").text
     }
     assertTrue(address.startsWith("tb1p"))
