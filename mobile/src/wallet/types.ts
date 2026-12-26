@@ -1,0 +1,195 @@
+/** Whole base units (sats, or the smallest unit of an asset) as decimal digits. Never a fraction, never a JavaScript number. */
+export type Amount = string;
+
+/** `btc`, or the RGB contract id. Tickers and names are not identifiers: anyone can issue a namesake. */
+export type AssetId = 'btc' | `rgb:${string}`;
+
+/** The only network of this release. Mainnet has no value here on purpose. */
+export type WalletNetwork = 'mutinynet';
+
+export type WalletServers = {
+  kind: 'public' | 'own';
+  /** HTTPS only. */
+  esploraUrl: string;
+  /** An `rpcs://` endpoint. */
+  rgbProxyUrl: string;
+};
+
+export type WalletPhase =
+  | 'none'
+  /** The phrase exists but the user has not confirmed three of its words. */
+  | 'unconfirmed'
+  | 'ready'
+  /** The data on the phone cannot be read. Nothing is overwritten and nothing is sent. */
+  | 'damaged';
+
+export type WalletStatus = {
+  phase: WalletPhase;
+  network: WalletNetwork;
+  servers: WalletServers | null;
+  /** When the last refresh finished, in epoch milliseconds. */
+  refreshedAt: number | null;
+  backup: BackupState;
+};
+
+export type BackupState = {
+  /** When the last encrypted copy was written, in epoch milliseconds. */
+  madeAt: number | null;
+  /** The wallet has changed since the last copy: restoring it would lose assets. */
+  outdated: boolean;
+};
+
+export type AssetInfo = {
+  id: AssetId;
+  ticker: string;
+  name: string;
+  precision: number;
+  /** Who vouches for the id. `unknown` assets are shown but never called USDT. */
+  source: 'bitcoin' | 'kaleidoswap-test' | 'unknown';
+};
+
+export type AssetBalance = {
+  asset: AssetInfo;
+  /** Can be sent now. */
+  spendable: Amount;
+  /** On its way in, not yet confirmed. */
+  incoming: Amount;
+  /** Sats that keep RGB assets alive. Always `0` for RGB assets. */
+  reserved: Amount;
+};
+
+export type ReceiveRequest = { assetId: 'btc' } | { assetId: Exclude<AssetId, 'btc'>; amount: Amount | null };
+
+export type ReceiveTarget = {
+  assetId: AssetId;
+  /** Address or RGB invoice, exactly as it goes into the QR code. */
+  text: string;
+  /** Epoch milliseconds, null when it does not expire. */
+  expiresAt: number | null;
+};
+
+export type SendRequest = {
+  assetId: AssetId;
+  /** Address or RGB invoice. The engine reads it again and trusts nothing the interface parsed. */
+  destination: string;
+  amount: Amount;
+  feeRate: FeeRate;
+};
+
+export type FeeRate = 'slow' | 'normal' | 'fast';
+
+/**
+ * What the user approves. The engine reads it back from the unsigned transaction, not from the request.
+ * `confirmSend` takes only its id, so nothing can change after the user has seen it.
+ */
+export type SendReview = {
+  id: string;
+  asset: AssetInfo;
+  destination: string;
+  amount: Amount;
+  /** Network fee in sats. */
+  feeSats: Amount;
+  /** Sats that leave the wallet to carry an RGB asset to its new owner. */
+  carrierSats: Amount;
+  /** Sats that come back to this wallet. */
+  changeSats: Amount;
+  expiresAt: number;
+};
+
+export type SendOutcome =
+  | { state: 'sent'; txid: string }
+  /** It may have left the phone. It is never sent again on its own. */
+  | { state: 'uncertain'; txid: string | null };
+
+export type MovementState = 'pending' | 'confirmed' | 'failed' | 'uncertain';
+
+export type Movement = {
+  id: string;
+  asset: AssetInfo;
+  direction: 'in' | 'out';
+  amount: Amount;
+  feeSats: Amount | null;
+  state: MovementState;
+  txid: string | null;
+  /** Epoch milliseconds. */
+  at: number;
+};
+
+export type WalletErrorCode =
+  | 'NO_WALLET'
+  | 'WALLET_EXISTS'
+  | 'WALLET_BUSY'
+  | 'WALLET_DAMAGED'
+  | 'SCREEN_LOCK_REQUIRED'
+  | 'AUTH_CANCELLED'
+  | 'KEY_INVALIDATED'
+  | 'PHRASE_INVALID'
+  | 'DESTINATION_INVALID'
+  | 'WRONG_NETWORK'
+  | 'ASSET_UNKNOWN'
+  | 'ASSET_MISMATCH'
+  | 'AMOUNT_INVALID'
+  | 'AMOUNT_TOO_SMALL'
+  | 'INSUFFICIENT_FUNDS'
+  | 'INSUFFICIENT_SATS'
+  | 'FEE_TOO_HIGH'
+  | 'REQUEST_EXPIRED'
+  | 'REVIEW_NOT_FOUND'
+  | 'REVIEW_MISMATCH'
+  | 'SERVER_UNREACHABLE'
+  | 'SERVER_REFUSED'
+  | 'SERVER_NOT_HTTPS'
+  | 'BACKUP_PASSWORD_WRONG'
+  | 'BACKUP_INVALID'
+  | 'BACKUP_OUTDATED'
+  | 'STORAGE_FAILED'
+  | 'INTERNAL';
+
+/** `detail` is for a developer. It never holds a phrase, a key, a password, an address or an amount. */
+export type WalletFailure = { ok: false; code: WalletErrorCode; detail: string | null };
+
+export type WalletResult<T> = { ok: true; value: T } | WalletFailure;
+
+export type WalletEvents = {
+  onStatus: (status: WalletStatus) => void;
+  onBalances: (balances: AssetBalance[]) => void;
+  onMovements: () => void;
+};
+
+export type WalletEventName = keyof WalletEvents;
+
+export type WalletSubscription = { remove(): void };
+
+/**
+ * The native side owns the phrase, the keys, the wallet files and every signature. The phrase is shown and typed
+ * only on native screens, so no method takes or returns it. Expected failures resolve; they do not reject.
+ */
+export interface WalletEngine {
+  status(): Promise<WalletResult<WalletStatus>>;
+  balances(): Promise<WalletResult<AssetBalance[]>>;
+  history(): Promise<WalletResult<Movement[]>>;
+
+  /** Creates the wallet, shows the phrase and checks three words, all on native screens. */
+  create(servers: WalletServers): Promise<WalletResult<WalletStatus>>;
+  /** Opens the native screen to type the phrase. Recovers bitcoin only: assets need `importBackup`. */
+  restore(servers: WalletServers): Promise<WalletResult<WalletStatus>>;
+  /** Shows the phrase again after the fingerprint or the PIN, and checks three words if that is still missing. */
+  showPhrase(): Promise<WalletResult<WalletStatus>>;
+  setServers(servers: WalletServers): Promise<WalletResult<WalletStatus>>;
+  /** Deletes phrase, keys and data after the fingerprint or the PIN. */
+  erase(): Promise<WalletResult<null>>;
+
+  refresh(): Promise<WalletResult<WalletStatus>>;
+  receive(request: ReceiveRequest): Promise<WalletResult<ReceiveTarget>>;
+
+  prepareSend(request: SendRequest): Promise<WalletResult<SendReview>>;
+  /** Asks for the fingerprint or the PIN, checks the transaction against the review, signs and sends once. */
+  confirmSend(reviewId: string): Promise<WalletResult<SendOutcome>>;
+  discard(reviewId: string): Promise<WalletResult<null>>;
+
+  /** The password is typed on a native screen. Resolves once the system has written the file. */
+  exportBackup(): Promise<WalletResult<BackupState>>;
+  importBackup(servers: WalletServers): Promise<WalletResult<WalletStatus>>;
+
+  addListener<Name extends WalletEventName>(name: Name, listener: WalletEvents[Name]): WalletSubscription;
+}

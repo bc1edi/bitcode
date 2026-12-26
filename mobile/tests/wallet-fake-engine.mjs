@@ -1,0 +1,148 @@
+import { readFileSync } from 'node:fs';
+
+const fixture = JSON.parse(readFileSync(new URL('./fixtures/wallet/engine.json', import.meta.url), 'utf8'));
+export const { assets, servers } = fixture;
+
+const REVIEW_LIFE_MS = 120_000;
+const FEE_SATS = { slow: 150n, normal: 300n, fast: 600n };
+const DUST_SATS = 330n;
+const CARRIER_SATS = 1_000n;
+
+const ok = (value) => ({ ok: true, value });
+const failure = (code) => ({ ok: false, code, detail: null });
+
+/**
+ * A wallet without keys or network. `failNext(method, code)` breaks the next call, `nextOutcome` makes a send end
+ * in doubt, `hold(method)` keeps a call pending until the returned function runs.
+ */
+export function createFakeEngine({ phase = 'none', sats = '0', usdt = '0', now = Date.now } = {}) {
+  const listeners = { onStatus: new Set(), onBalances: new Set(), onMovements: new Set() };
+  const failures = new Map();
+  const holds = new Map();
+  const reviews = new Map();
+  const calls = [];
+  let outcome = 'sent';
+  let counter = 0;
+  let funds = { btc: BigInt(sats), usdt: BigInt(usdt) };
+  let movements = [];
+  let state = {
+    phase, network: 'mutinynet', servers: phase === 'none' ? null : servers, refreshedAt: null,
+    backup: { madeAt: null, outdated: BigInt(usdt) > 0n },
+  };
+
+  const emit = (name, value) => { for (const listener of listeners[name]) listener(value); };
+  const setState = (change) => { state = { ...state, ...change }; emit('onStatus', structuredClone(state)); };
+  const balances = () => [
+    { asset: assets.btc, spendable: String(funds.btc), incoming: '0', reserved: funds.usdt > 0n ? String(CARRIER_SATS) : '0' },
+    ...(funds.usdt > 0n ? [{ asset: assets.usdt, spendable: String(funds.usdt), incoming: '0', reserved: '0' }] : []),
+  ];
+
+  const method = (name, needsWallet, run) => async (...args) => {
+    calls.push({ name, args });
+    await holds.get(name);
+    const code = failures.get(name);
+    if (code) {
+      failures.delete(name);
+      return failure(code);
+    }
+    if (needsWallet && state.phase === 'none') return failure('NO_WALLET');
+    if (needsWallet && state.phase === 'damaged') return failure('WALLET_DAMAGED');
+    return run(...args);
+  };
+
+  const open = (chosen) => {
+    if (state.phase !== 'none') return failure('WALLET_EXISTS');
+    if (!chosen.esploraUrl.startsWith('https://') || !chosen.rgbProxyUrl.startsWith('rpcs://')) return failure('SERVER_NOT_HTTPS');
+    setState({ phase: 'ready', servers: chosen });
+    return ok(structuredClone(state));
+  };
+
+  const prepare = ({ assetId, destination, amount, feeRate }) => {
+    if (!/^[1-9]\d*$/.test(amount)) return failure('AMOUNT_INVALID');
+    if (!destination.trim()) return failure('DESTINATION_INVALID');
+    const asset = Object.values(assets).find(({ id }) => id === assetId);
+    if (!asset || asset.source === 'unknown') return failure('ASSET_UNKNOWN');
+    const isBitcoin = assetId === 'btc';
+    const value = BigInt(amount), fee = FEE_SATS[feeRate];
+    if (isBitcoin && value < DUST_SATS) return failure('AMOUNT_TOO_SMALL');
+    if (!isBitcoin && value > funds.usdt) return failure('INSUFFICIENT_FUNDS');
+    const carrier = isBitcoin ? 0n : CARRIER_SATS;
+    const change = funds.btc - fee - carrier - (isBitcoin ? value : 0n);
+    if (change < 0n) return failure(isBitcoin ? 'INSUFFICIENT_FUNDS' : 'INSUFFICIENT_SATS');
+    const review = {
+      id: `review-${++counter}`, asset, destination, amount, feeSats: String(fee), carrierSats: String(carrier),
+      changeSats: String(change), expiresAt: now() + REVIEW_LIFE_MS,
+    };
+    reviews.set(review.id, review);
+    return ok(structuredClone(review));
+  };
+
+  const confirm = (id) => {
+    const review = reviews.get(id);
+    if (!review) return failure('REVIEW_NOT_FOUND');
+    reviews.delete(id);
+    if (review.expiresAt <= now()) return failure('REQUEST_EXPIRED');
+    const isBitcoin = review.asset.id === 'btc';
+    funds = { btc: BigInt(review.changeSats), usdt: isBitcoin ? funds.usdt : funds.usdt - BigInt(review.amount) };
+    const isSent = outcome === 'sent';
+    outcome = 'sent';
+    const txid = String(counter).padStart(64, '0');
+    movements = [{
+      id: `movement-${review.id}`, asset: review.asset, direction: 'out', amount: review.amount, feeSats: review.feeSats,
+      state: isSent ? 'pending' : 'uncertain', txid: isSent ? txid : null, at: now(),
+    }, ...movements];
+    if (!isBitcoin || funds.usdt > 0n) setState({ backup: { ...state.backup, outdated: true } });
+    emit('onBalances', balances());
+    emit('onMovements');
+    return ok(isSent ? { state: 'sent', txid } : { state: 'uncertain', txid: null });
+  };
+
+  const engine = {
+    status: method('status', false, () => ok(structuredClone(state))),
+    balances: method('balances', true, () => ok(balances())),
+    history: method('history', true, () => ok(structuredClone(movements))),
+    create: method('create', false, open),
+    restore: method('restore', false, open),
+    showPhrase: method('showPhrase', true, () => { setState({ phase: 'ready' }); return ok(structuredClone(state)); }),
+    setServers: method('setServers', true, (chosen) => { setState({ servers: chosen }); return ok(structuredClone(state)); }),
+    erase: method('erase', false, () => {
+      reviews.clear();
+      movements = [];
+      funds = { btc: 0n, usdt: 0n };
+      setState({ phase: 'none', servers: null, refreshedAt: null, backup: { madeAt: null, outdated: false } });
+      return ok(null);
+    }),
+    refresh: method('refresh', true, () => {
+      setState({ refreshedAt: now() });
+      emit('onBalances', balances());
+      return ok(structuredClone(state));
+    }),
+    receive: method('receive', true, (request) => ok(request.assetId === 'btc'
+      ? { assetId: 'btc', text: 'tb1qw508d6qejxtdg4y5r3zarvary0c5xw7kxpjzsx', expiresAt: null }
+      : { assetId: request.assetId, text: `fake-rgb-invoice-${request.amount ?? 'any'}`, expiresAt: now() + 3_600_000 })),
+    prepareSend: method('prepareSend', true, prepare),
+    confirmSend: method('confirmSend', true, confirm),
+    discard: method('discard', true, (id) => { reviews.delete(id); return ok(null); }),
+    exportBackup: method('exportBackup', true, () => {
+      setState({ backup: { madeAt: now(), outdated: false } });
+      return ok(structuredClone(state.backup));
+    }),
+    importBackup: method('importBackup', false, open),
+    addListener(name, listener) {
+      listeners[name].add(listener);
+      return { remove: () => listeners[name].delete(listener) };
+    },
+  };
+
+  return {
+    engine,
+    calls,
+    failNext: (name, code) => failures.set(name, code),
+    nextOutcome: (value) => { outcome = value; },
+    hold(name) {
+      let release;
+      holds.set(name, new Promise((resolve) => { release = resolve; }));
+      return () => { holds.delete(name); release(); };
+    },
+  };
+}
