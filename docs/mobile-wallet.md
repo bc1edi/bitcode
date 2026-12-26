@@ -97,4 +97,6 @@ wallet ask for the fingerprint or the PIN every time, even with the app lock off
 - A wallet restored from the words alone cannot use USDT until you delete it and
   restore it from the encrypted copy.
 
-How it is built is in the [module README](../mobile/modules/bitcode-wallet/README.md).
+The wallet uses rgb-lib (MIT) and JNA (Apache 2.0). Their
+[licences](../mobile/modules/bitcode-wallet/android/src/main/assets/licenses/bitcode-wallet.txt)
+are also inside the APK. How it is built is in the [module README](../mobile/modules/bitcode-wallet/README.md).
