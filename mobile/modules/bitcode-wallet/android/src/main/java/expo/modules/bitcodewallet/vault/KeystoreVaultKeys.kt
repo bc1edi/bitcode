@@ -16,7 +16,10 @@ import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 
 /** AES-256-GCM keys that Keystore refuses to use without the user, in StrongBox when the phone has it. */
-internal class KeystoreVaultKeys : VaultKeys {
+internal class KeystoreVaultKeys(
+  private val openKeystore: () -> KeyStore = { KeyStore.getInstance(KEYSTORE).apply { load(null) } },
+  private val waitForKeystore: () -> Unit = { Thread.sleep(SECOND_LOOK_MS) }
+) : VaultKeys {
   override fun create(alias: String): KeyPolicy {
     try {
       generate(alias, strongBox = Build.VERSION.SDK_INT >= 28)
@@ -41,19 +44,36 @@ internal class KeystoreVaultKeys : VaultKeys {
     false
   }
 
-  override fun delete(alias: String) = keystore().deleteEntry(alias)
+  override fun delete(alias: String) = openKeystore().deleteEntry(alias)
 
-  override fun aliases(): List<String> = keystore().aliases().toList().filter { it.startsWith(SeedVault.KEY_PREFIX) }
+  override fun aliases(): List<String> = openKeystore().aliases().toList().filter { it.startsWith(SeedVault.KEY_PREFIX) }
 
-  private fun ready(alias: String, init: Cipher.(SecretKey) -> Unit): Cipher = try {
-    val key = keystore().getKey(alias, null) as? SecretKey ?: throw invalidated("missing")
-    Cipher.getInstance(TRANSFORMATION).apply { init(key) }
+  /**
+   * When its service stops for a moment, Keystore before Android 12 answers as if the key did not exist. The user
+   * may erase the wallet because of that answer, so a key is lost only if a second look says exactly the same.
+   */
+  private fun ready(alias: String, init: Cipher.(SecretKey) -> Unit): Cipher {
+    val first = look(alias, init)
+    if (first is Look.Ready) return first.cipher
+    waitForKeystore()
+    val second = look(alias, init)
+    if (second is Look.Ready) return second.cipher
+    if (second == first) throw WalletFailure(WalletErrorCode.KEY_INVALIDATED, (first as Look.Lost).how)
+    throw unclear()
+  }
+
+  private fun look(alias: String, init: Cipher.(SecretKey) -> Unit): Look = try {
+    val key = openKeystore().getKey(alias, null) as? SecretKey
+    if (key == null) Look.Lost("missing") else Look.Ready(Cipher.getInstance(TRANSFORMATION).apply { init(key) })
   } catch (e: KeyPermanentlyInvalidatedException) {
-    throw invalidated("invalidated")
+    Look.Lost("invalidated")
   } catch (e: UnrecoverableKeyException) {
-    // Keystore wraps the invalidation here, and also failures that pass: only the first means a lost key.
-    if (e.cause is KeyPermanentlyInvalidatedException) throw invalidated("invalidated")
-    throw WalletFailure(WalletErrorCode.STORAGE_FAILED, "Keystore")
+    if (e.cause is KeyPermanentlyInvalidatedException) Look.Lost("invalidated") else throw unclear()
+  }
+
+  private sealed interface Look {
+    class Ready(val cipher: Cipher) : Look
+    data class Lost(val how: String) : Look
   }
 
   @Suppress("DEPRECATION")
@@ -74,14 +94,13 @@ internal class KeystoreVaultKeys : VaultKeys {
     KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, KEYSTORE).apply { init(spec.build()) }.generateKey()
   }
 
-  private fun invalidated(detail: String) = WalletFailure(WalletErrorCode.KEY_INVALIDATED, detail)
-
-  private fun keystore(): KeyStore = KeyStore.getInstance(KEYSTORE).apply { load(null) }
+  private fun unclear() = WalletFailure(WalletErrorCode.STORAGE_FAILED, "Keystore")
 
   private companion object {
     const val KEYSTORE = "AndroidKeyStore"
     const val TRANSFORMATION = "AES/GCM/NoPadding"
     const val TAG_BITS = 128
     const val WINDOW_SECONDS = 5
+    const val SECOND_LOOK_MS = 400L
   }
 }

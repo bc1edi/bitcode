@@ -249,6 +249,17 @@ class SeedVaultTest {
     assertEquals(VaultState.NONE, vault.state())
   }
 
+  @Test fun `a key that returns stops the erasure asked because it was lost`() = runBlocking {
+    val phrase = create()
+    keys.invalidated += keys.aliases()
+    assertEquals(VaultState.KEY_INVALIDATED, vault.state())
+    keys.invalidated.clear()
+    fails(WalletErrorCode.STORAGE_FAILED) { vault.erase(unlocker) { fail("the key still opens the phrase") } }
+    assertEquals(phrase, read(vault))
+    vault.erase(unlocker) {}
+    nothingIsLeft()
+  }
+
   @Test fun `a second operation is refused while one runs`() = runBlocking {
     val operations = OneAtATime()
     val gate = CompletableDeferred<Unit>()

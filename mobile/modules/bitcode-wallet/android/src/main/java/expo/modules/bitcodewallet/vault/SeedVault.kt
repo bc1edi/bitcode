@@ -49,6 +49,8 @@ internal class SeedVault(
   private val keys: VaultKeys,
   private val random: SecureRandom
 ) {
+  @Volatile private var hasReportedLostKey = false
+
   /** [probeKey] starts an operation on the key, so it is off while another one waits for the user. */
   fun state(probeKey: Boolean = true): VaultState = withoutSecrets {
     val file = try {
@@ -57,7 +59,10 @@ internal class SeedVault(
       if (e.code == WalletErrorCode.WALLET_DAMAGED) return VaultState.DAMAGED
       throw e
     }
-    if (probeKey && !keys.isUsable(aliasOf(file.id))) return VaultState.KEY_INVALIDATED
+    if (probeKey) {
+      hasReportedLostKey = !keys.isUsable(aliasOf(file.id))
+      if (hasReportedLostKey) return VaultState.KEY_INVALIDATED
+    }
     val isConfirmed = storage.read(CONFIRMED)?.contentEquals(file.id) == true
     if (isConfirmed) VaultState.READY else VaultState.UNCONFIRMED
   }
@@ -96,9 +101,16 @@ internal class SeedVault(
   /**
    * [alsoErase] deletes the rest of the wallet before the phrase, so a failure can be repeated with the phrase
    * still there. The key goes before the file: without it the file is already unreadable.
+   *
+   * Whoever erases a wallet because its key is lost may have no words on paper. If the key answers again, the
+   * first attempt fails with STORAGE_FAILED and deletes nothing, so the app can show the real state.
    */
   suspend fun erase(unlocker: Unlocker, alsoErase: () -> Unit) = withoutSecrets {
     requireScreenLock(unlocker)
+    if (hasReportedLostKey && withContext(Dispatchers.IO) { hasKeyReturned() }) {
+      hasReportedLostKey = false
+      throw WalletFailure(WalletErrorCode.STORAGE_FAILED, "the key works again")
+    }
     unlocker.confirm(UnlockReason.ERASE)
     withContext(NonCancellable + Dispatchers.IO) {
       alsoErase()
@@ -162,6 +174,11 @@ internal class SeedVault(
       throw WalletFailure(WalletErrorCode.WALLET_DAMAGED, "authentication tag")
     }
     return try { Bip39.phraseOf(entropy) } finally { entropy.fill(0) }
+  }
+
+  private fun hasKeyReturned(): Boolean {
+    val bytes = storage.read(VAULT) ?: return false
+    return keys.isUsable(aliasOf(VaultFile.decode(bytes).id))
   }
 
   private fun storedFile() = VaultFile.decode(storage.read(VAULT) ?: throw WalletFailure(WalletErrorCode.NO_WALLET))
