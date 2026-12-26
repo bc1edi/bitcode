@@ -41,13 +41,22 @@ internal class WalletCore(
 
   // Setup
 
-  /** Before a phrase exists: the servers are usable and belong to this network. */
-  suspend fun checkServers(servers: WalletServers) = exclusive { requireServers(servers) }
+  /** Before a phrase exists: the servers are usable and belong to this network. They are kept in case the phone dies. */
+  suspend fun chooseServers(servers: WalletServers) = exclusive {
+    requireServers(servers)
+    files.writeChosenServers(servers)
+  }
 
   /** Runs while the vault holds the phrase open, so it does not touch the network. */
   fun start(phrase: String, servers: WalletServers, origin: Origin) {
     val folder = "wallet-${newId()}"
     begin(EngineState(library.publicKeys(phrase), folder, origin, servers))
+  }
+
+  /** Starts again, with the servers chosen then, when the phone died between storing the phrase and [start]. */
+  fun startAgain(phrase: String, fallback: WalletServers) {
+    val chosen = try { files.readChosenServers() } catch (e: WalletFailure) { null }
+    start(phrase, chosen ?: fallback, Origin.PHRASE)
   }
 
   /** Unpacks a copy beside everything else. It becomes the wallet only with the phrase it was made with. */
@@ -75,6 +84,8 @@ internal class WalletCore(
     closeLedger()
     files.clearSends()
     files.writeState(state)
+    // From now on the servers are in the state. A leftover only repeats the first choice.
+    runCatching { files.clearChosenServers() }
   }
 
   /** False when the phone died between storing the phrase and [start]. */

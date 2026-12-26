@@ -97,9 +97,9 @@ class SendTest {
 
   @Test fun `only encrypted servers are accepted`() {
     for (servers in listOf(publicServers.copy(esploraUrl = "http://a.example"), publicServers.copy(rgbProxyUrl = "rpc://a.example"))) {
-      assertFails(WalletErrorCode.SERVER_NOT_HTTPS) { runBlocking { phone.core.checkServers(servers) } }
+      assertFails(WalletErrorCode.SERVER_NOT_HTTPS) { runBlocking { phone.core.chooseServers(servers) } }
     }
-    assertFails(WalletErrorCode.SERVER_URL_INVALID) { runBlocking { phone.core.checkServers(publicServers.copy(esploraUrl = "https://a:b@c.example")) } }
+    assertFails(WalletErrorCode.SERVER_URL_INVALID) { runBlocking { phone.core.chooseServers(publicServers.copy(esploraUrl = "https://a:b@c.example")) } }
   }
 
   @Test fun `an unsigned or different transaction never leaves`() {

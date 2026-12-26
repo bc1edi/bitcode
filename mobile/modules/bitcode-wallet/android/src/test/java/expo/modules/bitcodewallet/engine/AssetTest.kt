@@ -127,6 +127,22 @@ class AssetTest {
     assertFalse(phone.core.status().isMissingAssets)
   }
 
+  @Test fun `the chosen servers survive the end of the phone while the wallet is created`() {
+    val phone = Phone()
+    val own = WalletServers("own", "https://mine.example", "rpcs://mine.example/json-rpc")
+    runBlocking { phone.core.chooseServers(own) }
+    phone.root.resolve("state.json").delete()
+    phone.restart()
+    assertFalse(phone.core.hasData())
+    phone.core.startAgain("phrase", publicServers)
+    assertEquals(own, phone.core.status().servers)
+
+    phone.root.resolve("state.json").delete()
+    phone.restart()
+    phone.core.startAgain("phrase", publicServers)
+    assertEquals(publicServers, phone.core.status().servers)
+  }
+
   @Test fun `an old copy is not used and not overwritten`() {
     val phone = Phone(Origin.COPY)
     phone.library.connectFailure = WalletFailure(WalletErrorCode.BACKUP_OUTDATED)

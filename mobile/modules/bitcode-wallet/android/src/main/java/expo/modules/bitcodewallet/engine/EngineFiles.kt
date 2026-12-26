@@ -52,6 +52,11 @@ internal class EngineFiles(val root: File, syncDirectory: (File) -> Unit) {
   fun readState(): EngineState? = storage.read(STATE)?.let { bytes -> readable { stateOf(JSONObject(String(bytes))) } }
   fun writeState(state: EngineState) = storage.write(STATE, jsonOf(state).toString().toByteArray())
 
+  /** The servers chosen for a wallet that is still being created. */
+  fun readChosenServers(): WalletServers? = storage.read(CHOSEN_SERVERS)?.let { bytes -> readable { serversOf(JSONObject(String(bytes))) } }
+  fun writeChosenServers(servers: WalletServers) = storage.write(CHOSEN_SERVERS, JSONObject(servers.toMap()).toString().toByteArray())
+  fun clearChosenServers() = storage.delete(CHOSEN_SERVERS)
+
   fun readSends(): List<SendRecord> = storage.read(SENDS)?.let { bytes ->
     readable { JSONArray(String(bytes)).objects().map(::sendOf) }
   } ?: emptyList()
@@ -82,13 +87,12 @@ internal class EngineFiles(val root: File, syncDirectory: (File) -> Unit) {
     .put("firstSeen", JSONObject(state.firstSeen))
 
   private fun stateOf(json: JSONObject): EngineState {
-    val servers = json.getJSONObject("servers")
     val seen = json.getJSONObject("firstSeen")
     return EngineState(
       keys = PublicKeys(json.getString("vanilla"), json.getString("colored"), json.getString("fingerprint")),
       folder = json.getString("folder").also { require(FOLDER.matches(it)) },
       origin = Origin.valueOf(json.getString("origin")),
-      servers = WalletServers(servers.getString("kind"), servers.getString("esploraUrl"), servers.getString("rgbProxyUrl")),
+      servers = serversOf(json.getJSONObject("servers")),
       refreshedAt = json.longOrNull("refreshedAt"),
       isBlocked = json.optBoolean("isBlocked"),
       isMissingAssets = json.getBoolean("isMissingAssets"),
@@ -97,6 +101,8 @@ internal class EngineFiles(val root: File, syncDirectory: (File) -> Unit) {
       firstSeen = seen.keys().asSequence().associateWith(seen::getLong)
     )
   }
+
+  private fun serversOf(json: JSONObject) = WalletServers(json.getString("kind"), json.getString("esploraUrl"), json.getString("rgbProxyUrl"))
 
   private fun jsonOf(send: SendRecord) = JSONObject()
     .put("txid", send.txid).put("kind", send.kind.name).put("assetId", send.assetId).put("amount", "${send.amount}")
@@ -115,6 +121,7 @@ internal class EngineFiles(val root: File, syncDirectory: (File) -> Unit) {
   companion object {
     private const val STATE = "state.json"
     private const val SENDS = "sends.json"
+    private const val CHOSEN_SERVERS = "servers.json"
     val FOLDER = Regex("wallet-[0-9a-f]{16}")
   }
 }

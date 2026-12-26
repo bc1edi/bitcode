@@ -143,7 +143,7 @@ internal class WalletHost(
 
   private suspend fun open(servers: WalletServers, create: suspend () -> Unit) {
     if (vault.state() != VaultState.NONE) fail(WalletErrorCode.WALLET_EXISTS)
-    core.checkServers(servers)
+    core.chooseServers(servers)
     create()
   }
 
@@ -166,7 +166,7 @@ internal class WalletHost(
     requirePhrase()
     if (hasData()) return
     vault.withPhrase(activity, UnlockReason.OPEN_WALLET, style) { phrase ->
-      phrase.useAsString { core.start(it, PUBLIC_SERVERS, Origin.PHRASE) }
+      phrase.useAsString { core.startAgain(it, PUBLIC_SERVERS) }
     }
   }
 
