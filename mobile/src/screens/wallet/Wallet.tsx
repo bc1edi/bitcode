@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
+import type { WalletTextKey } from '../../i18n/wallet.it.ts';
 import { Confirm } from '../../ui/Dialog';
 import { Problem } from '../../ui/Problem';
 import { useTheme } from '../../ui/theme';
@@ -25,7 +26,9 @@ export default function Wallet({ onCreate, onRestore, ...balance }: WalletProps)
     case 'none':
       return <Welcome onCreate={onCreate} onRestore={onRestore} />;
     case 'damaged':
-      return <Damaged />;
+      return <Unusable title="damaged_title" body="damaged_body" advice="damaged_keepBody" />;
+    case 'key_lost':
+      return <Unusable title="keyLost_title" body="keyLost_body" advice="keyLost_keepBody" />;
     default:
       return <Balance {...balance} />;
   }
@@ -51,7 +54,9 @@ function Opening() {
   );
 }
 
-function Damaged() {
+type UnusableProps = Record<'title' | 'body' | 'advice', WalletTextKey>;
+
+function Unusable({ title, body, advice }: UnusableProps) {
   const t = useWalletText();
   const { actions, reopen } = useWallet();
   const [isErasing, setErasing] = useState(false);
@@ -70,8 +75,8 @@ function Damaged() {
         </>
       }
     >
-      <Headline title={t('damaged_title')} body={t('damaged_body')} />
-      <Alert icon="key" title={t('damaged_keep')} body={t('damaged_keepBody')} />
+      <Headline title={t(title)} body={t(body)} />
+      <Alert icon="key" title={t('damaged_keep')} body={t(advice)} />
       {isErasing ? (
         <Confirm title={t('erase_title')} body={t('erase_body')} confirmLabel={t('erase_confirm')} danger busy={isBusy} onConfirm={() => void run(actions.erase, close)} onClose={close}>
           <Problem text={problem} />

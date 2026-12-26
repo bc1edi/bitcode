@@ -21,7 +21,9 @@ export type WalletPhase =
   | 'unconfirmed'
   | 'ready'
   /** The data on the phone cannot be read. Nothing is overwritten and nothing is sent. */
-  | 'damaged';
+  | 'damaged'
+  /** Android destroyed the key, usually because the screen lock was removed. Only erasing and restoring helps. */
+  | 'key_lost';
 
 export type WalletStatus = {
   phase: WalletPhase;
