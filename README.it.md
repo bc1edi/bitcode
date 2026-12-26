@@ -37,8 +37,8 @@ controllare il file scaricato.
 
 ## App Android
 
-È in sviluppo un'app Android per leggere le chat di bitcode Desktop e scrivere
-dal telefono, sulla rete di casa. Non c'è ancora un APK pubblicato. Vedi
+L'app Android legge le chat di bitcode Desktop e permette di scrivere dal
+telefono, sulla rete di casa. Ogni release dalla 1.2.0 include l'APK. Vedi
 [bitcode per Android](docs/mobile.md) (in inglese).
 
 ## Usalo nel terminale
