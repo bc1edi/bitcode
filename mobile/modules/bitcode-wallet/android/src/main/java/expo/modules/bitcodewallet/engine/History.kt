@@ -21,7 +21,7 @@ internal class History(
     val amount = if (isIncoming) transaction.received.minusOrZero(transaction.sent)
     else transaction.sent.minusOrZero(transaction.received).minusOrZero(transaction.fee)
     return Movement(
-      transaction.txid, AssetInfo.bitcoin, isIncoming, amount, transaction.fee.takeUnless { isIncoming },
+      transaction.txid, if (transaction.kind == TransactionKind.RESERVE) MovementKind.RESERVE else MovementKind.PAYMENT, AssetInfo.bitcoin, isIncoming, amount, transaction.fee.takeUnless { isIncoming },
       if (transaction.confirmedAt == null) MovementState.PENDING else MovementState.CONFIRMED,
       transaction.txid, transaction.confirmedAt ?: firstSeen.getValue(transaction.txid)
     )
@@ -40,7 +40,7 @@ internal class History(
       TransferState.PREPARED -> MovementState.UNCERTAIN
     }
     val send = sends.find { it.txid == transfer.txid }
-    return Movement(idOf(transfer), info, transfer.isIncoming, transfer.amount, send?.fee, state, transfer.txid, transfer.at)
+    return Movement(idOf(transfer), MovementKind.PAYMENT, info, transfer.isIncoming, transfer.amount, send?.fee, state, transfer.txid, transfer.at)
   }
 
   companion object {
@@ -49,7 +49,7 @@ internal class History(
 
   /** Sent from here, but the chain does not show it: in doubt, or dropped by the server after it accepted it. */
   private fun missing(send: SendRecord) = Movement(
-    send.txid, assets[send.assetId] ?: AssetInfo.bitcoin, false, send.amount, send.fee,
+    send.txid, if (send.kind == DraftKind.RESERVE) MovementKind.RESERVE else MovementKind.PAYMENT, assets[send.assetId] ?: AssetInfo.bitcoin, false, send.amount, send.fee,
     when (send.state) {
       SendState.ATTEMPTED -> MovementState.UNCERTAIN
       SendState.SENT -> MovementState.PENDING

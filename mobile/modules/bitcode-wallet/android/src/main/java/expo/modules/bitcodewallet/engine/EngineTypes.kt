@@ -28,12 +28,15 @@ internal data class AssetBalance(val asset: AssetInfo, val spendable: ULong, val
 
 internal enum class MovementState { PENDING, CONFIRMED, FAILED, UNCERTAIN }
 
+/** A reserve moves sats inside the wallet: only its fee leaves. */
+internal enum class MovementKind { PAYMENT, RESERVE }
+
 internal data class Movement(
-  val id: String, val asset: AssetInfo, val isIncoming: Boolean, val amount: ULong, val feeSats: ULong?,
+  val id: String, val kind: MovementKind, val asset: AssetInfo, val isIncoming: Boolean, val amount: ULong, val feeSats: ULong?,
   val state: MovementState, val txid: String?, val at: Long
 ) {
   fun toMap() = mapOf(
-    "id" to id, "asset" to asset.toMap(), "direction" to if (isIncoming) "in" else "out", "amount" to "$amount",
+    "id" to id, "kind" to kind.name.lowercase(), "asset" to asset.toMap(), "direction" to if (isIncoming) "in" else "out", "amount" to "$amount",
     "feeSats" to feeSats?.toString(), "state" to state.name.lowercase(), "txid" to txid, "at" to at
   )
 }

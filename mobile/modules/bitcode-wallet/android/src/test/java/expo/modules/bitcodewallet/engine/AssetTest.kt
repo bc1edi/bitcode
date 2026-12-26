@@ -105,6 +105,11 @@ class AssetTest {
     assertEquals(WalletCore.RESERVE_SATS, reserve.reservedSats)
     assertEquals(284uL, reserve.costs.fee)
     assertTrue(phone.confirm(reserve.id).isSent)
+    // Before the chain shows it, and after.
+    assertEquals(MovementKind.RESERVE, phone.view().movements.single().kind)
+    phone.library.transactions = listOf(LedgerTransaction(txidOf(1), TransactionKind.RESERVE, 1uL, 285uL, 284uL, 1))
+    phone.refresh()
+    assertEquals("reserve", phone.view().movements.single().toMap()["kind"])
   }
 
   @Test fun `after a restore with the phrase the coins that may carry assets stay out of asset operations`() {
@@ -183,6 +188,7 @@ class AssetTest {
     )
     phone.refresh()
     assertEquals(listOf("in", "transfer-2"), phone.view().movements.map { it.id })
+    assertEquals(setOf(MovementKind.PAYMENT), phone.view().movements.map { it.kind }.toSet())
     assertEquals(700uL, phone.view().balances[0].incoming)
     assertEquals(99_300uL, phone.view().balances[0].spendable)
   }
