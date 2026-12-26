@@ -14,6 +14,7 @@ import android.view.View
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
 import android.view.inputmethod.EditorInfo
+import android.view.textclassifier.TextClassifier
 import android.widget.EditText
 import android.widget.TextView
 import androidx.annotation.RequiresApi
@@ -66,6 +67,8 @@ internal class SecretField(context: Context) : EditText(context) {
     if (Build.VERSION.SDK_INT >= 26) options = options or EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING
     imeOptions = options
     filters = arrayOf(InputFilter { source, start, end, _, _, _ -> lettersOf(source, start, end) }, InputFilter.LengthFilter(MAX_LETTERS))
+    // Selecting a word would hand it to the text classifier of the system, which skips only hidden passwords.
+    if (Build.VERSION.SDK_INT >= 26) setTextClassifier(TextClassifier.NO_OP)
     isLongClickable = false
     customSelectionActionModeCallback = NoActions
     customInsertionActionModeCallback = NoActions
