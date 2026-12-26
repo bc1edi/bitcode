@@ -11,7 +11,7 @@ import { createRails } from '../../src/finance/rails/index.mjs';
 
 const genesisOf = (map, name) => Object.entries(map).find(([, n]) => n === name)[0];
 // Fake Esplora/mint: the backend's answers decide the environment, not config.
-function setup({ bitcoin = {}, chain = 'signet', cashu = {}, liquidChain = 'liquidtestnet' } = {}) {
+function setup({ bitcoin = {}, chain = 'signet', cashu = {}, liquidChain = 'liquidtestnet', rgb = null } = {}) {
   const home = mkdtempSync(path.join(tmpdir(), 'bitcode-fin-'));
   let cfg = { bitcoin, cashu, liquid: { network: 'testnet' } };
   const fetchImpl = async url => {
@@ -21,7 +21,7 @@ function setup({ bitcoin = {}, chain = 'signet', cashu = {}, liquidChain = 'liqu
     if (url.endsWith('/blocks/tip/height')) return '325000';
     throw new Error(`unexpected ${url}`);
   };
-  const f = createFinance({ home, configImpl: () => cfg, saveConfigImpl: next => { cfg = next; }, fetchImpl });
+  const f = createFinance({ home, configImpl: () => cfg, saveConfigImpl: next => { cfg = next; }, fetchImpl, rgb });
   return { f, home, cfg: () => cfg };
 }
 
@@ -45,6 +45,16 @@ test('production is read-only in the backend, whatever the UI shows', async () =
     await assert.rejects(call(), { code: 'ENV_READ_ONLY' });
   const liquid = await f.methods['finance.verify']({ protocol: 'liquid' });
   assert.equal(liquid.environment, 'test');
+});
+
+test('one verified test network is enough to set the spending limits', async () => {
+  const limits = { maxPaymentSats: 1000, dailyLimitSats: 2000, maxFeeSats: 100, minReserveSats: 0 };
+  const rgbOn = environment => ({ verify: async () => ({ network: environment === 'test' ? 'signet' : 'mainnet', environment, height: 1, nodeUrl: 'http://localhost:3001', reported: 'SignetCustom' }) });
+  const mismatched = { bitcoin: { network: 'testnet4' }, chain: 'signet' };
+  const { f } = setup({ ...mismatched, rgb: rgbOn('test') });
+  assert.deepEqual((await f.methods['finance.bitcoin.policy'](limits)).policy, limits);
+  await assert.rejects(f.methods['finance.bitcoin.prepare']({ to: 'tb1q', amountSats: 1000 }), { code: 'ENV_UNVERIFIED' }, 'limits do not open a rail that is not verified');
+  for (const rgb of [null, rgbOn('production')]) await assert.rejects(setup({ ...mismatched, rgb }).f.methods['finance.bitcoin.policy'](limits), { code: 'ENV_UNVERIFIED' });
 });
 
 test('execution needs a human origin and the exact proposal id the human confirmed', async () => {

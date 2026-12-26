@@ -258,8 +258,15 @@ export function createFinance({ home, emit = () => {}, configImpl, saveConfigImp
     const created = w.create();
     return { network: env.network, file: created.file, address0: created.address0 };
   }
+  // The limits are shared by every rail, so one verified test network is enough.
+  async function requireAnyTestNetwork() {
+    const [bitcoin, lightning, rgbNode] = await Promise.all(['bitcoin', 'lightning', 'rgb'].map(verify));
+    if ([bitcoin, lightning, rgbNode].some(env => env.environment === 'test')) return;
+    if (bitcoin.environment === 'production') throw fail('ENV_READ_ONLY', 'Production is read-only');
+    throw fail('ENV_UNVERIFIED', 'No connection is verified as a test network');
+  }
   async function setPolicy(policy) {
-    await requireTestBitcoin();
+    await requireAnyTestNetwork();
     return setFinancePolicy(policy, { root: financeRoot() });
   }
   async function prepare({ to, amountSats, feeRate }) {
