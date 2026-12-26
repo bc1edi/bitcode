@@ -47,6 +47,28 @@ class RetryTest {
     assertEquals(1, library.sent.size)
   }
 
+  @Test fun `a payment dropped by the servers is in doubt again until its first block`() {
+    val txid = phone.confirm(phone.prepare().id).txid
+    library.transactions = listOf(LedgerTransaction(txid, TransactionKind.SEND, 0uL, 1_284uL, 284uL, null))
+    fun refreshed(presence: ChainPresence?): MovementState {
+      phone.chain.transactions = presence?.let { mapOf(txid to it) }.orEmpty()
+      phone.refresh()
+      return stateOf(txid)
+    }
+    assertEquals(MovementState.PENDING, refreshed(null))
+    phone.time += 60_000
+    assertEquals(MovementState.PENDING, refreshed(ChainPresence.WAITING))
+    assertEquals(MovementState.UNCERTAIN, refreshed(null))
+    phone.restart()
+    assertEquals(SendOutcome(true, txid), phone.retry(txid))
+    assertEquals(2, library.sent.size)
+    assertEquals(MovementState.PENDING, refreshed(ChainPresence.WAITING))
+    assertTrue(phone.root.resolve("sends.json").readText().contains("signed"))
+    refreshed(ChainPresence.CONFIRMED)
+    assertFalse(phone.root.resolve("sends.json").readText().contains("signed"))
+    assertEquals(MovementState.PENDING, refreshed(null))
+  }
+
   @Test fun `a double tap sends once`() = runBlocking {
     val txid = doubt()
     val finger = CompletableDeferred<Unit>()

@@ -39,10 +39,11 @@ internal data class SendRecord(
   val txid: String, val kind: DraftKind, val assetId: String, val amount: ULong, val fee: ULong, val at: Long, val state: SendState,
   /** Only for assets, in seconds: when the proxy stops accepting the transfer. */
   val expiresAt: Long? = null,
-  /** The signed transaction, kept while in doubt so that only the very same one can be sent again. */
+  /** The signed transaction, so that only the very same one can be sent again. Bitcoin keeps it until the first block. */
   val signed: String? = null
 ) {
-  fun settled(outcome: SendState) = copy(state = outcome, signed = null)
+  fun settled(outcome: SendState) =
+    copy(state = outcome, signed = signed.takeIf { outcome == SendState.SENT && kind != DraftKind.ASSET })
 }
 
 internal class EngineFiles(val root: File, syncDirectory: (File) -> Unit) {

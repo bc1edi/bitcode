@@ -22,7 +22,11 @@ internal class History(
     else transaction.sent.minusOrZero(transaction.received).minusOrZero(transaction.fee)
     return Movement(
       transaction.txid, if (transaction.kind == TransactionKind.RESERVE) MovementKind.RESERVE else MovementKind.PAYMENT, AssetInfo.bitcoin, isIncoming, amount, transaction.fee.takeUnless { isIncoming },
-      if (transaction.confirmedAt == null) MovementState.PENDING else MovementState.CONFIRMED,
+      when {
+        transaction.confirmedAt != null -> MovementState.CONFIRMED
+        // rgb-lib goes on listing a transaction of its own that the servers have dropped.
+        else -> sends.find { it.txid == transaction.txid }?.let(::stateOf) ?: MovementState.PENDING
+      },
       transaction.txid, transaction.confirmedAt ?: firstSeen.getValue(transaction.txid)
     )
   }
@@ -50,11 +54,12 @@ internal class History(
   /** Sent from here, but the chain does not show it: in doubt, or dropped by the server after it accepted it. */
   private fun missing(send: SendRecord) = Movement(
     send.txid, if (send.kind == DraftKind.RESERVE) MovementKind.RESERVE else MovementKind.PAYMENT, assets[send.assetId] ?: AssetInfo.bitcoin, false, send.amount, send.fee,
-    when (send.state) {
-      SendState.ATTEMPTED -> MovementState.UNCERTAIN
-      SendState.SENT -> MovementState.PENDING
-      SendState.FAILED -> MovementState.FAILED
-    },
-    send.txid, send.at
+    stateOf(send), send.txid, send.at
   )
+
+  private fun stateOf(send: SendRecord) = when (send.state) {
+    SendState.ATTEMPTED -> MovementState.UNCERTAIN
+    SendState.SENT -> MovementState.PENDING
+    SendState.FAILED -> MovementState.FAILED
+  }
 }

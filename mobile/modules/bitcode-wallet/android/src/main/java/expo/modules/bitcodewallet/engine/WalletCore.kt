@@ -375,16 +375,30 @@ internal class WalletCore(
     ledger.heldDrafts().filter { it.txid !in sends }.forEach { runCatching { ledger.release(it) } }
   }
 
-  /** Looks for the attempted sends on the chain and among the transfers. It never sends anything. */
+  /** Looks for the sends of this phone on the chain and among the transfers. It never sends anything. */
   private fun settleDoubts(ledger: Ledger) {
     val sends = files.readSends()
-    if (sends.none { it.state == SendState.ATTEMPTED }) return
+    if (sends.none { it.state == SendState.ATTEMPTED || it.signed != null }) return
     val chain = chainServer(requireState().servers.esploraUrl)
-    // An asset on the chain that rgb-lib still holds as a draft stays in doubt: only [retry] completes its transfer.
-    fun hasLeft(send: SendRecord) = if (send.kind == DraftKind.ASSET) isDelivered(ledger, send.txid)
-    else try { chain.find(send.txid) != ChainPresence.MISSING } catch (e: WalletFailure) { false }
-    val settled = sends.map { if (it.state == SendState.ATTEMPTED && hasLeft(it)) it.settled(SendState.SENT) else it }
+    val settled = sends.map { if (it.kind == DraftKind.ASSET) settleAsset(ledger, it) else settleBitcoin(chain, it) }
     if (settled != sends) files.writeSends(settled)
+  }
+
+  /** An asset on the chain that rgb-lib still holds as a draft stays in doubt: only [retry] completes its transfer. */
+  private fun settleAsset(ledger: Ledger, send: SendRecord) =
+    if (send.state == SendState.ATTEMPTED && isDelivered(ledger, send.txid)) send.settled(SendState.SENT) else send
+
+  /** A payment that the servers accepted and later dropped is in doubt again, and can be sent again as it is. */
+  private fun settleBitcoin(chain: ChainServer, send: SendRecord): SendRecord {
+    if (send.state != SendState.ATTEMPTED && send.signed == null) return send
+    val presence = try { chain.find(send.txid) } catch (e: WalletFailure) { return send }
+    return when {
+      presence == ChainPresence.CONFIRMED -> send.copy(state = SendState.SENT, signed = null)
+      presence == ChainPresence.WAITING -> send.settled(SendState.SENT)
+      // A server can take a moment to show what it has just accepted.
+      now() - send.at < INDEXING_MS -> send
+      else -> send.copy(state = SendState.ATTEMPTED)
+    }
   }
 
   private fun rateOf(ledger: Ledger, feeRate: FeeRate): ULong {
@@ -510,6 +524,7 @@ internal class WalletCore(
     /** rgb-lib asks for ten minutes between the end of a transfer and the end of its invoice. */
     private const val INVOICE_MARGIN_S = 660L
     private const val FINAL_CONFIRMATIONS = 6
+    private const val INDEXING_MS = 60_000L
     private const val PROXY_MEMORY_S = 23 * 3600L
     private const val FAILED_FOR_GOOD = "failed for good"
     private const val LEDGER = "ledger"
