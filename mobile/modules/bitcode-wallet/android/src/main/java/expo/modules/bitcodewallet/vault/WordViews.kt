@@ -64,7 +64,10 @@ internal class WordCell(context: Context, position: Int, private val word: CharA
     addView(secret, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { marginStart = context.dp(12) })
     contentDescription = context.getString(R.string.bitcode_wallet_word_hidden, position + 1)
     importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_YES
-    if (context.getSystemService(AccessibilityManager::class.java).isTouchExplorationEnabled) setOnClickListener { speak() }
+    isSoundEffectsEnabled = false
+    // TalkBack can start while the words are already on the screen.
+    val accessibility = context.getSystemService(AccessibilityManager::class.java)
+    setOnClickListener { if (accessibility.isTouchExplorationEnabled) speak() }
   }
 
   fun blank() = secret.blank()
