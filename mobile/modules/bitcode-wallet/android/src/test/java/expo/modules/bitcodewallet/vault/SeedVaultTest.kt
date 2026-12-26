@@ -3,6 +3,7 @@ package expo.modules.bitcodewallet.vault
 import expo.modules.bitcodewallet.WalletErrorCode
 import expo.modules.bitcodewallet.WalletFailure
 import java.io.File
+import java.io.IOException
 import java.security.SecureRandom
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
@@ -173,6 +174,15 @@ class SeedVaultTest {
     }
     nothingIsLeft()
     assertEquals(VaultState.NONE, vault.state())
+  }
+
+  @Test fun `an undone creation whose file stays keeps the key`() = runBlocking {
+    var isDiskBroken = false
+    val broken = SeedVault(VaultStorage(directory) { if (isDiskBroken) throw IOException() }, keys, SecureRandom())
+    fails(WalletErrorCode.SERVER_UNREACHABLE) {
+      broken.create(unlocker, { isDiskBroken = true; throw WalletFailure(WalletErrorCode.SERVER_UNREACHABLE) }) {}
+    }
+    assertEquals(VaultState.UNCONFIRMED, newVault().state())
   }
 
   @Test fun `the phrase is blanked after use, also when the block fails`() = runBlocking {

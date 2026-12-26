@@ -183,10 +183,16 @@ internal class SeedVault(
 
   private fun storedFile() = VaultFile.decode(storage.read(VAULT) ?: throw WalletFailure(WalletErrorCode.NO_WALLET))
 
+  /**
+   * The file goes before the key, and a file that stays keeps its key: the opposite would look like a lost key of a
+   * phrase nobody has seen. A key without a file is removed by the next creation.
+   */
   private fun discard(alias: String) {
-    runCatching { keys.delete(alias) }
-    runCatching { storage.delete(VAULT) }
-    runCatching { storage.delete(CONFIRMED) }
+    runCatching {
+      storage.delete(CONFIRMED)
+      storage.delete(VAULT)
+      keys.delete(alias)
+    }
   }
 
   private fun requireScreenLock(unlocker: Unlocker) {
