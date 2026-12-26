@@ -42,7 +42,7 @@ class WalletHostTest {
   private val servers = WalletServers("public", "https://mutinynet.com/api", "rpcs://proxy.iriswallet.com/1.0/json-rpc")
   private val phrase = generateKeys(BitcoinNetwork.SIGNET_CUSTOM, WitnessVersion.TAPROOT).mnemonic
   private val document = File(Device.context.cacheDir, "picked.copy")
-  private val picker = Picker(Uri.fromFile(document))
+  private val picker = Picker(document)
   private lateinit var root: RootActivity
 
   @Before fun openTheApp() {
@@ -207,13 +207,15 @@ class WalletHostTest {
     assertEquals(code, (runCatching { block() }.exceptionOrNull() as? WalletFailure)?.code)
 
   /** Answers for the file picker of the system, which belongs to another app. */
-  private class Picker(private val document: Uri) : Instrumentation.ActivityMonitor() {
+  private class Picker(private val document: File) : Instrumentation.ActivityMonitor() {
     @Volatile var visits = 0
 
     override fun onStartActivity(intent: Intent): Instrumentation.ActivityResult? {
       if (intent.action != Intent.ACTION_CREATE_DOCUMENT && intent.action != Intent.ACTION_OPEN_DOCUMENT) return null
       visits += 1
-      return Instrumentation.ActivityResult(Activity.RESULT_OK, Intent().setData(document))
+      // The system creates the file at once, empty, and leaves alone one that exists.
+      if (intent.action == Intent.ACTION_CREATE_DOCUMENT) document.createNewFile()
+      return Instrumentation.ActivityResult(Activity.RESULT_OK, Intent().setData(Uri.fromFile(document)))
     }
   }
 }
