@@ -30,6 +30,7 @@ export const FAILURE_TEXTS: Record<WalletErrorCode, WalletTextKey> = {
   BACKUP_PASSWORD_WRONG: 'fail_password',
   BACKUP_INVALID: 'fail_backup',
   BACKUP_OUTDATED: 'fail_backupOld',
+  BACKUP_LOST: 'fail_backupLost',
   STORAGE_FAILED: 'fail_storage',
   INTERNAL: 'fail_internal',
 };

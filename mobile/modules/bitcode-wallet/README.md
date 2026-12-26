@@ -48,7 +48,7 @@ The 12 words bring back the bitcoin and not the assets, which exist only in the 
 
 A copy is compared with the chain before use. If its coins were spent later, the phase is `blocked` and the data stays as it is. The same happens when the server contradicts the data of a wallet already in use. In this phase `refresh`, `setServers` and `erase` work and every other operation fails with `BACKUP_OUTDATED`. A refresh that finds no contradiction ends it. The phase `damaged` is only for data that cannot be read.
 
-An export encrypts the copy before it asks where to save it, so a failure until then touches no file. If the chosen file already had content, the engine keeps it in the cache and puts it back when the writing fails. It deletes only a file that was empty. The error `STORAGE_FAILED` with the detail `previous copy lost` means that the old content could not be put back.
+An export encrypts the copy before it asks where to save it, so a failure until then touches no file. If the chosen file already had content, the engine keeps it in the cache and puts it back when the writing fails. It deletes only a file that was empty. The error `BACKUP_LOST` means that the old content could not be put back.
 
 ## For the engine
 

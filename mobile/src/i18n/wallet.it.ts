@@ -120,6 +120,7 @@ export const walletIt = {
   fail_url: 'L’indirizzo del server non è valido.',
   fail_password: 'La password della copia è sbagliata.',
   fail_backup: 'Il file non è una copia valida di questo wallet.',
+  fail_backupLost: 'Salvataggio non riuscito. La copia che era in quel file non c’è più: salvane subito un’altra.',
   fail_backupOld: 'La copia è più vecchia del wallet. Usarla può farti perdere gli USDT.',
   fail_storage: 'Non riesco a salvare sul telefono. Controlla lo spazio libero.',
   fail_internal: 'Qualcosa non ha funzionato. Riprova.',

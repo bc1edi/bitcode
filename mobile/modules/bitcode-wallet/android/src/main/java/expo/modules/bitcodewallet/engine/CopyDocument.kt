@@ -49,7 +49,7 @@ internal object CopyFiles {
       put(copy, document)
     } catch (e: WalletFailure) {
       if (previous.length() == 0L) runCatching { document.delete() }
-      else if (!holds(document, previous) && runCatching { put(previous, document) }.isFailure) fail(WalletErrorCode.STORAGE_FAILED, "previous copy lost")
+      else if (!holds(document, previous) && runCatching { put(previous, document) }.isFailure) fail(WalletErrorCode.BACKUP_LOST)
       throw e
     }
   }

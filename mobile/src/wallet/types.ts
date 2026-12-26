@@ -164,6 +164,8 @@ export type WalletErrorCode =
   | 'BACKUP_PASSWORD_WRONG'
   | 'BACKUP_INVALID'
   | 'BACKUP_OUTDATED'
+  /** The copy that was in the chosen file is gone and the new one was not written. */
+  | 'BACKUP_LOST'
   | 'STORAGE_FAILED'
   | 'INTERNAL';
 

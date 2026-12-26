@@ -36,6 +36,9 @@ test('every failure of the engine has a sentence', () => {
   const contract = readFileSync(new URL('wallet/types.ts', source), 'utf8');
   const codes = contract.slice(contract.indexOf('WalletErrorCode ='), contract.indexOf('/** `detail`')).match(/'[A-Z_]+'/g).map((code) => code.slice(1, -1));
   assert.deepEqual(Object.keys(FAILURE_TEXTS).sort(), codes.sort());
+  const kotlin = readFileSync(new URL('../modules/bitcode-wallet/android/src/main/java/expo/modules/bitcodewallet/WalletFailure.kt', import.meta.url), 'utf8');
+  const thrown = kotlin.slice(kotlin.indexOf('enum class'), kotlin.indexOf('}')).match(/\b[A-Z]+_?[A-Z_]+\b/g);
+  assert.deepEqual(thrown.sort(), codes);
 });
 
 test('bitcoin shows eight decimals or whole sats, tokens at least two decimals', () => {

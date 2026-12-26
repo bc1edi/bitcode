@@ -59,8 +59,7 @@ class CopyFilesTest {
 
   @Test fun `an older copy that cannot be put back is not hidden`() {
     val document = FakeDocument("old copy", 3, 2)
-    val failure = runCatching { replace(document) }.exceptionOrNull()
-    assertEquals("STORAGE_FAILED: previous copy lost", failure?.message)
+    assertFails(WalletErrorCode.BACKUP_LOST) { replace(document) }
     assertEquals("ol", document.content)
   }
 
