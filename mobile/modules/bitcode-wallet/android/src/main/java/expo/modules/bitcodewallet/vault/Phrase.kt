@@ -77,9 +77,14 @@ internal class PhraseHolder {
   }
 
   @Synchronized
-  fun shut() {
-    isShut = true
+  fun clear() {
     held?.close()
     held = null
+  }
+
+  @Synchronized
+  fun shut() {
+    isShut = true
+    clear()
   }
 }

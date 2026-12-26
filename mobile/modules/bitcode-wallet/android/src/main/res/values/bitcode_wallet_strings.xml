@@ -47,4 +47,5 @@
   <string name="bitcode_wallet_unlock_open">Open the wallet</string>
   <string name="bitcode_wallet_unlock_open_why">bitcode prepares the wallet on this phone.</string>
   <string name="bitcode_wallet_not_saved">The words are right, but the check was not saved. Try again.</string>
+  <string name="bitcode_wallet_words_hidden">The words were hidden because nobody touched the screen.</string>
 </resources>

@@ -40,6 +40,7 @@ internal class PhraseActivity : Activity() {
   private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
   private val holder = PhraseHolder()
   private val leaveLater = Handler(Looper.getMainLooper())
+  private val hideLater = Handler(Looper.getMainLooper())
   private var request: PhraseRequest? = null
   private var failure: Throwable? = null
   private var step = Step.WARNING
@@ -98,8 +99,14 @@ internal class PhraseActivity : Activity() {
     }
   }
 
+  override fun onUserInteraction() {
+    super.onUserInteraction()
+    restartIdleTimer()
+  }
+
   override fun onDestroy() {
     leaveLater.removeCallbacksAndMessages(null)
+    hideLater.removeCallbacksAndMessages(null)
     blankViews()
     holder.shut()
     val job = scope.coroutineContext[Job]
@@ -165,6 +172,22 @@ internal class PhraseActivity : Activity() {
     // Writing twelve words takes longer than the screen timeout.
     if (next == Step.WARNING) window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
     else window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+    restartIdleTimer()
+  }
+
+  /** A phone left on a table must not show the words, nor stay awake because of them. */
+  private fun restartIdleTimer() {
+    hideLater.removeCallbacksAndMessages(null)
+    if (step != Step.WARNING) hideLater.postDelayed(::hideWords, idleMs)
+  }
+
+  /** Back to the warning, where the words need a new unlock. A phrase being typed cannot be kept, so its screen closes. */
+  private fun hideWords() {
+    if (step == Step.TYPING) return finish()
+    blankViews()
+    holder.clear()
+    showWarning()
+    showNote(R.string.bitcode_wallet_words_hidden)
   }
 
   private fun showNote(text: Int?, isError: Boolean = false) = showText(text?.let(::getString), isError)
@@ -205,7 +228,8 @@ internal class PhraseActivity : Activity() {
   private suspend fun openPhrase() {
     val current = request ?: return
     val unlocker = DeviceUnlocker(this, current.style)
-    if (current.task == PhraseRequest.Task.CREATE) current.vault.create(unlocker, current.onPhrase, holder::put)
+    val isNew = current.task == PhraseRequest.Task.CREATE && !holder.hasReceived
+    if (isNew) current.vault.create(unlocker, current.onPhrase, holder::put)
     else current.vault.open(UnlockReason.SHOW, unlocker, holder::put)
     showWords()
   }
@@ -238,6 +262,7 @@ internal class PhraseActivity : Activity() {
       content.addView(labelOf(word))
       content.addView(word)
       word.onChange = {
+        restartIdleTimer()
         val isRight = answer(quiz, word)
         word.setMark(if (isRight) WordField.Mark.RIGHT else WordField.Mark.NONE)
         button.isEnabled = quiz.isPassed
@@ -273,7 +298,12 @@ internal class PhraseActivity : Activity() {
     val content = inflate(R.layout.bitcode_wallet_typing)
     fields = List(Bip39.WORD_COUNT) { WordField(this, it, fonts, isCompact = true) }
     fields.forEach { word ->
-      word.onChange = { word.setMark(WordField.Mark.NONE); showNote(null); button.isEnabled = fields.none { it.field.length() == 0 } }
+      word.onChange = {
+        restartIdleTimer()
+        word.setMark(WordField.Mark.NONE)
+        showNote(null)
+        button.isEnabled = fields.none { it.field.length() == 0 }
+      }
       word.onLeave = { if (word.field.length() > 0 && !isListed(word)) showUnlisted(word) }
     }
     fields.chain { if (button.isEnabled) work { restorePhrase() } }
@@ -351,9 +381,11 @@ internal class PhraseActivity : Activity() {
     fields = emptyList()
   }
 
-  private companion object {
+  companion object {
+    /** Enough to write twelve words slowly without touching the phone. Device tests shorten it. */
+    var idleMs = 180_000L
     /** Then the request ends, so a forgotten screen does not keep the wallet busy. */
-    const val PAUSE_MS = 120_000L
-    const val RETURN_MS = 3_000L
+    private const val PAUSE_MS = 120_000L
+    private const val RETURN_MS = 3_000L
   }
 }

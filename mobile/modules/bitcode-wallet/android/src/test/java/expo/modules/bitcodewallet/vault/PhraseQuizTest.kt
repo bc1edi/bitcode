@@ -52,6 +52,17 @@ class PhraseQuizTest {
     assertTrue(memory.all { it.code == 0 })
   }
 
+  @Test fun `hidden words are blanked and can be opened again`() {
+    val holder = PhraseHolder()
+    val memory = "zoo wrong".toCharArray()
+    holder.put(Phrase(memory))
+    holder.clear()
+    assertNull(holder.phrase)
+    assertTrue(memory.all { it.code == 0 } && holder.hasReceived)
+    holder.put(Phrase("zoo wrong".toCharArray()))
+    assertEquals("zoo", String(holder.phrase!!.copyWord(0)))
+  }
+
   @Test fun `closing the screen blanks the phrase it holds`() {
     val holder = PhraseHolder()
     val memory = "zoo wrong".toCharArray()
