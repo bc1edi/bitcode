@@ -14,7 +14,7 @@ internal object TestAssets {
   private val TICKER = Regex("[A-Z][A-Z0-9]{0,7}")
   private val NAME = Regex("[A-Za-z0-9][A-Za-z0-9 .-]{0,39}")
 
-  fun download(get: (String) -> HttpAnswer = ::httpGet): List<AssetInfo> {
+  fun download(get: (String) -> HttpAnswer = { httpGet(it) }): List<AssetInfo> {
     val answer = get(URL)
     if (answer.status != 200) fail(WalletErrorCode.SERVER_REFUSED, "asset list")
     return parse(answer.body)

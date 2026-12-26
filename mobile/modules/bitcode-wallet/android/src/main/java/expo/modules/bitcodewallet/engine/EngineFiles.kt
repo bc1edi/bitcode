@@ -24,7 +24,6 @@ internal data class EngineState(
   val copyMadeAt: Long? = null,
   /** The asset data inside the last copy. */
   val copyDigest: String? = null,
-  val knownAssets: List<AssetInfo> = emptyList(),
   /** When a transaction was first seen, for those without a block yet. */
   val firstSeen: Map<String, Long> = emptyMap()
 )
@@ -69,7 +68,6 @@ internal class EngineFiles(val root: File, syncDirectory: (File) -> Unit) {
     .put("folder", state.folder).put("origin", state.origin.name).put("servers", JSONObject(state.servers.toMap()))
     .putOpt("refreshedAt", state.refreshedAt).putOpt("blocked", state.blocked?.name).put("isMissingAssets", state.isMissingAssets)
     .putOpt("copyMadeAt", state.copyMadeAt).putOpt("copyDigest", state.copyDigest)
-    .put("knownAssets", JSONArray(state.knownAssets.map { JSONObject(it.toMap()) }))
     .put("firstSeen", JSONObject(state.firstSeen))
 
   private fun stateOf(json: JSONObject): EngineState {
@@ -85,9 +83,6 @@ internal class EngineFiles(val root: File, syncDirectory: (File) -> Unit) {
       isMissingAssets = json.getBoolean("isMissingAssets"),
       copyMadeAt = json.longOrNull("copyMadeAt"),
       copyDigest = json.textOrNull("copyDigest"),
-      knownAssets = json.getJSONArray("knownAssets").objects().map {
-        AssetInfo(it.getString("id"), it.getString("ticker"), it.getString("name"), it.getInt("precision"), it.getString("source"))
-      },
       firstSeen = seen.keys().asSequence().associateWith(seen::getLong)
     )
   }

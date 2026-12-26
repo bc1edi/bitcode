@@ -26,7 +26,7 @@ internal class WalletCore(
   private val library: LedgerLibrary,
   private val network: Network,
   private val chainServer: (url: String) -> ChainServer,
-  private val downloadAssets: () -> List<AssetInfo>,
+  private val catalog: TokenCatalog,
   private val now: () -> Long,
   private val newId: () -> String,
   private val onChange: () -> Unit = {}
@@ -116,13 +116,10 @@ internal class WalletCore(
     val ledger = connect()
     ledger.refresh()
     settleDoubts(ledger)
-    val known = try { downloadAssets() } catch (e: WalletFailure) { emptyList() }
+    // The contracts already known are enough to go on.
+    try { catalog.refresh() } catch (e: WalletFailure) { }
     val state = requireState()
-    files.writeState(state.copy(
-      refreshedAt = now(), isMissingAssets = findsUnknownCoins(ledger, state),
-      // An id that leaves the list keeps its name, so a replaced USDT does not turn into an unknown asset.
-      knownAssets = known + state.knownAssets.filter { old -> known.none { it.id == old.id } }
-    ))
+    files.writeState(state.copy(refreshedAt = now(), isMissingAssets = findsUnknownCoins(ledger, state)))
     updateView(ledger)
   }
 
@@ -132,7 +129,7 @@ internal class WalletCore(
     val value = amount?.let(::parseAmount)
     requireAssets(ledger)
     val isOwned = ledger.assets().any { it.id == assetId }
-    if (!isOwned && requireState().knownAssets.none { it.id == assetId }) fail(WalletErrorCode.ASSET_UNKNOWN)
+    if (!isOwned && catalog.find(assetId) == null) fail(WalletErrorCode.ASSET_UNKNOWN)
     val expiresAt = now() / 1000 + INVOICE_LIFE_S
     // rgb-lib names in an invoice only the assets it already knows, so the first one is left open.
     val invoice = ledger.newInvoice(assetId.takeIf { isOwned }, value, expiresAt, requireState().servers.rgbProxyUrl)
@@ -383,7 +380,7 @@ internal class WalletCore(
   }
 
   private fun infoOf(asset: LedgerAsset): AssetInfo {
-    val isKnown = files.readState()?.knownAssets.orEmpty().any { it.id == asset.id && it.precision == asset.precision }
+    val isKnown = catalog.find(asset.id)?.precision == asset.precision
     return AssetInfo(asset.id, asset.ticker, asset.name, asset.precision, if (isKnown) AssetInfo.KALEIDOSWAP_TEST else AssetInfo.UNKNOWN)
   }
 

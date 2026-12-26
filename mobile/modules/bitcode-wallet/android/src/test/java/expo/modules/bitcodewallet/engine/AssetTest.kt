@@ -72,9 +72,29 @@ class AssetTest {
     phone.refresh()
     assertEquals(AssetInfo.KALEIDOSWAP_TEST, phone.view().balances[1].asset.source)
 
-    val stranger = Phone().apply { listed = listOf(tokenInfo.copy(id = NAMESAKE)); library.tokens = 5uL; refresh() }
+    val stranger = Phone().apply { library.tokenId = NAMESAKE; library.tokens = 5uL; refresh() }
     assertEquals(AssetInfo.UNKNOWN, stranger.view().balances[1].asset.source)
-    assertFails(WalletErrorCode.ASSET_UNKNOWN) { stranger.prepareToken("1") }
+    assertFails(WalletErrorCode.ASSET_UNKNOWN) { stranger.prepare("1", NAMESAKE, "rgb:invoice") }
+  }
+
+  @Test fun `a token issued again under a new contract stays known, sendable and receivable`() {
+    val phone = Phone().apply {
+      listed = listOf(tokenInfo.copy(id = NAMESAKE))
+      library.tokenId = NAMESAKE
+      library.tokens = 5_000_000uL
+      library.colored = 11_000uL
+      library.coins = listOf(ColoredCoin("a", true))
+      library.invoice = library.invoice.copy(assetId = null)
+      refresh()
+    }
+    phone.listed = listOf(tokenInfo)
+    phone.refresh()
+    phone.restart()
+    assertEquals(AssetInfo.KALEIDOSWAP_TEST, phone.view().balances[1].asset.source)
+    assertTrue(phone.confirm(phone.prepare("1", NAMESAKE, "rgb:invoice").id).isSent)
+    phone.library.tokens = 0uL
+    assertEquals(NAMESAKE, runBlocking { phone.core.receive(NAMESAKE, "1") }.assetId)
+    assertFails(WalletErrorCode.ASSET_UNKNOWN) { runBlocking { phone.core.receive(NAMESAKE.replace("cSK9", "cSK8"), "1") } }
   }
 
   @Test fun `an asset needs sats of its own, approved with their cost`() {

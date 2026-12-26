@@ -12,6 +12,7 @@ import expo.modules.bitcodewallet.WalletFailure
 import expo.modules.bitcodewallet.vault.ScreenStyle
 import expo.modules.bitcodewallet.vault.UnlockReason
 import expo.modules.bitcodewallet.vault.VaultState
+import expo.modules.bitcodewallet.vault.VaultStorage
 import expo.modules.bitcodewallet.vault.WalletVault
 import java.io.File
 import java.io.FileOutputStream
@@ -28,10 +29,18 @@ internal class WalletHost private constructor(private val context: Context, priv
   @Volatile var style = ScreenStyle()
   @Volatile var onChange: () -> Unit = {}
 
+  private val catalog = TokenCatalog(
+    VaultStorage(File(context.noBackupFilesDir, TOKENS_DIRECTORY), ::syncDirectory), { TestAssets.download() },
+    { TestAssets.download { httpGet(it, QUICK_MS, QUICK_MS) } }
+  )
+
   private val core = WalletCore(
     EngineFiles(File(context.noBackupFilesDir, DIRECTORY), ::syncDirectory), RgbLibLibrary(), Network.mutinynet,
-    { EsploraServer(it) }, { TestAssets.download() }, System::currentTimeMillis, ::randomId, { onChange() }
+    { EsploraServer(it) }, catalog, System::currentTimeMillis, ::randomId, { onChange() }
   )
+
+  /** Works without a wallet too. */
+  suspend fun tokens(): List<AssetInfo> = withContext(Dispatchers.IO) { catalog.receivable() }
 
   suspend fun status(): Map<String, Any?> = withContext(Dispatchers.IO) {
     val state = vault.state()
@@ -211,6 +220,8 @@ internal class WalletHost private constructor(private val context: Context, priv
 
   companion object {
     private const val DIRECTORY = "bitcode-wallet-engine"
+    private const val TOKENS_DIRECTORY = "bitcode-wallet-tokens"
+    private const val QUICK_MS = 3_000
     private const val MAX_COPY_BYTES = 256L * 1024 * 1024
     private val EMPTY = EngineStatus(null, null, BackupState(null, false), false, false)
     private val PUBLIC_SERVERS = WalletServers("public", "https://mutinynet.com/api", "rpcs://proxy.iriswallet.com/1.0/json-rpc")

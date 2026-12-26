@@ -51,6 +51,8 @@ class BitcodeWalletModule : Module() {
     AsyncFunction("balances") Coroutine { -> answer { host.view().balances.map { it.toMap() } } }
     AsyncFunction("history") Coroutine { -> answer { host.view().movements.map { it.toMap() } } }
 
+    AsyncFunction("tokens") Coroutine { -> answer { host.tokens().map { it.toMap() } } }
+
     AsyncFunction("create") Coroutine { servers: ServersRecord -> change { host.create(activity, servers.toServers()) } }
     AsyncFunction("restore") Coroutine { servers: ServersRecord -> change { host.restore(activity, servers.toServers()) } }
     AsyncFunction("importBackup") Coroutine { servers: ServersRecord -> change { host.importCopy(activity, servers.toServers()) } }

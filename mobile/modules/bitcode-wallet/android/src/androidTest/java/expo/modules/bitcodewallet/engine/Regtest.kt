@@ -2,6 +2,7 @@ package expo.modules.bitcodewallet.engine
 
 import android.util.Base64
 import androidx.test.platform.app.InstrumentationRegistry
+import expo.modules.bitcodewallet.vault.VaultStorage
 import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
@@ -150,12 +151,13 @@ internal class TestPhone(
 ) : AutoCloseable {
   val library = CutLibrary(RgbLibLibrary(BitcoinNetwork.REGTEST))
   val root = Regtest.newFolder("phone")
+  private val catalog = TokenCatalog(VaultStorage(File(root, "catalog"), WalletHost::syncDirectory), known)
   private val openCores = mutableListOf<WalletCore>()
   var core = build()
     private set
 
   private fun build() = WalletCore(
-    EngineFiles(root, WalletHost::syncDirectory), library, Regtest.network, { EsploraServer(it) }, known, System::currentTimeMillis,
+    EngineFiles(root, WalletHost::syncDirectory), library, Regtest.network, { EsploraServer(it) }, catalog, System::currentTimeMillis,
     { "%016x".format(System.nanoTime()) }
   ).also { openCores += it }
 

@@ -71,11 +71,11 @@ internal class Network(
 internal class HttpAnswer(val status: Int, val body: String)
 
 /** Reads a short text. Redirects are refused, because they could lead away from the server the user has chosen. */
-internal fun httpGet(url: String): HttpAnswer {
+internal fun httpGet(url: String, connectMs: Int = 15_000, readMs: Int = 20_000): HttpAnswer {
   val connection = URL(url).openConnection() as HttpURLConnection
   try {
-    connection.connectTimeout = 15_000
-    connection.readTimeout = 20_000
+    connection.connectTimeout = connectMs
+    connection.readTimeout = readMs
     connection.instanceFollowRedirects = false
     connection.setRequestProperty("Accept", "application/json, text/plain")
     val status = connection.responseCode
@@ -100,7 +100,7 @@ internal fun httpGet(url: String): HttpAnswer {
 
 private const val MAX_ANSWER_BYTES = 1024 * 1024
 
-internal class EsploraServer(baseUrl: String, private val get: (String) -> HttpAnswer = ::httpGet) : ChainServer {
+internal class EsploraServer(baseUrl: String, private val get: (String) -> HttpAnswer = { httpGet(it) }) : ChainServer {
   private val base = baseUrl.trimEnd('/')
 
   override fun blockHash(height: Int): String? {

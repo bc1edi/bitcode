@@ -1,5 +1,5 @@
 import type {
-  BackupState, FeeRate, Movement, AssetBalance, ReceiveTarget, SendOutcome, SendRequest, SendReview, WalletEngine, WalletResult,
+  AssetInfo, BackupState, FeeRate, Movement, AssetBalance, ReceiveTarget, SendOutcome, SendRequest, SendReview, WalletEngine, WalletResult,
   WalletServers, WalletStatus, WalletSubscription, Amount,
 } from '../../../src/wallet/types.ts';
 
@@ -20,6 +20,7 @@ export interface NativeWallet {
   status(): Promise<WalletResult<NativeWalletStatus>>;
   balances(): Promise<WalletResult<AssetBalance[]>>;
   history(): Promise<WalletResult<Movement[]>>;
+  tokens(): Promise<WalletResult<AssetInfo[]>>;
   create(servers: WalletServers): Promise<WalletResult<NativeWalletStatus>>;
   restore(servers: WalletServers): Promise<WalletResult<NativeWalletStatus>>;
   importBackup(servers: WalletServers): Promise<WalletResult<NativeWalletStatus>>;
@@ -41,6 +42,8 @@ export type NativeWalletEngine = WalletEngine & {
   setStyle(language: string | null, isDark: boolean | null): void;
   /** Prepares the sats an asset needs to be sent. `confirmSend` approves it, as it does for a payment. */
   prepareReserve(feeRate: FeeRate): Promise<WalletResult<ReserveReview>>;
+  /** Tokens that can be received before owning any, USDT first. It needs no wallet. */
+  tokens(): Promise<WalletResult<AssetInfo[]>>;
 };
 
 export function createWalletEngine(native: NativeWallet): NativeWalletEngine {
@@ -49,6 +52,7 @@ export function createWalletEngine(native: NativeWallet): NativeWalletEngine {
     status: () => native.status(),
     balances: () => native.balances(),
     history: () => native.history(),
+    tokens: () => native.tokens(),
     create: (servers) => native.create(servers),
     restore: (servers) => native.restore(servers),
     importBackup: (servers) => native.importBackup(servers),
