@@ -42,10 +42,10 @@ test('an amount over the balance is refused, and an unknown balance is left to t
 test('the totals of a review count fee and carrier sats', () => {
   const balances = [{ asset: assets.btc, spendable: '250000' }, { asset: assets.usdt, spendable: '40000000' }];
   const bitcoin = { asset: assets.btc, amount: '100000', feeSats: '420', carrierSats: '0' };
-  assert.deepEqual(reviewTotals(bitcoin, balances), { satsOut: '100420', assetLeft: '149580', satsLeft: '149580' });
+  assert.deepEqual(reviewTotals(bitcoin, balances), { satsOut: '100420', assetLeft: '149580' });
   const token = { asset: assets.usdt, amount: '5000000', feeSats: '580', carrierSats: '1000' };
-  assert.deepEqual(reviewTotals(token, balances), { satsOut: '1580', assetLeft: '35000000', satsLeft: '248420' });
-  assert.deepEqual(reviewTotals(bitcoin, []), { satsOut: '100420', assetLeft: null, satsLeft: null });
+  assert.deepEqual(reviewTotals(token, balances), { satsOut: '1580', assetLeft: '35000000' });
+  assert.deepEqual(reviewTotals(bitcoin, []), { satsOut: '100420', assetLeft: null });
 });
 
 test('the rectangles of the QR code cover its dark modules once', async () => {

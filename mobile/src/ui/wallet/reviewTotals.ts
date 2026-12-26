@@ -3,20 +3,15 @@ import type { Amount, AssetBalance, SendReview } from '../../wallet/types.ts';
 export type ReviewTotals = {
   /** Every sat that leaves the wallet, fee included. */
   satsOut: Amount;
-  /** Null when the balance is unknown or no longer matches the review. */
+  /** What stays of the asset that is sent. Null when the balance is unknown or no longer matches the review. */
   assetLeft: Amount | null;
-  satsLeft: Amount | null;
 };
 
+/** The costs of a token are not taken from the free bitcoin: they come out of the reserve. */
 export function reviewTotals({ asset, amount, feeSats, carrierSats }: SendReview, balances: AssetBalance[]): ReviewTotals {
   const isBitcoin = asset.id === 'btc';
   const satsOut = BigInt(feeSats) + BigInt(carrierSats) + (isBitcoin ? BigInt(amount) : 0n);
-  const left = (id: string, out: bigint) => {
-    const balance = balances.find((known) => known.asset.id === id);
-    if (!balance) return null;
-    const rest = BigInt(balance.spendable) - out;
-    return rest < 0n ? null : String(rest);
-  };
-  const satsLeft = left('btc', satsOut);
-  return { satsOut: String(satsOut), satsLeft, assetLeft: isBitcoin ? satsLeft : left(asset.id, BigInt(amount)) };
+  const balance = balances.find((known) => known.asset.id === asset.id);
+  const left = balance ? BigInt(balance.spendable) - (isBitcoin ? satsOut : BigInt(amount)) : -1n;
+  return { satsOut: String(satsOut), assetLeft: left < 0n ? null : String(left) };
 }

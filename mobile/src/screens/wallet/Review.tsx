@@ -40,7 +40,7 @@ export default function Review({ review, isConfirming, onConfirm, onCancel, onRe
   const { asset, amount, destination, feeSats, carrierSats, expiresAt } = review;
   const isBitcoin = asset.id === 'btc';
   const isExpired = now >= expiresAt && !isConfirming;
-  const { satsOut, assetLeft, satsLeft } = reviewTotals(review, state.balances);
+  const { satsOut, assetLeft } = reviewTotals(review, state.balances);
   const euro = money.euro(amount, asset);
   return (
     <WalletScreen
@@ -78,7 +78,7 @@ export default function Review({ review, isConfirming, onConfirm, onCancel, onRe
           <Fact
             label={t('review_left')}
             value={money.amount(assetLeft, asset)}
-            detail={isBitcoin ? money.euroShort(assetLeft, BITCOIN) : satsLeft && t('review_andBitcoin', { amount: money.amount(satsLeft, BITCOIN) })}
+            detail={money.euroShort(assetLeft, asset)}
           />
         )}
         <Fact label={t('network')} value={t('network_name')} />
