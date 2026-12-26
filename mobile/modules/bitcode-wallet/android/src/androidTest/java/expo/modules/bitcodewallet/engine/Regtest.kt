@@ -3,6 +3,7 @@ package expo.modules.bitcodewallet.engine
 import android.os.Build
 import android.util.Base64
 import androidx.test.platform.app.InstrumentationRegistry
+import expo.modules.bitcodewallet.WalletErrorCode
 import expo.modules.bitcodewallet.vault.VaultStorage
 import java.io.File
 import java.net.InetAddress
@@ -66,6 +67,17 @@ internal object Regtest {
       Thread.sleep(250)
     }
     error("Esplora is late")
+  }
+
+  /** Makes the node drop what it has not confirmed, as a busy network does with low fees. */
+  fun forget(txid: String) {
+    rpc("setmocktime", System.currentTimeMillis() / 1000 + 15 * 24 * 3600)
+    try { rpc("sendtoaddress", address(), 0.001) } finally { rpc("setmocktime", 0) }
+    repeat(120) {
+      if (!isKnown(txid)) return
+      Thread.sleep(250)
+    }
+    error("Still in the mempool")
   }
 
   fun fund(address: String) {
@@ -183,11 +195,17 @@ internal class CutLibrary(private val real: LedgerLibrary) : LedgerLibrary by re
 
   var cut = Cut.NONE
   var beforeSend = {}
+  var isContradicted = false
   var rate: ULong? = null
 
   override fun open(directory: File, keys: PublicKeys): Ledger {
     val ledger = real.open(directory, keys)
     return object : Ledger by ledger {
+      override fun connect(esploraUrl: String) {
+        if (isContradicted) fail(WalletErrorCode.BACKUP_OUTDATED)
+        ledger.connect(esploraUrl)
+      }
+
       override fun feeRate(blocks: Int) = rate ?: ledger.feeRate(blocks)
 
       override fun send(kind: DraftKind, signedPsbt: String): String {
@@ -206,12 +224,13 @@ internal class TestPhone(
   val library = CutLibrary(RgbLibLibrary(BitcoinNetwork.REGTEST))
   val root = Regtest.newFolder("phone")
   private val catalog = TokenCatalog(VaultStorage(File(root, "catalog"), WalletHost::syncDirectory), known)
+  var aheadMs = 0L
   private val openCores = mutableListOf<WalletCore>()
   var core = build()
     private set
 
   private fun build() = WalletCore(
-    EngineFiles(root, WalletHost::syncDirectory), library, Regtest.network, { EsploraServer(it) }, catalog, System::currentTimeMillis,
+    EngineFiles(root, WalletHost::syncDirectory), library, Regtest.network, { EsploraServer(it) }, catalog, { System.currentTimeMillis() + aheadMs },
     { "%016x".format(System.nanoTime()) }
   ).also { openCores += it }
 

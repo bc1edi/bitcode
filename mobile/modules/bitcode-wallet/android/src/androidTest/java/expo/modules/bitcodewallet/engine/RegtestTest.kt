@@ -104,6 +104,37 @@ class RegtestTest {
     assertEquals(MovementState.CONFIRMED, phone.view().movements.first { it.txid == txid }.state)
   }
 
+  @Test fun aPaymentDroppedByTheNetworkCanBeSentAgain() {
+    val phone = TestPhone().closing().start().fund()
+    val txid = phone.confirm(phone.prepare("20000", Regtest.address()).id).also { assertTrue(it.isSent) }.txid
+    phone.refresh()
+    Regtest.forget(txid)
+    phone.aheadMs = 61_000
+    phone.restart()
+    phone.refresh()
+    assertEquals(txid, phone.doubt().id)
+    assertFails(WalletErrorCode.INSUFFICIENT_FUNDS) { phone.prepare("990000", Regtest.address()) }
+    assertEquals(SendOutcome(true, txid), phone.retry(txid))
+    Regtest.mine()
+    phone.refresh()
+    assertEquals(MovementState.CONFIRMED, phone.view().movements.single { !it.isIncoming }.state)
+  }
+
+  @Test fun aBlockedWalletOpensAgainWithEverythingInPlace() {
+    val phone = TestPhone().closing().start().fund()
+    phone.restart()
+    phone.library.isContradicted = true
+    assertFails(WalletErrorCode.BACKUP_OUTDATED) { phone.refresh() }
+    phone.library.isContradicted = false
+    assertFails(WalletErrorCode.BACKUP_OUTDATED) { phone.prepare("20000", Regtest.address()) }
+    runBlocking { phone.core.setServers(Regtest.servers.copy(kind = "public")) }
+    assertTrue(phone.core.status().isBlocked)
+    phone.refresh()
+    assertFalse(phone.core.status().isBlocked)
+    assertEquals(1_000_000uL, phone.sats().spendable)
+    assertTrue(phone.confirm(phone.prepare("20000", Regtest.address()).id).isSent)
+  }
+
   @Test fun aPaymentAlreadyConfirmedIsNotRepeated() {
     val phone = TestPhone().closing().start().fund()
     phone.library.cut = CutLibrary.Cut.AFTER

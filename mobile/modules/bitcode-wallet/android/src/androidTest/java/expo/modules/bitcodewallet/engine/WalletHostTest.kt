@@ -62,9 +62,7 @@ class WalletHostTest {
   }
 
   @Test fun aWalletIsRestoredCopiedErasedAndImported() {
-    val restoring = start { host.restore(root, servers) }
-    typePhrase()
-    restoring.value()
+    restore()
     assertEquals("ready", phase())
     val (address, invoice) = runBlocking {
       val core = host.ready(root)
@@ -106,16 +104,71 @@ class WalletHostTest {
     assertEquals(0uL, runBlocking { host.view() }.balances[0].spendable)
   }
 
+  @Test fun anOlderCopyIsReplacedOnlyByAGoodOne() {
+    restore()
+    document.writeText("older copy")
+    val state = File(Device.context.noBackupFilesDir, "bitcode-wallet-engine/state.json")
+    fun block(isBlocked: Boolean) = state.writeText(state.readText().replace("\"isBlocked\":${!isBlocked}", "\"isBlocked\":$isBlocked"))
+    block(true)
+    assertEquals("blocked", phase())
+    assertEquals(WalletErrorCode.BACKUP_OUTDATED, start { host.exportCopy(root) }.code())
+    runBlocking { host.ready(root).setServers(servers) }
+    assertEquals("blocked", phase())
+    runBlocking { host.ready(root).refresh() }
+    assertEquals("ready", phase())
+
+    // The wallet stops working after the password screen has opened.
+    val failing = start { host.exportCopy(root) }
+    val screen = waitForCopyScreen()
+    block(true)
+    type(screen, "password", "password")
+    assertEquals(WalletErrorCode.BACKUP_OUTDATED, failing.code())
+    assertEquals(0, picker.visits)
+    block(false)
+
+    assertTrue(document.setWritable(false))
+    val refused = start { host.exportCopy(root) }
+    type(waitForCopyScreen(), "password", "password")
+    assertEquals(WalletErrorCode.STORAGE_FAILED, refused.code())
+    assertEquals("older copy", document.readText())
+    assertTrue(document.setWritable(true))
+    val replaced = start { host.exportCopy(root) }
+    type(waitForCopyScreen(), "password", "password")
+    replaced.value()
+    assertNotEquals("older copy", document.readText())
+    assertNoTemporaryFiles()
+  }
+
+  @Test fun beforeTheWordsAreCheckedNothingIsPaidOrReceived() {
+    val creating = start { host.create(root, servers) }
+    val screen = screens.waitForScreen()
+    screens.press(screen)
+    Device.answerPrompt()
+    Device.waitUntil("the words") { screens.wordCells(screen).size == 12 }
+    Device.onMain(screen::finish)
+    creating.value()
+    assertEquals("unconfirmed", phase())
+    for (use in listOf<suspend () -> Unit>({ host.usable(root) }, { host.confirm(root, "any") }, { host.retry(root, "any") })) {
+      assertEquals(WalletErrorCode.PHRASE_UNCONFIRMED, start(use).code())
+    }
+    runBlocking { host.ready(root).refresh() }
+    assertEquals("unconfirmed", phase())
+  }
+
   @Test fun closingThePasswordScreenCancelsAndKeepsNoFile() {
-    val restoring = start { host.restore(root, servers) }
-    typePhrase()
-    restoring.value()
+    restore()
     val exporting = start { host.exportCopy(root) }
     val screen = waitForCopyScreen()
     Device.onMain(screen::finish)
     assertEquals(WalletErrorCode.AUTH_CANCELLED, exporting.code())
     assertFalse(document.exists())
     assertNoTemporaryFiles()
+  }
+
+  private fun restore() {
+    val restoring = start { host.restore(root, servers) }
+    typePhrase()
+    restoring.value()
   }
 
   private fun typePhrase() {
@@ -155,8 +208,11 @@ class WalletHostTest {
 
   /** Answers for the file picker of the system, which belongs to another app. */
   private class Picker(private val document: Uri) : Instrumentation.ActivityMonitor() {
+    @Volatile var visits = 0
+
     override fun onStartActivity(intent: Intent): Instrumentation.ActivityResult? {
       if (intent.action != Intent.ACTION_CREATE_DOCUMENT && intent.action != Intent.ACTION_OPEN_DOCUMENT) return null
+      visits += 1
       return Instrumentation.ActivityResult(Activity.RESULT_OK, Intent().setData(document))
     }
   }
