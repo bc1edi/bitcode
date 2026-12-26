@@ -87,7 +87,11 @@ internal class PhraseActivity : Activity() {
     hiddenSince = 0
   }
 
-  /** The words close at once. A half-typed phrase waits a little, because the user may be looking for the paper. */
+  /**
+   * The words close at once. A half-typed phrase waits a little, because the user may be looking for the paper.
+   * That works from the recent apps. The icon of the app closes this screen at once, because the main activity is
+   * singleTask and Android removes what is above it.
+   */
   override fun onStop() {
     super.onStop()
     isVisible = false
