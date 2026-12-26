@@ -151,7 +151,6 @@ export async function startPhone({ avd, camera, logFile }) {
       await shell('svc power stayon true');
       await shell('input keyevent KEYCODE_WAKEUP');
       await shell('wm dismiss-keyguard');
-      if (pin) await this.enterPin(pin);
       await adb(['logcat', '-c']);
       await this.launch();
     },
