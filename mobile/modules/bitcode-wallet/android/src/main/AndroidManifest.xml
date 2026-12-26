@@ -16,5 +16,12 @@
       android:name=".vault.ConfirmLockActivity"
       android:exported="false"
       android:theme="@android:style/Theme.Translucent.NoTitleBar"/>
+    <activity
+      android:name=".engine.CopyActivity"
+      android:exported="false"
+      android:windowSoftInputMode="adjustResize"
+      android:configChanges="colorMode|density|fontScale|fontWeightAdjustment|grammaticalGender|keyboard|keyboardHidden|layoutDirection|locale|mcc|mnc|navigation|orientation|screenLayout|screenSize|smallestScreenSize|touchscreen|uiMode"
+      android:theme="@style/BitcodeWalletPhrase"
+      tools:targetApi="34"/>
   </application>
 </manifest>
