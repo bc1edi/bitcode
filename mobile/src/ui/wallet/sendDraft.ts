@@ -1,7 +1,8 @@
 import { MAX_ASSET_UNITS, MAX_SATS, amountToInput, parseAmount, type AmountLanguage } from '../../wallet/amounts.ts';
 import { parseDestination } from '../../wallet/destination.ts';
 import type { Amount, AssetInfo, FeeRate, WalletErrorCode } from '../../wallet/types.ts';
-import { shownPrecision, type BitcoinUnit } from './money.ts';
+import type { BitcoinUnit } from '../../wallet/preferences.ts';
+import { shownPrecision } from './money.ts';
 
 export type SendDraft = {
   asset: AssetInfo;

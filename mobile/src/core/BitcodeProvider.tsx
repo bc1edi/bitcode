@@ -11,14 +11,16 @@ import { devicePlatform } from './platform.ts';
 // the state, the unlocked app and the pending timers belong to the one engine of the process.
 const engines = new WeakMap<LinkPort, Engine>();
 
-function engineFor(link: LinkPort): Engine {
-  const engine = engines.get(link) ?? createEngine(devicePlatform(link));
+function engineFor(link: LinkPort, hasWallet: () => Promise<boolean>): Engine {
+  const engine = engines.get(link) ?? createEngine(devicePlatform(link, hasWallet));
   engines.set(link, engine);
   return engine;
 }
 
-export function BitcodeProvider({ link, children }: { link: LinkPort; children: ReactNode }) {
-  const [engine] = useState(() => engineFor(link));
+type BitcodeProviderProps = { link: LinkPort; hasWallet(): Promise<boolean>; children: ReactNode };
+
+export function BitcodeProvider({ link, hasWallet, children }: BitcodeProviderProps) {
+  const [engine] = useState(() => engineFor(link, hasWallet));
   const state = useSyncExternalStore(engine.subscribe, engine.getState);
 
   // Before the first paint: a new activity must not show what the engine is about to lock.

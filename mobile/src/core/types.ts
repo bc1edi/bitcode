@@ -1,4 +1,5 @@
 import type { LinkStatus, PairingStatus } from '../../modules/bitcode-link/src/BitcodeLink.types';
+import type { WalletPreferences } from '../wallet/preferences.ts';
 
 export type ChatMode = 'manual' | 'assisted' | 'unattended';
 export type NewChatMode = Exclude<ChatMode, 'unattended'>;
@@ -78,6 +79,7 @@ export type Settings = {
   /** What a new chat starts with. */
   newChatSat: SatId | null;
   newChatModel: string | null;
+  wallet: WalletPreferences;
 };
 
 export type BitcodeState = {
@@ -133,6 +135,8 @@ export type BitcodeActions = {
   deleteQueued(chatId: string, requestId: string): Promise<void>;
   stop(chatId: string): Promise<Result<'stopping' | 'finished'>>;
   updateSettings(change: Partial<Settings>): Promise<Result>;
+  /** A wallet is locked together with the app, also without a linked computer. */
+  setHasWallet(hasWallet: boolean): void;
   unlock(): Promise<boolean>;
 };
 

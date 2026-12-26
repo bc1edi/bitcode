@@ -1,8 +1,7 @@
 import { euroCents, formatAmount, formatEuro, type AmountLanguage } from '../../wallet/amounts.ts';
+import type { BitcoinUnit } from '../../wallet/preferences.ts';
 import type { PriceQuote } from '../../wallet/prices.ts';
 import type { Amount, AssetInfo } from '../../wallet/types.ts';
-
-export type BitcoinUnit = 'btc' | 'sat';
 
 const DECIMAL = { it: ',', en: '.' } as const;
 const TOKEN_DECIMALS = 2;

@@ -35,6 +35,7 @@ async function start(t, options = {}) {
   const link = createNodeLink();
   const engine = createEngine({
     link,
+    hasWallet: async () => false,
     auth: { available: async () => false, authenticate: async () => true },
     now: () => Date.now(),
     setTimer: (run, ms) => setTimeout(run, ms),
