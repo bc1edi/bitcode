@@ -86,6 +86,26 @@ internal class SeedVault(
     }
   }
 
+  /**
+   * Puts the same phrase back under a new key, when Android has destroyed the old one. [verify] throws unless the
+   * phrase belongs to the data on the phone. The old file stays until the new one takes its place, so an interruption
+   * leaves the vault as it was. [onStored] runs as soon as the new file is in place.
+   */
+  suspend fun recover(typed: List<CharArray>, unlocker: Unlocker, verify: (Phrase) -> Unit, onStored: () -> Unit) = withoutSecrets {
+    val lost = storedFile()
+    val entropy = Bip39.entropyOf(typed)
+    try {
+      withContext(Dispatchers.IO) {
+        requireLostKey(lost)
+        Bip39.phraseOf(entropy).use(verify)
+      }
+      requireScreenLock(unlocker)
+      replace(lost, entropy, unlocker, onStored)
+    } finally {
+      entropy.fill(0)
+    }
+  }
+
   /** [use] receives the open phrase and has to close it. */
   suspend fun <T> open(reason: UnlockReason, unlocker: Unlocker, use: (Phrase) -> T): T = withoutSecrets {
     val file = storedFile()
@@ -161,6 +181,48 @@ internal class SeedVault(
     }
   }
 
+  private suspend fun replace(lost: VaultFile, entropy: ByteArray, unlocker: Unlocker, onStored: () -> Unit) {
+    val id = ByteArray(VaultFile.ID_BYTES).also(random::nextBytes)
+    val alias = aliasOf(id)
+    val lostAlias = aliasOf(lost.id)
+    try {
+      val policy = withContext(Dispatchers.IO) {
+        // Left by an interrupted recovery. The lost key stays, in case it answers again.
+        keys.aliases().filter { it != lostAlias }.forEach(keys::delete)
+        keys.create(alias)
+      }
+      val cipher = unlocker.unlock(policy, UnlockReason.RESTORE) { keys.sealingCipher(alias) }
+      withContext(NonCancellable + Dispatchers.IO) {
+        if (!isStored(lost.id)) throw WalletFailure(WalletErrorCode.STORAGE_FAILED, "another vault")
+        requireLostKey(lost)
+        val sealed = seal(entropy, policy, id, cipher).encode()
+        val confirmed = storage.read(CONFIRMED)
+        // First the mark, which means nothing next to the old file: the new file changes everything in one step.
+        storage.write(CONFIRMED, id)
+        try {
+          storage.write(VAULT, sealed)
+        } catch (e: WalletFailure) {
+          if (confirmed != null) runCatching { if (!isStored(id)) storage.write(CONFIRMED, confirmed) }
+          throw e
+        }
+        hasReportedLostKey = false
+        onStored()
+        runCatching { keys.delete(lostAlias) }
+      }
+    } finally {
+      // A file that is in place keeps its key, even when writing it reported a failure.
+      withContext(NonCancellable + Dispatchers.IO) { runCatching { if (!isStored(id)) keys.delete(alias) } }
+    }
+  }
+
+  private fun requireLostKey(file: VaultFile) {
+    if (!keys.isUsable(aliasOf(file.id))) return
+    hasReportedLostKey = false
+    throw WalletFailure(WalletErrorCode.STORAGE_FAILED, "the key works again")
+  }
+
+  private fun isStored(id: ByteArray) = storage.read(VAULT)?.let { VaultFile.decode(it).id.contentEquals(id) } == true
+
   private fun seal(entropy: ByteArray, policy: KeyPolicy, id: ByteArray, cipher: Cipher): VaultFile {
     cipher.updateAAD(VaultFile.header(policy, id))
     val sealed = cipher.doFinal(entropy)
@@ -192,7 +254,7 @@ internal class SeedVault(
   private fun discard(id: ByteArray) {
     runCatching {
       if (storage.read(CONFIRMED)?.contentEquals(id) == true) storage.delete(CONFIRMED)
-      if (storage.read(VAULT)?.let { VaultFile.decode(it).id.contentEquals(id) } == true) storage.delete(VAULT)
+      if (isStored(id)) storage.delete(VAULT)
       keys.delete(aliasOf(id))
     }
   }

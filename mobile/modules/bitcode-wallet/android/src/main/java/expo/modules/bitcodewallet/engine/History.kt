@@ -40,12 +40,21 @@ internal class History(
       TransferState.PREPARED -> MovementState.UNCERTAIN
     }
     val send = sends.find { it.txid == transfer.txid }
-    return Movement("transfer-${transfer.id}", info, transfer.isIncoming, transfer.amount, send?.fee, state, transfer.txid, transfer.at)
+    return Movement(idOf(transfer), info, transfer.isIncoming, transfer.amount, send?.fee, state, transfer.txid, transfer.at)
+  }
+
+  companion object {
+    fun idOf(transfer: LedgerTransfer) = "transfer-${transfer.id}"
   }
 
   /** Sent from here, but the chain does not show it: in doubt, or dropped by the server after it accepted it. */
   private fun missing(send: SendRecord) = Movement(
     send.txid, assets[send.assetId] ?: AssetInfo.bitcoin, false, send.amount, send.fee,
-    if (send.state == SendState.ATTEMPTED) MovementState.UNCERTAIN else MovementState.PENDING, send.txid, send.at
+    when (send.state) {
+      SendState.ATTEMPTED -> MovementState.UNCERTAIN
+      SendState.SENT -> MovementState.PENDING
+      SendState.FAILED -> MovementState.FAILED
+    },
+    send.txid, send.at
   )
 }

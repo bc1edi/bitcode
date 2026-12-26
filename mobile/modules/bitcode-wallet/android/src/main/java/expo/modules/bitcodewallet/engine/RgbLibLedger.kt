@@ -77,6 +77,8 @@ internal class RgbLibLibrary(private val network: BitcoinNetwork = BitcoinNetwor
 
   override fun open(directory: File, keys: PublicKeys): Ledger = RgbLibLedger(openWallet(directory, keys, null))
 
+  override fun hasData(directory: File, keys: PublicKeys) = File(directory, "${keys.fingerprint}/$DATABASE").isFile
+
   override fun sign(directory: File, keys: PublicKeys, phrase: String, psbt: String): String =
     openWallet(directory, keys, phrase).use { signer -> translated { signer.signPsbt(psbt) } }
 
@@ -119,6 +121,7 @@ internal class RgbLibLibrary(private val network: BitcoinNetwork = BitcoinNetwor
 
   private companion object {
     val SCHEMAS = listOf(AssetSchema.NIA, AssetSchema.CFA, AssetSchema.IFA)
+    const val DATABASE = "rgb_lib_db"
     val FINGERPRINT = Regex("[0-9a-f]{8}")
   }
 }
@@ -130,11 +133,11 @@ private class RgbLibLedger(private val wallet: Wallet) : Ledger {
     online = wallet.goOnline(OnlineOptions(IndexerConfig.Esplora(esploraUrl), false, VANILLA_LOOKBACK, 0u, emptyMap(), emptyMap()))
   }
 
-  override fun refresh() = translated {
+  override fun refresh(closesExpired: Boolean) = translated {
     wallet.getBtcBalance(connected(), false)
     // A transfer that cannot advance does not stop the others: its state stays as it was.
     wallet.refresh(connected(), null, emptyList(), true)
-    try {
+    if (closesExpired) try {
       wallet.failTransfers(connected(), null, false, true)
     } catch (e: RgbLibException.CannotFailBatchTransfer) {
       // Expired, but the receiver may still broadcast it: rgb-lib will close it later.
@@ -268,6 +271,17 @@ private class RgbLibLedger(private val wallet: Wallet) : Ledger {
         wallet.createUtxosEnd(connected(), signedPsbt)
         wallet.inspectPsbt(signedPsbt).txid
       }
+    }
+  }
+
+  override fun sendAgain(kind: DraftKind, signedPsbt: String): Repeat = try {
+    send(kind, signedPsbt)
+    Repeat.SENT
+  } catch (e: WalletFailure) {
+    when (e.detail) {
+      RgbLibException.SendCancelled::class.java.simpleName -> Repeat.WITHDRAWN
+      RgbLibException.ExpirationInvalid::class.java.simpleName -> Repeat.NEVER_DELIVERED
+      else -> Repeat.UNKNOWN
     }
   }
 

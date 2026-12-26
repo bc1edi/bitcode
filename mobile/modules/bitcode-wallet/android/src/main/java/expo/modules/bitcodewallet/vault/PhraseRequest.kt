@@ -14,7 +14,11 @@ internal class PhraseRequest(
   val vault: SeedVault,
   val onPhrase: (Phrase) -> Unit = {}
 ) {
-  enum class Task { CREATE, RESTORE, SHOW }
+  enum class Task {
+    CREATE, RESTORE, SHOW,
+    /** The phrase of the wallet on the phone, after its key is lost. */
+    RECOVER
+  }
 
   private val visit = ScreenVisit()
 

@@ -33,6 +33,7 @@
   <string name="bitcode_wallet_restore">Restore the wallet</string>
   <string name="bitcode_wallet_unlisted">Word %1$d is not in the list of recovery words. Check the spelling.</string>
   <string name="bitcode_wallet_wrong_checksum">These words do not form a valid phrase. Check each word and the order.</string>
+  <string name="bitcode_wallet_other_wallet">These words are valid, but they belong to another wallet.</string>
   <string name="bitcode_wallet_not_unlocked">Not unlocked. Try again when you are ready.</string>
   <string name="bitcode_wallet_unlock_create">Protect the phrase</string>
   <string name="bitcode_wallet_unlock_create_why">bitcode encrypts the new phrase on this phone.</string>

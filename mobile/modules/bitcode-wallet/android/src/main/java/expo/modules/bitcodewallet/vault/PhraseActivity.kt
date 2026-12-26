@@ -75,7 +75,10 @@ internal class PhraseActivity : Activity() {
     request = current
     current.attach { finish() }
     buildFrame()
-    if (current.task == PhraseRequest.Task.RESTORE) showTyping() else showWarning()
+    when (current.task) {
+      PhraseRequest.Task.RESTORE, PhraseRequest.Task.RECOVER -> showTyping()
+      PhraseRequest.Task.CREATE, PhraseRequest.Task.SHOW -> showWarning()
+    }
   }
 
   override fun onStart() {
@@ -339,7 +342,10 @@ internal class PhraseActivity : Activity() {
       Bip39.normalize(typed).also { typed.blank() }
     }
     try {
-      current.vault.restore(words, DeviceUnlocker(this, current.style), onPhrase = { phrase ->
+      val unlocker = DeviceUnlocker(this, current.style)
+      failure = null
+      if (current.task == PhraseRequest.Task.RECOVER) current.vault.recover(words, unlocker, current.onPhrase) { hasRestored = true }
+      else current.vault.restore(words, unlocker, onPhrase = { phrase ->
         current.onPhrase(phrase)
         hasRestored = true
       })
@@ -370,6 +376,11 @@ internal class PhraseActivity : Activity() {
     val code = (e as? WalletFailure)?.code
     when {
       code == WalletErrorCode.AUTH_CANCELLED -> showNote(R.string.bitcode_wallet_not_unlocked)
+      code == WalletErrorCode.PHRASE_INVALID && (e as WalletFailure).detail == WalletVault.OTHER_WALLET -> {
+        // The user can correct the words. Leaving instead tells the app why nothing changed.
+        failure = e
+        showNote(R.string.bitcode_wallet_other_wallet, isError = true)
+      }
       code == WalletErrorCode.PHRASE_INVALID -> showNote(R.string.bitcode_wallet_wrong_checksum, isError = true)
       // The words are right and only the note about it was not saved: the user can try again.
       step == Step.QUIZ -> showNote(R.string.bitcode_wallet_not_saved, isError = true)

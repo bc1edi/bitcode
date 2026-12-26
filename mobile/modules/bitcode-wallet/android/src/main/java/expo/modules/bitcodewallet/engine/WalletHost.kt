@@ -12,6 +12,7 @@ import expo.modules.bitcodewallet.WalletFailure
 import expo.modules.bitcodewallet.vault.ScreenStyle
 import expo.modules.bitcodewallet.vault.UnlockReason
 import expo.modules.bitcodewallet.vault.VaultState
+import expo.modules.bitcodewallet.vault.VaultStorage
 import expo.modules.bitcodewallet.vault.WalletVault
 import java.io.File
 import java.io.FileOutputStream
@@ -24,14 +25,16 @@ import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
 
 /** Joins the vault, the engine and the native screens. There is one for the whole process. */
-internal class WalletHost private constructor(private val context: Context, private val vault: WalletVault) {
+internal class WalletHost(
+  private val context: Context, private val vault: WalletVault, private val catalog: TokenCatalog, buildCore: (onChange: () -> Unit) -> WalletCore
+) {
   @Volatile var style = ScreenStyle()
   @Volatile var onChange: () -> Unit = {}
 
-  private val core = WalletCore(
-    EngineFiles(File(context.noBackupFilesDir, DIRECTORY), ::syncDirectory), RgbLibLibrary(), Network.mutinynet,
-    { EsploraServer(it) }, { TestAssets.download() }, System::currentTimeMillis, ::randomId, { onChange() }
-  )
+  private val core = buildCore { onChange() }
+
+  /** Works without a wallet too. */
+  suspend fun tokens(): List<AssetInfo> = withContext(Dispatchers.IO) { catalog.receivable() }
 
   suspend fun status(): Map<String, Any?> = withContext(Dispatchers.IO) {
     val state = vault.state()
@@ -62,8 +65,13 @@ internal class WalletHost private constructor(private val context: Context, priv
     vault.create(activity, style) { phrase -> phrase.useAsString { core.start(it, servers, Origin.CREATED) } }
   }
 
-  suspend fun restore(activity: Activity, servers: WalletServers) = open(servers) {
-    vault.restore(activity, style) { phrase -> phrase.useAsString { core.start(it, servers, Origin.PHRASE) } }
+  /** After a lost key it puts the same phrase back and keeps the data as it is, with the servers it already has. */
+  suspend fun restore(activity: Activity, servers: WalletServers) {
+    if (vault.state() == VaultState.KEY_INVALIDATED) {
+      core.whileRecovering { verify -> vault.recover(activity, style) { phrase -> phrase.useAsString(verify) } }
+    } else open(servers) {
+      vault.restore(activity, style) { phrase -> phrase.useAsString { core.start(it, servers, Origin.PHRASE) } }
+    }
   }
 
   suspend fun importCopy(activity: Activity, servers: WalletServers) = open(servers) {
@@ -116,6 +124,11 @@ internal class WalletHost private constructor(private val context: Context, priv
 
   suspend fun confirm(activity: Activity, reviewId: String): SendOutcome = ready(activity).confirm(reviewId) { sign ->
     vault.withPhrase(activity, UnlockReason.SIGN, style) { phrase -> phrase.useAsString(sign) }
+  }
+
+  /** Nothing is signed again: the phrase opens only to ask for the fingerprint or the PIN. */
+  suspend fun retry(activity: Activity, movementId: String): SendOutcome = ready(activity).retry(movementId) {
+    vault.withPhrase(activity, UnlockReason.SIGN, style) { }
   }
 
   suspend fun discard(reviewId: String) = core.discard(reviewId)
@@ -211,13 +224,28 @@ internal class WalletHost private constructor(private val context: Context, priv
 
   companion object {
     private const val DIRECTORY = "bitcode-wallet-engine"
+    private const val TOKENS_DIRECTORY = "bitcode-wallet-tokens"
+    private const val QUICK_MS = 3_000
     private const val MAX_COPY_BYTES = 256L * 1024 * 1024
     private val EMPTY = EngineStatus(null, null, BackupState(null, false), false, false)
     private val PUBLIC_SERVERS = WalletServers("public", "https://mutinynet.com/api", "rpcs://proxy.iriswallet.com/1.0/json-rpc")
     @Volatile private var instance: WalletHost? = null
 
     fun get(context: Context): WalletHost = instance ?: synchronized(this) {
-      instance ?: WalletHost(context.applicationContext, WalletVault.get(context)).also { instance = it }
+      instance ?: build(context.applicationContext).also { instance = it }
+    }
+
+    private fun build(context: Context): WalletHost {
+      val catalog = TokenCatalog(
+        VaultStorage(File(context.noBackupFilesDir, TOKENS_DIRECTORY), ::syncDirectory), { TestAssets.download() },
+        { TestAssets.download { httpGet(it, QUICK_MS, QUICK_MS) } }
+      )
+      return WalletHost(context, WalletVault.get(context), catalog) { onChange ->
+        WalletCore(
+          EngineFiles(File(context.noBackupFilesDir, DIRECTORY), ::syncDirectory), RgbLibLibrary(), Network.mutinynet,
+          { EsploraServer(it) }, catalog, System::currentTimeMillis, ::randomId, onChange
+        )
+      }
     }
 
     private fun randomId(): String = ByteArray(8).also(SecureRandom()::nextBytes).joinToString("") { "%02x".format(it) }

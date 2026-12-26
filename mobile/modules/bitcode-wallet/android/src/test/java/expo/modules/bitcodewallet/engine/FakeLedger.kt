@@ -2,6 +2,7 @@ package expo.modules.bitcodewallet.engine
 
 import expo.modules.bitcodewallet.WalletErrorCode
 import expo.modules.bitcodewallet.WalletFailure
+import expo.modules.bitcodewallet.vault.VaultStorage
 import java.io.File
 import java.io.IOException
 import java.nio.file.Files
@@ -39,6 +40,7 @@ internal class FakeLibrary : LedgerLibrary {
   var sats = 100_000uL
   var colored = 0uL
   var tokens = 0uL
+  var tokenId = TOKEN
   var coins = listOf<ColoredCoin>()
   var transactions = listOf<LedgerTransaction>()
   var transfers = listOf<LedgerTransfer>()
@@ -53,15 +55,23 @@ internal class FakeLibrary : LedgerLibrary {
   val sent = mutableListOf<Int>()
   val held = linkedMapOf<Int, DraftKind>()
   var isOpen = false
+  var closesExpired: Boolean? = null
+  var repeat: Repeat? = null
+  var isReleaseRefused = false
   private var seed = 0
+  /** rgb-lib reads them from the transaction itself, so they outlive a restart. */
+  private val facts = HashMap<Int, PsbtFacts>()
 
   override fun publicKeys(phrase: String) = PublicKeys("vanilla", "colored", if (phrase == "other") "bbbbbbbb" else "aaaaaaaa")
 
   override fun open(directory: File, keys: PublicKeys): Ledger {
     if (isOpen) fail(WalletErrorCode.WALLET_BUSY, "WalletAlreadyOpen")
     isOpen = true
+    File(directory, keys.fingerprint).mkdirs()
     return FakeLedger()
   }
+
+  override fun hasData(directory: File, keys: PublicKeys) = File(directory, keys.fingerprint).isDirectory
 
   override fun sign(directory: File, keys: PublicKeys, phrase: String, psbt: String) = signs(seedOf(psbt))
 
@@ -69,6 +79,7 @@ internal class FakeLibrary : LedgerLibrary {
     directory.mkdirs()
     File(directory, "restore_1").writeText("left over")
     copyFailure?.let { throw it }
+    File(directory, "aaaaaaaa").mkdirs()
     return "aaaaaaaa"
   }
 
@@ -81,15 +92,14 @@ internal class FakeLibrary : LedgerLibrary {
   fun seedOf(psbt: String) = (0..seed).first { psbt == psbtOf(it) || psbt == psbtOf(it, signature) }
 
   private inner class FakeLedger : Ledger {
-    private val facts = HashMap<Int, PsbtFacts>()
     private val requests = HashMap<Int, AssetDraftRequest>()
 
     override fun connect(esploraUrl: String) { connectFailure?.let { throw it } }
-    override fun refresh() = Unit
+    override fun refresh(closesExpired: Boolean) { this@FakeLibrary.closesExpired = closesExpired }
     override fun newAddress() = "tb1pmine"
     override fun newInvoice(assetId: String?, amount: ULong?, expiresAt: Long, proxyUrl: String) = "rgb:${assetId ?: "~"}/$amount"
     override fun funds() = BitcoinFunds(sats, colored)
-    override fun assets() = if (tokens == 0uL) emptyList() else listOf(LedgerAsset(TOKEN, "USDT", "Tether USD", 6, tokens, tokens, tokens))
+    override fun assets() = if (tokens == 0uL) emptyList() else listOf(LedgerAsset(tokenId, "USDT", "Tether USD", 6, tokens, tokens, tokens))
     override fun coloredCoins() = coins
     override fun transactions() = transactions
     override fun transfers() = transfers
@@ -124,7 +134,7 @@ internal class FakeLibrary : LedgerLibrary {
     override fun inspectAssets(draft: Draft): List<AssetMove> {
       val request = requests.getValue(seedOf(draft.psbt))
       val leaving = if (request.carrierSats == 0uL) AssetOutput(request.amount, null, BLINDED, false) else AssetOutput(request.amount, 1, null, false)
-      return changeMoves(listOf(AssetMove(TOKEN, true, listOf(tokens), listOf(leaving, AssetOutput(tokens - request.amount, 2, null, true)))))
+      return changeMoves(listOf(AssetMove(tokenId, true, listOf(tokens), listOf(leaving, AssetOutput(tokens - request.amount, 2, null, true)))))
     }
 
     override fun send(kind: DraftKind, signedPsbt: String): String {
@@ -135,8 +145,15 @@ internal class FakeLibrary : LedgerLibrary {
       return txidOf(sending)
     }
 
+    override fun sendAgain(kind: DraftKind, signedPsbt: String): Repeat =
+      repeat ?: try { send(kind, signedPsbt); Repeat.SENT } catch (e: WalletFailure) { Repeat.UNKNOWN }
+
     override fun heldDrafts() = held.map { (seed, kind) -> HeldDraft(txidOf(seed), 1.takeIf { kind == DraftKind.ASSET }) }
-    override fun release(draft: HeldDraft) { held.keys.removeAll { txidOf(it) == draft.txid } }
+    override fun release(draft: HeldDraft) {
+      if (isReleaseRefused) fail(WalletErrorCode.SERVER_REFUSED)
+      held.keys.removeAll { txidOf(it) == draft.txid }
+    }
+
     override fun writeCopy(file: File, password: String) = file.writeText("copy")
     override fun close() { isOpen = false }
   }
@@ -150,6 +167,13 @@ internal class FakeChain : ChainServer {
   override fun blockHash(height: Int): String? {
     if (!isReachable) fail(WalletErrorCode.SERVER_UNREACHABLE)
     return blocks[height]
+  }
+
+  var spenders = mapOf<String, Spender>()
+
+  override fun spenderOf(outpoint: String): Spender? {
+    if (!isReachable) fail(WalletErrorCode.SERVER_UNREACHABLE)
+    return spenders[outpoint]
   }
 
   override fun find(txid: String): ChainPresence {
@@ -166,16 +190,20 @@ internal class Phone(origin: Origin = Origin.CREATED) {
   var time = 1_800_000_000_000L
   var listed = listOf(tokenInfo)
   var diskFailure: String? = null
+  val catalog = TokenCatalog(VaultStorage(File(root, "catalog")) {}, { listed })
   var core = build()
     private set
 
-  init { core.start("phrase", publicServers, origin) }
+  init {
+    if (origin == Origin.COPY) core.startFrom(runBlocking { core.unpack(File("copy"), "password") }, "phrase", publicServers)
+    else core.start("phrase", publicServers, origin)
+  }
 
   private fun build(): WalletCore {
     var ids = System.nanoTime()
     return WalletCore(
       EngineFiles(root) { if (diskFailure != null) throw IOException(diskFailure) }, library,
-      Network(mapOf(1 to "good"), "tb", "https", "rpcs"), { chain }, { listed }, { time }, { "%016x".format(ids++) }
+      Network(mapOf(1 to "good"), "tb", "https", "rpcs"), { chain }, catalog, { time }, { "%016x".format(ids++) }
     )
   }
 
@@ -188,6 +216,7 @@ internal class Phone(origin: Origin = Origin.CREATED) {
     runBlocking { core.prepareSend(SendRequest(assetId, destination, amount, FeeRate.NORMAL)) }
 
   fun confirm(id: String) = runBlocking { core.confirm(id) { sign -> sign("phrase") } }
+  fun retry(id: String, approve: suspend () -> Unit = {}) = runBlocking { core.retry(id, approve) }
   fun refresh() = runBlocking { core.refresh() }
   fun view() = runBlocking { core.view() }
 }
