@@ -171,6 +171,7 @@ class AssetTest {
     assertFails(WalletErrorCode.BACKUP_OUTDATED) { phone.prepare() }
     assertFails(WalletErrorCode.BACKUP_OUTDATED) { runBlocking { phone.core.receive(BITCOIN, null) } }
     assertFails(WalletErrorCode.BACKUP_OUTDATED) { runBlocking { phone.core.prepareReserve(FeeRate.SLOW) } }
+    assertFails(WalletErrorCode.BACKUP_OUTDATED) { phone.exportCopy() }
     assertFails(WalletErrorCode.BACKUP_OUTDATED) { phone.retry("any") { throw AssertionError("asked") } }
     phone.restart()
     val data = phone.root.walkTopDown().toSet()
@@ -206,14 +207,15 @@ class AssetTest {
   @Test fun `a copy counts only once saved, and gets old when the assets move`() {
     val phone = owner()
     assertTrue(phone.core.status().backup.isOutdated)
-    val file = phone.root.resolve("temporary")
-    assertFails(WalletErrorCode.STORAGE_FAILED) { runBlocking { phone.core.exportCopy(file, "password") { fail(WalletErrorCode.STORAGE_FAILED) } } }
+    val made = runBlocking { phone.core.makeCopy(phone.root.resolve("temporary"), "password") }
     assertNull(phone.core.status().backup.madeAt)
-    runBlocking { phone.core.exportCopy(file, "password") {} }
-    assertEquals(BackupState(phone.time, false), phone.core.status().backup)
+    assertEquals(BackupState(phone.time, false), runBlocking { phone.core.copySaved(made) })
     phone.library.transfers = listOf(LedgerTransfer(1, 1, null, true, 0uL, TransferState.WAITING, null, 0))
     phone.refresh()
     assertTrue(phone.core.status().backup.isOutdated)
+    // The assets moved while the user was choosing the file.
+    assertTrue(runBlocking { phone.core.copySaved(made) }.isOutdated)
+    assertFalse(phone.exportCopy().isOutdated)
   }
 
   @Test fun `the history joins chain, transfers and doubts`() {

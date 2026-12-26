@@ -29,7 +29,15 @@ import expo.modules.bitcodewallet.vault.ScreenStyle
 import expo.modules.bitcodewallet.vault.ScreenVisit
 import expo.modules.bitcodewallet.vault.dp
 import expo.modules.bitcodewallet.vault.keepPrivate
+import expo.modules.bitcodewallet.withoutSecrets
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /** Some file apps offer less than what is asked for, and then the first use of the file reports the failure. */
@@ -37,34 +45,36 @@ private fun accessOf(task: CopyRequest.Task?) =
   if (task == CopyRequest.Task.EXPORT) Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
   else Intent.FLAG_GRANT_READ_URI_PERMISSION
 
-/** What the user chose. rgb-lib accepts the password only as a String. */
-internal class CopyChoice(val document: Uri, val password: String)
-
-/** It stays in memory: the Intent carries nothing. */
-internal class CopyRequest(val task: Task, val style: ScreenStyle) {
+/**
+ * It stays in memory: the Intent carries nothing. [onPassword] does the work that needs the password while the screen
+ * waits, so nobody keeps it. An import has its document by then. An export asks for one only after that work, so a
+ * failure leaves the files of the user alone.
+ */
+internal class CopyRequest(val task: Task, val style: ScreenStyle, val onPassword: suspend CopyRequest.(password: String) -> Unit) {
   enum class Task { EXPORT, IMPORT }
 
   private val visit = ScreenVisit()
-  var choice: CopyChoice? = null
+  var document: Uri? = null
+  var isComplete = false
 
   fun attach(closeScreen: () -> Unit) = visit.arrive(closeScreen)
 
   /** Called once the screen has gone. */
-  fun settle(failure: WalletFailure?) =
-    visit.end(if (choice == null) failure ?: WalletFailure(WalletErrorCode.AUTH_CANCELLED) else null)
+  fun settle(failure: Throwable?) =
+    visit.end(if (isComplete) null else failure ?: WalletFailure(WalletErrorCode.AUTH_CANCELLED))
 
   /** Gives back the access to the chosen file, which would otherwise last until the app is removed. */
   fun release(context: Context) {
-    val document = choice?.document ?: return
+    val document = document ?: return
     runCatching { context.contentResolver.releasePersistableUriPermission(document, accessOf(task)) }
   }
 
-  suspend fun runOn(context: Context): CopyChoice = withContext(Dispatchers.Main) {
+  suspend fun runOn(context: Context): Uri = withContext(Dispatchers.Main) {
     if (current != null) fail(WalletErrorCode.WALLET_BUSY)
     current = this@CopyRequest
     try {
       visit.run { context.startActivity(Intent(context, CopyActivity::class.java)) }
-      choice ?: fail(WalletErrorCode.AUTH_CANCELLED)
+      document ?: fail(WalletErrorCode.AUTH_CANCELLED)
     } finally {
       current = null
     }
@@ -80,9 +90,11 @@ internal class CopyRequest(val task: Task, val style: ScreenStyle) {
 /** Asks for the password of the encrypted copy and for its file, with the picker of the system. */
 internal class CopyActivity : Activity() {
   private var request: CopyRequest? = null
-  private var document: Uri? = null
-  private var failure: WalletFailure? = null
+  private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+  private var failure: Throwable? = null
   private var fields = emptyList<EditText>()
+  private var isReadyToSave = false
+  private lateinit var form: LinearLayout
   private lateinit var fonts: PhraseFonts
   private lateinit var note: TextView
   private lateinit var button: Button
@@ -119,12 +131,14 @@ internal class CopyActivity : Activity() {
       setText(R.string.bitcode_wallet_copy_title)
     }
     val content = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+    form = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
     content.addView(label(if (isExport) R.string.bitcode_wallet_copy_export_lead else R.string.bitcode_wallet_copy_import_lead))
     val labels = listOf(R.string.bitcode_wallet_copy_password) + if (isExport) listOf(R.string.bitcode_wallet_copy_repeat) else emptyList()
     fields = labels.mapIndexed { index, text -> passwordField(isLast = index == labels.lastIndex).also { field ->
-      content.addView(label(text).apply { labelFor = field.id })
-      content.addView(field)
+      form.addView(label(text).apply { labelFor = field.id })
+      form.addView(field)
     } }
+    content.addView(form)
     findViewById<FrameLayout>(R.id.bitcode_wallet_body).addView(content)
     button.typeface = fonts.semiBold
     button.setText(if (isExport) R.string.bitcode_wallet_copy_save else R.string.bitcode_wallet_copy_open)
@@ -168,17 +182,40 @@ internal class CopyActivity : Activity() {
 
   private fun proceed() {
     val current = request ?: return
-    if (current.task == CopyRequest.Task.IMPORT) {
-      settle()
-      return
-    }
-    val (first, second) = fields.map { it.text.toString() }
+    val password = fields.first().text.toString()
     when {
-      first.length < MIN_PASSWORD -> showNote(getString(R.string.bitcode_wallet_copy_short, MIN_PASSWORD))
-      first != second -> showNote(getString(R.string.bitcode_wallet_copy_different))
-      else -> pick(Intent(Intent.ACTION_CREATE_DOCUMENT).putExtra(Intent.EXTRA_TITLE, FILE_NAME))
+      isReadyToSave -> pickTarget()
+      current.task == CopyRequest.Task.IMPORT -> use(current, password)
+      password.length < MIN_PASSWORD -> showNote(getString(R.string.bitcode_wallet_copy_short, MIN_PASSWORD))
+      password != fields.last().text.toString() -> showNote(getString(R.string.bitcode_wallet_copy_different))
+      else -> use(current, password)
     }
   }
+
+  private fun use(current: CopyRequest, password: String) {
+    clearPasswords()
+    fields.forEach { it.isEnabled = false }
+    scope.launch {
+      try {
+        // The work ends even if the user leaves: the request waits for it, and then removes its files.
+        withContext(NonCancellable) { current.onPassword(current, password) }
+      } catch (e: CancellationException) {
+        throw e
+      } catch (e: Throwable) {
+        failure = e.withoutSecrets()
+        finish()
+        return@launch
+      }
+      if (current.task == CopyRequest.Task.IMPORT) complete() else {
+        isReadyToSave = true
+        form.visibility = View.GONE
+        button.isEnabled = true
+        pickTarget()
+      }
+    }
+  }
+
+  private fun pickTarget() = pick(Intent(Intent.ACTION_CREATE_DOCUMENT).putExtra(Intent.EXTRA_TITLE, FILE_NAME))
 
   private fun pick(intent: Intent) {
     // Other apps can give a copy any type, so all files are shown.
@@ -197,20 +234,21 @@ internal class CopyActivity : Activity() {
     val chosen = data?.data.takeIf { requestCode == PICK && resultCode == RESULT_OK }
     when {
       chosen != null -> {
-        document = chosen
+        request?.document = chosen
         // The permission of the picker ends with this screen, and the file is used after it.
         runCatching { contentResolver.takePersistableUriPermission(chosen, accessOf(request?.task)) }
-        if (request?.task == CopyRequest.Task.EXPORT) settle() else fields.firstOrNull()?.requestFocus()
+        if (request?.task == CopyRequest.Task.EXPORT) complete() else fields.firstOrNull()?.requestFocus()
       }
       request?.task == CopyRequest.Task.IMPORT -> finish()
     }
   }
 
-  private fun settle() {
-    val chosen = document ?: return
-    request?.choice = CopyChoice(chosen, fields.first().text.toString())
+  private fun complete() {
+    request?.isComplete = true
     finish()
   }
+
+  private fun clearPasswords() = fields.forEach { it.text.clear() }
 
   private fun showNote(text: String) {
     note.visibility = View.VISIBLE
@@ -219,8 +257,9 @@ internal class CopyActivity : Activity() {
   }
 
   override fun onDestroy() {
-    fields.forEach { it.text.clear() }
-    request?.settle(failure)
+    clearPasswords()
+    scope.coroutineContext[Job]?.invokeOnCompletion { request?.settle(failure) }
+    scope.cancel()
     super.onDestroy()
   }
 

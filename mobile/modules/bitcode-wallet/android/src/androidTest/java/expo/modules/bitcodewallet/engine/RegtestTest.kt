@@ -184,7 +184,7 @@ class RegtestTest {
     assertTrue(phone.core.status().backup.isOutdated)
 
     val early = File(phone.root, "early")
-    assertFalse(runBlocking { phone.core.exportCopy(early, "password") {} }.isOutdated)
+    assertFalse(phone.exportCopy(early).isOutdated)
 
     // At a low rate the sats that arrived with the asset can pay for it.
     phone.library.rate = 10uL
@@ -209,7 +209,7 @@ class RegtestTest {
     assertTrue(phone.core.status().backup.isOutdated)
 
     val late = File(phone.root, "late")
-    runBlocking { phone.core.exportCopy(late, "password") {} }
+    phone.exportCopy(late)
     assertFalse(late.readBytes().toString(Charsets.ISO_8859_1).contains(phone.phrase))
     copies(phone, other, early, late)
     onlyThePhrase(phone, other)

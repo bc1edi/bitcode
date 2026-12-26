@@ -236,6 +236,7 @@ internal class TestPhone(
 
   fun confirm(id: String) = runBlocking { core.confirm(id) { sign -> sign(phrase) } }
 
+  fun exportCopy(file: File) = runBlocking { core.copySaved(core.makeCopy(file, "password")) }
   fun retry(id: String) = runBlocking { core.retry(id) {} }
   fun doubt() = view().movements.single { it.state == MovementState.UNCERTAIN }
 

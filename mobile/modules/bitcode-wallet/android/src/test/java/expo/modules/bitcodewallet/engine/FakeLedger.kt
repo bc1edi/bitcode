@@ -217,6 +217,7 @@ internal class Phone(origin: Origin = Origin.CREATED) {
 
   fun confirm(id: String) = runBlocking { core.confirm(id) { sign -> sign("phrase") } }
   fun retry(id: String, approve: suspend () -> Unit = {}) = runBlocking { core.retry(id, approve) }
+  fun exportCopy() = runBlocking { core.copySaved(core.makeCopy(root.resolve("temporary"), "password")) }
   fun refresh() = runBlocking { core.refresh() }
   fun view() = runBlocking { core.view() }
 }

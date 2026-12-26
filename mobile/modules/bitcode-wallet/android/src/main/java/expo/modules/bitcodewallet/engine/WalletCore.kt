@@ -243,15 +243,21 @@ internal class WalletCore(
     if (pending?.id == reviewId) dropPending()
   }
 
-  /** The copy counts only when [save] has written it where the user wants it. */
-  suspend fun exportCopy(temporary: File, password: String, save: suspend (File) -> Unit): BackupState = exclusive {
-    val state = requireUsableState()
+  /** Encrypts a copy in the [target]. It counts only after [copySaved]. */
+  suspend fun makeCopy(target: File, password: String): MadeCopy = exclusive {
+    val folder = requireUsableState().folder
     val ledger = openLedger()
-    val digest = digestOf(ledger)
-    ledger.writeCopy(temporary, password)
-    save(temporary)
-    files.writeState(state.copy(copyMadeAt = now(), copyDigest = digest))
-    updateView(ledger)
+    val copy = MadeCopy(folder, now(), digestOf(ledger))
+    ledger.writeCopy(target, password)
+    copy
+  }
+
+  /** The user has the copy. What has changed since [makeCopy] already makes it outdated. */
+  suspend fun copySaved(copy: MadeCopy): BackupState = exclusive {
+    val state = requireState()
+    if (state.folder != copy.folder) fail(WalletErrorCode.NO_WALLET, "another wallet")
+    files.writeState(state.copy(copyMadeAt = copy.at, copyDigest = copy.digest))
+    updateView(openLedger())
     status().backup
   }
 
@@ -565,5 +571,8 @@ internal class WalletCore(
     private const val SIGNER = "signer"
   }
 }
+
+/** An encrypted copy that the user does not have yet. [digest] names the assets inside. */
+internal class MadeCopy(val folder: String, val at: Long, val digest: String?)
 
 internal data class UnpackedCopy(val folder: String, val fingerprint: String)

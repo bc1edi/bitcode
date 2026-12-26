@@ -3,7 +3,6 @@ package expo.modules.bitcodewallet.engine
 import android.app.Activity
 import android.content.Context
 import android.net.Uri
-import android.provider.DocumentsContract
 import android.system.ErrnoException
 import android.system.Os
 import android.system.OsConstants
@@ -15,10 +14,7 @@ import expo.modules.bitcodewallet.vault.VaultState
 import expo.modules.bitcodewallet.vault.VaultStorage
 import expo.modules.bitcodewallet.vault.WalletVault
 import java.io.File
-import java.io.FileOutputStream
 import java.io.IOException
-import java.io.InputStream
-import java.security.MessageDigest
 import java.security.SecureRandom
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
@@ -75,16 +71,17 @@ internal class WalletHost(
 
   suspend fun importCopy(activity: Activity, servers: WalletServers) = open(servers) {
     withTemporaryFolder { folder ->
-      val file = File(folder, "copy")
-      val chosen = withChosenFile(activity, CopyRequest.Task.IMPORT) { chosen ->
-        withContext(Dispatchers.IO) { read(chosen.document, file) }
-        chosen
-      }
-      val copy = core.unpack(file, chosen.password)
+      var copy: UnpackedCopy? = null
       try {
-        vault.restore(activity, style) { phrase -> phrase.useAsString { core.startFrom(copy, it, servers) } }
+        val request = CopyRequest(CopyRequest.Task.IMPORT, style) { password ->
+          val file = File(folder, "copy")
+          withContext(Dispatchers.IO) { CopyFiles.fetch(PickedDocument(context.contentResolver, document!!), file) }
+          copy = core.unpack(file, password)
+        }
+        withDocument(request, activity) { }
+        vault.restore(activity, style) { phrase -> phrase.useAsString { core.startFrom(copy!!, it, servers) } }
       } finally {
-        withContext(NonCancellable + Dispatchers.IO) { core.discard(copy) }
+        withContext(NonCancellable + Dispatchers.IO) { copy?.let(core::discard) }
       }
       try {
         core.verifyImported()
@@ -95,18 +92,17 @@ internal class WalletHost(
     }
   }
 
+  /** The copy is ready before the user chooses a file, so a wallet that cannot be copied never touches an older copy. */
   suspend fun exportCopy(activity: Activity): BackupState {
     requireData(activity)
+    if (withContext(Dispatchers.IO) { core.status().isBlocked }) fail(WalletErrorCode.BACKUP_OUTDATED)
     return withTemporaryFolder { folder ->
-      withChosenFile(activity, CopyRequest.Task.EXPORT) { chosen ->
-        try {
-          core.exportCopy(File(folder, "copy"), chosen.password) { save(it, chosen.document) }
-        } catch (e: Throwable) {
-          withContext(NonCancellable + Dispatchers.IO) {
-            // An empty or half-written file must not look like a copy.
-            runCatching { DocumentsContract.deleteDocument(context.contentResolver, chosen.document) }
-          }
-          throw e
+      val file = File(folder, "copy")
+      lateinit var made: MadeCopy
+      withDocument(CopyRequest(CopyRequest.Task.EXPORT, style) { password -> made = core.makeCopy(file, password) }, activity) { document ->
+        withContext(NonCancellable + Dispatchers.IO) {
+          CopyFiles.replace(PickedDocument(context.contentResolver, document), file, File(folder, "previous"))
+          core.copySaved(made)
         }
       }
     }
@@ -147,10 +143,8 @@ internal class WalletHost(
     create()
   }
 
-  private suspend fun <T> withChosenFile(activity: Activity, task: CopyRequest.Task, use: suspend (CopyChoice) -> T): T {
-    val request = CopyRequest(task, style)
-    try { return use(request.runOn(activity)) } finally { request.release(context) }
-  }
+  private suspend fun <T> withDocument(request: CopyRequest, activity: Activity, use: suspend (Uri) -> T): T =
+    try { use(request.runOn(activity)) } finally { request.release(context) }
 
   private suspend fun requirePhrase() {
     when (vault.state()) {
@@ -182,54 +176,6 @@ internal class WalletHost(
     try { return block(folder) } finally { withContext(NonCancellable + Dispatchers.IO) { folder.deleteRecursively() } }
   }
 
-  private fun read(document: Uri, target: File) = onDocument("read") {
-    val input = context.contentResolver.openInputStream(document) ?: throw IOException()
-    input.use { source ->
-      FileOutputStream(target).use { output ->
-        val chunk = ByteArray(64 * 1024)
-        var total = 0L
-        while (true) {
-          val length = source.read(chunk)
-          if (length < 0) break
-          total += length
-          if (total > MAX_COPY_BYTES) fail(WalletErrorCode.BACKUP_INVALID, "size")
-          output.write(chunk, 0, length)
-        }
-      }
-    }
-  }
-
-  /** Reads the document again: only then the copy is declared made. */
-  private suspend fun save(copy: File, document: Uri) = withContext(Dispatchers.IO) {
-    onDocument("write") {
-      val output = context.contentResolver.openOutputStream(document, "wt") ?: throw IOException()
-      output.use { target -> copy.inputStream().use { it.copyTo(target) } }
-      val written = context.contentResolver.openInputStream(document) ?: throw IOException()
-      if (!written.use(::digest).contentEquals(copy.inputStream().use(::digest))) throw IOException()
-    }
-  }
-
-  private fun digest(input: InputStream): ByteArray {
-    val sha = MessageDigest.getInstance("SHA-256")
-    val chunk = ByteArray(64 * 1024)
-    while (true) {
-      val length = input.read(chunk)
-      if (length < 0) return sha.digest()
-      sha.update(chunk, 0, length)
-    }
-  }
-
-  /** A document provider is another app and can fail in its own ways. */
-  private inline fun onDocument(step: String, block: () -> Unit) = try {
-    block()
-  } catch (e: WalletFailure) {
-    throw e
-  } catch (e: IOException) {
-    fail(WalletErrorCode.STORAGE_FAILED, step)
-  } catch (e: RuntimeException) {
-    fail(WalletErrorCode.STORAGE_FAILED, step)
-  }
-
   private fun statusOf(phase: String, engine: EngineStatus): Map<String, Any?> = mapOf(
     "phase" to phase, "network" to "mutinynet", "servers" to engine.servers?.toMap(), "refreshedAt" to engine.refreshedAt,
     "backup" to engine.backup.toMap(), "assetsMissing" to engine.isMissingAssets
@@ -239,7 +185,6 @@ internal class WalletHost(
     private const val DIRECTORY = "bitcode-wallet-engine"
     private const val TOKENS_DIRECTORY = "bitcode-wallet-tokens"
     private const val QUICK_MS = 3_000
-    private const val MAX_COPY_BYTES = 256L * 1024 * 1024
     private val EMPTY = EngineStatus(null, null, BackupState(null, false), false, false)
     private val PUBLIC_SERVERS = WalletServers("public", "https://mutinynet.com/api", "rpcs://proxy.iriswallet.com/1.0/json-rpc")
     @Volatile private var instance: WalletHost? = null
