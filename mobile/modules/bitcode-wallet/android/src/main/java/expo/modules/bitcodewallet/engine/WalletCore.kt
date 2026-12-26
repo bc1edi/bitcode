@@ -2,7 +2,6 @@ package expo.modules.bitcodewallet.engine
 
 import expo.modules.bitcodewallet.WalletErrorCode
 import expo.modules.bitcodewallet.WalletFailure
-import expo.modules.bitcodewallet.vault.OneAtATime
 import expo.modules.bitcodewallet.vault.WalletVault
 import expo.modules.bitcodewallet.withoutSecrets
 import java.io.File
@@ -19,8 +18,8 @@ internal fun interface Signer {
 internal data class WalletView(val balances: List<AssetBalance>, val movements: List<Movement>)
 
 /**
- * The rules of the wallet, without Android and without rgb-lib. One operation at a time: a second one fails with
- * WALLET_BUSY, except the reads, which answer with the last [view].
+ * The rules of the wallet, without Android and without rgb-lib. One operation at a time, in [Turns]. The reads answer
+ * with the last [view] meanwhile.
  */
 internal class WalletCore(
   private val files: EngineFiles,
@@ -34,7 +33,7 @@ internal class WalletCore(
 ) {
   private class PendingReview(val id: String, val draft: Draft, val facts: PsbtFacts, val record: SendRecord, val expiresAt: Long, val check: () -> Unit)
 
-  private val operations = OneAtATime()
+  private val turns = Turns()
   private var ledger: Ledger? = null
   private var isOnline = false
   private var pending: PendingReview? = null
@@ -85,7 +84,7 @@ internal class WalletCore(
    * Called while the vault puts back a phrase whose key is lost. Nothing of the engine changes. Data that is missing
    * or cannot be opened fails first, because its phrase could not be told from another.
    */
-  suspend fun <T> whileRecovering(recover: suspend (verify: (phrase: String) -> Unit) -> T): T = operations.run {
+  suspend fun <T> whileRecovering(recover: suspend (verify: (phrase: String) -> Unit) -> T): T = turns.take(Turn.PROMPTING) {
     val keys = withContext(Dispatchers.IO) {
       val state = files.readState() ?: fail(WalletErrorCode.WALLET_DAMAGED, "engine data")
       openLedger()
@@ -95,7 +94,7 @@ internal class WalletCore(
   }
 
   /** Called by the vault while it deletes the phrase. */
-  suspend fun <T> whileErasing(erase: suspend (deleteData: () -> Unit) -> T): T = operations.run {
+  suspend fun <T> whileErasing(erase: suspend (deleteData: () -> Unit) -> T): T = turns.take(Turn.PROMPTING) {
     erase {
       closeLedger()
       files.erase()
@@ -169,7 +168,7 @@ internal class WalletCore(
   }
 
   /** Also approves a reserve. After the first attempt to send, the outcome is either sent or in doubt. */
-  suspend fun confirm(reviewId: String, signer: Signer): SendOutcome = exclusive {
+  suspend fun confirm(reviewId: String, signer: Signer): SendOutcome = exclusive(Turn.PROMPTING) {
     val review = pending?.takeIf { it.id == reviewId } ?: fail(WalletErrorCode.REVIEW_NOT_FOUND)
     try {
       requireAlive(review)
@@ -200,7 +199,7 @@ internal class WalletCore(
    * Sends again a transaction in doubt, exactly the one already signed, so it cannot pay twice. [approve] asks for the
    * fingerprint or the PIN. SERVER_REFUSED means that it has failed for good and its coins are free.
    */
-  suspend fun retry(movementId: String, approve: suspend () -> Unit): SendOutcome = exclusive {
+  suspend fun retry(movementId: String, approve: suspend () -> Unit): SendOutcome = exclusive(Turn.PROMPTING) {
     val txid = openLedger().transfers().find { History.idOf(it) == movementId }?.txid ?: movementId
     val send = files.readSends().find { it.txid == txid } ?: fail(WalletErrorCode.REVIEW_NOT_FOUND)
     when (send.state) {
@@ -496,7 +495,7 @@ internal class WalletCore(
       assets.map { AssetBalance(infoOf(it), it.spendable, it.future.minusOrZero(it.settled), 0uL) }
   }
 
-  private suspend fun <T> exclusive(block: suspend () -> T): T = operations.run {
+  private suspend fun <T> exclusive(turn: Turn = Turn.BRIEF, block: suspend () -> T): T = turns.take(turn) {
     withContext(Dispatchers.IO) {
       try { block() } catch (e: Throwable) { throw e.withoutSecrets() }
     }

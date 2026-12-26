@@ -1,4 +1,4 @@
-import { settleInTurn as settle, type WalletController } from '../../wallet/controller.ts';
+import { settle, type WalletController } from '../../wallet/controller.ts';
 import type { ReceiveRequest, WalletEngine, WalletResult, WalletServers } from '../../wallet/types.ts';
 
 /** What the screens ask of the engine outside the controller. The engine sends the new status on its own. */

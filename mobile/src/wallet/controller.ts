@@ -38,25 +38,11 @@ export function hasUncertainSend({ send, movements }: WalletViewState): boolean 
   return send.step === 'uncertain' || movements.some((m) => m.direction === 'out' && m.state === 'uncertain');
 }
 
-type Wait = (ms: number) => Promise<void>;
-const sleep: Wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
-const BUSY_WAIT_MS = 500;
-const BUSY_TURNS = 30;
-
-async function settle<T>(call: () => Promise<WalletResult<T>>): Promise<WalletResult<T>> {
+export async function settle<T>(call: () => Promise<WalletResult<T>>): Promise<WalletResult<T>> {
   try {
     return await call();
   } catch {
     return { ok: false, code: 'INTERNAL', detail: null };
-  }
-}
-
-/** One operation at a time in the engine: the next one waits here for its turn. */
-export async function settleInTurn<T>(call: () => Promise<WalletResult<T>>, wait: Wait = sleep): Promise<WalletResult<T>> {
-  for (let turn = 1; ; turn += 1) {
-    const result = await settle(call);
-    if (result.ok || result.code !== 'WALLET_BUSY' || turn === BUSY_TURNS) return result;
-    await wait(BUSY_WAIT_MS);
   }
 }
 
@@ -66,8 +52,7 @@ const hasData = (status: WalletStatus | null): boolean => status?.phase === 'rea
 const isOpenDraft = (send: SendState): boolean =>
   send.step === 'preparing' || send.step === 'review' || (send.step === 'reserve' && !send.isConfirming);
 
-export function createWalletController(engine: WalletEngine, { now = Date.now, wait = sleep }: { now?: () => number; wait?: Wait } = {}) {
-  const inTurn = <T>(call: () => Promise<WalletResult<T>>) => settleInTurn(call, wait);
+export function createWalletController(engine: WalletEngine, { now = Date.now }: { now?: () => number } = {}) {
   let state = INITIAL;
   let subscriptions: WalletSubscription[] = [];
   let refreshing: Promise<void> | null = null;
@@ -86,7 +71,7 @@ export function createWalletController(engine: WalletEngine, { now = Date.now, w
     return versions.send;
   }
 
-  const drop = (review: { id: string }) => inTurn(() => engine.discard(review.id));
+  const drop = (review: { id: string }) => settle(() => engine.discard(review.id));
 
   function applyStatus(status: WalletStatus): void {
     versions.status += 1;
@@ -103,10 +88,11 @@ export function createWalletController(engine: WalletEngine, { now = Date.now, w
 
   async function read<T>(slice: 'status' | 'balances' | 'movements', call: () => Promise<WalletResult<T>>, apply: (value: T) => void) {
     const version = ++versions[slice];
-    const result = await inTurn(call);
+    const result = await settle(call);
     if (version !== versions[slice]) return result.ok;
     if (result.ok) apply(result.value);
-    else update({ error: result.code });
+    // Whatever keeps the engine busy sends its own news at the end.
+    else if (result.code !== 'WALLET_BUSY') update({ error: result.code });
     return result.ok;
   }
 
@@ -130,7 +116,7 @@ export function createWalletController(engine: WalletEngine, { now = Date.now, w
     const version = setSend({ step: 'preparing' });
     if (send.step === 'review' || send.step === 'reserve') await drop(send.review);
     if (version !== versions.send) return null;
-    const result = await inTurn(call);
+    const result = await settle(call);
     if (version !== versions.send) {
       if (result.ok) await drop(result.value);
       return null;
@@ -211,7 +197,7 @@ export function createWalletController(engine: WalletEngine, { now = Date.now, w
       }
       // Set before the first await: a second tap finds no review to confirm.
       setSend({ step: 'confirming', review });
-      const result = await inTurn(() => engine.confirmSend(review.id));
+      const result = await settle(() => engine.confirmSend(review.id));
       if (result.ok) {
         setSend(result.value.state === 'sent'
           ? { step: 'sent', review, txid: result.value.txid }
@@ -239,7 +225,7 @@ export function createWalletController(engine: WalletEngine, { now = Date.now, w
         return;
       }
       setSend({ step: 'reserve', review, isConfirming: true });
-      const result = await inTurn(() => engine.confirmSend(review.id));
+      const result = await settle(() => engine.confirmSend(review.id));
       const mayHaveLeft = result.ok || result.code === 'INTERNAL';
       if (mayHaveLeft) update({ hasReserved: true });
       const canRetry = !result.ok && KEEPS_REVIEW.includes(result.code);
