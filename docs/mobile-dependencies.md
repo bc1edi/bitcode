@@ -28,10 +28,11 @@ Only the direct dependencies are listed. Their own dependencies are in `mobile/p
 | `react-native-worklets` | 0.13.3 | MIT | Fixed to the version of the Expo SDK; required by Reanimated |
 | `toqr` | 0.1.1 | MIT | Draws the QR codes of the wallet |
 
-## Native module
+## Native modules
 
 | Library | License | Why |
 | --- | --- | --- |
+| `org.rgbtools:rgb-lib-android` | MIT | Bitcoin and RGB wallet engine |
 | `com.squareup.okhttp3:okhttp` | Apache-2.0 | HTTPS with the pinned certificate and the event stream, in the version React Native ships with |
 
 ## Only to build
