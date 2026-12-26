@@ -21,7 +21,8 @@ Everything about the phrase is in the `vault` package.
 - Inside those blocks do not call the vault or the network, and do not keep the phrase. Throw `WalletFailure` to choose the error code. Any other exception reaches the caller as `INTERNAL`, without its message.
 - If the process dies between storing the phrase and `onPhrase`, the vault is `UNCONFIRMED` and the engine has no data. Rebuild it with `withPhrase` and `OPEN_WALLET`.
 - Delete the engine data in the `alsoErase` block of `erase`. It runs after the prompt and before the phrase goes, so an error there can be retried.
-- `KEY_INVALIDATED` is a state of the vault with no phase of its own in the contract. The file stays until the user erases the wallet and restores it from paper.
+- The state `KEY_INVALIDATED` is the phase `key_lost` of the contract. The file stays until the user erases the wallet and restores it from paper. If the key answers again when the user erases, `erase` fails once with `STORAGE_FAILED` and deletes nothing: read the state again.
+- `create`, `restore` and `show` return the state of the vault whenever the phrase was reached, even if something failed later. A screen that Android does not open within 5 seconds, or a prompt nobody answers for 2 minutes, ends with `AUTH_CANCELLED`.
 
 ## Protection of the phrase
 
@@ -33,14 +34,20 @@ The file is in `noBackupFilesDir`, so Android leaves it out of cloud backups and
 | 7 to 10 | Screen lock, through the system screen. The key then works for 5 seconds, because these versions cannot tie one operation to a PIN |
 | No screen lock | `SCREEN_LOCK_REQUIRED`, and nothing is written |
 
-Removing the screen lock destroys the key. The app cannot prevent it, so the 12 words on paper are the only way back.
+Removing the screen lock destroys the key. The app cannot prevent it, so the 12 words on paper are the only way back, and the screen before the words says so. A key counts as lost only when two readings of Keystore agree. Any doubt is `STORAGE_FAILED`.
+
+The words close when the user leaves the app. After 3 minutes without a touch they are hidden, the phone can turn its screen off, and seeing them again needs a new unlock.
+
+The key does not use `setUnlockedDeviceRequired`. From Android 11 every use already needs a new unlock. On Android 7 to 10 the option is missing or leaves encryption free. On Android 12 to 14 it has a documented bug: unlocking with a weaker face scan leaves the key locked.
 
 ## Limits
 
 - On Android 7 to 10 any code running inside the app can use the key during those 5 seconds, and unlocking the phone opens the same window.
 - `Phrase.useAsString` makes a String for libraries that need one. Strings, the buffers of text fields and the text caches of Android cannot be blanked for certain. A phone with root access can read the memory of the app.
 - A keyboard sees what the user types. The fields ask it not to suggest or learn, but a hostile keyboard can ignore that.
-- `FLAG_SECURE` does not stop a camera or a modified system.
+- `FLAG_SECURE` does not stop a camera or a modified system. Other apps can draw over the phrase screens before Android 12, but they cannot read them.
+- On Android 7 to 9 a key invalidated because the master key of Keystore changed looks like a passing failure, so the app reports `STORAGE_FAILED` instead of a lost key.
+- Going back to the app from its icon closes a phrase typed halfway. From the recent apps it stays for 2 minutes.
 - Before Android 14 any accessibility service the user has enabled can act on the screen. The words are not in the accessibility tree. With TalkBack, a double tap speaks one word, and the announcement reaches every enabled service.
 - The mark that says the three words were checked is not encrypted. It only decides whether the app asks again.
 
