@@ -1,0 +1,19 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" xmlns:tools="http://schemas.android.com/tools">
+  <uses-permission android:name="android.permission.USE_BIOMETRIC"/>
+  <application>
+    <!-- Android never recreates this screen for a new configuration, because the phrase cannot be saved and read again. -->
+    <activity
+      android:name=".vault.PhraseActivity"
+      android:exported="false"
+      android:screenOrientation="portrait"
+      android:windowSoftInputMode="adjustResize|stateHidden"
+      android:configChanges="colorMode|density|fontScale|fontWeightAdjustment|grammaticalGender|keyboard|keyboardHidden|layoutDirection|locale|mcc|mnc|navigation|orientation|screenLayout|screenSize|smallestScreenSize|touchscreen|uiMode"
+      android:enableOnBackInvokedCallback="false"
+      android:theme="@style/BitcodeWalletPhrase"
+      tools:targetApi="34"/>
+    <activity
+      android:name=".vault.ConfirmLockActivity"
+      android:exported="false"
+      android:theme="@android:style/Theme.Translucent.NoTitleBar"/>
+  </application>
+</manifest>
