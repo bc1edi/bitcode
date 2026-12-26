@@ -1,0 +1,105 @@
+import { useEffect, useRef, useState } from 'react';
+import { BackHandler } from 'react-native';
+import { useLocale } from '../../i18n';
+import { withDestination, type SendDraft } from '../../ui/wallet/sendDraft.ts';
+import { BITCOIN } from '../../ui/wallet/bitcoin.ts';
+import { useWallet } from '../../ui/wallet/WalletProvider';
+import type { SendRequest } from '../../wallet/types.ts';
+import Review from './Review';
+import ScanDestination from './ScanDestination';
+import SendForm from './SendForm';
+import Sent from './Sent';
+import Uncertain from './Uncertain';
+
+export type SendProps = { onBack(): void; onMovement(id: string): void };
+
+/** One route for the whole payment: the step comes from the controller, so no route can show an outdated one. */
+export default function Send({ onBack, onMovement }: SendProps) {
+  const locale = useLocale();
+  const { state, controller, preferences, testToken } = useWallet();
+  const { send } = state;
+  const [draft, setDraft] = useState<SendDraft>({ asset: BITCOIN, destination: '', note: null, amount: '', feeRate: 'normal' });
+  const [isScanning, setScanning] = useState(false);
+  const request = useRef<SendRequest | null>(null);
+  const { step } = send;
+
+  useEffect(
+    () => () => {
+      controller.discard();
+      // An uncertain send stays: only its own button closes it.
+      if (controller.getState().send.step === 'sent') controller.dismiss();
+    },
+    [controller],
+  );
+
+  useEffect(() => {
+    const isInside = isScanning || step === 'review' || step === 'confirming';
+    if (!isInside) return;
+    const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (step === 'review') controller.discard();
+      else if (step !== 'confirming') setScanning(false);
+      return true;
+    });
+    return () => subscription.remove();
+  }, [isScanning, step, controller]);
+
+  const change = (next: Partial<SendDraft>) => {
+    setDraft((known) => ({ ...known, ...next }));
+    if (state.sendError) controller.dismiss();
+  };
+  const changeDestination = (text: string) =>
+    change(withDestination(draft, text, { bitcoin: BITCOIN, token: testToken, unit: preferences.unit, language: locale }));
+  const prepare = (next: SendRequest) => {
+    request.current = next;
+    void controller.prepare(next);
+  };
+  const leave = () => {
+    controller.dismiss();
+    onBack();
+  };
+  const openMovement = (id: string) => {
+    controller.dismiss();
+    onMovement(id);
+  };
+
+  switch (send.step) {
+    case 'review':
+    case 'confirming':
+      return (
+        <Review
+          review={send.review}
+          isConfirming={send.step === 'confirming'}
+          onConfirm={() => void controller.confirm()}
+          onCancel={() => controller.discard()}
+          onRenew={() => (request.current ? prepare(request.current) : controller.discard())}
+        />
+      );
+    case 'sent':
+      return <Sent review={send.review} txid={send.txid} onWallet={leave} onMovement={openMovement} />;
+    case 'uncertain':
+      return <Uncertain review={send.review} txid={send.txid} onWallet={leave} onMovement={openMovement} />;
+    default:
+      if (isScanning) {
+        return (
+          <ScanDestination
+            onBack={() => setScanning(false)}
+            onText={(text) => {
+              setScanning(false);
+              changeDestination(text);
+            }}
+          />
+        );
+      }
+      return (
+        <SendForm
+          draft={draft}
+          isPreparing={send.step === 'preparing'}
+          onChange={change}
+          onDestination={changeDestination}
+          onScan={() => setScanning(true)}
+          onReview={prepare}
+          onBack={onBack}
+        />
+      );
+  }
+}
