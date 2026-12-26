@@ -26,9 +26,9 @@ export default function Wallet({ onCreate, onRestore, ...balance }: WalletProps)
     case 'none':
       return <Welcome onCreate={onCreate} onRestore={onRestore} />;
     case 'damaged':
-      return <Unusable title="damaged_title" body="damaged_body" advice="damaged_keepBody" />;
+      return <Unusable texts={{ title: 'damaged_title', body: 'damaged_body', advice: 'damaged_keepBody' }} />;
     case 'key_lost':
-      return <Unusable title="keyLost_title" body="keyLost_body" advice="keyLost_keepBody" />;
+      return <Unusable texts={{ title: 'keyLost_title', body: 'keyLost_body', advice: 'keyLost_keepBody' }} />;
     default:
       return <Balance {...balance} />;
   }
@@ -54,9 +54,9 @@ function Opening() {
   );
 }
 
-type UnusableProps = Record<'title' | 'body' | 'advice', WalletTextKey>;
+type UnusableProps = { texts: Record<'title' | 'body' | 'advice', WalletTextKey> };
 
-function Unusable({ title, body, advice }: UnusableProps) {
+function Unusable({ texts }: UnusableProps) {
   const t = useWalletText();
   const { actions, reopen } = useWallet();
   const [isErasing, setErasing] = useState(false);
@@ -75,8 +75,8 @@ function Unusable({ title, body, advice }: UnusableProps) {
         </>
       }
     >
-      <Headline title={t(title)} body={t(body)} />
-      <Alert icon="key" title={t('damaged_keep')} body={t(advice)} />
+      <Headline title={t(texts.title)} body={t(texts.body)} />
+      <Alert icon="key" title={t('damaged_keep')} body={t(texts.advice)} />
       {isErasing ? (
         <Confirm title={t('erase_title')} body={t('erase_body')} confirmLabel={t('erase_confirm')} danger busy={isBusy} onConfirm={() => void run(actions.erase, close)} onClose={close}>
           <Problem text={problem} />
