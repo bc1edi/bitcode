@@ -1,0 +1,177 @@
+package expo.modules.bitcodewallet.engine
+
+import expo.modules.bitcodewallet.WalletErrorCode
+import expo.modules.bitcodewallet.WalletFailure
+import java.io.File
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class AssetTest {
+  private fun owner(origin: Origin = Origin.CREATED) = Phone(origin).apply {
+    library.tokens = 5_000_000uL
+    library.colored = 11_000uL
+    library.coins = listOf(ColoredCoin("a", true))
+    refresh()
+  }
+
+  private fun Phone.prepareToken(amount: String = "1000000") = prepare(amount, TOKEN, "rgb:invoice")
+
+  @Test fun `a blinded and a witness payment show their sats`() {
+    val phone = owner()
+    assertEquals(0uL, phone.prepareToken().costs.carrier)
+    phone.library.invoice = phone.library.invoice.copy(recipientId = WITNESS, assetId = null)
+    val review = phone.prepareToken()
+    assertEquals(Costs(284uL, 1_000uL, 50_000uL), review.costs)
+    assertTrue(phone.confirm(review.id).isSent)
+  }
+
+  @Test fun `an invoice that differs from the request is refused`() {
+    val phone = owner()
+    val good = phone.library.invoice
+    val wrong = listOf(
+      good.copy(assetId = NAMESAKE) to WalletErrorCode.ASSET_MISMATCH,
+      good.copy(amount = 5uL) to WalletErrorCode.REVIEW_MISMATCH,
+      good.copy(isOurNetwork = false) to WalletErrorCode.WRONG_NETWORK,
+      good.copy(isFungible = false) to WalletErrorCode.DESTINATION_INVALID,
+      good.copy(endpoints = listOf("rpc://proxy.example")) to WalletErrorCode.SERVER_NOT_HTTPS,
+      good.copy(expiresAt = phone.time / 1000 + 700) to WalletErrorCode.REQUEST_EXPIRED
+    )
+    for ((invoice, code) in wrong) {
+      phone.library.invoice = invoice
+      assertFails(code) { phone.prepareToken() }
+    }
+    assertTrue(phone.library.held.isEmpty())
+  }
+
+  @Test fun `asset data that differs from the request is refused`() {
+    val phone = owner()
+    val lies = listOf<(AssetMove) -> List<AssetMove>>(
+      { listOf(it.copy(assetId = NAMESAKE)) },
+      { listOf(it.copy(isTransfer = false)) },
+      { move -> listOf(move.copy(outputs = listOf(move.outputs[0].copy(amount = 1uL), move.outputs[1]))) },
+      { move -> listOf(move.copy(outputs = listOf(move.outputs[0].copy(recipientId = "tb:utxob:thief"), move.outputs[1]))) },
+      { move -> listOf(move.copy(outputs = move.outputs.take(1))) },
+      { move -> listOf(move.copy(outputs = move.outputs.map { it.copy(isOurs = false) })) },
+      { move -> listOf(move, AssetMove(NAMESAKE, true, listOf(5uL), listOf(AssetOutput(5uL, null, "tb:utxob:thief", false)))) }
+    )
+    for (lie in lies) {
+      phone.library.changeMoves = { lie(it.single()) }
+      assertFails(WalletErrorCode.REVIEW_MISMATCH) { phone.prepareToken() }
+    }
+    assertTrue(phone.library.held.isEmpty())
+  }
+
+  @Test fun `an asset is known by its id only and keeps its name when the list changes`() {
+    val phone = owner()
+    assertEquals(AssetInfo.KALEIDOSWAP_TEST, phone.view().balances[1].asset.source)
+    phone.listed = emptyList()
+    phone.refresh()
+    assertEquals(AssetInfo.KALEIDOSWAP_TEST, phone.view().balances[1].asset.source)
+
+    val stranger = Phone().apply { listed = listOf(tokenInfo.copy(id = NAMESAKE)); library.tokens = 5uL; refresh() }
+    assertEquals(AssetInfo.UNKNOWN, stranger.view().balances[1].asset.source)
+    assertFails(WalletErrorCode.ASSET_UNKNOWN) { stranger.prepareToken("1") }
+  }
+
+  @Test fun `an asset needs sats of its own, approved with their cost`() {
+    val phone = owner()
+    phone.library.colored = 0uL
+    assertFails(WalletErrorCode.INSUFFICIENT_SATS) { phone.prepareToken() }
+    val reserve = runBlocking { phone.core.prepareReserve(FeeRate.NORMAL) }
+    assertEquals(WalletCore.RESERVE_SATS, reserve.reservedSats)
+    assertEquals(284uL, reserve.costs.fee)
+    assertTrue(phone.confirm(reserve.id).isSent)
+  }
+
+  @Test fun `after a restore with the phrase the coins that may carry assets stay out of asset operations`() {
+    val phone = Phone(Origin.PHRASE).apply { library.coins = listOf(ColoredCoin("old", false)); library.colored = 1_000uL }
+    phone.refresh()
+    assertTrue(phone.core.status().isMissingAssets)
+    assertEquals(1_000uL, phone.view().balances[0].reserved)
+    assertFails(WalletErrorCode.BACKUP_OUTDATED) { runBlocking { phone.core.receive(TOKEN, "1") } }
+    assertFails(WalletErrorCode.BACKUP_OUTDATED) { runBlocking { phone.core.prepareReserve(FeeRate.SLOW) } }
+    assertTrue(phone.confirm(phone.prepare().id).isSent)
+
+    phone.library.coins = listOf(ColoredCoin("reserve", false))
+    phone.library.transactions = listOf(LedgerTransaction("reserve", TransactionKind.RESERVE, 0uL, 0uL, 1uL, null))
+    phone.refresh()
+    assertFalse(phone.core.status().isMissingAssets)
+  }
+
+  @Test fun `an old copy is not used and not overwritten`() {
+    val phone = Phone(Origin.COPY)
+    phone.library.connectFailure = WalletFailure(WalletErrorCode.BACKUP_OUTDATED)
+    assertFails(WalletErrorCode.BACKUP_OUTDATED) { runBlocking { phone.core.verifyImported() } }
+    assertTrue(phone.core.status().isBlocked)
+    phone.restart()
+    assertFails(WalletErrorCode.BACKUP_OUTDATED) { phone.view() }
+    assertFails(WalletErrorCode.BACKUP_OUTDATED) { phone.prepare() }
+    phone.library.connectFailure = null
+    phone.refresh()
+    assertFalse(phone.core.status().isBlocked)
+    phone.restart()
+    phone.library.connectFailure = WalletFailure(WalletErrorCode.BACKUP_OUTDATED)
+    assertFails(WalletErrorCode.WALLET_DAMAGED) { phone.refresh() }
+  }
+
+  @Test fun `a wrong password or a damaged copy leaves nothing behind`() {
+    val phone = Phone()
+    val before = phone.root.list()!!.toSet()
+    for (code in listOf(WalletErrorCode.BACKUP_PASSWORD_WRONG, WalletErrorCode.BACKUP_INVALID)) {
+      phone.library.copyFailure = WalletFailure(code)
+      assertFails(code) { runBlocking { phone.core.unpack(File("copy"), "no") } }
+    }
+    assertEquals(before, phone.root.list()!!.toSet())
+  }
+
+  @Test fun `a copy opens only with its own phrase`() {
+    val phone = Phone()
+    val copy = runBlocking { phone.core.unpack(File("copy"), "password") }
+    assertFails(WalletErrorCode.PHRASE_INVALID) { phone.core.startFrom(copy, "other", publicServers) }
+    phone.core.startFrom(copy, "phrase", publicServers)
+    phone.core.discard(copy)
+    assertTrue(phone.root.resolve(copy.folder).isDirectory)
+  }
+
+  @Test fun `a copy counts only once saved, and gets old when the assets move`() {
+    val phone = owner()
+    assertTrue(phone.core.status().backup.isOutdated)
+    val file = phone.root.resolve("temporary")
+    assertFails(WalletErrorCode.STORAGE_FAILED) { runBlocking { phone.core.exportCopy(file, "password") { fail(WalletErrorCode.STORAGE_FAILED) } } }
+    assertNull(phone.core.status().backup.madeAt)
+    runBlocking { phone.core.exportCopy(file, "password") {} }
+    assertEquals(BackupState(phone.time, false), phone.core.status().backup)
+    phone.library.transfers = listOf(LedgerTransfer(1, 1, null, true, 0uL, TransferState.WAITING, null, 0))
+    phone.refresh()
+    assertTrue(phone.core.status().backup.isOutdated)
+  }
+
+  @Test fun `the history joins chain, transfers and doubts`() {
+    val phone = owner()
+    phone.library.transactions = listOf(
+      LedgerTransaction("in", TransactionKind.INCOMING, 700uL, 0uL, 9uL, null),
+      LedgerTransaction("carrier", TransactionKind.ASSET, 1_000uL, 0uL, 9uL, 5)
+    )
+    phone.library.transfers = listOf(
+      LedgerTransfer(1, 1, TOKEN, true, 0uL, TransferState.WAITING, null, 1),
+      LedgerTransfer(2, 2, TOKEN, true, 9uL, TransferState.SETTLED, "carrier", 2),
+      LedgerTransfer(3, 3, TOKEN, false, 4uL, TransferState.PREPARED, "draft", 3)
+    )
+    phone.refresh()
+    assertEquals(listOf("in", "transfer-2"), phone.view().movements.map { it.id })
+    assertEquals(700uL, phone.view().balances[0].incoming)
+    assertEquals(99_300uL, phone.view().balances[0].spendable)
+  }
+
+  @Test fun `damaged engine data is reported and kept`() {
+    val phone = Phone()
+    phone.root.resolve("state.json").writeText("{broken")
+    phone.restart()
+    assertFails(WalletErrorCode.WALLET_DAMAGED) { phone.view() }
+    assertEquals("{broken", phone.root.resolve("state.json").readText())
+  }
+}
