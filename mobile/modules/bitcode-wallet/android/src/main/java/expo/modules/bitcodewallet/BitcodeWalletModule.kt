@@ -68,13 +68,13 @@ class BitcodeWalletModule : Module() {
     }
 
     AsyncFunction("receive") Coroutine { assetId: String, amount: String? ->
-      answer { host.ready(activity).receive(assetId, amount).toMap() }
+      answer { host.usable(activity).receive(assetId, amount).toMap() }
     }
     AsyncFunction("prepareSend") Coroutine { request: SendRequestRecord ->
-      answer { host.ready(activity).prepareSend(request.toRequest()).toMap() }
+      answer { host.usable(activity).prepareSend(request.toRequest()).toMap() }
     }
     AsyncFunction("prepareReserve") Coroutine { feeRate: String ->
-      answer { host.ready(activity).prepareReserve(feeRateOf(feeRate)).toMap() }
+      answer { host.usable(activity).prepareReserve(feeRateOf(feeRate)).toMap() }
     }
     AsyncFunction("confirmSend") Coroutine { reviewId: String -> answer { host.confirm(activity, reviewId).toMap() } }
     AsyncFunction("retryUncertain") Coroutine { movementId: String -> answer { host.retry(activity, movementId).toMap() } }

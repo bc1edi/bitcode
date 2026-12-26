@@ -124,12 +124,18 @@ internal class WalletHost(
     return core
   }
 
-  suspend fun confirm(activity: Activity, reviewId: String): SendOutcome = ready(activity).confirm(reviewId) { sign ->
+  /** The engine for receiving and sending: only when the user has shown that the words are on paper. */
+  suspend fun usable(activity: Activity): WalletCore {
+    if (vault.state() == VaultState.UNCONFIRMED) fail(WalletErrorCode.PHRASE_UNCONFIRMED)
+    return ready(activity)
+  }
+
+  suspend fun confirm(activity: Activity, reviewId: String): SendOutcome = usable(activity).confirm(reviewId) { sign ->
     vault.withPhrase(activity, UnlockReason.SIGN, style) { phrase -> phrase.useAsString(sign) }
   }
 
   /** Nothing is signed again: the phrase opens only to ask for the fingerprint or the PIN. */
-  suspend fun retry(activity: Activity, movementId: String): SendOutcome = ready(activity).retry(movementId) {
+  suspend fun retry(activity: Activity, movementId: String): SendOutcome = usable(activity).retry(movementId) {
     vault.withPhrase(activity, UnlockReason.SIGN, style) { }
   }
 
