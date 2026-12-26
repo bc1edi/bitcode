@@ -63,6 +63,8 @@ internal class PhraseActivity : Activity() {
 
   override fun onCreate(savedInstanceState: Bundle?) {
     window.setFlags(WindowManager.LayoutParams.FLAG_SECURE, WindowManager.LayoutParams.FLAG_SECURE)
+    // Without other apps drawn on top, nobody can cover the warning and leave only the button in sight.
+    if (Build.VERSION.SDK_INT >= 31) window.setHideOverlayWindows(true)
     super.onCreate(savedInstanceState)
     val current = PhraseRequest.current()
     // After the death of the process Android reopens the screen, but nobody waits for it any more.
