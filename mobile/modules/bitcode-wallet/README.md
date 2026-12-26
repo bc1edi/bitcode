@@ -78,7 +78,7 @@ The key does not use `setUnlockedDeviceRequired`. From Android 11 every use alre
 - The list of attempted sends is not in the copy either.
 - An invoice for an asset the wallet has never held does not name the asset, because rgb-lib refuses it.
 - After a restore from the words, a small payment to an old asset address is enough to block asset operations.
-- From Android 17 a server on the home network needs the `ACCESS_LOCAL_NETWORK` permission, which the app does not ask for.
+- Once the app targets Android 17, a server on the home network will need the `ACCESS_LOCAL_NETWORK` permission. Today the app does not ask for it.
 - The mark that says the three words were checked is not encrypted. It only decides whether the app asks again.
 
 ## Tests
