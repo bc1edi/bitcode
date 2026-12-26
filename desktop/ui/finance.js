@@ -125,11 +125,18 @@ export function createFinanceView({ h, fill, api, toast, guard, t, icon, rerende
     const v = { maxPaymentSats: current?.maxPaymentSats ?? '', dailyLimitSats: current?.dailyLimitSats ?? '', maxFeeSats: current?.maxFeeSats ?? '', minReserveSats: current?.minReserveSats ?? '' };
     return h('div', {}, h('p', {}, t('fin_policyHelp')), h('div', { class: 'form tight' }, [['maxPaymentSats', 'fin_pMax'], ['dailyLimitSats', 'fin_pDay'], ['maxFeeSats', 'fin_pFee'], ['minReserveSats', 'fin_pReserve']].map(([k, l]) =>
       [h('label', {}, t(l)), h('input', { type: 'number', min: 0, class: 'num', value: v[k], onInput: e => { v[k] = e.target.value; } })])),
-      h('div', { class: 'row', style: 'margin-top:12px' }, h('button', { class: 'btn primary', onClick: guard(async () => { await api('finance.bitcoin.policy', Object.fromEntries(Object.entries(v).map(([k, x]) => [k, Number(x)]))); V.editPolicy = false; toast(t('fin_policySaved')); await load('bitcoin'); }) }, t('save')),
+      h('div', { class: 'row', style: 'margin-top:12px' }, h('button', { class: 'btn primary', onClick: guard(async () => { await api('finance.bitcoin.policy', Object.fromEntries(Object.entries(v).map(([k, x]) => [k, Number(x)]))); V.editPolicy = false; toast(t('fin_policySaved')); await loadAll(); }) }, t('save')),
         current ? h('button', { class: 'btn ghost', onClick: () => { V.editPolicy = false; rerender(); } }, t('cancel')) : null));
   }
+  // The Bitcoin tab always shows the policy card; the others offer the form where the missing policy blocks them.
+  function cannotSend(d, titleKey) {
+    const blockers = d.spendBlockers || [];
+    const canSetPolicy = V.tab !== 'bitcoin' && d.env?.environment === 'test' && blockers.includes('no_policy');
+    return h('div', { class: 'card warnc' }, h('h3', {}, t(titleKey)), h('p', {}, t('fin_cannotSend')),
+      h('ul', { class: 'blockers' }, blockers.map(b => h('li', {}, blockerText(b)))), canSetPolicy ? policyForm(null) : null);
+  }
   function sendPanel(d) {
-    if (!d.canSpend) return h('div', { class: 'card warnc' }, h('h3', {}, t('fin_send')), h('p', {}, t('fin_cannotSend')), h('ul', { class: 'blockers' }, d.spendBlockers.map(b => h('li', {}, blockerText(b)))));
+    if (!d.canSpend) return cannotSend(d, 'fin_send');
     if (V.proposal) {
       const p = V.proposal;
       return h('div', { class: 'card review' }, h('h3', {}, '✋ ', t('fin_review')),
@@ -212,7 +219,7 @@ export function createFinanceView({ h, fill, api, toast, guard, t, icon, rerende
     return [top, assets, rgbSendPanel(d), rgbProposals(d), transfers, rgbNodesCard(d.nodes), h('p', { class: 'status' }, t('fin_rgbHowTo'))];
   }
   function rgbSendPanel(d) {
-    if (!d.canSpend) return h('div', { class: 'card warnc' }, h('h3', {}, t('fin_rgbSend')), h('p', {}, t('fin_cannotSend')), h('ul', { class: 'blockers' }, (d.spendBlockers || []).map(b => h('li', {}, blockerText(b)))));
+    if (!d.canSpend) return cannotSend(d, 'fin_rgbSend');
     if (V.proposal?.rail === 'rgb') {
       const p = V.proposal;
       return h('div', { class: 'card review' }, h('h3', {}, '✋ ', t('fin_review')),
@@ -265,7 +272,7 @@ export function createFinanceView({ h, fill, api, toast, guard, t, icon, rerende
     return out;
   }
   function payInvoicePanel(d) {
-    if (!d.canSpend) return h('div', { class: 'card warnc' }, h('h3', {}, t('fin_payInvoice')), h('p', {}, t('fin_cannotSend')), h('ul', { class: 'blockers' }, d.spendBlockers.map(b => h('li', {}, blockerText(b)))));
+    if (!d.canSpend) return cannotSend(d, 'fin_payInvoice');
     if (V.proposal?.rail === 'lightning') {
       const p = V.proposal;
       return h('div', { class: 'card review' }, h('h3', {}, '✋ ', t('fin_review')),
@@ -316,7 +323,7 @@ export function createFinanceView({ h, fill, api, toast, guard, t, icon, rerende
     return out;
   }
   function cashuSpendPanel(d) {
-    if (!d.canSpend) return h('div', { class: 'card warnc' }, h('h3', {}, t('fin_cashuSpend')), h('p', {}, t('fin_cannotSend')), h('ul', { class: 'blockers' }, (d.spendBlockers || []).map(b => h('li', {}, blockerText(b)))));
+    if (!d.canSpend) return cannotSend(d, 'fin_cashuSpend');
     if (V.proposal?.rail === 'cashu') {
       const p = V.proposal;
       return h('div', { class: 'card review' }, h('h3', {}, '✋ ', t('fin_review')),
