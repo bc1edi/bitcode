@@ -8,6 +8,8 @@ internal interface LedgerLibrary {
   fun publicKeys(phrase: String): PublicKeys
   /** Opens the data without keys: it can prepare and send, never sign. */
   fun open(directory: File, keys: PublicKeys): Ledger
+  /** False when the data of rgb-lib is not in the [directory]: opening it would start an empty wallet. */
+  fun hasData(directory: File, keys: PublicKeys): Boolean
   /** Signs in a wallet that never goes online, in a [directory] of its own. */
   fun sign(directory: File, keys: PublicKeys, phrase: String, psbt: String): String
   /** Unpacks a copy in the empty [directory] and returns the fingerprint of its wallet. */

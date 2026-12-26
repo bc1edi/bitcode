@@ -315,6 +315,70 @@ class SeedVaultTest {
     codes.forEach { (number, code) -> assertEquals(code, failureOfPrompt(number).code) }
   }
 
+  private suspend fun loseKey(): ByteArray {
+    vault.restore(wordsOf(PHRASE), unlocker) {}
+    keys.invalidated += keys.stored.keys
+    assertEquals(VaultState.KEY_INVALIDATED, vault.state())
+    return vaultFile.readBytes()
+  }
+
+  private suspend fun recover(phrase: String = PHRASE, onStored: () -> Unit = {}) = vault.recover(wordsOf(phrase), unlocker, { typed ->
+    if (typed.useAsString { it } != PHRASE) throw WalletFailure(WalletErrorCode.PHRASE_INVALID)
+  }, onStored)
+
+  private fun nothingHasChanged(before: ByteArray) {
+    assertArrayEquals(before, vaultFile.readBytes())
+    assertEquals(VaultState.KEY_INVALIDATED, vault.state())
+    assertEquals(1, keys.stored.size)
+  }
+
+  @Test fun `the same phrase gets a new key and stays confirmed`() = runBlocking {
+    loseKey()
+    var isStored = false
+    recover { isStored = true }
+    assertTrue(isStored)
+    assertEquals(VaultState.READY, newVault().state())
+    assertEquals(PHRASE, read(newVault()))
+    assertEquals(1, keys.stored.size)
+  }
+
+  @Test fun `a wrong phrase, a refused prompt or a full disk leave the lost key as it was`() = runBlocking {
+    val before = loseKey()
+    unlocker.asked.clear()
+    fails(WalletErrorCode.PHRASE_INVALID) { recover("zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo wrong") }
+    assertTrue(unlocker.asked.isEmpty())
+    nothingHasChanged(before)
+    unlocker.failure = WalletFailure(WalletErrorCode.AUTH_CANCELLED)
+    fails(WalletErrorCode.AUTH_CANCELLED) { recover() }
+    nothingHasChanged(before)
+    unlocker.failure = null
+    File(directory, "vault.bin.tmp").mkdirs()
+    fails(WalletErrorCode.STORAGE_FAILED) { recover() }
+    File(directory, "vault.bin.tmp").delete()
+    nothingHasChanged(before)
+    recover()
+    assertEquals(VaultState.READY, vault.state())
+  }
+
+  @Test fun `leftovers of an interrupted recovery do no harm`() = runBlocking {
+    val before = loseKey()
+    keys.create(SeedVault.KEY_PREFIX + "leftover")
+    File(directory, "confirmed.bin").writeBytes(ByteArray(16) { 9 })
+    assertArrayEquals(before, vaultFile.readBytes())
+    assertEquals(VaultState.KEY_INVALIDATED, newVault().state())
+    recover()
+    assertEquals(VaultState.READY, newVault().state())
+    assertEquals(1, keys.stored.size)
+  }
+
+  @Test fun `a key that answers again is not replaced`() = runBlocking {
+    val before = loseKey()
+    keys.invalidated.clear()
+    fails(WalletErrorCode.STORAGE_FAILED) { recover() }
+    assertArrayEquals(before, vaultFile.readBytes())
+    assertEquals(PHRASE, read(vault))
+  }
+
   private suspend fun create(): String {
     var shown = ""
     vault.create(unlocker, {}) { phrase -> shown = phrase.use { it.useAsString { text -> text } } }

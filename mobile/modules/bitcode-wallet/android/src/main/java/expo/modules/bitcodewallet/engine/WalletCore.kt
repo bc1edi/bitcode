@@ -3,6 +3,7 @@ package expo.modules.bitcodewallet.engine
 import expo.modules.bitcodewallet.WalletErrorCode
 import expo.modules.bitcodewallet.WalletFailure
 import expo.modules.bitcodewallet.vault.OneAtATime
+import expo.modules.bitcodewallet.vault.WalletVault
 import expo.modules.bitcodewallet.withoutSecrets
 import java.io.File
 import java.security.MessageDigest
@@ -63,7 +64,7 @@ internal class WalletCore(
 
   fun startFrom(copy: UnpackedCopy, phrase: String, servers: WalletServers) {
     val keys = library.publicKeys(phrase)
-    if (keys.fingerprint != copy.fingerprint) fail(WalletErrorCode.PHRASE_INVALID, "phrase of another wallet")
+    if (keys.fingerprint != copy.fingerprint) fail(WalletErrorCode.PHRASE_INVALID, WalletVault.OTHER_WALLET)
     begin(EngineState(keys, copy.folder, Origin.COPY, servers, copyMadeAt = null))
   }
 
@@ -79,6 +80,19 @@ internal class WalletCore(
 
   /** False when the phone died between storing the phrase and [start]. */
   fun hasData(): Boolean = files.readState() != null
+
+  /**
+   * Called while the vault puts back a phrase whose key is lost. Nothing of the engine changes. Data that is missing
+   * or cannot be opened fails first, because its phrase could not be told from another.
+   */
+  suspend fun <T> whileRecovering(recover: suspend (verify: (phrase: String) -> Unit) -> T): T = operations.run {
+    val keys = withContext(Dispatchers.IO) {
+      val state = files.readState() ?: fail(WalletErrorCode.WALLET_DAMAGED, "engine data")
+      openLedger()
+      state.keys
+    }
+    recover { phrase -> if (library.publicKeys(phrase) != keys) fail(WalletErrorCode.PHRASE_INVALID, WalletVault.OTHER_WALLET) }
+  }
 
   /** Called by the vault while it deletes the phrase. */
   suspend fun <T> whileErasing(erase: suspend (deleteData: () -> Unit) -> T): T = operations.run {
@@ -392,7 +406,10 @@ internal class WalletCore(
   private fun ledgerFolder(name: String) = files.folder(name).resolve(LEDGER)
 
   private fun openLedger(): Ledger = ledger ?: requireState().let { state ->
-    library.open(ledgerFolder(state.folder), state.keys).also { ledger = it }
+    val folder = ledgerFolder(state.folder)
+    val wasUsed = state.refreshedAt != null || state.origin == Origin.COPY
+    if (wasUsed && !library.hasData(folder, state.keys)) fail(WalletErrorCode.WALLET_DAMAGED, "asset data")
+    library.open(folder, state.keys).also { ledger = it }
   }
 
   private fun closeLedger() {

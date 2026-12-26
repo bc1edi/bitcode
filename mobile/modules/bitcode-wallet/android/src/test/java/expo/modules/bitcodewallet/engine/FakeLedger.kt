@@ -67,8 +67,11 @@ internal class FakeLibrary : LedgerLibrary {
   override fun open(directory: File, keys: PublicKeys): Ledger {
     if (isOpen) fail(WalletErrorCode.WALLET_BUSY, "WalletAlreadyOpen")
     isOpen = true
+    File(directory, keys.fingerprint).mkdirs()
     return FakeLedger()
   }
+
+  override fun hasData(directory: File, keys: PublicKeys) = File(directory, keys.fingerprint).isDirectory
 
   override fun sign(directory: File, keys: PublicKeys, phrase: String, psbt: String) = signs(seedOf(psbt))
 
@@ -76,6 +79,7 @@ internal class FakeLibrary : LedgerLibrary {
     directory.mkdirs()
     File(directory, "restore_1").writeText("left over")
     copyFailure?.let { throw it }
+    File(directory, "aaaaaaaa").mkdirs()
     return "aaaaaaaa"
   }
 
@@ -190,7 +194,10 @@ internal class Phone(origin: Origin = Origin.CREATED) {
   var core = build()
     private set
 
-  init { core.start("phrase", publicServers, origin) }
+  init {
+    if (origin == Origin.COPY) core.startFrom(runBlocking { core.unpack(File("copy"), "password") }, "phrase", publicServers)
+    else core.start("phrase", publicServers, origin)
+  }
 
   private fun build(): WalletCore {
     var ids = System.nanoTime()

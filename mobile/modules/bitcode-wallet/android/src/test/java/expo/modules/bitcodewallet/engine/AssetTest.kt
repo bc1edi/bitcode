@@ -187,6 +187,29 @@ class AssetTest {
     assertEquals(99_300uL, phone.view().balances[0].spendable)
   }
 
+  @Test fun `after a lost key the same phrase finds everything as it was`() {
+    val phone = owner(Origin.CREATED)
+    val before = phone.core.status()
+    phone.restart()
+    runBlocking { phone.core.whileRecovering { verify -> verify("phrase") } }
+    assertFails(WalletErrorCode.PHRASE_INVALID) { runBlocking { phone.core.whileRecovering { verify -> verify("other") } } }
+    assertEquals(5_000_000uL, phone.view().balances[1].spendable)
+    assertEquals(before, phone.core.status())
+  }
+
+  @Test fun `missing or damaged data stops a recovery before the phrase and is not replaced`() {
+    fun assertStops(phone: Phone) {
+      val before = phone.root.walkTopDown().toSet()
+      assertFails(WalletErrorCode.WALLET_DAMAGED) { runBlocking { phone.core.whileRecovering { throw AssertionError("asked") } } }
+      assertEquals(before, phone.root.walkTopDown().toSet())
+    }
+    val lost = owner().apply { restart(); root.walkTopDown().first { it.name == "aaaaaaaa" }.delete() }
+    assertStops(lost)
+    assertFails(WalletErrorCode.WALLET_DAMAGED) { lost.view() }
+    assertStops(owner().apply { restart(); root.resolve("state.json").writeText("{") })
+    assertStops(owner().apply { restart(); root.resolve("state.json").delete() })
+  }
+
   @Test fun `damaged engine data is reported and kept`() {
     val phone = Phone()
     phone.root.resolve("state.json").writeText("{broken")

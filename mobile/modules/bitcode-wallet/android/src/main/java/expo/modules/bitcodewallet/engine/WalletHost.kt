@@ -25,19 +25,13 @@ import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
 
 /** Joins the vault, the engine and the native screens. There is one for the whole process. */
-internal class WalletHost private constructor(private val context: Context, private val vault: WalletVault) {
+internal class WalletHost(
+  private val context: Context, private val vault: WalletVault, private val catalog: TokenCatalog, buildCore: (onChange: () -> Unit) -> WalletCore
+) {
   @Volatile var style = ScreenStyle()
   @Volatile var onChange: () -> Unit = {}
 
-  private val catalog = TokenCatalog(
-    VaultStorage(File(context.noBackupFilesDir, TOKENS_DIRECTORY), ::syncDirectory), { TestAssets.download() },
-    { TestAssets.download { httpGet(it, QUICK_MS, QUICK_MS) } }
-  )
-
-  private val core = WalletCore(
-    EngineFiles(File(context.noBackupFilesDir, DIRECTORY), ::syncDirectory), RgbLibLibrary(), Network.mutinynet,
-    { EsploraServer(it) }, catalog, System::currentTimeMillis, ::randomId, { onChange() }
-  )
+  private val core = buildCore { onChange() }
 
   /** Works without a wallet too. */
   suspend fun tokens(): List<AssetInfo> = withContext(Dispatchers.IO) { catalog.receivable() }
@@ -71,8 +65,13 @@ internal class WalletHost private constructor(private val context: Context, priv
     vault.create(activity, style) { phrase -> phrase.useAsString { core.start(it, servers, Origin.CREATED) } }
   }
 
-  suspend fun restore(activity: Activity, servers: WalletServers) = open(servers) {
-    vault.restore(activity, style) { phrase -> phrase.useAsString { core.start(it, servers, Origin.PHRASE) } }
+  /** After a lost key it puts the same phrase back and keeps the data as it is, with the servers it already has. */
+  suspend fun restore(activity: Activity, servers: WalletServers) {
+    if (vault.state() == VaultState.KEY_INVALIDATED) {
+      core.whileRecovering { verify -> vault.recover(activity, style) { phrase -> phrase.useAsString(verify) } }
+    } else open(servers) {
+      vault.restore(activity, style) { phrase -> phrase.useAsString { core.start(it, servers, Origin.PHRASE) } }
+    }
   }
 
   suspend fun importCopy(activity: Activity, servers: WalletServers) = open(servers) {
@@ -233,7 +232,20 @@ internal class WalletHost private constructor(private val context: Context, priv
     @Volatile private var instance: WalletHost? = null
 
     fun get(context: Context): WalletHost = instance ?: synchronized(this) {
-      instance ?: WalletHost(context.applicationContext, WalletVault.get(context)).also { instance = it }
+      instance ?: build(context.applicationContext).also { instance = it }
+    }
+
+    private fun build(context: Context): WalletHost {
+      val catalog = TokenCatalog(
+        VaultStorage(File(context.noBackupFilesDir, TOKENS_DIRECTORY), ::syncDirectory), { TestAssets.download() },
+        { TestAssets.download { httpGet(it, QUICK_MS, QUICK_MS) } }
+      )
+      return WalletHost(context, WalletVault.get(context), catalog) { onChange ->
+        WalletCore(
+          EngineFiles(File(context.noBackupFilesDir, DIRECTORY), ::syncDirectory), RgbLibLibrary(), Network.mutinynet,
+          { EsploraServer(it) }, catalog, System::currentTimeMillis, ::randomId, onChange
+        )
+      }
     }
 
     private fun randomId(): String = ByteArray(8).also(SecureRandom()::nextBytes).joinToString("") { "%02x".format(it) }

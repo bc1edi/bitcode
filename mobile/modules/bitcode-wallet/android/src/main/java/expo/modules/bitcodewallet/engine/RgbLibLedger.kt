@@ -77,6 +77,8 @@ internal class RgbLibLibrary(private val network: BitcoinNetwork = BitcoinNetwor
 
   override fun open(directory: File, keys: PublicKeys): Ledger = RgbLibLedger(openWallet(directory, keys, null))
 
+  override fun hasData(directory: File, keys: PublicKeys) = File(directory, "${keys.fingerprint}/$DATABASE").isFile
+
   override fun sign(directory: File, keys: PublicKeys, phrase: String, psbt: String): String =
     openWallet(directory, keys, phrase).use { signer -> translated { signer.signPsbt(psbt) } }
 
@@ -119,6 +121,7 @@ internal class RgbLibLibrary(private val network: BitcoinNetwork = BitcoinNetwor
 
   private companion object {
     val SCHEMAS = listOf(AssetSchema.NIA, AssetSchema.CFA, AssetSchema.IFA)
+    const val DATABASE = "rgb_lib_db"
     val FINGERPRINT = Regex("[0-9a-f]{8}")
   }
 }

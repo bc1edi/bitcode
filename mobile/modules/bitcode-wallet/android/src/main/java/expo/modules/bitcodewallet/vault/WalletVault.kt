@@ -47,6 +47,16 @@ internal class WalletVault private constructor(private val vault: SeedVault) : S
     showScreens(activity, PhraseRequest(PhraseRequest.Task.RESTORE, style, vault, onPhrase))
   }
 
+  /**
+   * Asks for the phrase again when its key is lost. [verify] throws PHRASE_INVALID with [OTHER_WALLET] when the phrase
+   * is not the one of the data on the phone; the user can then correct it, and nothing changes.
+   */
+  suspend fun recover(activity: Activity, style: ScreenStyle, verify: (Phrase) -> Unit): VaultState = operations.run {
+    if (withContext(Dispatchers.IO) { vault.state() } != VaultState.KEY_INVALIDATED) throw WalletFailure(WalletErrorCode.WALLET_EXISTS)
+    if (!DeviceUnlocker.hasScreenLock(activity)) throw WalletFailure(WalletErrorCode.SCREEN_LOCK_REQUIRED)
+    showScreens(activity, PhraseRequest(PhraseRequest.Task.RECOVER, style, vault, verify))
+  }
+
   suspend fun show(activity: Activity, style: ScreenStyle): VaultState = operations.run {
     when (withContext(Dispatchers.IO) { vault.state() }) {
       VaultState.NONE -> throw WalletFailure(WalletErrorCode.NO_WALLET)
@@ -75,6 +85,8 @@ internal class WalletVault private constructor(private val vault: SeedVault) : S
   }
 
   companion object {
+    /** The words are a valid phrase, of a wallet that is not this one. */
+    const val OTHER_WALLET = "phrase of another wallet"
     private const val DIRECTORY = "bitcode-wallet"
     @Volatile private var instance: WalletVault? = null
 
