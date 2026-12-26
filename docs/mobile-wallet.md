@@ -37,7 +37,13 @@ shows what leaves the wallet and lasts two minutes. Your fingerprint or PIN sign
 exactly what you read there.
 
 Sending USDT uses a little BTC. The first time, the app asks you to set 10,000
-sats aside. They stay in your wallet and you pay only the network fee.
+sats aside. They stay in your wallet and you pay only the network fee. The costs
+of each USDT payment then come out of this reserve, and the app asks for a new
+one when it runs out.
+
+A USDT payment waits for the recipient. The transaction leaves once their wallet
+accepts it and yours refreshes, so keep the app open or come back soon. After
+about an hour the request expires.
 
 If the answer of the network is lost, the payment is marked **To be checked**. Do
 not make a new one. Open it and press **Check now**, or **Send the same
@@ -66,6 +72,13 @@ USDT are kept.
 **Delete the wallet from the phone**, in the wallet settings, removes it from the phone. Without
 the words you cannot get it back.
 
+## When the wallet does not match the network
+
+If the network holds movements that the wallet does not know, bitcode stops
+receiving and sending. A server that is behind or an old encrypted copy can cause
+it. Press **Retry** later or change server. If you restored an old copy, delete
+the wallet and restore the latest one.
+
 ## App lock
 
 The app lock also covers the wallet. Sending, showing the words and deleting the
@@ -79,6 +92,8 @@ wallet ask for the fingerprint or the PIN every time, even with the app lock off
   settings. Test coins are worth nothing: it only shows what the amount would be
   on the real network.
 - The app does not check for payments while it is closed.
+- Once there is a wallet, the app asks KaleidoSwap for its current test tokens at
+  each refresh, also when you use your own servers. KaleidoSwap can see your IP.
 - A wallet restored from the words alone cannot use USDT until you delete it and
   restore it from the encrypted copy.
 
