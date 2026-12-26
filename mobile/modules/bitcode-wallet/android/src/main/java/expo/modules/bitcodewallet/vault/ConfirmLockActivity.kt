@@ -6,7 +6,6 @@ import android.content.Intent
 import android.os.Bundle
 import expo.modules.bitcodewallet.WalletErrorCode
 import expo.modules.bitcodewallet.WalletFailure
-import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -19,12 +18,17 @@ internal class ConfirmLockActivity : Activity() {
       finish()
       return
     }
+    request.visit.arrive {
+      finishActivity(QUESTION)
+      finish()
+      request.visit.end(WalletFailure(WalletErrorCode.AUTH_CANCELLED))
+    }
     // After a recreation the system screen is still open and will answer to this instance.
     if (savedInstanceState != null) return
     @Suppress("DEPRECATION")
     val question = getSystemService(KeyguardManager::class.java).createConfirmDeviceCredentialIntent(request.title, request.description)
     if (question == null) {
-      request.answer.completeExceptionally(WalletFailure(WalletErrorCode.SCREEN_LOCK_REQUIRED))
+      request.visit.end(WalletFailure(WalletErrorCode.SCREEN_LOCK_REQUIRED))
       finish()
     } else {
       startActivityForResult(question, QUESTION)
@@ -33,17 +37,17 @@ internal class ConfirmLockActivity : Activity() {
 
   @Deprecated("Deprecated in Java")
   override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
-    if (requestCode == QUESTION && resultCode == RESULT_OK) pending?.answer?.complete(Unit)
+    if (requestCode == QUESTION && resultCode == RESULT_OK) pending?.visit?.end(null)
     finish()
   }
 
   override fun onDestroy() {
-    if (isFinishing) pending?.answer?.completeExceptionally(WalletFailure(WalletErrorCode.AUTH_CANCELLED))
+    if (isFinishing) pending?.visit?.end(WalletFailure(WalletErrorCode.AUTH_CANCELLED))
     super.onDestroy()
   }
 
   private class Request(val title: String, val description: String) {
-    val answer = CompletableDeferred<Unit>()
+    val visit = ScreenVisit(stayMs = ANSWER_MS)
   }
 
   companion object {
@@ -54,8 +58,7 @@ internal class ConfirmLockActivity : Activity() {
       val request = Request(title, description)
       pending = request
       try {
-        activity.startActivity(Intent(activity, ConfirmLockActivity::class.java))
-        request.answer.await()
+        request.visit.run { activity.startActivity(Intent(activity, ConfirmLockActivity::class.java)) }
       } finally {
         if (pending === request) pending = null
       }

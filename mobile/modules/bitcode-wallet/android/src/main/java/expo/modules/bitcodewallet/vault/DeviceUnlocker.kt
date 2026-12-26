@@ -16,6 +16,7 @@ import kotlin.coroutines.resumeWithException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * Strong biometrics or the screen lock. From Android 11 the system prompt authorises exactly the operation of the
@@ -49,7 +50,12 @@ internal class DeviceUnlocker(private val activity: Activity, style: ScreenStyle
 
   @RequiresApi(30)
   private suspend fun prompt(reason: UnlockReason, crypto: BiometricPrompt.CryptoObject?) = withContext(Dispatchers.Main) {
-    suspendCancellableCoroutine { waiting ->
+    withTimeoutOrNull(ANSWER_MS) { ask(reason, crypto) } ?: throw WalletFailure(WalletErrorCode.AUTH_CANCELLED, "timeout")
+  }
+
+  @RequiresApi(30)
+  private suspend fun ask(reason: UnlockReason, crypto: BiometricPrompt.CryptoObject?) =
+    suspendCancellableCoroutine<BiometricPrompt.AuthenticationResult> { waiting ->
       val signal = CancellationSignal()
       waiting.invokeOnCancellation { signal.cancel() }
       val answer = object : BiometricPrompt.AuthenticationCallback() {
@@ -70,7 +76,6 @@ internal class DeviceUnlocker(private val activity: Activity, style: ScreenStyle
       if (crypto == null) prompt.authenticate(signal, activity.mainExecutor, answer)
       else prompt.authenticate(crypto, signal, activity.mainExecutor, answer)
     }
-  }
 
   private fun textsOf(reason: UnlockReason): Pair<Int, Int> = when (reason) {
     UnlockReason.CREATE -> R.string.bitcode_wallet_unlock_create to R.string.bitcode_wallet_unlock_create_why
@@ -86,6 +91,9 @@ internal class DeviceUnlocker(private val activity: Activity, style: ScreenStyle
     fun hasScreenLock(activity: Activity) = activity.getSystemService(KeyguardManager::class.java).isDeviceSecure
   }
 }
+
+/** A prompt nobody answers must not keep the wallet busy. */
+internal const val ANSWER_MS = 120_000L
 
 /** The numbers are the BIOMETRIC_ERROR constants of BiometricPrompt. */
 internal fun failureOfPrompt(code: Int) = when (code) {

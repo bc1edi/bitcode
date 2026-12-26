@@ -4,7 +4,6 @@ import android.content.Context
 import android.content.Intent
 import expo.modules.bitcodewallet.WalletErrorCode
 import expo.modules.bitcodewallet.WalletFailure
-import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -17,28 +16,20 @@ internal class PhraseRequest(
 ) {
   enum class Task { CREATE, RESTORE, SHOW }
 
-  private val outcome = CompletableDeferred<Unit>()
-  private var close: (() -> Unit)? = null
+  private val visit = ScreenVisit()
+
+  fun attach(closeScreen: () -> Unit) = visit.arrive(closeScreen)
 
   /** Called once the screen has gone and its work has ended. Leaving before the phrase was reached is a cancellation. */
-  fun settle(reachedPhrase: Boolean, failure: Throwable?) {
-    when {
-      failure != null -> outcome.completeExceptionally(failure)
-      reachedPhrase -> outcome.complete(Unit)
-      else -> outcome.completeExceptionally(WalletFailure(WalletErrorCode.AUTH_CANCELLED))
-    }
-  }
-
-  fun attach(closeScreen: () -> Unit) { close = closeScreen }
+  fun settle(reachedPhrase: Boolean, failure: Throwable?) =
+    visit.end(failure ?: if (reachedPhrase) null else WalletFailure(WalletErrorCode.AUTH_CANCELLED))
 
   suspend fun runOn(context: Context) = withContext(Dispatchers.Main) {
     pending = this@PhraseRequest
     try {
-      context.startActivity(Intent(context, PhraseActivity::class.java))
-      outcome.await()
+      visit.run { context.startActivity(Intent(context, PhraseActivity::class.java)) }
     } finally {
       pending = null
-      close?.invoke()
     }
   }
 

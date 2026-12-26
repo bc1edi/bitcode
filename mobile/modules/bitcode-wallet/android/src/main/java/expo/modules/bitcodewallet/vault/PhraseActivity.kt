@@ -80,7 +80,7 @@ internal class PhraseActivity : Activity() {
     isVisible = true
     leaveLater.removeCallbacksAndMessages(null)
     // The timer sleeps with the processor, so the clock has the last word.
-    if (step == Step.TYPING && hiddenSince != 0L && SystemClock.elapsedRealtime() - hiddenSince > TYPING_PAUSE_MS) finish()
+    if (hiddenSince != 0L && SystemClock.elapsedRealtime() - hiddenSince > PAUSE_MS) finish()
     hiddenSince = 0
   }
 
@@ -91,11 +91,10 @@ internal class PhraseActivity : Activity() {
     if (isFinishing) return
     when (step) {
       Step.WORDS, Step.QUIZ -> finish()
-      Step.TYPING -> {
+      Step.WARNING, Step.TYPING -> {
         hiddenSince = SystemClock.elapsedRealtime()
-        leaveLater.postDelayed({ finish() }, TYPING_PAUSE_MS)
+        leaveLater.postDelayed({ finish() }, PAUSE_MS)
       }
-      Step.WARNING -> Unit
     }
   }
 
@@ -350,7 +349,8 @@ internal class PhraseActivity : Activity() {
   }
 
   private companion object {
-    const val TYPING_PAUSE_MS = 120_000L
+    /** Then the request ends, so a forgotten screen does not keep the wallet busy. */
+    const val PAUSE_MS = 120_000L
     const val RETURN_MS = 3_000L
   }
 }
