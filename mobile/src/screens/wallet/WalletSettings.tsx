@@ -13,18 +13,18 @@ import { Text } from '../../ui/Text';
 import { useTheme } from '../../ui/theme';
 import { space } from '../../ui/tokens.ts';
 import { longDate } from '../../ui/wallet/days.ts';
-import type { BitcoinUnit } from '../../ui/wallet/money.ts';
 import { useRequest } from '../../ui/wallet/useRequest';
 import { useWalletText } from '../../ui/wallet/useWalletText';
 import { WalletIcon, type WalletIconName } from '../../ui/wallet/WalletIcon';
 import { useWallet } from '../../ui/wallet/WalletProvider';
 import { WalletScreen } from '../../ui/wallet/WalletScreen';
+import type { BitcoinUnit } from '../../wallet/preferences.ts';
 
-export type WalletSettingsProps = { onBack(): void; onBackup(): void; onServer(): void; onErased(): void };
+export type WalletSettingsProps = { onBack(): void; onBackup(): void; onServer(): void; onApp(): void; onErased(): void };
 
 const UNITS = { btc: ['unit_btc', 'unit_btcBody'], sat: ['unit_sat', 'unit_satBody'] } as const;
 
-export default function WalletSettings({ onBack, onBackup, onServer, onErased }: WalletSettingsProps) {
+export default function WalletSettings({ onBack, onBackup, onServer, onApp, onErased }: WalletSettingsProps) {
   const t = useWalletText();
   const theme = useTheme();
   const locale = useLocale();
@@ -81,6 +81,9 @@ export default function WalletSettings({ onBack, onBackup, onServer, onErased }:
               />
             }
           />
+        </Card>
+        <Card>
+          <CardRow icon="settings" label={t('set_app')} detail={t('set_appBody')} trailing={more} onPress={onApp} />
         </Card>
         <Card>
           <CardRow icon={<WalletIcon name="trash" color={theme.danger} />} danger label={t('erase')} onPress={() => setDialog('erase')} />

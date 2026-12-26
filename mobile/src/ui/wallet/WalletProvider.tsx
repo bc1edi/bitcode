@@ -1,20 +1,13 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { createWalletController, type WalletController, type WalletViewState } from '../../wallet/controller.ts';
+import type { WalletPreferences } from '../../wallet/preferences.ts';
 import type { PriceQuote } from '../../wallet/prices.ts';
 import type { AssetInfo, WalletEngine, WalletServers } from '../../wallet/types.ts';
-import type { BitcoinUnit } from './money.ts';
 import { createWalletActions, type WalletActions } from './walletActions.ts';
-
-export type WalletPreferences = {
-  unit: BitcoinUnit;
-  showEuro: boolean;
-  /** When the reminder of the encrypted copy was last closed, in epoch milliseconds. */
-  backupDismissedAt: number | null;
-};
 
 export type WalletSetup = {
   publicServers: WalletServers;
-  /** The only token the wallet can receive before owning any. */
+  /** The token to receive before owning any, until the engine names the current one. */
   testToken: AssetInfo;
 };
 
@@ -53,11 +46,12 @@ export type WalletProviderProps = WalletSetup & {
   children: ReactNode;
 };
 
-export function WalletProvider({ engine, publicServers, testToken, preferences, onPreferences, readPrice, children }: WalletProviderProps) {
+export function WalletProvider({ engine, publicServers, testToken: firstToken, preferences, onPreferences, readPrice, children }: WalletProviderProps) {
   const [controller] = useState(() => createWalletController(engine));
   const [actions] = useState(() => createWalletActions(engine, controller));
   const state = useSyncExternalStore(controller.subscribe, controller.getState);
   const [price, setPrice] = useState<PriceQuote | null>(null);
+  const [testToken, setTestToken] = useState(firstToken);
   const [chosenServers, chooseServers] = useState(publicServers);
   const { showEuro } = preferences;
   const hasWallet = state.status?.phase === 'ready' || state.status?.phase === 'unconfirmed';
@@ -68,6 +62,12 @@ export function WalletProvider({ engine, publicServers, testToken, preferences, 
     void controller.open();
     return () => controller.close();
   }, [controller]);
+
+  useEffect(() => {
+    void actions.tokens().then((tokens) => {
+      if (tokens.ok && tokens.value[0]) setTestToken(tokens.value[0]);
+    });
+  }, [actions]);
 
   const updatePrice = useCallback(async () => {
     if (!latest.current.wantsPrice) return;

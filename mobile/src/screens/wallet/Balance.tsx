@@ -97,6 +97,7 @@ export default function Balance({ onReceive, onSend, onMovements, onMovement, on
           </View>
         </>
       )}
+      {status.assetsMissing ? <Alert icon="warning" title={t('assets_missing')} body={t('assets_missingBody')} /> : null}
       {hasUncertainSend(state) ? <Alert icon="warning" title={t('uncertain_pending')} body={t('uncertain_pendingBody')} onPress={onMovements} /> : null}
       {reminder ? <Alert icon="file" title={t(reminder === 'never' ? 'backup_missing' : 'backup_update')} body={t('backup_why')} onPress={onBackup} /> : null}
       {movements.length ? (

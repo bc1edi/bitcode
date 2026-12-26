@@ -28,7 +28,7 @@ export default function Wallet({ onCreate, onRestore, ...balance }: WalletProps)
     case 'damaged':
       return <Unusable texts={{ title: 'damaged_title', body: 'damaged_body', advice: 'damaged_keepBody' }} />;
     case 'key_lost':
-      return <Unusable texts={{ title: 'keyLost_title', body: 'keyLost_body', advice: 'keyLost_keepBody' }} />;
+      return <Unusable canRewrite texts={{ title: 'keyLost_title', body: 'keyLost_body', advice: 'keyLost_keepBody' }} />;
     default:
       return <Balance {...balance} />;
   }
@@ -54,13 +54,16 @@ function Opening() {
   );
 }
 
-type UnusableProps = { texts: Record<'title' | 'body' | 'advice', WalletTextKey> };
+type UnusableProps = { canRewrite?: boolean; texts: Record<'title' | 'body' | 'advice', WalletTextKey> };
 
-function Unusable({ texts }: UnusableProps) {
+/** With `canRewrite` the same phrase, typed again, gives the wallet a new key and keeps its assets. */
+function Unusable({ canRewrite = false, texts }: UnusableProps) {
   const t = useWalletText();
-  const { actions, reopen } = useWallet();
+  const { state, actions, publicServers, reopen } = useWallet();
   const [isErasing, setErasing] = useState(false);
   const { isBusy, problem, run, clear } = useRequest();
+  const rewriting = useRequest();
+  const rewrite = () => void rewriting.run(() => actions.restore(state.status?.servers ?? publicServers));
   const close = () => {
     setErasing(false);
     clear();
@@ -70,7 +73,12 @@ function Unusable({ texts }: UnusableProps) {
       title={t('tab_wallet')}
       actions={
         <>
-          <ActionButton primary icon="refresh" label={t('retry')} onPress={reopen} />
+          <Problem text={rewriting.problem} />
+          {canRewrite ? (
+            <ActionButton primary icon="key" busy={rewriting.isBusy} label={t('keyLost_action')} onPress={rewrite} />
+          ) : (
+            <ActionButton primary icon="refresh" label={t('retry')} onPress={reopen} />
+          )}
           <ActionButton icon="trash" label={t('erase')} onPress={() => setErasing(true)} />
         </>
       }

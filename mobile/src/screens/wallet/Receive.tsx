@@ -37,7 +37,8 @@ export default function Receive({ onBack }: ReceiveProps) {
   const locale = useLocale();
   const money = useMoney();
   const isLarge = useWindowDimensions().fontScale >= LARGE_TEXT;
-  const { actions, testToken } = useWallet();
+  const { state, actions, testToken } = useWallet();
+  const tokens = state.status?.assetsMissing ? [] : [{ value: testToken.id, label: testToken.ticker }];
   const [assetId, setAssetId] = useState<AssetId>('btc');
   // Kept for each asset: going back and forth must not use up a new address every time.
   const [requests, setRequests] = useState<Partial<Record<AssetId, Request>>>({});
@@ -88,7 +89,7 @@ export default function Receive({ onBack }: ReceiveProps) {
         label={t('receive_what')}
         options={[
           { value: 'btc' as AssetId, label: 'BTC' },
-          { value: testToken.id, label: testToken.ticker },
+          ...tokens,
         ]}
         selected={assetId}
         onSelect={setAssetId}

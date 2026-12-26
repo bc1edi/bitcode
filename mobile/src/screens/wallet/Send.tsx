@@ -5,6 +5,7 @@ import { withDestination, type SendDraft } from '../../ui/wallet/sendDraft.ts';
 import { BITCOIN } from '../../ui/wallet/bitcoin.ts';
 import { useWallet } from '../../ui/wallet/WalletProvider';
 import type { SendRequest } from '../../wallet/types.ts';
+import Reserve from './Reserve';
 import Review from './Review';
 import ScanDestination from './ScanDestination';
 import SendForm from './SendForm';
@@ -22,6 +23,7 @@ export default function Send({ onBack, onMovement }: SendProps) {
   const [isScanning, setScanning] = useState(false);
   const request = useRef<SendRequest | null>(null);
   const { step } = send;
+  const isSigning = step === 'confirming' || (step === 'reserve' && send.isConfirming);
 
   useEffect(
     () => () => {
@@ -33,15 +35,16 @@ export default function Send({ onBack, onMovement }: SendProps) {
   );
 
   useEffect(() => {
-    const isInside = isScanning || step === 'review' || step === 'confirming';
+    const isInside = isScanning || step === 'review' || step === 'reserve' || isSigning;
     if (!isInside) return;
     const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
-      if (step === 'review') controller.discard();
-      else if (step !== 'confirming') setScanning(false);
+      if (isSigning) return true;
+      if (step === 'review' || step === 'reserve') controller.discard();
+      else setScanning(false);
       return true;
     });
     return () => subscription.remove();
-  }, [isScanning, step, controller]);
+  }, [isScanning, step, isSigning, controller]);
 
   const change = (next: Partial<SendDraft>) => {
     setDraft((known) => ({ ...known, ...next }));
@@ -74,6 +77,16 @@ export default function Send({ onBack, onMovement }: SendProps) {
           onRenew={() => (request.current ? prepare(request.current) : controller.discard())}
         />
       );
+    case 'reserve':
+      return (
+        <Reserve
+          review={send.review}
+          isConfirming={send.isConfirming}
+          onConfirm={() => void controller.confirmReserve()}
+          onCancel={() => controller.discard()}
+          onRenew={() => void controller.prepareReserve(draft.feeRate)}
+        />
+      );
     case 'sent':
       return <Sent review={send.review} txid={send.txid} onWallet={leave} onMovement={openMovement} />;
     case 'uncertain':
@@ -98,6 +111,7 @@ export default function Send({ onBack, onMovement }: SendProps) {
           onDestination={changeDestination}
           onScan={() => setScanning(true)}
           onReview={prepare}
+          onReserve={() => void controller.prepareReserve(draft.feeRate)}
           onBack={onBack}
         />
       );
