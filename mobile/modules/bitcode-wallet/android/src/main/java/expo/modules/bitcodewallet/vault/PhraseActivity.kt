@@ -331,9 +331,12 @@ internal class PhraseActivity : Activity() {
   }
 
   private fun report(e: Throwable) {
-    when ((e as? WalletFailure)?.code) {
-      WalletErrorCode.AUTH_CANCELLED -> showNote(R.string.bitcode_wallet_not_unlocked)
-      WalletErrorCode.PHRASE_INVALID -> showNote(R.string.bitcode_wallet_wrong_checksum, isError = true)
+    val code = (e as? WalletFailure)?.code
+    when {
+      code == WalletErrorCode.AUTH_CANCELLED -> showNote(R.string.bitcode_wallet_not_unlocked)
+      code == WalletErrorCode.PHRASE_INVALID -> showNote(R.string.bitcode_wallet_wrong_checksum, isError = true)
+      // The words are right and only the note about it was not saved: the user can try again.
+      step == Step.QUIZ -> showNote(R.string.bitcode_wallet_not_saved, isError = true)
       else -> {
         failure = e
         finish()

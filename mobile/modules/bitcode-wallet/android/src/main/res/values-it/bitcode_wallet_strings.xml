@@ -46,4 +46,5 @@
   <string name="bitcode_wallet_unlock_sign_why">bitcode firma il pagamento che hai appena controllato.</string>
   <string name="bitcode_wallet_unlock_open">Apri il wallet</string>
   <string name="bitcode_wallet_unlock_open_why">bitcode prepara il wallet su questo telefono.</string>
+  <string name="bitcode_wallet_not_saved">Le parole sono giuste, ma la verifica non è stata salvata. Riprova.</string>
 </resources>

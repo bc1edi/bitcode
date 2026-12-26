@@ -8,6 +8,8 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.yield
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -50,6 +52,13 @@ class ScreenVisitTest {
     visit.end(null)
     running.join()
     assertFalse(operations.isBusy)
+  }
+
+  @Test fun `a failure after the phrase was reached is not a failed creation`() {
+    val failure = WalletFailure(WalletErrorCode.STORAGE_FAILED)
+    assertNull(PhraseRequest.outcomeOf(reachedPhrase = true, failure))
+    assertSame(failure, PhraseRequest.outcomeOf(reachedPhrase = false, failure))
+    assertEquals(WalletErrorCode.AUTH_CANCELLED, (PhraseRequest.outcomeOf(reachedPhrase = false, null) as WalletFailure).code)
   }
 
   @Test fun `the failure of the screen reaches the caller`() = runBlocking {

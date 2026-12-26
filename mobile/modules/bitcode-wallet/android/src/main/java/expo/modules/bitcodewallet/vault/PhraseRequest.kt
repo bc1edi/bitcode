@@ -20,9 +20,8 @@ internal class PhraseRequest(
 
   fun attach(closeScreen: () -> Unit) = visit.arrive(closeScreen)
 
-  /** Called once the screen has gone and its work has ended. Leaving before the phrase was reached is a cancellation. */
-  fun settle(reachedPhrase: Boolean, failure: Throwable?) =
-    visit.end(failure ?: if (reachedPhrase) null else WalletFailure(WalletErrorCode.AUTH_CANCELLED))
+  /** Called once the screen has gone and its work has ended. */
+  fun settle(reachedPhrase: Boolean, failure: Throwable?) = visit.end(outcomeOf(reachedPhrase, failure))
 
   suspend fun runOn(context: Context) = withContext(Dispatchers.Main) {
     pending = this@PhraseRequest
@@ -38,5 +37,12 @@ internal class PhraseRequest(
     private var pending: PhraseRequest? = null
 
     fun current(): PhraseRequest? = pending
+
+    /**
+     * With the phrase reached the wallet exists, so the caller reads its state again, whatever failed later.
+     * Leaving before is a cancellation.
+     */
+    fun outcomeOf(reachedPhrase: Boolean, failure: Throwable?): Throwable? =
+      if (reachedPhrase) null else failure ?: WalletFailure(WalletErrorCode.AUTH_CANCELLED)
   }
 }
