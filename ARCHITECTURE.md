@@ -9,7 +9,7 @@ This document describes the implemented bitcode 1.0 architecture after Phases 0 
 | Baseline | Value |
 | --- | --- |
 | Release track | bitcode 1.0 (`release/1.0`, Phases 0 through 6 implemented) |
-| Shared package version | `1.1.0` in [package.json](package.json) and [desktop/package.json](desktop/package.json), read via [src/version.mjs](src/version.mjs) and checked by [scripts/version.mjs](scripts/version.mjs) |
+| Shared package version | `1.2.0` in [package.json](package.json) and [desktop/package.json](desktop/package.json), read via [src/version.mjs](src/version.mjs) and checked by [scripts/version.mjs](scripts/version.mjs) |
 | Runtime | Node.js `>=22.0.0`, ESM |
 | Static checks | `npm run lint` (`node --check` across workspace `.mjs` files), `npm run typecheck` (`tsc -p tsconfig.json`), 600-line source ceiling in `src/` and `desktop/core/` (`tests/lint.test.mjs`) |
 | Coverage gates | [scripts/coverage.mjs](scripts/coverage.mjs): `src/` >= 78% lines / 74% branches / 73% functions; `agent core and finance` >= 93% lines / 80% branches / 90% functions |
