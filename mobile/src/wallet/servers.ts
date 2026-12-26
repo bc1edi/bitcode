@@ -15,19 +15,19 @@ function isHost(host: string): boolean {
   return labels.length === 4 && labels.every((label) => /^(0|[1-9]\d{0,2})$/.test(label) && Number(label) <= 255);
 }
 
-const refused = (detail: string) => ({ ok: false, code: 'SERVER_REFUSED', detail }) as const;
+const invalid = (detail: string) => ({ ok: false, code: 'SERVER_URL_INVALID', detail }) as const;
 
 function normalize(input: string, scheme: Scheme): WalletResult<string> {
   const text = input.trim();
   if (!text.toLowerCase().startsWith(scheme + '://')) return { ok: false, code: 'SERVER_NOT_HTTPS', detail: null };
-  if (/^[a-z]+:\/\/[^/?#]*@/i.test(text)) return refused('credentials in address');
+  if (/^[a-z]+:\/\/[^/?#]*@/i.test(text)) return invalid('credentials in address');
   const parts = text.length <= MAX_LENGTH ? URL_PARTS.exec(text) : null;
-  if (!parts) return refused('malformed address');
+  if (!parts) return invalid('malformed address');
   const [, rawHost = '', rawPort, rawPath = ''] = parts;
   const host = rawHost.toLowerCase();
   const port = rawPort === undefined ? null : Number(rawPort);
-  if (!isHost(host) || (port !== null && (port < 1 || port > 65535))) return refused('malformed address');
-  if (rawPath.split('/').some((segment) => segment === '.' || segment === '..')) return refused('malformed address');
+  if (!isHost(host) || (port !== null && (port < 1 || port > 65535))) return invalid('malformed address');
+  if (rawPath.split('/').some((segment) => segment === '.' || segment === '..')) return invalid('malformed address');
   const suffix = port === null || (scheme === 'https' && port === 443) ? '' : ':' + port;
   return { ok: true, value: scheme + '://' + host + suffix + rawPath.replace(/\/+$/, '') };
 }

@@ -139,6 +139,7 @@ export type WalletErrorCode =
   | 'SERVER_UNREACHABLE'
   | 'SERVER_REFUSED'
   | 'SERVER_NOT_HTTPS'
+  | 'SERVER_URL_INVALID'
   | 'BACKUP_PASSWORD_WRONG'
   | 'BACKUP_INVALID'
   | 'BACKUP_OUTDATED'
@@ -183,7 +184,10 @@ export interface WalletEngine {
   receive(request: ReceiveRequest): Promise<WalletResult<ReceiveTarget>>;
 
   prepareSend(request: SendRequest): Promise<WalletResult<SendReview>>;
-  /** Asks for the fingerprint or the PIN, checks the transaction against the review, signs and sends once. */
+  /**
+   * Asks for the fingerprint or the PIN, checks the transaction against the review, signs and sends once.
+   * Any failure except `INTERNAL` guarantees that nothing left the phone; a doubt resolves as `uncertain`.
+   */
   confirmSend(reviewId: string): Promise<WalletResult<SendOutcome>>;
   discard(reviewId: string): Promise<WalletResult<null>>;
 
