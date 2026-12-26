@@ -128,7 +128,7 @@ internal class SeedVault(
     onPhrase: (Phrase) -> Unit,
     keep: (Phrase) -> Unit
   ) = withoutSecrets {
-    if (storage.read(VAULT) != null) throw WalletFailure(WalletErrorCode.WALLET_EXISTS)
+    requireNoVault()
     requireScreenLock(unlocker)
     val id = ByteArray(VaultFile.ID_BYTES).also(random::nextBytes)
     val alias = aliasOf(id)
@@ -141,6 +141,8 @@ internal class SeedVault(
       }
       val cipher = unlocker.unlock(policy, reason) { keys.sealingCipher(alias) }
       withContext(NonCancellable + Dispatchers.IO) {
+        // The prompt can take minutes, so look again before writing.
+        requireNoVault()
         storage.write(VAULT, seal(entropy, policy, id, cipher).encode())
         if (isConfirmed) storage.write(CONFIRMED, id)
         val phrase = Bip39.phraseOf(entropy)
@@ -155,7 +157,7 @@ internal class SeedVault(
         keep(phrase)
       }
     } finally {
-      if (!isStored) withContext(NonCancellable + Dispatchers.IO) { discard(alias) }
+      if (!isStored) withContext(NonCancellable + Dispatchers.IO) { discard(id) }
     }
   }
 
@@ -185,14 +187,18 @@ internal class SeedVault(
 
   /**
    * The file goes before the key, and a file that stays keeps its key: the opposite would look like a lost key of a
-   * phrase nobody has seen. A key without a file is removed by the next creation.
+   * phrase nobody has seen. A key without a file is removed by the next creation. The files of another vault stay.
    */
-  private fun discard(alias: String) {
+  private fun discard(id: ByteArray) {
     runCatching {
-      storage.delete(CONFIRMED)
-      storage.delete(VAULT)
-      keys.delete(alias)
+      if (storage.read(CONFIRMED)?.contentEquals(id) == true) storage.delete(CONFIRMED)
+      if (storage.read(VAULT)?.let { VaultFile.decode(it).id.contentEquals(id) } == true) storage.delete(VAULT)
+      keys.delete(aliasOf(id))
     }
+  }
+
+  private fun requireNoVault() {
+    if (storage.read(VAULT) != null) throw WalletFailure(WalletErrorCode.WALLET_EXISTS)
   }
 
   private fun requireScreenLock(unlocker: Unlocker) {

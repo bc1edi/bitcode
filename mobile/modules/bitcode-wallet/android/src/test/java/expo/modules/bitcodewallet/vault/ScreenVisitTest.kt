@@ -5,7 +5,9 @@ import expo.modules.bitcodewallet.WalletFailure
 import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.yield
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -34,6 +36,20 @@ class ScreenVisitTest {
     val failure = runCatching { visit.run { visit.arrive { closed++; visit.end(null) } } }.exceptionOrNull()
     assertEquals(WalletErrorCode.AUTH_CANCELLED, (failure as WalletFailure).code)
     assertEquals(1, closed)
+  }
+
+  @Test fun `a caller that goes away waits for the screen to end`() = runBlocking {
+    val operations = OneAtATime()
+    val visit = ScreenVisit()
+    val running = async { operations.run { visit.run { visit.arrive { closed++ } } } }
+    while (!operations.isBusy) yield()
+    running.cancel()
+    while (closed == 0) yield()
+    delay(20)
+    assertTrue(operations.isBusy)
+    visit.end(null)
+    running.join()
+    assertFalse(operations.isBusy)
   }
 
   @Test fun `the failure of the screen reaches the caller`() = runBlocking {

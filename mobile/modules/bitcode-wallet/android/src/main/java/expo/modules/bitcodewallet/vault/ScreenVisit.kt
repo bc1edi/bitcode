@@ -3,6 +3,8 @@ package expo.modules.bitcodewallet.vault
 import expo.modules.bitcodewallet.WalletErrorCode
 import expo.modules.bitcodewallet.WalletFailure
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 
 /**
@@ -12,8 +14,9 @@ import kotlinx.coroutines.withTimeoutOrNull
 internal class ScreenVisit(private val arrivalMs: Long = ARRIVAL_MS, private val stayMs: Long? = null) {
   private val arrival = CompletableDeferred<Unit>()
   private val outcome = CompletableDeferred<Unit>()
-  private var close: () -> Unit = {}
+  private lateinit var close: () -> Unit
 
+  /** After [closeScreen] the screen has to call [end], even if the caller has gone. */
   fun arrive(closeScreen: () -> Unit) {
     close = closeScreen
     arrival.complete(Unit)
@@ -31,7 +34,8 @@ internal class ScreenVisit(private val arrivalMs: Long = ARRIVAL_MS, private val
       if (stayMs == null) outcome.await()
       else withTimeoutOrNull(stayMs) { outcome.await() } ?: throw cancelled("timeout")
     } finally {
-      close()
+      // The screen may still be writing the vault: nothing else starts before it has ended.
+      if (arrival.isCompleted) withContext(NonCancellable) { close(); outcome.join() }
     }
   }
 

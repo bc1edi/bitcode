@@ -3,7 +3,6 @@ package expo.modules.bitcodewallet.vault
 import expo.modules.bitcodewallet.WalletErrorCode
 import expo.modules.bitcodewallet.WalletFailure
 import java.io.File
-import java.io.IOException
 import java.security.SecureRandom
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
@@ -177,12 +176,37 @@ class SeedVaultTest {
   }
 
   @Test fun `an undone creation whose file stays keeps the key`() = runBlocking {
-    var isDiskBroken = false
-    val broken = SeedVault(VaultStorage(directory) { if (isDiskBroken) throw IOException() }, keys, SecureRandom())
     fails(WalletErrorCode.SERVER_UNREACHABLE) {
-      broken.create(unlocker, { isDiskBroken = true; throw WalletFailure(WalletErrorCode.SERVER_UNREACHABLE) }) {}
+      vault.create(unlocker, { directory.setWritable(false); throw WalletFailure(WalletErrorCode.SERVER_UNREACHABLE) }) {}
     }
-    assertEquals(VaultState.UNCONFIRMED, newVault().state())
+    directory.setWritable(true)
+    assertEquals(VaultState.UNCONFIRMED, vault.state())
+  }
+
+  @Test fun `a vault that appears during the prompt is not replaced`() = runBlocking {
+    val other = VaultFile(KeyPolicy.EVERY_USE, ByteArray(16) { 1 }, ByteArray(12), ByteArray(32)).encode()
+    unlocker.waitFor = CompletableDeferred()
+    val creation = async { runCatching { create() }.exceptionOrNull() as WalletFailure }
+    while (unlocker.asked.isEmpty()) yield()
+    directory.mkdirs()
+    vaultFile.writeBytes(other)
+    unlocker.waitFor?.complete(Unit)
+    assertEquals(WalletErrorCode.WALLET_EXISTS, creation.await().code)
+    assertArrayEquals(other, vaultFile.readBytes())
+  }
+
+  @Test fun `undoing a creation leaves the files of another vault`() = runBlocking {
+    val other = VaultFile(KeyPolicy.EVERY_USE, ByteArray(16) { 1 }, ByteArray(12), ByteArray(32))
+    fails(WalletErrorCode.INTERNAL) {
+      vault.create(unlocker, {
+        vaultFile.writeBytes(other.encode())
+        File(directory, "confirmed.bin").writeBytes(other.id)
+        throw IllegalStateException()
+      }) {}
+    }
+    assertArrayEquals(other.encode(), vaultFile.readBytes())
+    assertArrayEquals(other.id, File(directory, "confirmed.bin").readBytes())
+    assertTrue(keys.stored.isEmpty())
   }
 
   @Test fun `the phrase is blanked after use, also when the block fails`() = runBlocking {
