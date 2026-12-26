@@ -1,6 +1,6 @@
 # BuildPhases: wallet Bitcoin e USDT nell'app Android
 
-Aggiornato al 26/12/2026. Base: `main` a `f44e34a` (bitcode 1.2.0). Branch: `feat/mobile-wallet`. Stato: piano pronto, nessun codice scritto.
+Aggiornato al 26/12/2026. Base: `main` a `f44e34a` (bitcode 1.2.0). Branch: `feat/mobile-wallet`. Stato: versione 1.3 scritta e in prova su emulatore; 1.4 e 1.5 da iniziare.
 
 ## Obiettivo
 
@@ -48,7 +48,6 @@ Controlli del 26/12/2026:
 | KaleidoSwap su Mutinynet | Risponde. Coppia BTC/USDT attiva, canali da 50.000 a 1.000.000 sat |
 | Identificativo dell'USDT di prova | Diverso da quello che il servizio dava il 13/12/2026. Su Mutinynet può cambiare ancora |
 | Prezzo in euro | `mempool.space/api/v1/prices` restituisce EUR |
-| Wallet KaleidoSwap per telefono (`kaleidoswap/Rate`) | MIT, Expo. Il suo modulo Kotlin per `rgb-lib` ha circa 750 righe ed è il riferimento migliore |
 
 USDT di UTEXO, dalla [documentazione ufficiale](https://docs.utexo.com/usdt-on-bitcoin/overview) del 24/12/2026:
 
@@ -61,7 +60,7 @@ USDT di UTEXO, dalla [documentazione ufficiale](https://docs.utexo.com/usdt-on-b
 | Stabilità | `rgb-lib` avverte che BFA può cambiare e può compromettere altri asset nello stesso wallet. Lo consiglia solo su reti di test |
 | Lightning | L'SDK per telefoni lo indica come in lavorazione e solo per test |
 
-Prove del nodo Lightning sul telefono, dicembre 2026. La versione è la stessa, 0.17.0-beta.3, ma nel pacchetto per il runtime Bare e non in quello Kotlin previsto qui:
+Prove del nodo Lightning 0.17.0-beta.3 sul telefono, dicembre 2026. Vanno ripetute con il pacchetto Kotlin previsto qui:
 
 | Prova | Esito |
 | --- | --- |
@@ -84,7 +83,7 @@ Non ancora verificato:
 - quale schema RGB usa l'USDT di KaleidoSwap;
 - peso dell'APK, tempi e consumo sul telefono di Edi.
 
-Strade scartate: il fork di UniSat (l'app mobile non è pubblica, il resto dipende dai loro server), la decompilazione del loro APK (codice senza licenza), BDK (non gestisce RGB), `@scure` nel telefono (nessun supporto RGB), il fork di Rate (molte reti e funzioni da togliere, usa mainnet). Da Rate si può copiare codice conservando il copyright in `mobile/THIRD_PARTY_NOTICES.md`.
+Strade scartate: il fork di UniSat (l'app mobile non è pubblica, il resto dipende dai loro server), la decompilazione del loro APK (codice senza licenza), BDK (non gestisce RGB), `@scure` nel telefono (nessun supporto RGB).
 
 ## Architettura
 
@@ -148,18 +147,6 @@ Il coordinatore è la sessione principale di Claude Code. Prepara i contratti, a
 11. Nessun agente legge `~/.bitcode`, frasi, chiavi di firma o dati del wallet di Edi. Le prove usano wallet creati apposta.
 12. Commit piccoli in formato Conventional Commits. Push, PR e release solo dal coordinatore, dopo l'ok di Edi.
 13. Nel codice e nelle descrizioni degli strumenti non si scrive come il modello deve ragionare.
-14. Il codice già disponibile da adattare lo prepara il coordinatore in `.sats-build/wallet/riuso/`, fuori da Git, con nomi e testi già ripuliti. Gli agenti leggono solo quella cartella.
-
-### Codice da adattare
-
-| Pezzo | Compito | Lavoro da fare |
-| --- | --- | --- |
-| Controllo tra fattura e riepilogo confermato | B3, L3 | Portarlo sui tipi del contratto. Destinatario, asset, importo o data diversi fermano l'invio |
-| Attesa dell'esito | B3, L3 | Un tempo scaduto diventa "Da verificare", mai riuscito o fallito |
-| Cronologia senza doppioni e con scrittura sicura | B3 | Estenderla a BTC e a più asset, con importi interi |
-| Client KaleidoSwap e macchina a stati dello swap | L3 | Copre solo BTC verso USDT. Aggiungere il verso contrario e i test |
-| Maker di prova e controllo dei servizi Mutinynet | P0.5, L0, L6 | Usarli come strumenti in `scripts/mobile/`, fuori dall'app |
-| Prova di chiusura forzata nei momenti delicati | L0, L6 | Riscriverla per il modulo Kotlin |
 
 ### Modello di incarico
 
