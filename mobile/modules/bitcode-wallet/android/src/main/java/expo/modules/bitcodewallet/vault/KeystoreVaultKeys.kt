@@ -68,7 +68,8 @@ internal class KeystoreVaultKeys(
   } catch (e: KeyPermanentlyInvalidatedException) {
     Look.Lost("invalidated")
   } catch (e: UnrecoverableKeyException) {
-    if (e.cause is KeyPermanentlyInvalidatedException) Look.Lost("invalidated") else throw unclear()
+    // From Android 10 Keystore reports an invalidated key here without a cause. Its passing failures have one.
+    if (e.cause == null || e.cause is KeyPermanentlyInvalidatedException) Look.Lost("invalidated") else throw unclear()
   }
 
   private sealed interface Look {

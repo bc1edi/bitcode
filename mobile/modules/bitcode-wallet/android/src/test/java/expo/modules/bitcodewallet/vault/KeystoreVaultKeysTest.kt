@@ -6,7 +6,9 @@ import java.io.InputStream
 import java.io.OutputStream
 import java.security.Key
 import java.security.KeyStore
+import java.security.KeyStoreException
 import java.security.KeyStoreSpi
+import java.security.UnrecoverableKeyException
 import java.security.cert.Certificate
 import java.util.Collections
 import java.util.Date
@@ -42,6 +44,9 @@ private class ScriptedKeystore(private val answers: Iterator<Answer>) : KeyStore
 class KeystoreVaultKeysTest {
   private val present: Answer = { SecretKeySpec(ByteArray(32), "AES") }
   private val missing: Answer = { null }
+  /** As AndroidKeyStoreSpi does from Android 10: only the message is kept. */
+  private val invalidated: Answer = { throw UnrecoverableKeyException("Key permanently invalidated") }
+  private val unreachable: Answer = { throw UnrecoverableKeyException("Failed").apply { initCause(KeyStoreException("system error")) } }
   private var waits = 0
 
   @Test fun `a key that is there is used at once`() {
@@ -57,6 +62,22 @@ class KeystoreVaultKeysTest {
   @Test fun `a key missing twice is lost`() {
     assertFalse(keysThat(missing, missing).isUsable("key"))
     fails(WalletErrorCode.KEY_INVALIDATED, missing, missing)
+  }
+
+  @Test fun `an invalidation without a cause is a lost key, if it is repeated`() {
+    fails(WalletErrorCode.KEY_INVALIDATED, invalidated, invalidated)
+    assertTrue(keysThat(invalidated, present).isUsable("key"))
+  }
+
+  @Test fun `a failure with a cause may pass, so the key is not lost`() {
+    fails(WalletErrorCode.STORAGE_FAILED, unreachable)
+    fails(WalletErrorCode.STORAGE_FAILED, missing, unreachable)
+    fails(WalletErrorCode.STORAGE_FAILED, invalidated, unreachable)
+  }
+
+  @Test fun `two different answers leave the doubt`() {
+    fails(WalletErrorCode.STORAGE_FAILED, missing, invalidated)
+    fails(WalletErrorCode.STORAGE_FAILED, invalidated, missing)
   }
 
   private fun fails(code: WalletErrorCode, vararg answers: Answer) {
