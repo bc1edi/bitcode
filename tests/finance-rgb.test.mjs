@@ -4,6 +4,7 @@ import { mkdtempSync, mkdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { parseUnits, formatUnits, parseRgbInvoiceDetails } from "../src/rgb/format.mjs";
+import { rlnRequest } from "../src/rgb/node-api.mjs";
 import { rgbTools } from "../src/rgb/tools.mjs";
 import { executeProposal, financeStatus, prepareProposal, reconcileProposal, setFinancePolicy } from "../src/finance/engine.mjs";
 import { createRgbRail, normalizeRgbNetwork, probeRlnNetwork } from "../src/finance/rails/rgb.mjs";
@@ -390,4 +391,70 @@ test("callTool MCP client, probeRlnNetwork, registry and financeAgentTools work 
 
   assert.equal(parseRgbInvoiceDetails("not an invoice"), null);
   assert.throws(() => parseRgbInvoiceDetails("rgb:~/~/~/sbc:utxob:abc?expiry=bad"), /invalid expiry/);
+});
+
+const SEALED_EXPIRY = Math.floor(Date.now() / 1000) + 7_200;
+const SEALED_INVOICE = `rgb:~/~/~/sbc:utxob:_sealedRecipient-abcdef012345?expiry=${SEALED_EXPIRY}&pk=${"4a".repeat(32)}&endpoints=rpcs://proxy.iriswallet.com/1.0/json-rpc`;
+
+function sealedNode(x, decoded = {}) {
+  const requests = [];
+  const nodeRequest = async (route, body) => {
+    requests.push([route, body]);
+    if (route === "/sendrgb") return { txid: "cd".repeat(32) };
+    const parsed = parseRgbInvoiceDetails(body.invoice);
+    const full = body.invoice.includes("pk=");
+    return { recipient_id: parsed.recipient_id, encryption: "Required", public_key: full ? "4a".repeat(32) : null, expiration_timestamp: full ? SEALED_EXPIRY : null, ...decoded };
+  };
+  return { requests, rail: createRgbRail({ mcpImpl: { ...x.mcp, nodeRequest } }) };
+}
+
+test("a 0.11 node receives the recipient key, encryption and expiry that kaleido-mcp omits", async t => {
+  const x = setup(t), { rail, requests } = sealedNode(x);
+  const p = await prepareProposal(rail, {}, { assetId: USDT, invoice: SEALED_INVOICE, amount: "2.5" }, { root: x.root });
+  assert.deepEqual(requests, [["/decodergbinvoice", { invoice: SEALED_INVOICE }]]);
+  const sent = await executeProposal({ rgb: rail }, {}, p.id, { root: x.root, approve: () => true });
+  assert.equal(sent.status, "submitted");
+  assert.equal(x.calls.send.length, 0);
+  const [route, body] = requests.at(-1);
+  assert.equal(route, "/sendrgb");
+  assert.equal(body.donation, false);
+  assert.equal(body.sender_transport_endpoint, "rpcs://proxy.iriswallet.com/1.0/json-rpc");
+  assert.equal(body.expiration_timestamp, SEALED_EXPIRY - 900);
+  assert.deepEqual(body.recipient_map, { [USDT]: [{
+    recipient_id: p.to,
+    assignment: { type: "Fungible", value: 2_500_000 },
+    transport_endpoints: ["rpcs://proxy.iriswallet.com/1.0/json-rpc"],
+    public_key: "4a".repeat(32),
+    encryption: "Required",
+    expiration_timestamp: SEALED_EXPIRY,
+  }] });
+});
+
+test("a 0.11 node refuses bare recipients, old invoices and invoices about to expire before any send", async t => {
+  const x = setup(t), { rail, requests } = sealedNode(x);
+  const prepare = (target, on = rail) => prepareProposal(on, {}, { assetId: USDT, amount: "1", ...target }, { root: x.root });
+  await assert.rejects(prepare({ invoice: INVOICE }), /proxy protocol 1\.0/);
+  await assert.rejects(prepare({ recipientId: "sbc:utxob:bareRecipient" }), /full invoice/);
+  assert.equal(requests.at(-1)[1].invoice, "rgb:~/~/~/sbc:utxob:bareRecipient");
+  await assert.rejects(prepare({ invoice: SEALED_INVOICE }, sealedNode(x, { expiration_timestamp: Math.floor(Date.now() / 1000) + 1_000 }).rail), /expires too soon/);
+  await assert.rejects(prepare({ invoice: SEALED_INVOICE }, sealedNode(x, { recipient_id: "sbc:utxob:other" }).rail), /different recipient/);
+  assert.equal(requests.some(([route]) => route === "/sendrgb"), false);
+});
+
+test("a 0.10 node reports no encryption and keeps sending through kaleido-mcp", async t => {
+  const x = setup(t), { rail, requests } = sealedNode(x, { encryption: undefined });
+  const p = await prepareProposal(rail, {}, { assetId: USDT, invoice: INVOICE, amount: "1" }, { root: x.root });
+  assert.equal("recipientKeys" in p, false);
+  await executeProposal({ rgb: rail }, {}, p.id, { root: x.root, approve: () => true });
+  assert.equal(x.calls.send.length, 1);
+  assert.equal(requests.length, 1);
+});
+
+test("rlnRequest posts JSON and reports the node's own error", async () => {
+  const seen = [];
+  const answer = (ok, body) => async (url, options) => { seen.push([String(url), options.method, JSON.parse(options.body)]); return { ok, status: 400, json: async () => body }; };
+  assert.deepEqual(await rlnRequest("http://localhost:3001/", answer(true, { txid: "ab" }))("/sendrgb", { a: 1 }), { txid: "ab" });
+  assert.deepEqual(seen, [["http://localhost:3001/sendrgb", "POST", { a: 1 }]]);
+  await assert.rejects(rlnRequest("http://localhost:3001", answer(false, { error: "Invalid expiration" }))("/sendrgb", {}), /Invalid expiration/);
+  await assert.rejects(rlnRequest("http://localhost:3001", answer(false, {}))("/sendrgb", {}), /HTTP 400/);
 });

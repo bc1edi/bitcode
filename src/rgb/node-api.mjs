@@ -1,0 +1,67 @@
+// @ts-check
+// Direct calls to the RGB Lightning Node for what kaleido-mcp 0.5.0 cannot
+// express. From 0.11 (RGB proxy protocol 1.0) a send must carry the receiver's
+// public key, its encryption setting and the invoice expiry.
+const SEND_LIFETIME_SECS = 86_400;
+// The node refuses a send that expires less than 10 minutes before the invoice.
+const INVOICE_MARGIN_SECS = 900;
+const MIN_SEND_LIFETIME_SECS = 600;
+const FEE_RATE = 3;
+
+/** @param {string} nodeUrl @param {typeof fetch} [fetchImpl] */
+export function rlnRequest(nodeUrl, fetchImpl = fetch) {
+  return async (route, body) => {
+    const res = await fetchImpl(new URL(route, nodeUrl), {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(body),
+      signal: AbortSignal.timeout(60_000),
+    });
+    /** @type {any} */
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data?.error || `RGB node answered HTTP ${res.status}`);
+    return data;
+  };
+}
+
+/**
+ * Reads what a 0.11 node needs to send to this invoice. Nodes before 0.11
+ * report no `encryption` and return null: kaleido-mcp can send for them.
+ * @param {(route: string, body: any) => Promise<any>} request
+ * @param {{ invoice?: string | null, recipientId: string }} target
+ */
+export async function readRecipientKeys(request, { invoice, recipientId }) {
+  const decoded = await request("/decodergbinvoice", { invoice: invoice || `rgb:~/~/~/${recipientId}` });
+  if (!decoded?.encryption) return null;
+  if (!decoded.public_key || !decoded.expiration_timestamp) {
+    throw new Error("this RGB node needs the receiver's full invoice, created by a node or wallet that uses RGB proxy protocol 1.0 (rgb-lightning-node 0.11 or later)");
+  }
+  if (decoded.recipient_id !== recipientId) throw new Error("the RGB node read a different recipient from this invoice");
+  return { publicKey: decoded.public_key, encryption: decoded.encryption, expirationTimestamp: decoded.expiration_timestamp };
+}
+
+/** @param {any} proposal @param {number} [nowSecs] */
+export function sendRgbBody(proposal, nowSecs = Math.floor(Date.now() / 1000)) {
+  const { publicKey, encryption, expirationTimestamp } = proposal.recipientKeys;
+  const endpoints = proposal.transportEndpoints || [];
+  if (!endpoints.length) throw new Error("the RGB invoice has no transport endpoint");
+  const expiration = Math.min(nowSecs + SEND_LIFETIME_SECS, expirationTimestamp - INVOICE_MARGIN_SECS);
+  if (expiration < nowSecs + MIN_SEND_LIFETIME_SECS) throw new Error("the RGB invoice expires too soon; ask the receiver for a new one");
+  return {
+    donation: false,
+    fee_rate: FEE_RATE,
+    min_confirmations: 1,
+    expiration_timestamp: expiration,
+    sender_transport_endpoint: endpoints[0],
+    recipient_map: {
+      [proposal.assetId]: [{
+        recipient_id: proposal.to,
+        assignment: { type: "Fungible", value: proposal.baseUnits },
+        transport_endpoints: endpoints,
+        public_key: publicKey,
+        encryption,
+        expiration_timestamp: expirationTimestamp,
+      }],
+    },
+  };
+}

@@ -23,6 +23,51 @@ Re-running `kaleido setup` may regenerate the file.
 Fund it from https://faucet.mutinynet.com, then create colorable UTXOs before
 receiving RGB assets (https://faucet.mutinynet.kaleidoswap.com).
 
+## Moving a node from 0.10 to 0.11
+
+Do not only change the image tag. The official 0.11.0 and 0.11.1 images are built
+without rgb-lib's import of the older data files. The node unlocks and shows
+the old balances, but it cannot send the assets ("contract is unknown"). We
+reproduced this on regtest with 0.10.3 and 0.11.1.
+
+This order worked on regtest, with transfers in both directions afterwards:
+
+1. Finish pending transfers. The upgrade fails outgoing transfers that still wait
+   for the other side, and invoices still open on 0.10 stop working.
+2. Stop the node and copy its whole `volumes` directory. 0.10 cannot open the
+   data after the upgrade, so this copy is the only way back.
+3. With the node stopped, open the wallet once with the official `rgb-lib` Python
+   package, version `0.3.0b9`:
+   `rgb_lib.Wallet.load(data_dir, fingerprint, None)`. `data_dir` is the node's
+   data directory and `fingerprint` is the content of its
+   `wallet_master_fingerprint` file. This imports the data and needs no password.
+4. Set the image to `kaleidoswap/rgb-lightning-node:0.11.1`, start the node and
+   unlock it with the usual `kaleido node unlock`.
+
+We did not test a node with open Lightning channels. Close them first.
+`kaleido node upgrade` in kaleido-cli 0.1.3 writes the 0.10.0 image, so do not run
+it on a 0.11 node.
+
+To go back, stop the node, restore the copy and the old image tag. Do this only
+if the 0.11 node has not sent or received anything: the copy does not know about
+later transfers, and using it could lose assets.
+
+0.11 works only with RGB proxy protocol 1.0, and 0.10 only with 0.2, so the two
+versions cannot send assets to each other. The proxy is part of each invoice.
+`/unlock` has no proxy field, and `kaleido node unlock --proxy-endpoint` prints
+the value without sending it to the node. `kaleido-mcp` takes the proxy for new
+invoices from `RGB_PROXY_ENDPOINT` and defaults to 0.2. The desktop app sets the
+1.0 endpoint when the node's compose file names a 0.11 or later image; restart
+the app after the upgrade. For the CLI, add this to the server's `env`:
+
+```json
+"RGB_PROXY_ENDPOINT": "rpcs://proxy.iriswallet.com/1.0/json-rpc"
+```
+
+`kaleido-mcp` 0.5.0 cannot send from a 0.11 node because it omits the receiver's
+key, encryption setting and invoice expiry. For approved sends on 0.11, bitcode
+reads them from the invoice and calls the node's `/sendrgb` itself.
+
 ## bitcode
 
 ```sh

@@ -7,7 +7,7 @@ import { isMutating } from "../runtime.mjs";
 import { prepareProposal } from "../finance/engine.mjs";
 import { createRgbRail } from "../finance/rails/rgb.mjs";
 import { proposalText } from "../finance/review.mjs";
-import { createRgbFormatter, describeRgbSend, formatUnits, prepareRgbSend } from "./format.mjs";
+import { createRgbFormatter, describeRgbSend, formatUnits, parseRgbInvoice, prepareRgbSend } from "./format.mjs";
 
 export const rgbServer = config => config?.rgb?.mcpServer || "kaleido";
 
@@ -80,7 +80,7 @@ export function rgbTools(tools, config = {}, { root = process.cwd(), getNetworkI
           const prepared = prepareRgbSend(args, knownMeta());
           const proposal = await prepareProposal(rail, config, {
             assetId: prepared.asset_id,
-            invoice: args?.invoice,
+            invoice: Object.values(args || {}).find(value => parseRgbInvoice(value)),
             recipientId: prepared.recipient_id,
             transportEndpoints: prepared.transport_endpoints,
             amount: prepared.amount,

@@ -1,10 +1,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { setup, sessionIn, until, config } from './helpers.mjs';
-import { fixCommand, probeNode, sameNode } from '../core/rgb-nodes.mjs';
+import { discoverNodes, fixCommand, probeNode, proxyEndpoint, sameNode } from '../core/rgb-nodes.mjs';
 import { setFinancePolicy, financeStatus } from '../../src/finance/engine.mjs';
 import { proposalFields } from '../../src/finance/review.mjs';
 
@@ -249,4 +249,25 @@ test('node states come from the error name first and the message second', async 
   assert.ok(sameNode('http://127.0.0.1:3001', 'http://localhost:3001/'));
   assert.ok(!sameNode('http://localhost:3001', 'http://localhost:3002'));
   assert.equal(fixCommand('unlock', { nodeUrl: 'http://localhost:3001' }, "/home/o'neil/kaleido"), `'/home/o'\\''neil/kaleido' --node-url http://localhost:3001 node unlock`);
+});
+
+test('the app gives kaleido-mcp the 1.0 proxy only when the configured node runs 0.11 or later', async () => {
+  assert.equal(proxyEndpoint('0.10.3'), null); assert.equal(proxyEndpoint(null), null);
+  assert.match(proxyEndpoint('0.11.1'), /\/1\.0\//); assert.match(proxyEndpoint('1.0.0'), /\/1\.0\//);
+  const endpointFor = async (version, env = {}) => {
+    const node = fakeNode('SignetCustom'), rgbHome = kaleidoHome(), file = path.join(rgbHome, 'default', 'docker-compose.yml');
+    writeFileSync(file, readFileSync(file, 'utf8').replace(':0.10.0', `:${version}`));
+    assert.equal(discoverNodes(rgbHome)[0].version, version);
+    let started;
+    const kaleido = { ...rgbConfig.mcp.kaleido, env: { ...rgbConfig.mcp.kaleido.env, ...env } };
+    const { c, root } = setup({ config: { ...rgbConfig, mcp: { kaleido } }, ...node, rgbHome, rgbMcpTools: async cfg => { started = cfg.mcp.kaleido.env; return node.rgbMcpTools(); } });
+    try {
+      const { s } = await sessionIn(c, root);
+      await c.invoke('chat.submit', { sessionId: s.sessionId, text: '/profile rgb' }, 'ui:1');
+      return started.RGB_PROXY_ENDPOINT;
+    } finally { c.shutdown(); }
+  };
+  assert.equal(await endpointFor('0.10.3'), undefined);
+  assert.equal(await endpointFor('0.11.1'), 'rpcs://proxy.iriswallet.com/1.0/json-rpc');
+  assert.equal(await endpointFor('0.11.1', { RGB_PROXY_ENDPOINT: 'rpcs://proxy.example/json-rpc' }), 'rpcs://proxy.example/json-rpc');
 });

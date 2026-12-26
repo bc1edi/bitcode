@@ -2,6 +2,17 @@
 
 ## [Unreleased]
 
+### RGB
+
+- bitcode can send assets from RGB Lightning Node 0.11, and Desktop picks the
+  RGB proxy that matches the version of the node. Read the
+  [upgrade steps](integrations/kaleido/README.md#moving-a-node-from-010-to-011)
+  before you change the image: the official 0.11 image alone cannot spend
+  assets received on 0.10.
+- In Desktop, set the spending limits from the RGB, Lightning or Cashu tab. They
+  no longer need a verified Bitcoin connection when another one is on a test
+  network.
+
 ## [1.2.0] - 2026-12-26
 
 The first release with the Android app. Payments still run on test networks only.

@@ -124,6 +124,7 @@ export function parseRgbInvoiceDetails(text) {
   const [prefix, kind] = match[2].split(":");
   const contractPart = match[1] && match[1] !== "~" ? `rgb:${match[1].replace(/^rgb:/, "")}` : null;
   return {
+    invoice: match[0],
     recipient_id: match[2],
     transport_endpoints: endpoints ? endpoints.split(",").filter(Boolean) : [],
     prefix,
