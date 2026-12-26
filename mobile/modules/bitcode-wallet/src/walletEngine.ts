@@ -1,31 +1,26 @@
 import type {
-  BackupState, FeeRate, Movement, AssetBalance, ReceiveTarget, SendOutcome, SendRequest, SendReview, WalletEngine, WalletResult,
+  AssetInfo, BackupState, FeeRate, Movement, AssetBalance, ReceiveTarget, ReserveReview, SendOutcome, SendRequest, SendReview, WalletEngine, WalletResult,
   WalletServers, WalletStatus, WalletSubscription, Amount,
 } from '../../../src/wallet/types.ts';
 
-/** What the native status adds to the contract: some coins may carry assets that this data does not know. */
-export type NativeWalletStatus = WalletStatus & { assetsMissing: boolean };
-
-/** The cost of the sats that must stay in the wallet before an asset can be sent. */
-export type ReserveReview = { id: string; reservedSats: Amount; feeSats: Amount; changeSats: Amount; expiresAt: number };
-
 export type NativeWalletEvents = {
-  onStatus: (status: NativeWalletStatus) => void;
+  onStatus: (status: WalletStatus) => void;
   onBalances: (event: { balances: AssetBalance[] }) => void;
   onMovements: () => void;
 };
 
 export interface NativeWallet {
   setStyle(language: string | null, isDark: boolean | null): void;
-  status(): Promise<WalletResult<NativeWalletStatus>>;
+  status(): Promise<WalletResult<WalletStatus>>;
   balances(): Promise<WalletResult<AssetBalance[]>>;
   history(): Promise<WalletResult<Movement[]>>;
-  create(servers: WalletServers): Promise<WalletResult<NativeWalletStatus>>;
-  restore(servers: WalletServers): Promise<WalletResult<NativeWalletStatus>>;
-  importBackup(servers: WalletServers): Promise<WalletResult<NativeWalletStatus>>;
-  showPhrase(): Promise<WalletResult<NativeWalletStatus>>;
-  setServers(servers: WalletServers): Promise<WalletResult<NativeWalletStatus>>;
-  refresh(): Promise<WalletResult<NativeWalletStatus>>;
+  tokens(): Promise<WalletResult<AssetInfo[]>>;
+  create(servers: WalletServers): Promise<WalletResult<WalletStatus>>;
+  restore(servers: WalletServers): Promise<WalletResult<WalletStatus>>;
+  importBackup(servers: WalletServers): Promise<WalletResult<WalletStatus>>;
+  showPhrase(): Promise<WalletResult<WalletStatus>>;
+  setServers(servers: WalletServers): Promise<WalletResult<WalletStatus>>;
+  refresh(): Promise<WalletResult<WalletStatus>>;
   erase(): Promise<WalletResult<null>>;
   receive(assetId: string, amount: Amount | null): Promise<WalletResult<ReceiveTarget>>;
   prepareSend(request: SendRequest): Promise<WalletResult<SendReview>>;
@@ -39,8 +34,6 @@ export interface NativeWallet {
 export type NativeWalletEngine = WalletEngine & {
   /** Language and theme of the native screens. Null follows the phone. */
   setStyle(language: string | null, isDark: boolean | null): void;
-  /** Prepares the sats an asset needs to be sent. `confirmSend` approves it, as it does for a payment. */
-  prepareReserve(feeRate: FeeRate): Promise<WalletResult<ReserveReview>>;
 };
 
 export function createWalletEngine(native: NativeWallet): NativeWalletEngine {
@@ -49,6 +42,7 @@ export function createWalletEngine(native: NativeWallet): NativeWalletEngine {
     status: () => native.status(),
     balances: () => native.balances(),
     history: () => native.history(),
+    tokens: () => native.tokens(),
     create: (servers) => native.create(servers),
     restore: (servers) => native.restore(servers),
     importBackup: (servers) => native.importBackup(servers),

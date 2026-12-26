@@ -196,3 +196,40 @@ test('erasing empties the view and drops the review; closing drops listeners', a
   await engine.refresh();
   assert.equal(changes, seen);
 });
+
+test('an asset without its reserve can be sent after creating it once', async () => {
+  const { wallet, state, count } = await opened({ sats: '50000', usdt: '2000000', hasReserve: false });
+  const token = { ...toBob, assetId: assets.usdt.id, amount: '1000000' };
+  await wallet.prepare(token);
+  assert.deepEqual([state().send.step, state().sendError, state().hasReserved], ['idle', 'INSUFFICIENT_SATS', false]);
+  await wallet.prepareReserve('normal');
+  assert.deepEqual([state().send.step, state().send.review.reservedSats], ['reserve', '10000']);
+  await Promise.all([wallet.confirmReserve(), wallet.confirmReserve()]);
+  assert.equal(count('confirmSend'), 1);
+  assert.deepEqual([state().send.step, state().sendError, state().hasReserved], ['idle', null, true]);
+  await wallet.prepare(token);
+  assert.equal(state().send.step, 'review');
+});
+
+test('a reserve can be tried again, dropped or left to expire like a payment', async () => {
+  let time = 0;
+  const { wallet, state, failNext, count } = await opened({ sats: '50000', now: () => time }, { now: () => time });
+  await wallet.prepareReserve('normal');
+  failNext('confirmSend', 'AUTH_CANCELLED');
+  await wallet.confirmReserve();
+  assert.deepEqual([state().send.step, state().send.isConfirming, state().hasReserved], ['reserve', false, false]);
+  wallet.discard();
+  assert.deepEqual([state().send.step, count('discard')], ['idle', 1]);
+  await wallet.prepareReserve('normal');
+  time = state().send.review.expiresAt;
+  await wallet.confirmReserve();
+  assert.deepEqual([state().send.step, state().sendError, count('confirmSend')], ['idle', 'REQUEST_EXPIRED', 1]);
+});
+
+test('a reserve whose outcome is unknown is not offered again', async () => {
+  const { wallet, state, failNext } = await opened({ sats: '50000' });
+  await wallet.prepareReserve('normal');
+  failNext('confirmSend', 'INTERNAL');
+  await wallet.confirmReserve();
+  assert.deepEqual([state().send.step, state().hasReserved], ['idle', true]);
+});

@@ -24,6 +24,7 @@ export function createWalletActions(engine: WalletEngine, controller: WalletCont
     showPhrase: () => settle(() => engine.showPhrase()),
     exportBackup: () => settle(() => engine.exportBackup()),
     erase: () => settle(() => engine.erase()),
+    tokens: () => settle(() => engine.tokens()),
     receive: (request: ReceiveRequest) => settle(() => engine.receive(request)),
   };
 }

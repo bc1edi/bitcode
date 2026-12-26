@@ -7,6 +7,7 @@ const REVIEW_LIFE_MS = 120_000;
 const FEE_SATS = { slow: 150n, normal: 300n, fast: 600n };
 const DUST_SATS = 330n;
 const CARRIER_SATS = 1_000n;
+const RESERVE_SATS = 10_000n;
 
 const ok = (value) => ({ ok: true, value });
 const failure = (code) => ({ ok: false, code, detail: null });
@@ -15,7 +16,7 @@ const failure = (code) => ({ ok: false, code, detail: null });
  * A wallet without keys or network. `failNext(method, code)` breaks the next call, `nextOutcome` makes a send end
  * in doubt, `hold(method)` keeps a call pending until the returned function runs.
  */
-export function createFakeEngine({ phase = 'none', sats = '0', usdt = '0', now = Date.now } = {}) {
+export function createFakeEngine({ phase = 'none', sats = '0', usdt = '0', hasReserve = true, assetsMissing = false, now = Date.now } = {}) {
   const listeners = { onStatus: new Set(), onBalances: new Set(), onMovements: new Set() };
   const failures = new Map();
   const holds = new Map();
@@ -27,7 +28,7 @@ export function createFakeEngine({ phase = 'none', sats = '0', usdt = '0', now =
   let movements = [];
   let state = {
     phase, network: 'mutinynet', servers: phase === 'none' ? null : servers, refreshedAt: null,
-    backup: { madeAt: null, outdated: BigInt(usdt) > 0n },
+    backup: { madeAt: null, outdated: BigInt(usdt) > 0n }, assetsMissing,
   };
 
   const emit = (name, value) => { for (const listener of listeners[name]) listener(value); };
@@ -51,7 +52,7 @@ export function createFakeEngine({ phase = 'none', sats = '0', usdt = '0', now =
   };
 
   const open = (chosen) => {
-    if (state.phase !== 'none') return failure('WALLET_EXISTS');
+    if (state.phase !== 'none' && state.phase !== 'key_lost') return failure('WALLET_EXISTS');
     if (!chosen.esploraUrl.startsWith('https://') || !chosen.rgbProxyUrl.startsWith('rpcs://')) return failure('SERVER_NOT_HTTPS');
     setState({ phase: 'ready', servers: chosen });
     return ok(structuredClone(state));
@@ -66,6 +67,7 @@ export function createFakeEngine({ phase = 'none', sats = '0', usdt = '0', now =
     const value = BigInt(amount), fee = FEE_SATS[feeRate];
     if (isBitcoin && value < DUST_SATS) return failure('AMOUNT_TOO_SMALL');
     if (!isBitcoin && value > funds.usdt) return failure('INSUFFICIENT_FUNDS');
+    if (!isBitcoin && !hasReserve) return failure('INSUFFICIENT_SATS');
     const carrier = isBitcoin ? 0n : CARRIER_SATS;
     const change = funds.btc - fee - carrier - (isBitcoin ? value : 0n);
     if (change < 0n) return failure(isBitcoin ? 'INSUFFICIENT_FUNDS' : 'INSUFFICIENT_SATS');
@@ -77,11 +79,28 @@ export function createFakeEngine({ phase = 'none', sats = '0', usdt = '0', now =
     return ok(structuredClone(review));
   };
 
+  const prepareReserve = (feeRate) => {
+    const change = funds.btc - RESERVE_SATS - FEE_SATS[feeRate];
+    if (change < 0n) return failure('INSUFFICIENT_FUNDS');
+    const review = {
+      id: `review-${++counter}`, reservedSats: String(RESERVE_SATS), feeSats: String(FEE_SATS[feeRate]),
+      changeSats: String(change), expiresAt: now() + REVIEW_LIFE_MS,
+    };
+    reviews.set(review.id, review);
+    return ok(structuredClone(review));
+  };
+
   const confirm = (id) => {
     const review = reviews.get(id);
     if (!review) return failure('REVIEW_NOT_FOUND');
     reviews.delete(id);
     if (review.expiresAt <= now()) return failure('REQUEST_EXPIRED');
+    if ('reservedSats' in review) {
+      hasReserve = true;
+      funds = { ...funds, btc: BigInt(review.changeSats) };
+      emit('onBalances', balances());
+      return ok({ state: 'sent', txid: String(counter).padStart(64, '0') });
+    }
     const isBitcoin = review.asset.id === 'btc';
     funds = { btc: BigInt(review.changeSats), usdt: isBitcoin ? funds.usdt : funds.usdt - BigInt(review.amount) };
     const isSent = outcome === 'sent';
@@ -101,6 +120,7 @@ export function createFakeEngine({ phase = 'none', sats = '0', usdt = '0', now =
     status: method('status', false, () => ok(structuredClone(state))),
     balances: method('balances', true, () => ok(balances())),
     history: method('history', true, () => ok(structuredClone(movements))),
+    tokens: method('tokens', false, () => ok([assets.usdt])),
     create: method('create', false, open),
     restore: method('restore', false, open),
     showPhrase: method('showPhrase', true, () => { setState({ phase: 'ready' }); return ok(structuredClone(state)); }),
@@ -121,6 +141,7 @@ export function createFakeEngine({ phase = 'none', sats = '0', usdt = '0', now =
       ? { assetId: 'btc', text: 'tb1qw508d6qejxtdg4y5r3zarvary0c5xw7kxpjzsx', expiresAt: null }
       : { assetId: request.assetId, text: `fake-rgb-invoice-${request.amount ?? 'any'}`, expiresAt: now() + 3_600_000 })),
     prepareSend: method('prepareSend', true, prepare),
+    prepareReserve: method('prepareReserve', true, prepareReserve),
     confirmSend: method('confirmSend', true, confirm),
     discard: method('discard', true, (id) => { reviews.delete(id); return ok(null); }),
     exportBackup: method('exportBackup', true, () => {

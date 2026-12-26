@@ -32,6 +32,8 @@ export type WalletStatus = {
   /** When the last refresh finished, in epoch milliseconds. */
   refreshedAt: number | null;
   backup: BackupState;
+  /** Some coins may carry assets that this phone does not know, as after a restore from the words. Only bitcoin can be used. */
+  assetsMissing: boolean;
 };
 
 export type BackupState = {
@@ -94,6 +96,15 @@ export type SendReview = {
   /** Sats that leave the wallet to carry an RGB asset to its new owner. */
   carrierSats: Amount;
   /** Sats that come back to this wallet. */
+  changeSats: Amount;
+  expiresAt: number;
+};
+
+/** The cost of the sats that must stay in the wallet before an asset can be sent. */
+export type ReserveReview = {
+  id: string;
+  reservedSats: Amount;
+  feeSats: Amount;
   changeSats: Amount;
   expiresAt: number;
 };
@@ -171,10 +182,15 @@ export interface WalletEngine {
   status(): Promise<WalletResult<WalletStatus>>;
   balances(): Promise<WalletResult<AssetBalance[]>>;
   history(): Promise<WalletResult<Movement[]>>;
+  /** Tokens that can be received before owning any, USDT first. Test issuers replace their contracts, so the id is never fixed. */
+  tokens(): Promise<WalletResult<AssetInfo[]>>;
 
   /** Creates the wallet, shows the phrase and checks three words, all on native screens. */
   create(servers: WalletServers): Promise<WalletResult<WalletStatus>>;
-  /** Opens the native screen to type the phrase. Recovers bitcoin only: assets need `importBackup`. */
+  /**
+   * Opens the native screen to type the phrase. Recovers bitcoin only: assets need `importBackup`.
+   * In `key_lost` it takes only the phrase of the same wallet, and the assets on the phone stay.
+   */
   restore(servers: WalletServers): Promise<WalletResult<WalletStatus>>;
   /** Shows the phrase again after the fingerprint or the PIN, and checks three words if that is still missing. */
   showPhrase(): Promise<WalletResult<WalletStatus>>;
@@ -186,6 +202,8 @@ export interface WalletEngine {
   receive(request: ReceiveRequest): Promise<WalletResult<ReceiveTarget>>;
 
   prepareSend(request: SendRequest): Promise<WalletResult<SendReview>>;
+  /** For an asset that cannot be sent with `INSUFFICIENT_SATS`. `confirmSend` approves it, as it does for a payment. */
+  prepareReserve(feeRate: FeeRate): Promise<WalletResult<ReserveReview>>;
   /**
    * Asks for the fingerprint or the PIN, checks the transaction against the review, signs and sends once.
    * Any failure except `INTERNAL` guarantees that nothing left the phone; a doubt resolves as `uncertain`.

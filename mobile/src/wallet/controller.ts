@@ -1,5 +1,5 @@
 import type {
-  AssetBalance, Movement, SendRequest, SendReview, WalletEngine, WalletErrorCode, WalletResult, WalletStatus,
+  AssetBalance, FeeRate, Movement, ReserveReview, SendRequest, SendReview, WalletEngine, WalletErrorCode, WalletResult, WalletStatus,
   WalletSubscription,
 } from './types.ts';
 
@@ -8,6 +8,8 @@ export type SendState =
   | { step: 'preparing' }
   | { step: 'review'; review: SendReview }
   | { step: 'confirming'; review: SendReview }
+  /** The sats an asset needs before it can be sent. */
+  | { step: 'reserve'; review: ReserveReview; isConfirming: boolean }
   | { step: 'sent'; review: SendReview; txid: string }
   /** It may have left the phone. Only the user can leave this state. */
   | { step: 'uncertain'; review: SendReview; txid: string | null };
@@ -20,10 +22,12 @@ export type WalletViewState = {
   refreshing: boolean;
   error: WalletErrorCode | null;
   sendError: WalletErrorCode | null;
+  /** A reserve was sent since the app opened: another one would only lock more sats. */
+  hasReserved: boolean;
 };
 
 const INITIAL: WalletViewState = {
-  status: null, balances: [], movements: [], send: { step: 'idle' }, refreshing: false, error: null, sendError: null,
+  status: null, balances: [], movements: [], send: { step: 'idle' }, refreshing: false, error: null, sendError: null, hasReserved: false,
 };
 
 /** After these the transaction was not sent and the same review can be approved again. */
@@ -44,6 +48,10 @@ async function settle<T>(call: () => Promise<WalletResult<T>>): Promise<WalletRe
 
 const hasData = (status: WalletStatus | null): boolean => status?.phase === 'ready' || status?.phase === 'unconfirmed';
 
+/** Nothing has been signed yet, so it can be dropped. */
+const isOpenDraft = (send: SendState): boolean =>
+  send.step === 'preparing' || send.step === 'review' || (send.step === 'reserve' && !send.isConfirming);
+
 export function createWalletController(engine: WalletEngine, { now = Date.now }: { now?: () => number } = {}) {
   let state = INITIAL;
   let subscriptions: WalletSubscription[] = [];
@@ -63,7 +71,7 @@ export function createWalletController(engine: WalletEngine, { now = Date.now }:
     return versions.send;
   }
 
-  const drop = (review: SendReview) => settle(() => engine.discard(review.id));
+  const drop = (review: { id: string }) => settle(() => engine.discard(review.id));
 
   function applyStatus(status: WalletStatus): void {
     versions.status += 1;
@@ -72,9 +80,9 @@ export function createWalletController(engine: WalletEngine, { now = Date.now }:
     if (!hasData(status)) {
       versions.balances += 1;
       versions.movements += 1;
-      update({ balances: [], movements: [] });
+      update({ balances: [], movements: [], hasReserved: false });
     }
-    if (status.phase !== 'ready' && (state.send.step === 'preparing' || state.send.step === 'review')) discard();
+    if (status.phase !== 'ready' && isOpenDraft(state.send)) discard();
     if (opened) void load();
   }
 
@@ -94,9 +102,31 @@ export function createWalletController(engine: WalletEngine, { now = Date.now }:
 
   function discard(): void {
     const { send } = state;
-    if (send.step !== 'preparing' && send.step !== 'review') return;
+    if (!isOpenDraft(send)) return;
     setSend({ step: 'idle' });
-    if (send.step === 'review') void drop(send.review);
+    if ('review' in send) void drop(send.review);
+  }
+
+  /** Replaces the draft in progress with a new one. Null when something newer took its place or it failed. */
+  async function draft<T extends { id: string }>(call: () => Promise<WalletResult<T>>): Promise<T | null> {
+    const { send } = state;
+    if (send.step === 'confirming' || send.step === 'uncertain' || (send.step === 'reserve' && send.isConfirming)) return null;
+    const version = setSend({ step: 'preparing' });
+    if (send.step === 'review' || send.step === 'reserve') await drop(send.review);
+    if (version !== versions.send) return null;
+    const result = await settle(call);
+    if (version !== versions.send) {
+      if (result.ok) await drop(result.value);
+      return null;
+    }
+    if (result.ok) return result.value;
+    setSend({ step: 'idle' }, result.code);
+    return null;
+  }
+
+  async function expire(review: { id: string }): Promise<void> {
+    setSend({ step: 'idle' }, 'REQUEST_EXPIRED');
+    await drop(review);
   }
 
   return {
@@ -144,21 +174,8 @@ export function createWalletController(engine: WalletEngine, { now = Date.now }:
 
     /** A newer request replaces the one in progress. Nothing replaces a send being signed or left in doubt. */
     async prepare(request: SendRequest): Promise<void> {
-      const { send } = state;
-      if (send.step === 'confirming' || send.step === 'uncertain') return;
-      const version = setSend({ step: 'preparing' });
-      if (send.step === 'review') await drop(send.review);
-      if (version !== versions.send) return;
-      const result = await settle(() => engine.prepareSend(request));
-      if (version !== versions.send) {
-        if (result.ok) await drop(result.value);
-        return;
-      }
-      if (!result.ok) {
-        setSend({ step: 'idle' }, result.code);
-        return;
-      }
-      const review = result.value;
+      const review = await draft(() => engine.prepareSend(request));
+      if (!review) return;
       if (review.asset.id !== request.assetId || review.amount !== request.amount) {
         setSend({ step: 'idle' }, 'REVIEW_MISMATCH');
         await drop(review);
@@ -172,8 +189,7 @@ export function createWalletController(engine: WalletEngine, { now = Date.now }:
       if (send.step !== 'review') return;
       const { review } = send;
       if (now() >= review.expiresAt) {
-        setSend({ step: 'idle' }, 'REQUEST_EXPIRED');
-        await drop(review);
+        await expire(review);
         return;
       }
       // Set before the first await: a second tap finds no review to confirm.
@@ -189,6 +205,28 @@ export function createWalletController(engine: WalletEngine, { now = Date.now }:
       } else {
         setSend(KEEPS_REVIEW.includes(result.code) ? { step: 'review', review } : { step: 'idle' }, result.code);
       }
+      if (hasData(state.status)) await load();
+    },
+
+    async prepareReserve(feeRate: FeeRate): Promise<void> {
+      const review = await draft(() => engine.prepareReserve(feeRate));
+      if (review) setSend({ step: 'reserve', review, isConfirming: false });
+    },
+
+    async confirmReserve(): Promise<void> {
+      const { send } = state;
+      if (send.step !== 'reserve' || send.isConfirming) return;
+      const { review } = send;
+      if (now() >= review.expiresAt) {
+        await expire(review);
+        return;
+      }
+      setSend({ step: 'reserve', review, isConfirming: true });
+      const result = await settle(() => engine.confirmSend(review.id));
+      const mayHaveLeft = result.ok || result.code === 'INTERNAL';
+      if (mayHaveLeft) update({ hasReserved: true });
+      const canRetry = !result.ok && KEEPS_REVIEW.includes(result.code);
+      setSend(canRetry ? { step: 'reserve', review, isConfirming: false } : { step: 'idle' }, result.ok ? null : result.code);
       if (hasData(state.status)) await load();
     },
 
