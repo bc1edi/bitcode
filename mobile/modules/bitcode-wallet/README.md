@@ -23,17 +23,20 @@ The rest is in the `engine` package.
 | `ChainServer.kt` | Recognises Mutinynet, looks for a transaction or for the one that spent a coin |
 | `TestAssets.kt`, `TokenCatalog.kt` | Reads the list of test tokens, keeps the contracts already seen |
 | `Ledger.kt`, `RgbLibLedger.kt` | What the engine asks of rgb-lib, and rgb-lib itself |
-| `WalletHost.kt`, `CopyActivity.kt` | Joins vault, engine and screens; password and file of the encrypted copy |
+| `WalletHost.kt`, `Turns.kt` | Joins vault, engine and screens; one operation at a time |
+| `CopyActivity.kt`, `CopyDocument.kt` | Password of the encrypted copy, and the file of the user |
 
 ## How a send works
 
 1. `prepareSend` asks rgb-lib for a transaction, reads it back and compares recipient, amount, fee and change with the request. For an asset it also compares the asset and the amount inside the RGB data and the invoice. Any difference is `REVIEW_MISMATCH`. The review lasts 2 minutes and takes at most 100 sat/vB and 50,000 sats of fee.
 2. `confirmSend` takes only the id. It checks again, asks for the fingerprint or the PIN, and signs in a second wallet that never goes online. rgb-lib does not report a wrong key, so the engine looks for the signatures itself and checks that the transaction is the reviewed one.
 3. The send is written to disk, then handed to the network. From that moment the outcome is `sent` or `uncertain`, never an error. Every other error means that nothing has left.
-4. An `uncertain` send is never repeated by itself. `refresh` looks for it on the chain, and until it appears its coins stay locked.
-5. `retryUncertain` asks for the fingerprint or the PIN and sends the same signed transaction again, so it cannot pay twice. The signed transaction stays on disk only while the send is in doubt. The send fails, with `SERVER_REFUSED`, and its coins are free again when another transaction has spent one of them at least 6 blocks deep, when rgb-lib had already withdrawn an asset from its proxy, or when an expired asset is unknown to a proxy that would still remember it. In every other case it stays `uncertain`.
+4. An `uncertain` send is never repeated by itself. `refresh` looks for it on the chain, and until it appears its coins stay locked. A bitcoin payment that the servers accepted and later dropped, before its first block, becomes `uncertain` again.
+5. `retryUncertain` asks for the fingerprint or the PIN and sends the same signed transaction again, so it cannot pay twice. The signed transaction of an asset stays on disk while the send is in doubt, that of a bitcoin payment until its first block. The send fails, with `SERVER_REFUSED`, and its coins are free again when another transaction has spent one of them at least 6 blocks deep, when rgb-lib had already withdrawn an asset from its proxy, or when an expired asset is unknown to a proxy that would still remember it. In every other case it stays `uncertain`.
 
-Sending an asset needs sats on the keychain of the assets. `prepareReserve` prepares 10,000 of them and shows the fee; `confirmSend` approves it.
+Sending an asset needs sats on the keychain of the assets. `prepareReserve` prepares 10,000 of them and shows the fee; `confirmSend` approves it. In the history it has `kind: "reserve"` and amount zero, because only the fee leaves the wallet.
+
+Until the user has checked three words, receiving and sending fail with `PHRASE_UNCONFIRMED`.
 
 ## Test tokens
 
@@ -43,7 +46,9 @@ A token is recognised by its contract. The service that issues the test tokens c
 
 The 12 words bring back the bitcoin and not the assets, which exist only in the data of the phone and in its encrypted copy. After such a restore, the sats that carried assets look free to rgb-lib. The engine sends bitcoin only from the other keychain and has no function that empties the wallet. When it finds sats it cannot explain, the status has `assetsMissing: true` and asset operations fail with `BACKUP_OUTDATED`.
 
-A copy is compared with the chain before use. If its coins were spent later, the wallet is blocked and the data stays as it is.
+A copy is compared with the chain before use. If its coins were spent later, the phase is `blocked` and the data stays as it is. The same happens when the server contradicts the data of a wallet already in use. In this phase `refresh`, `setServers` and `erase` work and every other operation fails with `BACKUP_OUTDATED`. A refresh that finds no contradiction ends it. The phase `damaged` is only for data that cannot be read.
+
+An export encrypts the copy before it asks where to save it, so a failure until then touches no file. If the chosen file already had content, the engine keeps it in the cache and puts it back when the writing fails. It deletes only a file that was empty. The error `STORAGE_FAILED` with the detail `previous copy lost` means that the old content could not be put back.
 
 ## For the engine
 
@@ -73,6 +78,7 @@ The key does not use `setUnlockedDeviceRequired`. From Android 11 every use alre
 
 ## Limits
 
+- If the phone turns off while a copy is being written over an older file, that file stays incomplete.
 - On Android 7 to 10 any code running inside the app can use the key during those 5 seconds, and unlocking the phone opens the same window.
 - `Phrase.useAsString` makes a String for libraries that need one. Strings, the buffers of text fields and the text caches of Android cannot be blanked for certain. A phone with root access can read the memory of the app.
 - A keyboard sees what the user types. The fields ask it not to suggest or learn, but a hostile keyboard can ignore that.
