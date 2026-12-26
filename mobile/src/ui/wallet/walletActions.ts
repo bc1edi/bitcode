@@ -25,6 +25,12 @@ export function createWalletActions(engine: WalletEngine, controller: WalletCont
     exportBackup: () => settle(() => engine.exportBackup()),
     erase: () => settle(() => engine.erase()),
     tokens: () => settle(() => engine.tokens()),
+    /** Whatever the answer, the network may already know more about the payment. */
+    retryUncertain: async (movementId: string) => {
+      const result = await settle(() => engine.retryUncertain(movementId));
+      await controller.refresh();
+      return result;
+    },
     receive: (request: ReceiveRequest) => settle(() => engine.receive(request)),
   };
 }

@@ -209,6 +209,12 @@ export interface WalletEngine {
    * Any failure except `INTERNAL` guarantees that nothing left the phone; a doubt resolves as `uncertain`.
    */
   confirmSend(reviewId: string): Promise<WalletResult<SendOutcome>>;
+  /**
+   * Sends an `uncertain` movement again after the fingerprint or the PIN: the same signed transaction, so it cannot
+   * pay twice. `SERVER_REFUSED` means that it has failed for good and its coins are free. Any other failure changes
+   * nothing: the movement is still uncertain.
+   */
+  retryUncertain(movementId: string): Promise<WalletResult<SendOutcome>>;
   discard(reviewId: string): Promise<WalletResult<null>>;
 
   /** The password is typed on a native screen. Resolves once the system has written the file. */

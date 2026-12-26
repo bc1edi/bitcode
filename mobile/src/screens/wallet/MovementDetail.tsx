@@ -1,6 +1,7 @@
 import { StyleSheet, View } from 'react-native';
 import { useLocale } from '../../i18n';
 import { CopyButton } from '../../ui/CopyButton';
+import { Problem } from '../../ui/Problem';
 import { Text } from '../../ui/Text';
 import { space } from '../../ui/tokens.ts';
 import { ActionButton } from '../../ui/wallet/ActionButton';
@@ -11,6 +12,7 @@ import { CodeFact, Fact, Group } from '../../ui/wallet/Facts';
 import { FAILURE_TEXTS } from '../../ui/wallet/failures.ts';
 import { Hint, Lead } from '../../ui/wallet/Paragraph';
 import { useMoney } from '../../ui/wallet/useMoney';
+import { useRequest } from '../../ui/wallet/useRequest';
 import { useWalletText } from '../../ui/wallet/useWalletText';
 import { useWallet } from '../../ui/wallet/WalletProvider';
 import { WalletScreen } from '../../ui/wallet/WalletScreen';
@@ -22,7 +24,8 @@ export default function MovementDetail({ id, onBack }: MovementDetailProps) {
   const t = useWalletText();
   const locale = useLocale();
   const money = useMoney();
-  const { state, refresh } = useWallet();
+  const { state, actions, refresh } = useWallet();
+  const retry = useRequest();
   const movement = state.movements.find((known) => known.id === id);
   if (!movement) {
     return (
@@ -39,7 +42,18 @@ export default function MovementDetail({ id, onBack }: MovementDetailProps) {
       title={t('movement')}
       onBack={onBack}
       actions={
-        isUncertain ? <ActionButton primary icon="refresh" busy={state.refreshing} label={t('uncertain_check')} onPress={() => void refresh()} /> : null
+        isUncertain ? (
+          <>
+            <Problem text={retry.problem} />
+            <ActionButton primary icon="refresh" busy={state.refreshing && !retry.isBusy} label={t('uncertain_check')} onPress={() => void refresh()} />
+            {direction === 'out' ? (
+              <>
+                <ActionButton icon="send" busy={retry.isBusy} label={t('uncertain_retry')} onPress={() => void retry.run(() => actions.retryUncertain(id))} />
+                <Hint centered>{t('uncertain_retryBody')}</Hint>
+              </>
+            ) : null}
+          </>
+        ) : null
       }
     >
       <View style={styles.amount}>

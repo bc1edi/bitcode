@@ -15,7 +15,9 @@ export default function Index() {
   const router = useRouter();
   const isFocused = useIsFocused();
   const [chosen, setChosen] = useState(chosenTab);
-  const tab = chosen ?? (state.linked ? 'chat' : 'wallet');
+  // The welcome screen also says why the computer is gone.
+  const isChatFirst = state.linked || state.removedByComputer || state.eraseIncomplete;
+  const tab = chosen ?? (isChatFirst ? 'chat' : 'wallet');
   const select = (next: Tab) => {
     chosenTab = next;
     setChosen(next);

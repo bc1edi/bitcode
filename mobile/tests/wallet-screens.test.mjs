@@ -105,3 +105,19 @@ test('creating a wallet opens it, and a rejection of the engine becomes a failur
   fake.engine.exportBackup = () => Promise.reject(new Error('native'));
   assert.deepEqual(await actions.exportBackup(), { ok: false, code: 'INTERNAL', detail: null });
 });
+
+test('a payment in doubt is sent again and read again, also when it is refused', async () => {
+  const { engine, nextOutcome, failNext, calls } = createFakeEngine({ phase: 'ready', sats: '5000' });
+  const controller = createWalletController(engine);
+  const actions = createWalletActions(engine, controller);
+  await controller.open();
+  nextOutcome('uncertain');
+  await controller.prepare({ assetId: 'btc', destination: 'tb1qw508d6qejxtdg4y5r3zarvary0c5xw7kxpjzsx', amount: '1000', feeRate: 'normal' });
+  await controller.confirm();
+  const [{ id }] = controller.getState().movements;
+  failNext('retryUncertain', 'SERVER_REFUSED');
+  assert.equal((await actions.retryUncertain(id)).code, 'SERVER_REFUSED');
+  assert.equal(calls.filter(({ name }) => name === 'refresh').length, 1);
+  assert.equal((await actions.retryUncertain(id)).ok, true);
+  assert.equal(controller.getState().movements[0].state, 'pending');
+});

@@ -116,6 +116,15 @@ export function createFakeEngine({ phase = 'none', sats = '0', usdt = '0', hasRe
     return ok(isSent ? { state: 'sent', txid } : { state: 'uncertain', txid: null });
   };
 
+  const retryUncertain = (id) => {
+    const movement = movements.find((known) => known.id === id && known.state === 'uncertain');
+    if (!movement) return failure('REVIEW_NOT_FOUND');
+    const txid = String(counter).padStart(64, '0');
+    movements = movements.map((known) => (known === movement ? { ...known, state: 'pending', txid } : known));
+    emit('onMovements');
+    return ok({ state: 'sent', txid });
+  };
+
   const engine = {
     status: method('status', false, () => ok(structuredClone(state))),
     balances: method('balances', true, () => ok(balances())),
@@ -141,6 +150,7 @@ export function createFakeEngine({ phase = 'none', sats = '0', usdt = '0', hasRe
       ? { assetId: 'btc', text: 'tb1qw508d6qejxtdg4y5r3zarvary0c5xw7kxpjzsx', expiresAt: null }
       : { assetId: request.assetId, text: `fake-rgb-invoice-${request.amount ?? 'any'}`, expiresAt: now() + 3_600_000 })),
     prepareSend: method('prepareSend', true, prepare),
+    retryUncertain: method('retryUncertain', true, retryUncertain),
     prepareReserve: method('prepareReserve', true, prepareReserve),
     confirmSend: method('confirmSend', true, confirm),
     discard: method('discard', true, (id) => { reviews.delete(id); return ok(null); }),
