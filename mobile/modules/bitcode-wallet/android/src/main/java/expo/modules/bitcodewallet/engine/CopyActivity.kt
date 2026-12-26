@@ -26,8 +26,8 @@ import expo.modules.bitcodewallet.WalletErrorCode
 import expo.modules.bitcodewallet.WalletFailure
 import expo.modules.bitcodewallet.vault.PhraseFonts
 import expo.modules.bitcodewallet.vault.ScreenStyle
+import expo.modules.bitcodewallet.vault.ScreenVisit
 import expo.modules.bitcodewallet.vault.keepPrivate
-import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -38,18 +38,23 @@ internal class CopyChoice(val document: Uri, val password: String)
 internal class CopyRequest(val task: Task, val style: ScreenStyle) {
   enum class Task { EXPORT, IMPORT }
 
-  val outcome = CompletableDeferred<CopyChoice>()
-  var close: () -> Unit = {}
+  private val visit = ScreenVisit()
+  var choice: CopyChoice? = null
+
+  fun attach(closeScreen: () -> Unit) = visit.arrive(closeScreen)
+
+  /** Called once the screen has gone. */
+  fun settle(failure: WalletFailure?) =
+    visit.end(if (choice == null) failure ?: WalletFailure(WalletErrorCode.AUTH_CANCELLED) else null)
 
   suspend fun runOn(context: Context): CopyChoice = withContext(Dispatchers.Main) {
     if (current != null) fail(WalletErrorCode.WALLET_BUSY)
     current = this@CopyRequest
     try {
-      context.startActivity(Intent(context, CopyActivity::class.java))
-      outcome.await()
+      visit.run { context.startActivity(Intent(context, CopyActivity::class.java)) }
+      choice ?: fail(WalletErrorCode.AUTH_CANCELLED)
     } finally {
       current = null
-      close()
     }
   }
 
@@ -64,6 +69,7 @@ internal class CopyRequest(val task: Task, val style: ScreenStyle) {
 internal class CopyActivity : Activity() {
   private var request: CopyRequest? = null
   private var document: Uri? = null
+  private var failure: WalletFailure? = null
   private var fields = emptyList<EditText>()
   private lateinit var fonts: PhraseFonts
   private lateinit var note: TextView
@@ -74,6 +80,8 @@ internal class CopyActivity : Activity() {
 
   override fun onCreate(savedInstanceState: Bundle?) {
     window.setFlags(WindowManager.LayoutParams.FLAG_SECURE, WindowManager.LayoutParams.FLAG_SECURE)
+    // Without other apps drawn on top, nobody can cover the fields and collect the password.
+    if (Build.VERSION.SDK_INT >= 31) window.setHideOverlayWindows(true)
     super.onCreate(savedInstanceState)
     val current = CopyRequest.current
     // After the death of the process Android reopens the screen, but nobody waits for it any more.
@@ -82,7 +90,7 @@ internal class CopyActivity : Activity() {
       return
     }
     request = current
-    current.close = { finish() }
+    current.attach { finish() }
     buildScreen(current.task)
     if (current.task == CopyRequest.Task.IMPORT) pick(Intent(Intent.ACTION_OPEN_DOCUMENT))
   }
@@ -160,11 +168,13 @@ internal class CopyActivity : Activity() {
   }
 
   private fun pick(intent: Intent) {
+    // Other apps can give a copy any type, so all files are shown.
+    val type = if (intent.action == Intent.ACTION_CREATE_DOCUMENT) "application/octet-stream" else "*/*"
     try {
       @Suppress("DEPRECATION")
-      startActivityForResult(intent.addCategory(Intent.CATEGORY_OPENABLE).setType("application/octet-stream".takeIf { intent.action == Intent.ACTION_CREATE_DOCUMENT } ?: "*/*"), PICK)
+      startActivityForResult(intent.addCategory(Intent.CATEGORY_OPENABLE).setType(type), PICK)
     } catch (e: ActivityNotFoundException) {
-      request?.outcome?.completeExceptionally(WalletFailure(WalletErrorCode.STORAGE_FAILED, "no file picker"))
+      failure = WalletFailure(WalletErrorCode.STORAGE_FAILED, "no file picker")
       finish()
     }
   }
@@ -183,7 +193,7 @@ internal class CopyActivity : Activity() {
 
   private fun settle() {
     val chosen = document ?: return
-    request?.outcome?.complete(CopyChoice(chosen, fields.first().text.toString()))
+    request?.choice = CopyChoice(chosen, fields.first().text.toString())
     finish()
   }
 
@@ -195,7 +205,7 @@ internal class CopyActivity : Activity() {
 
   override fun onDestroy() {
     fields.forEach { it.text.clear() }
-    if (isFinishing) request?.outcome?.completeExceptionally(WalletFailure(WalletErrorCode.AUTH_CANCELLED))
+    request?.settle(failure)
     super.onDestroy()
   }
 
