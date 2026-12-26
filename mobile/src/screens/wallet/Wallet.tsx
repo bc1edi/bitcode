@@ -9,6 +9,7 @@ import { ActionButton } from '../../ui/wallet/ActionButton';
 import { Alert } from '../../ui/wallet/Alert';
 import { FAILURE_TEXTS } from '../../ui/wallet/failures.ts';
 import { Headline } from '../../ui/wallet/Paragraph';
+import { useFreshWallet } from '../../ui/wallet/useFreshWallet.ts';
 import { useRequest } from '../../ui/wallet/useRequest';
 import { useWalletText } from '../../ui/wallet/useWalletText';
 import { useWallet } from '../../ui/wallet/WalletProvider';
@@ -16,10 +17,11 @@ import { WalletScreen } from '../../ui/wallet/WalletScreen';
 import Balance, { type BalanceProps } from './Balance';
 import Welcome, { type WelcomeProps } from './Welcome';
 
-export type WalletProps = WelcomeProps & BalanceProps;
+export type WalletProps = WelcomeProps & BalanceProps & { isOpen: boolean };
 
 /** The tab of the wallet: what it shows depends only on the status of the engine. */
-export default function Wallet({ onCreate, onRestore, ...balance }: WalletProps) {
+export default function Wallet({ isOpen, onCreate, onRestore, ...balance }: WalletProps) {
+  useFreshWallet(isOpen);
   const { state } = useWallet();
   if (!state.status) return <Opening />;
   switch (state.status.phase) {

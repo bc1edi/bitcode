@@ -39,6 +39,7 @@ export default function Index() {
       </View>
       <View style={tab === 'wallet' ? styles.shown : styles.hidden}>
         <Wallet
+          isOpen={tab === 'wallet'}
           onCreate={() => router.push({ pathname: '/wallet/servers', params: { purpose: 'create' } })}
           onRestore={() => router.push({ pathname: '/wallet/servers', params: { purpose: 'restore' } })}
           onReceive={() => router.push('/wallet/receive')}

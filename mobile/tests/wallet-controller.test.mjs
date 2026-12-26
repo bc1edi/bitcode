@@ -233,3 +233,26 @@ test('a reserve whose outcome is unknown is not offered again', async () => {
   await wallet.confirmReserve();
   assert.deepEqual([state().send.step, state().hasReserved], ['idle', true]);
 });
+
+test('a busy engine is asked again, and the user sees it only when it stays busy', async () => {
+  const waits = [];
+  const { wallet, state, failNext, engine } = await opened({}, { wait: async (ms) => { waits.push(ms); } });
+  failNext('refresh', 'WALLET_BUSY');
+  await wallet.refresh();
+  assert.deepEqual([state().error, waits.length], [null, 1]);
+  engine.refresh = async () => ({ ok: false, code: 'WALLET_BUSY', detail: null });
+  await wallet.refresh();
+  assert.equal(state().error, 'WALLET_BUSY');
+});
+
+test('the last problem stays on screen while the wallet tries again', async () => {
+  const { wallet, state, failNext, hold } = await opened();
+  failNext('refresh', 'SERVER_UNREACHABLE');
+  await wallet.refresh();
+  const release = hold('refresh');
+  const retry = wallet.refresh();
+  assert.deepEqual([state().refreshing, state().error], [true, 'SERVER_UNREACHABLE']);
+  release();
+  await retry;
+  assert.deepEqual([state().refreshing, state().error], [false, null]);
+});
