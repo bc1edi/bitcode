@@ -2,6 +2,7 @@ package expo.modules.bitcodewallet.engine
 
 import expo.modules.bitcodewallet.WalletErrorCode
 import expo.modules.bitcodewallet.WalletFailure
+import java.io.IOException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.async
 import kotlinx.coroutines.runBlocking
@@ -188,8 +189,35 @@ class SendTest {
   @Test fun `without a note on disk nothing is sent`() {
     val review = phone.prepare()
     assertFails(WalletErrorCode.STORAGE_FAILED) {
-      runBlocking { phone.core.confirm(review.id) { sign -> phone.diskFailure = "full"; sign("phrase") } }
+      runBlocking { phone.core.confirm(review.id) { sign -> phone.root.resolve("sends.json.tmp").mkdir(); sign("phrase") } }
     }
+    assertNothingLeft()
+  }
+
+  @Test fun `a note whose writing failed late is removed before the coins go free`() {
+    val review = phone.prepare()
+    assertFails(WalletErrorCode.STORAGE_FAILED) {
+      runBlocking { phone.core.confirm(review.id) { sign -> phone.onSync = { phone.onSync = {}; throw IOException() }; sign("phrase") } }
+    }
+    assertNothingLeft()
+    phone.restart()
+    phone.refresh()
+    assertTrue(phone.view().movements.isEmpty())
+  }
+
+  @Test fun `a note that cannot be removed leaves a doubt and locked coins`() {
+    val review = phone.prepare()
+    val obstacle = phone.root.resolve("sends.json.tmp/kept")
+    val outcome = runBlocking {
+      phone.core.confirm(review.id) { sign -> phone.onSync = { obstacle.mkdirs(); throw IOException() }; sign("phrase") }
+    }
+    assertFalse(outcome.isSent)
+    phone.onSync = {}
+    obstacle.parentFile!!.deleteRecursively()
+    phone.restart()
+    phone.refresh()
+    assertEquals(MovementState.UNCERTAIN, phone.view().movements.single().state)
+    assertEquals(1, library.held.size)
     assertTrue(library.sent.isEmpty())
   }
 

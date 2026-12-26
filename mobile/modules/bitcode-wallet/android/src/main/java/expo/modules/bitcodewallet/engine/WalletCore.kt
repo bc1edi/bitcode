@@ -314,13 +314,31 @@ internal class WalletCore(
     val record = review.record.copy(at = now(), signed = signed)
     val earlier = files.readSends()
     if (earlier.any { it.txid == record.txid }) fail(WalletErrorCode.REVIEW_MISMATCH, "already sent")
-    files.writeSends(earlier + record)
+    try { files.writeSends(earlier + record) } catch (e: WalletFailure) {
+      if (forgets(record, earlier)) throw e
+      pending = null
+      return SendOutcome(false, record.txid)
+    }
     // From here on nothing may say that the transaction has not left.
     pending = null
     val isSent = try { ledger.send(review.draft.kind, signed) == record.txid } catch (e: Throwable) { false }
     if (isSent) runCatching { files.writeSends(earlier + record.settled(SendState.SENT)) }
     runCatching { updateView(ledger) }
     return SendOutcome(isSent, record.txid)
+  }
+
+  /**
+   * A write can fail after the note is in place. The coins may go free only without the note, or [retry] could send this
+   * payment after the user has made another one.
+   */
+  private fun forgets(record: SendRecord, earlier: List<SendRecord>): Boolean {
+    fun isNoted() = files.readSends().any { it.txid == record.txid }
+    return try {
+      if (isNoted()) runCatching { files.writeSends(earlier) }
+      !isNoted()
+    } catch (e: WalletFailure) {
+      false
+    }
   }
 
   /** ATTEMPTED unless something proves the outcome. Time alone proves nothing. */

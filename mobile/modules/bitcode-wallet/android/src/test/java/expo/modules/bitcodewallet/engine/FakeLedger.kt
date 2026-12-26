@@ -4,7 +4,6 @@ import expo.modules.bitcodewallet.WalletErrorCode
 import expo.modules.bitcodewallet.WalletFailure
 import expo.modules.bitcodewallet.vault.VaultStorage
 import java.io.File
-import java.io.IOException
 import java.nio.file.Files
 import kotlin.io.encoding.Base64
 import kotlin.io.encoding.ExperimentalEncodingApi
@@ -189,7 +188,8 @@ internal class Phone(origin: Origin = Origin.CREATED) {
   val chain = FakeChain()
   var time = 1_800_000_000_000L
   var listed = listOf(tokenInfo)
-  var diskFailure: String? = null
+  /** Runs when a new file is already in place. */
+  var onSync = {}
   val catalog = TokenCatalog(VaultStorage(File(root, "catalog")) {}, { listed })
   var core = build()
     private set
@@ -202,7 +202,7 @@ internal class Phone(origin: Origin = Origin.CREATED) {
   private fun build(): WalletCore {
     var ids = System.nanoTime()
     return WalletCore(
-      EngineFiles(root) { if (diskFailure != null) throw IOException(diskFailure) }, library,
+      EngineFiles(root) { onSync() }, library,
       Network(mapOf(1 to "good"), "tb", "https", "rpcs"), { chain }, catalog, { time }, { "%016x".format(ids++) }
     )
   }
