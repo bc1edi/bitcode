@@ -10,6 +10,7 @@ import { walletIt } from '../../mobile/src/i18n/wallet.it.ts';
 import { lanAddress, startDesktop } from './e2e-desktop.mjs';
 import { APPROVED_END, startModel } from './e2e-model.mjs';
 import { CAMERA, startPhone } from './e2e-phone.mjs';
+import { createSteps } from './e2e-steps.mjs';
 
 const DESKTOP_CHAT = 'Chat dal computer';
 const UNATTENDED_CHAT = 'Chat non presidiata';
@@ -34,26 +35,12 @@ if (!existsSync(apk)) throw new Error(`No release APK at ${apk}: build it or set
 const out = path.resolve(process.env.BITCODE_E2E_OUT || mkdtempSync(path.join(os.tmpdir(), 'bitcode-e2e-')));
 mkdirSync(out, { recursive: true });
 const work = mkdtempSync(path.join(out, 'run-'));
-const results = [];
 let model, desktop, phone, chatName;
+const { step, report } = createSteps({ out, total: 14, screenshot: async file => phone?.screenshot(file) });
 
 const shot = name => path.join(out, `${name}.png`);
 
 async function steps() {
-  const step = async (name, action) => {
-    const started = Date.now();
-    const result = { name, status: 'FAIL', seconds: 0, detail: '' };
-    results.push(result);
-    try {
-      result.detail = await action() || '';
-      result.status = 'ok';
-    } finally {
-      result.seconds = Math.round((Date.now() - started) / 1000);
-      console.log(`${result.status.padEnd(4)} ${name} (${result.seconds} s)`);
-      const file = `${String(results.length).padStart(2, '0')}-${name.replace(/\W+/g, '-')}`;
-      await phone?.screenshot(shot(file)).catch(() => {});
-    }
-  };
   const chats = async () => (await desktop.invoke('session.list', { projectId: (await desktop.invoke('project.list'))[0].projectId }));
   const toList = async () => { await phone.hideKeyboard(); await phone.back(); await phone.waitFor(it.chats_new); };
   const send = async (words, button = it.composer_send) => {
@@ -223,9 +210,6 @@ async function steps() {
   await step('nessun errore nella finestra di Desktop', async () => { expect(!desktop.errors.length, desktop.errors.join('; ')); });
 }
 
-const STEPS = 14;
-let failure = null;
-
 async function cleanUp() {
   await phone?.stop();
   await desktop?.close();
@@ -237,27 +221,10 @@ for (const signal of ['SIGINT', 'SIGTERM']) process.once(signal, () => cleanUp()
 
 try {
   await steps();
-} catch (error) {
-  failure = error;
-  results.at(-1).detail = error.message;
+} catch {
   await desktop?.screenshot('errore-desktop').catch(() => {});
   await phone?.saveLog(path.join(out, 'logcat.txt')).catch(() => {});
 } finally {
   await cleanUp();
 }
-
-const cell = text => text.replaceAll('|', '/').replace(/\s+/g, ' ');
-const report = [
-  `# Prova end to end: ${failure ? 'FALLITA' : 'superata'}`,
-  '',
-  `APK: ${apk}`,
-  `Indirizzo di Desktop: ${host}`,
-  '',
-  '| Passo | Esito | Secondi | Dettaglio |',
-  '| --- | --- | --- | --- |',
-  ...results.map(({ name, status, seconds, detail }) => `| ${name} | ${status} | ${seconds} | ${cell(detail)} |`),
-  ...(failure && results.length < STEPS ? ['', `Passi non eseguiti dopo il fallimento: ${STEPS - results.length}.`] : []),
-].join('\n');
-writeFileSync(path.join(out, 'results.md'), `${report}\n`);
-console.log(`\n${report}\n\nSchermate e registri: ${out}`);
-process.exitCode = failure ? 1 : 0;
+report([`APK: ${apk}`, `Indirizzo di Desktop: ${host}`]);
