@@ -1,6 +1,7 @@
 // @ts-check
 import { mcpConnect, mcpResult } from "../../mcp.mjs";
 import { formatUnits, parseRgbInvoiceDetails, parseUnits } from "../../rgb/format.mjs";
+import { readRecipientKeys, rlnRequest, sendRgbBody } from "../../rgb/node-api.mjs";
 import { ACTIVE_STATES, railOf } from "../store.mjs";
 import { notExecuted } from "../engine.mjs";
 
@@ -249,7 +250,8 @@ export function createRgbRail({ mcpImpl, fetchImpl = fetch } = {}) {
       }
       const nodeInfo = await mcp.getNodeInfo().catch(() => null);
       const identity = String(nodeInfo?.pubkey || nodeUrl || `rgb-${network}`);
-      return { network, mcp, identity };
+      const nodeRequest = mcpImpl?.nodeRequest || (nodeUrl ? rlnRequest(nodeUrl, fetchImpl) : null);
+      return { network, mcp, identity, nodeRequest };
     },
 
     intent(input) {
@@ -263,6 +265,7 @@ export function createRgbRail({ mcpImpl, fetchImpl = fetch } = {}) {
       const parsed = parseRgbInvoiceDetails(invoiceArg || recipientArg);
 
       let recipientId;
+      let invoice = null;
       let recipientPrefix;
       let transportEndpoints;
       let expiresAt = null;
@@ -274,6 +277,7 @@ export function createRgbRail({ mcpImpl, fetchImpl = fetch } = {}) {
         if (parsed.prefix === "bc") throw new Error("mainnet RGB invoices (bc:) are not allowed; use a test network invoice");
         if (parsed.contract_id && parsed.contract_id !== assetId) throw new Error(`RGB invoice is for asset ${parsed.contract_id}, not ${assetId}`);
         recipientId = parsed.recipient_id;
+        invoice = parsed.invoice;
         recipientPrefix = parsed.prefix;
         expiresAt = parsed.expires_at;
         const explicitEndpoints = resolveTransportEndpoints(input.transportEndpoints ?? input.transport_endpoints);
@@ -311,6 +315,7 @@ export function createRgbRail({ mcpImpl, fetchImpl = fetch } = {}) {
 
       return {
         assetId,
+        invoice,
         recipientId,
         recipientPrefix,
         transportEndpoints,
@@ -356,6 +361,9 @@ export function createRgbRail({ mcpImpl, fetchImpl = fetch } = {}) {
         throw new Error(`insufficient spendable ${asset.ticker || asset.asset_id} balance (have ${formatUnits(spendable, precision) || spendable}, need ${displayAmount})`);
       }
 
+      const recipientKeys = ctx.nodeRequest ? await readRecipientKeys(ctx.nodeRequest, intent) : null;
+      if (recipientKeys) sendRgbBody({ recipientKeys, transportEndpoints: intent.transportEndpoints });
+
       const balances = await ctx.mcp.getBalances().catch(() => null);
       const balanceSats = Number(balances?.btc_onchain?.vanilla_spendable_sats ?? 0);
 
@@ -372,6 +380,7 @@ export function createRgbRail({ mcpImpl, fetchImpl = fetch } = {}) {
         balanceSats: Number.isSafeInteger(balanceSats) && balanceSats >= 0 ? balanceSats : 0,
         to: intent.recipientId,
         transportEndpoints: intent.transportEndpoints,
+        ...(recipientKeys ? { recipientKeys } : {}),
         ...(intent.expiresAt ? { expiresAt: intent.expiresAt } : {}),
       };
     },
@@ -404,8 +413,15 @@ export function createRgbRail({ mcpImpl, fetchImpl = fetch } = {}) {
     reference: p => p.txid || (p.sendStartedAt ? p.to : null),
 
     async execute(ctx, p, record) {
-      try { record({ sendStartedAt: new Date().toISOString() }, "sending"); }
-      catch (err) { throw notExecuted(err); }
+      let directSend = null;
+      try {
+        directSend = p.recipientKeys ? sendRgbBody(p) : null;
+        record({ sendStartedAt: new Date().toISOString() }, "sending");
+      } catch (err) { throw notExecuted(err); }
+      if (directSend) {
+        const { txid } = await ctx.nodeRequest("/sendrgb", directSend);
+        return { status: "submitted", ...(txid ? { txid: String(txid) } : {}) };
+      }
       // kaleido-mcp 0.5.0 rln_send_asset declares `amount` in display units and
       // scales by 10^precision internally; bitcode pre-validates exact lossless
       // round-trip in prepare() and verifies amount_raw against baseUnits here.
