@@ -1,4 +1,4 @@
-import { Image } from 'expo-image';
+import { BundledImage } from './BundledImage';
 import { useTheme } from './theme';
 
 const icons = {
@@ -31,6 +31,6 @@ export type IconName = keyof typeof icons;
 export function Icon({ name, size = 24, color }: { name: IconName; size?: number; color?: string }) {
   const theme = useTheme();
   return (
-    <Image source={icons[name]} style={{ width: size, height: size }} tintColor={color ?? theme.text} contentFit="contain" accessible={false} />
+    <BundledImage source={icons[name]} style={{ width: size, height: size }} tintColor={color ?? theme.text} contentFit="contain" accessible={false} />
   );
 }

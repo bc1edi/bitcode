@@ -1,9 +1,9 @@
-import { Image } from 'expo-image';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState, type ReactNode } from 'react';
 import { Animated, Easing, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useText } from '../i18n';
+import { BundledImage } from './BundledImage';
 import { IconButton } from './Button';
 import { useReducedMotion } from './motion';
 import { MAX_WIDTH } from './Screen';
@@ -61,7 +61,7 @@ function SatStage({ shape, from = shape, mood = 'idle' }: SatStageProps) {
           { left: (width - feltWidth) / 2, top: -feltHeight * FELT_EDGE, transform: [{ translateY: between(start.bottom, end.bottom) }] },
         ]}
       >
-        <Image source={FELT} style={{ width: feltWidth, height: feltHeight }} contentFit="fill" accessible={false} />
+        <BundledImage source={FELT} style={{ width: feltWidth, height: feltHeight }} contentFit="fill" accessible={false} />
       </Animated.View>
       {SIDES.map((side) => (
         <Animated.View
@@ -79,7 +79,7 @@ function SatStage({ shape, from = shape, mood = 'idle' }: SatStageProps) {
           ]}
         >
           <Animated.View style={[styles.centered, { opacity: smile.interpolate({ inputRange: [0, 1], outputRange: [1, 0] }) }]}>
-            <Image
+            <BundledImage
               source={EYE}
               style={[
                 { height: end.eyeHeight, width: end.eyeHeight * EYE_RATIO },
@@ -90,7 +90,7 @@ function SatStage({ shape, from = shape, mood = 'idle' }: SatStageProps) {
             />
           </Animated.View>
           <Animated.View style={[styles.centered, { opacity: smile }]}>
-            <Image source={SMILE} style={{ height: smileHeight, width: smileHeight * SMILE_RATIO }} contentFit="fill" accessible={false} />
+            <BundledImage source={SMILE} style={{ height: smileHeight, width: smileHeight * SMILE_RATIO }} contentFit="fill" accessible={false} />
           </Animated.View>
         </Animated.View>
       ))}

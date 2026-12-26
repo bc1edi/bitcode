@@ -23,6 +23,12 @@ test('the logo equals its original', () => {
   for (const name of readdirSync(new URL('mobile/assets/logo/', root))) assert.deepEqual(read(`mobile/assets/logo/${name}`), read(`brand/logo/${name}`), name);
 });
 
+test('images go through BundledImage, which skips the disk cache', () => {
+  const users = readdirSync(new URL('mobile/src/', root), { recursive: true }).filter((name) => /\.tsx?$/.test(name) && String(read(`mobile/src/${name}`)).includes("'expo-image'"));
+  assert.deepEqual(users, ['ui/BundledImage.tsx']);
+  assert.match(String(read('mobile/src/ui/BundledImage.tsx')), /cachePolicy="memory"/);
+});
+
 test('every font has its license', () => {
   assert.deepEqual(readdirSync(new URL('mobile/assets/fonts/', root)).sort(), ['Inter-LICENSE.txt', 'Inter-Regular.ttf', 'Inter-SemiBold.ttf', 'JetBrainsMono-OFL.txt', 'JetBrainsMono-Regular.ttf']);
 });
