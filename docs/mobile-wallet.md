@@ -1,0 +1,85 @@
+# The wallet in the Android app
+
+The Wallet tab holds test bitcoin and test USDT. The keys are on the phone. It
+works without a linked computer, and bitcode Desktop cannot see it or use it.
+
+It runs on Mutinynet, a public test network. Coins on it have no value, and the
+app refuses servers of any other network. Do not send real bitcoin to its
+addresses.
+
+## Create a wallet
+
+You need a screen lock on the phone.
+
+1. Open **Wallet** and press **Create a wallet**.
+2. Choose the server. The public one works right away, and whoever runs it can
+   see your addresses and your IP. With **Your own** you give the address of an
+   Esplora server over HTTPS and of an RGB proxy (`rpcs`).
+3. Write down the 12 words on paper, in order. The app then asks for three of
+   them. You cannot receive or send until you have answered.
+
+The words are hidden from screenshots and from other apps. bitcode never asks for
+them in a chat.
+
+## Receive
+
+Press **Receive** and choose BTC or USDT. BTC gives an address, USDT gives an
+invoice that expires. Both can be copied, shared or scanned.
+
+To get test coins, use a Mutinynet faucet for BTC and the KaleidoSwap test
+service for USDT. KaleidoSwap sometimes issues its test USDT again under a new
+contract. The app keeps recognising the old one, but only the new one is traded.
+
+## Send
+
+Paste or scan the destination, type the amount and choose the fee. The review
+shows what leaves the wallet and lasts two minutes. Your fingerprint or PIN signs
+exactly what you read there.
+
+Sending USDT uses a little BTC. The first time, the app asks you to set 10,000
+sats aside. They stay in your wallet and you pay only the network fee.
+
+If the answer of the network is lost, the payment is marked **To be checked**. Do
+not make a new one. Open it and press **Check now**, or **Send the same
+transaction again**: it is the transaction you already signed, so it cannot pay
+twice.
+
+## Phrase and encrypted copy
+
+The 12 words bring back your BTC. They do not bring back USDT, whose data exists
+only on the phone and in the encrypted copy. Make a copy from **Encrypted copy**
+and make a new one after each USDT movement; the wallet reminds you.
+
+| You have | BTC | USDT |
+| --- | --- | --- |
+| The words and the latest copy | yes | yes |
+| Only the words | yes | no |
+| Only the copy | no | no |
+
+Use a phrase on one phone at a time. Two phones with the same phrase can make you
+lose your USDT.
+
+If you remove the screen lock, Android deletes the key that protects the phrase.
+Set a lock again and type the 12 words: while the app is still installed, your
+USDT are kept.
+
+**Delete the wallet from the phone**, in the wallet settings, removes it from the phone. Without
+the words you cannot get it back.
+
+## App lock
+
+The app lock also covers the wallet. Sending, showing the words and deleting the
+wallet ask for the fingerprint or the PIN every time, even with the app lock off.
+
+## Limits
+
+- The wallet has not had an external security review.
+- There is no Lightning and no exchange between BTC and USDT.
+- The euro value comes from mempool.space and can be turned off in the wallet
+  settings. Test coins are worth nothing: it only shows what the amount would be
+  on the real network.
+- The app does not check for payments while it is closed.
+- A wallet restored from the words alone cannot use USDT until you delete it and
+  restore it from the encrypted copy.
+
+How it is built is in the [module README](../mobile/modules/bitcode-wallet/README.md).

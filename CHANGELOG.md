@@ -2,6 +2,14 @@
 
 ## [Unreleased]
 
+### Android app
+
+- A new Wallet tab holds test BTC and test USDT on the Mutinynet network, with
+  the keys on the phone. It works without a linked computer. See
+  [docs/mobile-wallet.md](docs/mobile-wallet.md).
+- The app opens on the wallet when no computer is linked, and the app lock covers
+  the wallet too.
+
 ## [1.2.0] - 2026-12-26
 
 The first release with the Android app. Payments still run on test networks only.
