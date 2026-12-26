@@ -1,0 +1,86 @@
+import { useState } from 'react';
+import { ActivityIndicator, StyleSheet, View } from 'react-native';
+import { Confirm } from '../../ui/Dialog';
+import { Problem } from '../../ui/Problem';
+import { useTheme } from '../../ui/theme';
+import { space } from '../../ui/tokens.ts';
+import { ActionButton } from '../../ui/wallet/ActionButton';
+import { Alert } from '../../ui/wallet/Alert';
+import { FAILURE_TEXTS } from '../../ui/wallet/failures.ts';
+import { Headline } from '../../ui/wallet/Paragraph';
+import { useRequest } from '../../ui/wallet/useRequest';
+import { useWalletText } from '../../ui/wallet/useWalletText';
+import { useWallet } from '../../ui/wallet/WalletProvider';
+import { WalletScreen } from '../../ui/wallet/WalletScreen';
+import Balance, { type BalanceProps } from './Balance';
+import Welcome, { type WelcomeProps } from './Welcome';
+
+export type WalletProps = WelcomeProps & BalanceProps;
+
+/** The tab of the wallet: what it shows depends only on the status of the engine. */
+export default function Wallet({ onCreate, onRestore, ...balance }: WalletProps) {
+  const { state } = useWallet();
+  if (!state.status) return <Opening />;
+  switch (state.status.phase) {
+    case 'none':
+      return <Welcome onCreate={onCreate} onRestore={onRestore} />;
+    case 'damaged':
+      return <Damaged />;
+    default:
+      return <Balance {...balance} />;
+  }
+}
+
+function Opening() {
+  const t = useWalletText();
+  const theme = useTheme();
+  const { state, reopen } = useWallet();
+  if (state.error) {
+    return (
+      <WalletScreen title={t('tab_wallet')} actions={<ActionButton primary icon="refresh" label={t('retry')} onPress={reopen} />}>
+        <Headline title={t('opening_failed')} body={t(FAILURE_TEXTS[state.error])} />
+      </WalletScreen>
+    );
+  }
+  return (
+    <WalletScreen title={t('tab_wallet')}>
+      <View accessible accessibilityLabel={t('opening')} style={styles.opening}>
+        <ActivityIndicator color={theme.secondary} />
+      </View>
+    </WalletScreen>
+  );
+}
+
+function Damaged() {
+  const t = useWalletText();
+  const { actions, reopen } = useWallet();
+  const [isErasing, setErasing] = useState(false);
+  const { isBusy, problem, run, clear } = useRequest();
+  const close = () => {
+    setErasing(false);
+    clear();
+  };
+  return (
+    <WalletScreen
+      title={t('tab_wallet')}
+      actions={
+        <>
+          <ActionButton primary icon="refresh" label={t('retry')} onPress={reopen} />
+          <ActionButton icon="trash" label={t('erase')} onPress={() => setErasing(true)} />
+        </>
+      }
+    >
+      <Headline title={t('damaged_title')} body={t('damaged_body')} />
+      <Alert icon="key" title={t('damaged_keep')} body={t('damaged_keepBody')} />
+      {isErasing ? (
+        <Confirm title={t('erase_title')} body={t('erase_body')} confirmLabel={t('erase_confirm')} danger busy={isBusy} onConfirm={() => void run(actions.erase, close)} onClose={close}>
+          <Problem text={problem} />
+        </Confirm>
+      ) : null}
+    </WalletScreen>
+  );
+}
+
+const styles = StyleSheet.create({
+  opening: { flexGrow: 1, alignItems: 'center', justifyContent: 'center', padding: space.xl },
+});
