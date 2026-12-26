@@ -28,6 +28,7 @@ const REASONS = {
     'react-native-safe-area-context': 'Keeps content clear of notches and system bars; required by Expo Router',
     'react-native-screens': 'Native screen containers; required by Expo Router',
     'react-native-worklets': 'Fixed to the version of the Expo SDK; required by Reanimated',
+    toqr: 'Draws the QR codes of the wallet',
   },
   devDependencies: {
     '@types/react': 'Types of React',
