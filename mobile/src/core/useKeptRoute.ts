@@ -12,15 +12,11 @@ export function useKeptRoute(ready: boolean, linked: boolean): void {
 
   useEffect(() => {
     if (!ready) return;
-    if (!linked) {
-      // Unlinked, there is no screen to go back to.
-      pending.current = null;
-      keptPath = '/';
-      return;
-    }
-    const path = pending.current;
+    const kept = pending.current;
     pending.current = null;
-    if (path && path !== '/' && pathname === '/') router.push(path as Href);
-    else keptPath = pathname;
+    // Without a computer only the screens of the wallet can be opened again.
+    const canOpen = (path: string) => linked || path.startsWith('/wallet/');
+    if (kept && kept !== '/' && canOpen(kept) && pathname === '/') router.push(kept as Href);
+    else keptPath = canOpen(pathname) ? pathname : '/';
   }, [ready, linked, pathname, router]);
 }

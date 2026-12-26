@@ -10,17 +10,24 @@ import Lock from '../screens/Lock';
 import { useReducedMotion } from '../ui/motion';
 import { useAnnouncements } from '../ui/useAnnouncements';
 import { useLinkedMoment } from '../ui/useLinkedMoment';
+import { AppWallet, hasWallet } from '../ui/wallet/AppWallet';
+import { useWallet } from '../ui/wallet/WalletProvider';
 
 export default function RootLayout() {
   return (
-    <BitcodeProvider link={nativeLink}>
-      <Routes />
+    <BitcodeProvider link={nativeLink} hasWallet={hasWallet}>
+      <AppWallet>
+        <Routes />
+      </AppWallet>
     </BitcodeProvider>
   );
 }
 
 function Routes() {
   const { state } = useBitcode();
+  const phase = useWallet().state.status?.phase;
+  // Before the first answer they stay reachable, for the activity that replaces a recreated one.
+  const isWalletOpen = phase === undefined || phase === 'ready' || phase === 'unconfirmed';
   const router = useRouter();
   const open = state.ready && state.linked;
   const isReduced = useReducedMotion();
@@ -37,7 +44,6 @@ function Routes() {
     return () => subscription.remove();
   }, [open, router]);
 
-  if (!state.ready) return null;
   return (
     <>
       <StatusBar style="auto" />
@@ -53,6 +59,14 @@ function Routes() {
             <Stack.Screen name="chat/[chatId]" />
             <Stack.Screen name="new" />
             <Stack.Screen name="settings" />
+          </Stack.Protected>
+          <Stack.Protected guard={isWalletOpen}>
+            <Stack.Screen name="wallet/receive" />
+            <Stack.Screen name="wallet/send" />
+            <Stack.Screen name="wallet/movements" />
+            <Stack.Screen name="wallet/movement/[id]" />
+            <Stack.Screen name="wallet/backup" />
+            <Stack.Screen name="wallet/settings" />
           </Stack.Protected>
         </Stack>
       </View>
