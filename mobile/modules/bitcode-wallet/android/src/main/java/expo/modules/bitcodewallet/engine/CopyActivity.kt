@@ -27,6 +27,7 @@ import expo.modules.bitcodewallet.WalletFailure
 import expo.modules.bitcodewallet.vault.PhraseFonts
 import expo.modules.bitcodewallet.vault.ScreenStyle
 import expo.modules.bitcodewallet.vault.ScreenVisit
+import expo.modules.bitcodewallet.vault.dp
 import expo.modules.bitcodewallet.vault.keepPrivate
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -129,6 +130,7 @@ internal class CopyActivity : Activity() {
 
   private fun label(text: Int) = (layoutInflater.inflate(R.layout.bitcode_wallet_label, null) as TextView).apply {
     typeface = fonts.regular
+    setPadding(0, dp(16), 0, 0)
     setText(text)
   }
 
