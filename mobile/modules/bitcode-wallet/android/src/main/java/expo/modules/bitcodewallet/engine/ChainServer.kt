@@ -15,7 +15,11 @@ internal interface ChainServer {
   /** Null when the server has no block at that height. */
   fun blockHash(height: Int): String?
   fun find(txid: String): ChainPresence
+  /** The transaction that spends the coin, once in a block. */
+  fun spenderOf(outpoint: String): Spender?
 }
+
+internal data class Spender(val txid: String, val confirmations: Int)
 
 /**
  * What makes a network this one. All Signets share the first block, so it takes later blocks to tell Mutinynet from
@@ -120,6 +124,25 @@ internal class EsploraServer(baseUrl: String, private val get: (String) -> HttpA
       val transaction = JSONObject(answer.body)
       if (transaction.getString("txid") != txid) refused()
       return if (transaction.getJSONObject("status").getBoolean("confirmed")) ChainPresence.CONFIRMED else ChainPresence.WAITING
+    } catch (e: JSONException) {
+      refused()
+    }
+  }
+
+  override fun spenderOf(outpoint: String): Spender? {
+    val (txid, vout) = outpoint.split(':')
+    val answer = get("$base/tx/$txid/outspend/$vout")
+    if (answer.status == 404) return null
+    if (answer.status != 200) refused()
+    try {
+      val spend = JSONObject(answer.body)
+      if (!spend.getBoolean("spent") || !spend.getJSONObject("status").getBoolean("confirmed")) return null
+      val spender = spend.getString("txid")
+      if (!HASH.matches(spender)) refused()
+      val tip = get("$base/blocks/tip/height")
+      val height = tip.body.trim().toIntOrNull()
+      if (tip.status != 200 || height == null) refused()
+      return Spender(spender, height - spend.getJSONObject("status").getInt("block_height") + 1)
     } catch (e: JSONException) {
       refused()
     }

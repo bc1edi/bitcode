@@ -127,6 +127,11 @@ internal class WalletHost private constructor(private val context: Context, priv
     vault.withPhrase(activity, UnlockReason.SIGN, style) { phrase -> phrase.useAsString(sign) }
   }
 
+  /** Nothing is signed again: the phrase opens only to ask for the fingerprint or the PIN. */
+  suspend fun retry(activity: Activity, movementId: String): SendOutcome = ready(activity).retry(movementId) {
+    vault.withPhrase(activity, UnlockReason.SIGN, style) { }
+  }
+
   suspend fun discard(reviewId: String) = core.discard(reviewId)
 
   private suspend fun open(servers: WalletServers, create: suspend () -> Unit) {

@@ -32,6 +32,7 @@ export interface NativeWallet {
   prepareSend(request: SendRequest): Promise<WalletResult<SendReview>>;
   prepareReserve(feeRate: FeeRate): Promise<WalletResult<ReserveReview>>;
   confirmSend(reviewId: string): Promise<WalletResult<SendOutcome>>;
+  retryUncertain(movementId: string): Promise<WalletResult<SendOutcome>>;
   discard(reviewId: string): Promise<WalletResult<null>>;
   exportBackup(): Promise<WalletResult<BackupState>>;
   addListener<Name extends keyof NativeWalletEvents>(name: Name, listener: NativeWalletEvents[Name]): WalletSubscription;
@@ -44,6 +45,12 @@ export type NativeWalletEngine = WalletEngine & {
   prepareReserve(feeRate: FeeRate): Promise<WalletResult<ReserveReview>>;
   /** Tokens that can be received before owning any, USDT first. It needs no wallet. */
   tokens(): Promise<WalletResult<AssetInfo[]>>;
+  /**
+   * Sends an `uncertain` movement again after the fingerprint or the PIN: the same signed transaction, so it cannot
+   * pay twice. `SERVER_REFUSED` means that it has failed for good and its coins are free. Any other failure changes
+   * nothing: the movement is still uncertain.
+   */
+  retryUncertain(movementId: string): Promise<WalletResult<SendOutcome>>;
 };
 
 export function createWalletEngine(native: NativeWallet): NativeWalletEngine {
@@ -64,6 +71,7 @@ export function createWalletEngine(native: NativeWallet): NativeWalletEngine {
     prepareSend: (request) => native.prepareSend(request),
     prepareReserve: (feeRate) => native.prepareReserve(feeRate),
     confirmSend: (reviewId) => native.confirmSend(reviewId),
+    retryUncertain: (movementId) => native.retryUncertain(movementId),
     discard: (reviewId) => native.discard(reviewId),
     exportBackup: () => native.exportBackup(),
     addListener(name, listener) {

@@ -130,11 +130,11 @@ private class RgbLibLedger(private val wallet: Wallet) : Ledger {
     online = wallet.goOnline(OnlineOptions(IndexerConfig.Esplora(esploraUrl), false, VANILLA_LOOKBACK, 0u, emptyMap(), emptyMap()))
   }
 
-  override fun refresh() = translated {
+  override fun refresh(closesExpired: Boolean) = translated {
     wallet.getBtcBalance(connected(), false)
     // A transfer that cannot advance does not stop the others: its state stays as it was.
     wallet.refresh(connected(), null, emptyList(), true)
-    try {
+    if (closesExpired) try {
       wallet.failTransfers(connected(), null, false, true)
     } catch (e: RgbLibException.CannotFailBatchTransfer) {
       // Expired, but the receiver may still broadcast it: rgb-lib will close it later.
@@ -268,6 +268,17 @@ private class RgbLibLedger(private val wallet: Wallet) : Ledger {
         wallet.createUtxosEnd(connected(), signedPsbt)
         wallet.inspectPsbt(signedPsbt).txid
       }
+    }
+  }
+
+  override fun sendAgain(kind: DraftKind, signedPsbt: String): Repeat = try {
+    send(kind, signedPsbt)
+    Repeat.SENT
+  } catch (e: WalletFailure) {
+    when (e.detail) {
+      RgbLibException.SendCancelled::class.java.simpleName -> Repeat.WITHDRAWN
+      RgbLibException.ExpirationInvalid::class.java.simpleName -> Repeat.NEVER_DELIVERED
+      else -> Repeat.UNKNOWN
     }
   }
 

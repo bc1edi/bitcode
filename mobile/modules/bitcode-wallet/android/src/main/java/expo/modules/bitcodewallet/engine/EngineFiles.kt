@@ -28,12 +28,22 @@ internal data class EngineState(
   val firstSeen: Map<String, Long> = emptyMap()
 )
 
-internal enum class SendState { ATTEMPTED, SENT }
+internal enum class SendState {
+  ATTEMPTED, SENT,
+  /** It can never confirm: its coins went elsewhere, or its receiver can no longer get it. */
+  FAILED
+}
 
 /** One transaction the user has approved. ATTEMPTED is written before it leaves, so a crash leaves it in doubt. */
 internal data class SendRecord(
-  val txid: String, val kind: DraftKind, val assetId: String, val amount: ULong, val fee: ULong, val at: Long, val state: SendState
-)
+  val txid: String, val kind: DraftKind, val assetId: String, val amount: ULong, val fee: ULong, val at: Long, val state: SendState,
+  /** Only for assets, in seconds: when the proxy stops accepting the transfer. */
+  val expiresAt: Long? = null,
+  /** The signed transaction, kept while in doubt so that only the very same one can be sent again. */
+  val signed: String? = null
+) {
+  fun settled(outcome: SendState) = copy(state = outcome, signed = null)
+}
 
 internal class EngineFiles(val root: File, syncDirectory: (File) -> Unit) {
   private val storage = VaultStorage(root, syncDirectory)
@@ -89,11 +99,12 @@ internal class EngineFiles(val root: File, syncDirectory: (File) -> Unit) {
 
   private fun jsonOf(send: SendRecord) = JSONObject()
     .put("txid", send.txid).put("kind", send.kind.name).put("assetId", send.assetId).put("amount", "${send.amount}")
-    .put("fee", "${send.fee}").put("at", send.at).put("state", send.state.name)
+    .put("fee", "${send.fee}").put("at", send.at).put("state", send.state.name).putOpt("expiresAt", send.expiresAt).putOpt("signed", send.signed)
 
   private fun sendOf(json: JSONObject) = SendRecord(
     json.getString("txid"), DraftKind.valueOf(json.getString("kind")), json.getString("assetId"),
-    json.getString("amount").toULong(), json.getString("fee").toULong(), json.getLong("at"), SendState.valueOf(json.getString("state"))
+    json.getString("amount").toULong(), json.getString("fee").toULong(), json.getLong("at"), SendState.valueOf(json.getString("state")),
+    json.longOrNull("expiresAt"), json.textOrNull("signed")
   )
 
   private fun JSONArray.objects() = (0 until length()).map(::getJSONObject)

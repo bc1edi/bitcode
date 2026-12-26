@@ -114,7 +114,7 @@ internal class WalletCore(
 
   suspend fun refresh() = exclusive {
     val ledger = connect()
-    ledger.refresh()
+    ledger.refresh(closesExpired = files.readSends().none { it.state == SendState.ATTEMPTED && it.kind == DraftKind.ASSET })
     settleDoubts(ledger)
     // The contracts already known are enough to go on.
     try { catalog.refresh() } catch (e: WalletFailure) { }
@@ -182,6 +182,36 @@ internal class WalletCore(
     }
   }
 
+  /**
+   * Sends again a transaction in doubt, exactly the one already signed, so it cannot pay twice. [approve] asks for the
+   * fingerprint or the PIN. SERVER_REFUSED means that it has failed for good and its coins are free.
+   */
+  suspend fun retry(movementId: String, approve: suspend () -> Unit): SendOutcome = exclusive {
+    val txid = openLedger().transfers().find { History.idOf(it) == movementId }?.txid ?: movementId
+    val send = files.readSends().find { it.txid == txid } ?: fail(WalletErrorCode.REVIEW_NOT_FOUND)
+    when (send.state) {
+      SendState.SENT -> return@exclusive SendOutcome(true, txid)
+      SendState.FAILED -> fail(WalletErrorCode.SERVER_REFUSED, FAILED_FOR_GOOD)
+      SendState.ATTEMPTED -> approve()
+    }
+    withContext(NonCancellable) {
+      val ledger = try { connect() } catch (e: WalletFailure) {
+        if (e.code != WalletErrorCode.SERVER_UNREACHABLE && e.code != WalletErrorCode.SERVER_REFUSED) throw e
+        return@withContext SendOutcome(false, txid)
+      }
+      val state = try { repeat(ledger, send) } catch (e: Exception) { SendState.ATTEMPTED }
+      if (state != SendState.ATTEMPTED) {
+        files.writeSends(files.readSends().map { if (it.txid == txid) it.settled(state) else it })
+        // The coins of a failed payment are freed after the note about it. If that fails, freeOrphans does it later.
+        if (state == SendState.FAILED && send.kind != DraftKind.ASSET &&
+          runCatching { ledger.release(HeldDraft(txid, null)) }.isFailure) isOnline = false
+      }
+      runCatching { updateView(ledger) }
+      if (state == SendState.FAILED) fail(WalletErrorCode.SERVER_REFUSED, FAILED_FOR_GOOD)
+      SendOutcome(state == SendState.SENT, txid)
+    }
+  }
+
   suspend fun discard(reviewId: String) = exclusive {
     if (pending?.id == reviewId) dropPending()
   }
@@ -233,18 +263,20 @@ internal class WalletCore(
     val rate = rateOf(ledger, request.feeRate)
     val carrier = if (WitnessRecipient.scriptOf(invoice.recipientId) == null) 0uL else CARRIER_SATS
     val draft = ledger.draftAsset(AssetDraftRequest(asset.id, amount, text, carrier, rate, expiresAt, requireState().servers.rgbProxyUrl))
-    val (review, costs) = keep(ledger, draft, asset.id, amount) { facts ->
+    val (review, costs) = keep(ledger, draft, asset.id, amount, expiresAt) { facts ->
       ReviewChecks.asset(facts, ledger.inspectAssets(draft), asset.id, amount, invoice.recipientId, carrier, rate)
     }
     return SendReview(review.id, asset, text, amount, costs, review.expiresAt)
   }
 
   /** Checks the draft, now and again before the signature, and frees its coins when it is not the right one. */
-  private fun keep(ledger: Ledger, draft: Draft, assetId: String, amount: ULong, check: (PsbtFacts) -> Costs): Pair<PendingReview, Costs> {
+  private fun keep(
+    ledger: Ledger, draft: Draft, assetId: String, amount: ULong, expiresAt: Long? = null, check: (PsbtFacts) -> Costs
+  ): Pair<PendingReview, Costs> {
     val facts = ledger.inspect(draft.psbt)
     try {
       val costs = check(facts)
-      val record = SendRecord(facts.txid, draft.kind, assetId, amount, costs.fee, now(), SendState.ATTEMPTED)
+      val record = SendRecord(facts.txid, draft.kind, assetId, amount, costs.fee, now(), SendState.ATTEMPTED, expiresAt)
       val review = PendingReview(newId(), draft, facts, record, now() + REVIEW_LIFE_MS) {
         if (check(facts) != costs) fail(WalletErrorCode.REVIEW_MISMATCH, "costs")
       }
@@ -266,16 +298,55 @@ internal class WalletCore(
   }
 
   private fun sendOnce(ledger: Ledger, review: PendingReview, signed: String): SendOutcome {
-    val record = review.record.copy(at = now())
+    val record = review.record.copy(at = now(), signed = signed)
     val earlier = files.readSends()
     if (earlier.any { it.txid == record.txid }) fail(WalletErrorCode.REVIEW_MISMATCH, "already sent")
     files.writeSends(earlier + record)
     // From here on nothing may say that the transaction has not left.
     pending = null
     val isSent = try { ledger.send(review.draft.kind, signed) == record.txid } catch (e: Throwable) { false }
-    if (isSent) runCatching { files.writeSends(earlier + record.copy(state = SendState.SENT)) }
+    if (isSent) runCatching { files.writeSends(earlier + record.settled(SendState.SENT)) }
     runCatching { updateView(ledger) }
     return SendOutcome(isSent, record.txid)
+  }
+
+  /** ATTEMPTED unless something proves the outcome. Time alone proves nothing. */
+  private fun repeat(ledger: Ledger, send: SendRecord): SendState {
+    val signed = send.signed ?: return SendState.ATTEMPTED
+    val facts = ledger.inspect(signed)
+    if (facts.txid != send.txid) return SendState.ATTEMPTED
+    val chain = chainServer(requireState().servers.esploraUrl)
+    val isAsset = send.kind == DraftKind.ASSET
+    if (chain.find(send.txid) != ChainPresence.MISSING) {
+      // rgb-lib still has to learn that an asset has left.
+      if (!isAsset || isDelivered(ledger, send.txid)) return SendState.SENT
+    } else if (facts.inputs.any { isSpentElsewhere(chain, it.outpoint, send.txid) }) {
+      return if (isAsset) giveUp(ledger, send.txid) else SendState.FAILED
+    }
+    val outcome = ledger.sendAgain(send.kind, signed)
+    return when {
+      outcome == Repeat.SENT || isAsset && isDelivered(ledger, send.txid) -> SendState.SENT
+      outcome == Repeat.WITHDRAWN || outcome == Repeat.NEVER_DELIVERED && isProxyMemoryGood(send) -> giveUp(ledger, send.txid)
+      !isAsset && chain.find(send.txid) != ChainPresence.MISSING -> SendState.SENT
+      else -> SendState.ATTEMPTED
+    }
+  }
+
+  private fun isDelivered(ledger: Ledger, txid: String) =
+    ledger.transfers().any { !it.isIncoming && it.txid == txid && (it.state == TransferState.WAITING || it.state == TransferState.SETTLED) }
+
+  /** Deep enough that a reorganisation of the chain does not bring our transaction back. */
+  private fun isSpentElsewhere(chain: ChainServer, outpoint: String, txid: String): Boolean =
+    chain.spenderOf(outpoint)?.let { it.txid != txid && it.confirmations >= FINAL_CONFIRMATIONS } ?: false
+
+  /** A proxy keeps a transfer for a day after its end. Later, not knowing it proves nothing. */
+  private fun isProxyMemoryGood(send: SendRecord) = send.expiresAt != null && now() / 1000 < send.expiresAt + PROXY_MEMORY_S
+
+  /** rgb-lib can refuse, and then the doubt stays. */
+  private fun giveUp(ledger: Ledger, txid: String): SendState {
+    val batch = ledger.transfers().find { !it.isIncoming && it.txid == txid }?.batch ?: return SendState.ATTEMPTED
+    ledger.release(HeldDraft(txid, batch))
+    return SendState.FAILED
   }
 
   private fun dropPending() {
@@ -287,7 +358,7 @@ internal class WalletCore(
 
   /** Coins kept aside for reviews that no longer exist. Those of an attempted send stay locked. */
   private fun freeOrphans(ledger: Ledger) {
-    val sends = files.readSends().map { it.txid }.toSet() + setOfNotNull(pending?.facts?.txid)
+    val sends = files.readSends().filter { it.state != SendState.FAILED }.map { it.txid }.toSet() + setOfNotNull(pending?.facts?.txid)
     ledger.heldDrafts().filter { it.txid !in sends }.forEach { runCatching { ledger.release(it) } }
   }
 
@@ -296,10 +367,10 @@ internal class WalletCore(
     val sends = files.readSends()
     if (sends.none { it.state == SendState.ATTEMPTED }) return
     val chain = chainServer(requireState().servers.esploraUrl)
-    val delivered = ledger.transfers().filter { it.state == TransferState.WAITING || it.state == TransferState.SETTLED }.map { it.txid }.toSet()
-    fun hasLeft(txid: String) = txid in delivered ||
-      try { chain.find(txid) != ChainPresence.MISSING } catch (e: WalletFailure) { false }
-    val settled = sends.map { if (it.state == SendState.ATTEMPTED && hasLeft(it.txid)) it.copy(state = SendState.SENT) else it }
+    // An asset on the chain that rgb-lib still holds as a draft stays in doubt: only [retry] completes its transfer.
+    fun hasLeft(send: SendRecord) = if (send.kind == DraftKind.ASSET) isDelivered(ledger, send.txid)
+    else try { chain.find(send.txid) != ChainPresence.MISSING } catch (e: WalletFailure) { false }
+    val settled = sends.map { if (it.state == SendState.ATTEMPTED && hasLeft(it)) it.settled(SendState.SENT) else it }
     if (settled != sends) files.writeSends(settled)
   }
 
@@ -422,6 +493,9 @@ internal class WalletCore(
     private const val TRANSFER_LIFE_S = 3600L
     /** rgb-lib asks for ten minutes between the end of a transfer and the end of its invoice. */
     private const val INVOICE_MARGIN_S = 660L
+    private const val FINAL_CONFIRMATIONS = 6
+    private const val PROXY_MEMORY_S = 23 * 3600L
+    private const val FAILED_FOR_GOOD = "failed for good"
     private const val LEDGER = "ledger"
     private const val SIGNER = "signer"
   }

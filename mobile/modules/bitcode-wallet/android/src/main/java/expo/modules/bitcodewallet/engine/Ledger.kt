@@ -64,10 +64,20 @@ internal data class AssetDraftRequest(
   val feeRate: ULong, val expiresAt: Long, val proxyUrl: String
 )
 
+internal enum class Repeat {
+  SENT,
+  /** Withdrawn from the proxy before the receiver could get it. */
+  WITHDRAWN,
+  /** Too late, and the proxy says it never had it. */
+  NEVER_DELIVERED,
+  UNKNOWN
+}
+
 internal interface Ledger : AutoCloseable {
   /** Compares the data with the chain. Coins spent elsewhere fail with BACKUP_OUTDATED. */
   fun connect(esploraUrl: String)
-  fun refresh()
+  /** [closesExpired] frees the coins of transfers past their time. It must be off while a send of an asset is in doubt. */
+  fun refresh(closesExpired: Boolean)
 
   fun newAddress(): String
   fun newInvoice(assetId: String?, amount: ULong?, expiresAt: Long, proxyUrl: String): String
@@ -87,6 +97,8 @@ internal interface Ledger : AutoCloseable {
   fun inspectAssets(draft: Draft): List<AssetMove>
   /** Hands the transaction to the network, or to the receiver of an asset. An error does not tell whether it left. */
   fun send(kind: DraftKind, signedPsbt: String): String
+  /** The same transaction again. rgb-lib goes on from where the first attempt stopped. */
+  fun sendAgain(kind: DraftKind, signedPsbt: String): Repeat
   fun heldDrafts(): List<HeldDraft>
   fun release(draft: HeldDraft)
 

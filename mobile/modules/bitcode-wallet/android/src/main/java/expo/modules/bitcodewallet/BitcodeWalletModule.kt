@@ -77,6 +77,7 @@ class BitcodeWalletModule : Module() {
       answer { host.ready(activity).prepareReserve(feeRateOf(feeRate)).toMap() }
     }
     AsyncFunction("confirmSend") Coroutine { reviewId: String -> answer { host.confirm(activity, reviewId).toMap() } }
+    AsyncFunction("retryUncertain") Coroutine { movementId: String -> answer { host.retry(activity, movementId).toMap() } }
     AsyncFunction("discard") Coroutine { reviewId: String ->
       answer {
         host.discard(reviewId)

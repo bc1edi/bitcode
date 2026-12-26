@@ -55,7 +55,12 @@ internal class FakeLibrary : LedgerLibrary {
   val sent = mutableListOf<Int>()
   val held = linkedMapOf<Int, DraftKind>()
   var isOpen = false
+  var closesExpired: Boolean? = null
+  var repeat: Repeat? = null
+  var isReleaseRefused = false
   private var seed = 0
+  /** rgb-lib reads them from the transaction itself, so they outlive a restart. */
+  private val facts = HashMap<Int, PsbtFacts>()
 
   override fun publicKeys(phrase: String) = PublicKeys("vanilla", "colored", if (phrase == "other") "bbbbbbbb" else "aaaaaaaa")
 
@@ -83,11 +88,10 @@ internal class FakeLibrary : LedgerLibrary {
   fun seedOf(psbt: String) = (0..seed).first { psbt == psbtOf(it) || psbt == psbtOf(it, signature) }
 
   private inner class FakeLedger : Ledger {
-    private val facts = HashMap<Int, PsbtFacts>()
     private val requests = HashMap<Int, AssetDraftRequest>()
 
     override fun connect(esploraUrl: String) { connectFailure?.let { throw it } }
-    override fun refresh() = Unit
+    override fun refresh(closesExpired: Boolean) { this@FakeLibrary.closesExpired = closesExpired }
     override fun newAddress() = "tb1pmine"
     override fun newInvoice(assetId: String?, amount: ULong?, expiresAt: Long, proxyUrl: String) = "rgb:${assetId ?: "~"}/$amount"
     override fun funds() = BitcoinFunds(sats, colored)
@@ -137,8 +141,15 @@ internal class FakeLibrary : LedgerLibrary {
       return txidOf(sending)
     }
 
+    override fun sendAgain(kind: DraftKind, signedPsbt: String): Repeat =
+      repeat ?: try { send(kind, signedPsbt); Repeat.SENT } catch (e: WalletFailure) { Repeat.UNKNOWN }
+
     override fun heldDrafts() = held.map { (seed, kind) -> HeldDraft(txidOf(seed), 1.takeIf { kind == DraftKind.ASSET }) }
-    override fun release(draft: HeldDraft) { held.keys.removeAll { txidOf(it) == draft.txid } }
+    override fun release(draft: HeldDraft) {
+      if (isReleaseRefused) fail(WalletErrorCode.SERVER_REFUSED)
+      held.keys.removeAll { txidOf(it) == draft.txid }
+    }
+
     override fun writeCopy(file: File, password: String) = file.writeText("copy")
     override fun close() { isOpen = false }
   }
@@ -152,6 +163,13 @@ internal class FakeChain : ChainServer {
   override fun blockHash(height: Int): String? {
     if (!isReachable) fail(WalletErrorCode.SERVER_UNREACHABLE)
     return blocks[height]
+  }
+
+  var spenders = mapOf<String, Spender>()
+
+  override fun spenderOf(outpoint: String): Spender? {
+    if (!isReachable) fail(WalletErrorCode.SERVER_UNREACHABLE)
+    return spenders[outpoint]
   }
 
   override fun find(txid: String): ChainPresence {
@@ -191,6 +209,7 @@ internal class Phone(origin: Origin = Origin.CREATED) {
     runBlocking { core.prepareSend(SendRequest(assetId, destination, amount, FeeRate.NORMAL)) }
 
   fun confirm(id: String) = runBlocking { core.confirm(id) { sign -> sign("phrase") } }
+  fun retry(id: String, approve: suspend () -> Unit = {}) = runBlocking { core.retry(id, approve) }
   fun refresh() = runBlocking { core.refresh() }
   fun view() = runBlocking { core.view() }
 }
