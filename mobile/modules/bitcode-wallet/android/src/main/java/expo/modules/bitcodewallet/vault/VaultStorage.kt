@@ -10,7 +10,7 @@ import java.io.IOException
 
 /**
  * Files written whole or not at all: after a power cut a reader finds the old content or the new one.
- * [syncDirectory] makes the rename itself durable.
+ * [syncDirectory] makes a change of names durable.
  */
 internal class VaultStorage(private val directory: File, private val syncDirectory: (File) -> Unit) {
   /** Null only when the file does not exist. A file that cannot be read is a failure, never a missing wallet. */
@@ -33,6 +33,8 @@ internal class VaultStorage(private val directory: File, private val syncDirecto
       FileOutputStream(temporary).use { it.write(bytes); it.fd.sync() }
       if (!temporary.renameTo(target)) throw failed("rename")
       syncDirectory(directory)
+      // Without this a power cut can lose the directory itself, when it is new.
+      directory.parentFile?.let(syncDirectory)
     } catch (e: IOException) {
       throw failed("write")
     } finally {

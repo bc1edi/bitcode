@@ -51,6 +51,12 @@ class VaultFileTest {
     storageFailed { storage.write("vault.bin", byteArrayOf(2)) }
   }
 
+  @Test fun `a new directory is made durable in its parent`() {
+    val synced = mutableListOf<File>()
+    VaultStorage(File(folder.root, "wallet")) { synced += it }.write("vault.bin", byteArrayOf(1))
+    assertEquals(listOf(File(folder.root, "wallet"), folder.root), synced)
+  }
+
   @Test fun `a file that cannot be read is not a missing file`() {
     File(folder.root, "vault.bin").mkdirs()
     storageFailed { VaultStorage(folder.root) {}.read("vault.bin") }
