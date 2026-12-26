@@ -59,8 +59,8 @@ class BitcodeWalletModule : Module() {
     AsyncFunction("refresh") Coroutine { -> change { host.ready(activity).refresh() } }
     AsyncFunction("erase") Coroutine { ->
       answer {
-        host.erase(activity)
-        announce()
+        // A failed erase can change the phase too.
+        try { host.erase(activity) } finally { announce() }
         null
       }
     }
