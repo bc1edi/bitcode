@@ -1,11 +1,12 @@
 package expo.modules.bitcodewallet.engine
 
-import android.os.Build
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import androidx.test.platform.app.InstrumentationRegistry
 import expo.modules.bitcodewallet.WalletErrorCode
 import expo.modules.bitcodewallet.WalletFailure
 import java.io.File
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -20,12 +21,7 @@ import org.junit.runner.RunWith
 class RegtestTest {
   private val open = mutableListOf<AutoCloseable>()
 
-  /** Since Android 17 an app needs it to reach the computer that runs the emulator. */
-  @Before fun allowTheLocalNetwork() {
-    if (Build.VERSION.SDK_INT < 37) return
-    val instrumentation = InstrumentationRegistry.getInstrumentation()
-    instrumentation.uiAutomation.grantRuntimePermission(instrumentation.targetContext.packageName, "android.permission.ACCESS_LOCAL_NETWORK")
-  }
+  @Before fun allowTheLocalNetwork() = Regtest.allowTheLocalNetwork()
 
   @After fun close() = open.asReversed().forEach { it.close() }
 
@@ -85,6 +81,81 @@ class RegtestTest {
     assertEquals(MovementState.PENDING, phone.view().movements.first { it.txid == outcome.txid }.state)
   }
 
+  @Test fun aPaymentCutByItsServerLeavesOnceWhenAskedAgain() {
+    val esplora = Relay(13002).closing()
+    val phone = TestPhone().closing().start(servers = Regtest.servers.copy(esploraUrl = "http://${esplora.address}")).fund()
+    phone.library.beforeSend = { esplora.isDown = true }
+    val txid = phone.confirm(phone.prepare("20000", Regtest.address()).id).also { assertFalse(it.isSent) }.txid
+    assertEquals(SendOutcome(false, txid), phone.retry(txid))
+    esplora.isDown = false
+    phone.restart()
+    phone.refresh()
+    assertFalse(Regtest.isKnown(txid))
+    assertEquals(txid, phone.doubt().id)
+
+    val taps = runBlocking { List(2) { async(Dispatchers.Default) { runCatching { phone.core.retry(txid) {} } } }.awaitAll() }
+    assertTrue(taps.any { it.getOrNull() == SendOutcome(true, txid) })
+    assertTrue(taps.all { it.isSuccess || (it.exceptionOrNull() as? WalletFailure)?.code == WalletErrorCode.WALLET_BUSY })
+    assertTrue(Regtest.isKnown(txid))
+    Regtest.mine()
+    phone.refresh()
+    assertTrue(phone.retry(txid).isSent)
+    assertEquals(1, phone.view().movements.count { !it.isIncoming })
+    assertEquals(MovementState.CONFIRMED, phone.view().movements.first { it.txid == txid }.state)
+  }
+
+  @Test fun aPaymentAlreadyConfirmedIsNotRepeated() {
+    val phone = TestPhone().closing().start().fund()
+    phone.library.cut = CutLibrary.Cut.AFTER
+    val txid = phone.confirm(phone.prepare("20000", Regtest.address()).id).txid
+    Regtest.mine()
+    assertEquals(SendOutcome(true, txid), phone.retry(txid))
+    phone.refresh()
+    assertEquals(1, phone.view().movements.count { !it.isIncoming })
+  }
+
+  @Test fun aPaymentWhoseCoinsWentElsewhereFailsOnlyWhenThatIsDeep() {
+    val phone = TestPhone().closing().start().fund()
+    phone.library.cut = CutLibrary.Cut.BEFORE
+    val txid = phone.confirm(phone.prepare("20000", Regtest.address()).id).txid
+    phone.library.cut = CutLibrary.Cut.NONE
+    val twin = TestPhone(phone.phrase).closing().start(Origin.PHRASE)
+    twin.refresh()
+    val other = twin.confirm(twin.prepare("30000", Regtest.address()).id)
+    assertTrue(other.isSent)
+    Regtest.mine()
+    assertFalse(phone.retry(txid).isSent)
+    Regtest.mine(5)
+    assertFails(WalletErrorCode.SERVER_REFUSED) { phone.retry(txid) }
+    phone.refresh()
+    assertEquals(MovementState.FAILED, phone.view().movements.single { it.txid == txid }.state)
+    assertEquals(twin.sats().spendable, phone.sats().spendable)
+    assertTrue(phone.confirm(phone.prepare("40000", Regtest.address()).id).isSent)
+  }
+
+  @Test fun anAssetCutByItsProxyIsDeliveredOnceWhenAskedAgain() {
+    val other = Counterparty().closing()
+    val proxy = Relay(3000).closing()
+    val servers = Regtest.servers.copy(rgbProxyUrl = "rpc://${proxy.address}/json-rpc")
+    val phone = TestPhone(known = { listOf(other.asset) }).closing().start(servers = servers).fund()
+    other.pay(phone.invoice(other.asset.id, "9000000"), 9_000_000uL)
+    settle(phone, other)
+    phone.reserve()
+    phone.library.beforeSend = { proxy.isDown = true }
+    val outcome = phone.confirm(phone.prepare("1000000", other.blindedInvoice(1_000_000uL), other.asset.id).id)
+    assertFalse(outcome.isSent)
+    phone.library.beforeSend = {}
+    proxy.isDown = false
+    phone.restart()
+    phone.refresh()
+    assertEquals(outcome.txid, phone.doubt().txid)
+    assertEquals(SendOutcome(true, outcome.txid), phone.retry(phone.doubt().id))
+    assertEquals(SendOutcome(true, outcome.txid), phone.retry(outcome.txid))
+    settle(phone, other)
+    assertEquals(8_000_000uL, phone.tokens(other.asset)?.spendable)
+    assertEquals(992_000_000uL, other.balance())
+  }
+
   @Test fun aForgottenReviewFreesItsCoins() {
     val phone = TestPhone().closing().start().fund()
     phone.prepare("20000", Regtest.address())
@@ -101,9 +172,13 @@ class RegtestTest {
 
   @Test fun anAssetArrivesLeavesAndComesBackFromItsCopy() {
     val other = Counterparty().closing()
-    val phone = TestPhone(known = { listOf(other.asset) }).closing().start().fund()
+    var listed = listOf(other.asset)
+    val phone = TestPhone(known = { listed }).closing().start().fund()
     other.pay(phone.invoice(other.asset.id, "25500000"), 25_500_000uL)
     settle(phone, other)
+    // The service issues the token again: the one already received can still be sent.
+    listed = listOf(other.asset.copy(id = "rgb:issued-again"))
+    phone.refresh()
     assertEquals(other.asset, phone.tokens(other.asset)?.asset)
     assertEquals(25_500_000uL, phone.tokens(other.asset)?.spendable)
     assertTrue(phone.core.status().backup.isOutdated)
@@ -111,7 +186,10 @@ class RegtestTest {
     val early = File(phone.root, "early")
     assertFalse(runBlocking { phone.core.exportCopy(early, "password") {} }.isOutdated)
 
+    // At a low rate the sats that arrived with the asset can pay for it.
+    phone.library.rate = 10uL
     assertFails(WalletErrorCode.INSUFFICIENT_SATS) { phone.prepare("1", other.blindedInvoice(), other.asset.id) }
+    phone.library.rate = null
     phone.reserve()
     assertFails(WalletErrorCode.REVIEW_MISMATCH) { phone.prepare("2", other.blindedInvoice(3uL), other.asset.id) }
     assertFails(WalletErrorCode.INSUFFICIENT_FUNDS) { phone.prepare("25500001", other.blindedInvoice(), other.asset.id) }

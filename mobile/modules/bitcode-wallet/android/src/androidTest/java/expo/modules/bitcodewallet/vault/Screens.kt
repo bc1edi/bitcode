@@ -18,6 +18,13 @@ internal const val TEST_PHRASE = "legal winner thank year wave sausage worth use
 internal class Screens(private val vault: SeedVault) {
   val style = ScreenStyle("en", isDark = false)
 
+  fun openApp(): RootActivity {
+    val name = "${Device.context.packageName}/${RootActivity::class.java.name}"
+    Device.shell("am start -a ${Intent.ACTION_MAIN} -c ${Intent.CATEGORY_LAUNCHER} -n $name")
+    Device.waitUntil("the app") { Device.resumed() is RootActivity }
+    return Device.resumed() as RootActivity
+  }
+
   fun open(task: PhraseRequest.Task): Deferred<Result<Unit>> =
     CoroutineScope(Dispatchers.Default).async { runCatching { PhraseRequest(task, style, vault).runOn(Launcher) } }
 

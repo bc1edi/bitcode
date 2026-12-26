@@ -1,9 +1,15 @@
 package expo.modules.bitcodewallet.engine
 
+import android.os.Build
 import android.util.Base64
 import androidx.test.platform.app.InstrumentationRegistry
 import expo.modules.bitcodewallet.vault.VaultStorage
 import java.io.File
+import java.net.InetAddress
+import java.net.ServerSocket
+import java.net.Socket
+import java.util.Collections
+import kotlin.concurrent.thread
 import java.net.HttpURLConnection
 import java.net.URL
 import kotlinx.coroutines.runBlocking
@@ -34,11 +40,18 @@ import org.rgbtools.generateKeys
 
 /** A throwaway chain on the computer that runs the emulator. It exists only here, never in the app. */
 internal object Regtest {
-  private const val HOST = "10.0.2.2"
+  const val HOST = "10.0.2.2"
   const val ESPLORA = "http://$HOST:13002"
   const val PROXY = "rpc://$HOST:3000/json-rpc"
   val servers = WalletServers("own", ESPLORA, PROXY)
   val network = Network(mapOf(0 to "0f9188f13cb7b2c71f2a335e3a4fc328bf5beb436012afca590b1a11466e2206"), "bcrt", "http", "rpc")
+
+  /** Since Android 17 an app needs it to reach the computer that runs the emulator. */
+  fun allowTheLocalNetwork() {
+    if (Build.VERSION.SDK_INT < 37) return
+    val instrumentation = InstrumentationRegistry.getInstrumentation()
+    instrumentation.uiAutomation.grantRuntimePermission(instrumentation.targetContext.packageName, "android.permission.ACCESS_LOCAL_NETWORK")
+  }
 
   fun address() = rpc("getnewaddress") as String
 
@@ -128,17 +141,58 @@ internal class Counterparty : AutoCloseable {
   override fun close() = wallet.close()
 }
 
+/** A server that can go down for real: it passes everything on to another one. */
+internal class Relay(private val port: Int) : AutoCloseable {
+  private val door = ServerSocket(0, 50, InetAddress.getByName("127.0.0.1"))
+  private val sockets = Collections.synchronizedList(mutableListOf<Socket>())
+  val address = "127.0.0.1:${door.localPort}"
+
+  @Volatile var isDown = false
+    set(value) {
+      field = value
+      if (value) closeSockets()
+    }
+
+  init { thread(isDaemon = true) { runCatching { while (true) pass(door.accept()) } } }
+
+  private fun pass(client: Socket) {
+    if (isDown) return client.close()
+    val server = Socket(Regtest.HOST, port)
+    sockets += listOf(client, server)
+    for ((from, to) in listOf(client to server, server to client)) thread(isDaemon = true) {
+      runCatching { from.getInputStream().copyTo(to.getOutputStream()) }
+      from.close()
+      to.close()
+    }
+  }
+
+  private fun closeSockets() = synchronized(sockets) {
+    sockets.forEach { it.close() }
+    sockets.clear()
+  }
+
+  override fun close() {
+    door.close()
+    closeSockets()
+  }
+}
+
 /** Cuts the connection around the send. */
 internal class CutLibrary(private val real: LedgerLibrary) : LedgerLibrary by real {
   enum class Cut { NONE, BEFORE, AFTER }
 
   var cut = Cut.NONE
+  var beforeSend = {}
+  var rate: ULong? = null
 
   override fun open(directory: File, keys: PublicKeys): Ledger {
     val ledger = real.open(directory, keys)
     return object : Ledger by ledger {
+      override fun feeRate(blocks: Int) = rate ?: ledger.feeRate(blocks)
+
       override fun send(kind: DraftKind, signedPsbt: String): String {
         if (cut == Cut.BEFORE) error("cut")
+        beforeSend()
         return ledger.send(kind, signedPsbt).also { if (cut == Cut.AFTER) error("cut") }
       }
     }
@@ -161,7 +215,7 @@ internal class TestPhone(
     { "%016x".format(System.nanoTime()) }
   ).also { openCores += it }
 
-  fun start(origin: Origin = Origin.CREATED) = apply { core.start(phrase, Regtest.servers, origin) }
+  fun start(origin: Origin = Origin.CREATED, servers: WalletServers = Regtest.servers) = apply { core.start(phrase, servers, origin) }
 
   /** Closes the data as the end of the process does, but through the engine: rgb-lib locks its folder. */
   fun restart() {
@@ -181,6 +235,9 @@ internal class TestPhone(
     runBlocking { core.prepareSend(SendRequest(assetId, destination, amount, FeeRate.NORMAL)) }
 
   fun confirm(id: String) = runBlocking { core.confirm(id) { sign -> sign(phrase) } }
+
+  fun retry(id: String) = runBlocking { core.retry(id) {} }
+  fun doubt() = view().movements.single { it.state == MovementState.UNCERTAIN }
 
   fun fund() = apply {
     Regtest.fund(address())
