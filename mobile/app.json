@@ -9,10 +9,16 @@
     "scheme": "bitcode",
     "orientation": "portrait",
     "userInterfaceStyle": "automatic",
+    "icon": "./assets/app-icon/icon.png",
     "android": {
       "package": "io.github.bc1edi.bitcode",
       "allowBackup": false,
       "versionCode": 10100,
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/app-icon/foreground.png",
+        "monochromeImage": "./assets/app-icon/monochrome.png",
+        "backgroundColor": "#F7F5EE"
+      },
       "blockedPermissions": [
         "android.permission.SYSTEM_ALERT_WINDOW",
         "android.permission.READ_EXTERNAL_STORAGE",
