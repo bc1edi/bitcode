@@ -32,6 +32,11 @@ import expo.modules.bitcodewallet.vault.keepPrivate
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
+/** Some file apps offer less than what is asked for, and then the first use of the file reports the failure. */
+private fun accessOf(task: CopyRequest.Task?) =
+  if (task == CopyRequest.Task.EXPORT) Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+  else Intent.FLAG_GRANT_READ_URI_PERMISSION
+
 /** What the user chose. rgb-lib accepts the password only as a String. */
 internal class CopyChoice(val document: Uri, val password: String)
 
@@ -47,6 +52,12 @@ internal class CopyRequest(val task: Task, val style: ScreenStyle) {
   /** Called once the screen has gone. */
   fun settle(failure: WalletFailure?) =
     visit.end(if (choice == null) failure ?: WalletFailure(WalletErrorCode.AUTH_CANCELLED) else null)
+
+  /** Gives back the access to the chosen file, which would otherwise last until the app is removed. */
+  fun release(context: Context) {
+    val document = choice?.document ?: return
+    runCatching { context.contentResolver.releasePersistableUriPermission(document, accessOf(task)) }
+  }
 
   suspend fun runOn(context: Context): CopyChoice = withContext(Dispatchers.Main) {
     if (current != null) fail(WalletErrorCode.WALLET_BUSY)
@@ -187,6 +198,8 @@ internal class CopyActivity : Activity() {
     when {
       chosen != null -> {
         document = chosen
+        // The permission of the picker ends with this screen, and the file is used after it.
+        runCatching { contentResolver.takePersistableUriPermission(chosen, accessOf(request?.task)) }
         if (request?.task == CopyRequest.Task.EXPORT) settle() else fields.firstOrNull()?.requestFocus()
       }
       request?.task == CopyRequest.Task.IMPORT -> finish()

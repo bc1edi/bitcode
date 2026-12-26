@@ -76,9 +76,11 @@ internal class WalletHost(
 
   suspend fun importCopy(activity: Activity, servers: WalletServers) = open(servers) {
     withTemporaryFolder { folder ->
-      val chosen = CopyRequest(CopyRequest.Task.IMPORT, style).runOn(activity)
       val file = File(folder, "copy")
-      withContext(Dispatchers.IO) { read(chosen.document, file) }
+      val chosen = withChosenFile(activity, CopyRequest.Task.IMPORT) { chosen ->
+        withContext(Dispatchers.IO) { read(chosen.document, file) }
+        chosen
+      }
       val copy = core.unpack(file, chosen.password)
       try {
         vault.restore(activity, style) { phrase -> phrase.useAsString { core.startFrom(copy, it, servers) } }
@@ -97,15 +99,16 @@ internal class WalletHost(
   suspend fun exportCopy(activity: Activity): BackupState {
     requireData(activity)
     return withTemporaryFolder { folder ->
-      val chosen = CopyRequest(CopyRequest.Task.EXPORT, style).runOn(activity)
-      try {
-        core.exportCopy(File(folder, "copy"), chosen.password) { save(it, chosen.document) }
-      } catch (e: Throwable) {
-        withContext(NonCancellable + Dispatchers.IO) {
-          // An empty or half-written file must not look like a copy.
-          runCatching { DocumentsContract.deleteDocument(context.contentResolver, chosen.document) }
+      withChosenFile(activity, CopyRequest.Task.EXPORT) { chosen ->
+        try {
+          core.exportCopy(File(folder, "copy"), chosen.password) { save(it, chosen.document) }
+        } catch (e: Throwable) {
+          withContext(NonCancellable + Dispatchers.IO) {
+            // An empty or half-written file must not look like a copy.
+            runCatching { DocumentsContract.deleteDocument(context.contentResolver, chosen.document) }
+          }
+          throw e
         }
-        throw e
       }
     }
   }
@@ -137,6 +140,11 @@ internal class WalletHost(
     if (vault.state() != VaultState.NONE) fail(WalletErrorCode.WALLET_EXISTS)
     core.checkServers(servers)
     create()
+  }
+
+  private suspend fun <T> withChosenFile(activity: Activity, task: CopyRequest.Task, use: suspend (CopyChoice) -> T): T {
+    val request = CopyRequest(task, style)
+    try { return use(request.runOn(activity)) } finally { request.release(context) }
   }
 
   private suspend fun requirePhrase() {
