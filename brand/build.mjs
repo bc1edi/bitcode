@@ -246,7 +246,7 @@ const manifestPath = join(repo, 'site/public/site.webmanifest'), manifestText = 
 if (check) { if (!existsSync(manifestPath) || readFileSync(manifestPath, 'utf8') !== manifestText) stale.push('site/public/site.webmanifest'); } else writeFileSync(manifestPath, manifestText);
 
 // design system page: tokens and Sat profiles inlined so the page also works from file://
-const profiles = ['node', 'script', 'hash', 'merkle'].map(id => JSON.parse(readFileSync(join(root, `mascots/profiles/${id}.json`), 'utf8')));
+const profiles = ['node', 'script', 'hash', 'merkle'].map(id => JSON.parse(readFileSync(join(root, `sats/profiles/${id}.json`), 'utf8')));
 const pageData = { brand: tokens.brand, color: tokens.color, type: tokens.type, space: tokens.space, radii: tokens.radii };
 inject('brand/design-system.html', `const TOKENS = ${JSON.stringify(pageData)};\nconst PROFILES = ${JSON.stringify(profiles)};\n`);
 

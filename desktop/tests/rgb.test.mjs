@@ -66,6 +66,8 @@ test('rgb session: worker gets only node tools, send_asset is proposal-only, oth
     const { s } = await sessionIn(c, root);
     const switched = await c.invoke('chat.submit', { sessionId: s.sessionId, text: '/profile rgb' }, 'ui:1');
     assert.equal(switched.result.profile, 'rgb'); assert.equal(switched.result.network, 'signet');
+    await assert.rejects(c.invoke('session.update', { sessionId: s.sessionId, satId: 'hash', model: null }, 'device'), { code: 'SAT_NOT_ALLOWED' });
+    await c.invoke('session.update', { sessionId: s.sessionId, satId: '', model: 'ollama/test' }, 'device');
     await c.invoke('chat.submit', { sessionId: s.sessionId, text: 'invia 2 USDT' }, 'ui:1');
     await until(() => workers.length);
     const start = workers[0].sent.find(m => m.type === 'start');

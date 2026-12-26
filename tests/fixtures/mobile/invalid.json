@@ -1,0 +1,470 @@
+[
+  {
+    "name": "approval digest in a chat",
+    "schema": "Chat",
+    "value": {
+      "chatId": "2026-12-23T19-40-11-204Z-a1b2c3",
+      "projectId": "p_0f3a9c5d7e1b2a48",
+      "name": "Fix the login test",
+      "mode": "assisted",
+      "state": "idle",
+      "runId": null,
+      "pending": [],
+      "canSend": true,
+      "updatedAt": 1798056000000,
+      "lastRun": {
+        "runId": "6c1d3a52-0f0e-4d1b-9a55-1c2b3d4e5f60",
+        "outcome": "success",
+        "endedAt": 1798056000000
+      },
+      "digest": "abababababababababababababababababababababababababababababababab"
+    }
+  },
+  {
+    "name": "request details in pending",
+    "schema": "Chat",
+    "value": {
+      "chatId": "2026-12-23T19-40-11-204Z-a1b2c3",
+      "projectId": "p_0f3a9c5d7e1b2a48",
+      "name": "Fix the login test",
+      "mode": "assisted",
+      "state": "idle",
+      "runId": null,
+      "pending": [
+        {
+          "kind": "command",
+          "count": 1,
+          "subject": {
+            "shell": "ls"
+          }
+        }
+      ],
+      "canSend": true,
+      "updatedAt": 1798056000000,
+      "lastRun": {
+        "runId": "6c1d3a52-0f0e-4d1b-9a55-1c2b3d4e5f60",
+        "outcome": "success",
+        "endedAt": 1798056000000
+      }
+    }
+  },
+  {
+    "name": "unknown approval kind",
+    "schema": "Chat",
+    "value": {
+      "chatId": "2026-12-23T19-40-11-204Z-a1b2c3",
+      "projectId": "p_0f3a9c5d7e1b2a48",
+      "name": "Fix the login test",
+      "mode": "assisted",
+      "state": "idle",
+      "runId": null,
+      "pending": [
+        {
+          "kind": "integrate",
+          "count": 1
+        }
+      ],
+      "canSend": true,
+      "updatedAt": 1798056000000,
+      "lastRun": {
+        "runId": "6c1d3a52-0f0e-4d1b-9a55-1c2b3d4e5f60",
+        "outcome": "success",
+        "endedAt": 1798056000000
+      }
+    }
+  },
+  {
+    "name": "worktree path in a chat",
+    "schema": "Chat",
+    "value": {
+      "chatId": "2026-12-23T19-40-11-204Z-a1b2c3",
+      "projectId": "p_0f3a9c5d7e1b2a48",
+      "name": "Fix the login test",
+      "mode": "assisted",
+      "state": "idle",
+      "runId": null,
+      "pending": [],
+      "canSend": true,
+      "updatedAt": 1798056000000,
+      "lastRun": {
+        "runId": "6c1d3a52-0f0e-4d1b-9a55-1c2b3d4e5f60",
+        "outcome": "success",
+        "endedAt": 1798056000000
+      },
+      "worktree": "/home/user/project"
+    }
+  },
+  {
+    "name": "project root",
+    "schema": "ProjectsResponse",
+    "value": {
+      "projects": [
+        {
+          "projectId": "p_0f3a9c5d7e1b2a48",
+          "name": "bitcode",
+          "root": "/home/user/bitcode"
+        }
+      ],
+      "truncated": false
+    }
+  },
+  {
+    "name": "tool message",
+    "schema": "ChatResponse",
+    "value": {
+      "cursor": "9f2c4e6a8b0d1f35.1",
+      "chat": {
+        "chatId": "2026-12-23T19-40-11-204Z-a1b2c3",
+        "projectId": "p_0f3a9c5d7e1b2a48",
+        "name": "Fix the login test",
+        "mode": "assisted",
+        "state": "idle",
+        "runId": null,
+        "pending": [],
+        "canSend": true,
+        "updatedAt": 1798056000000,
+        "lastRun": {
+          "runId": "6c1d3a52-0f0e-4d1b-9a55-1c2b3d4e5f60",
+          "outcome": "success",
+          "endedAt": 1798056000000
+        }
+      },
+      "messages": [
+        {
+          "role": "tool",
+          "text": "exit 0",
+          "truncated": false
+        }
+      ],
+      "hasOlder": false,
+      "partial": null
+    }
+  },
+  {
+    "name": "unattended chat created from a phone",
+    "schema": "CreateChatRequest",
+    "value": {
+      "requestId": "5e2d7f10-3b4c-4d5e-a6f7-8091a2b3c4d5",
+      "projectId": "p_0f3a9c5d7e1b2a48",
+      "mode": "unattended",
+      "sat": null,
+      "model": null
+    }
+  },
+  {
+    "name": "model without a provider",
+    "schema": "CreateChatRequest",
+    "value": {
+      "requestId": "5e2d7f10-3b4c-4d5e-a6f7-8091a2b3c4d5",
+      "projectId": "p_0f3a9c5d7e1b2a48",
+      "mode": "manual",
+      "model": "gpt-6-astra",
+      "sat": null
+    }
+  },
+  {
+    "name": "message without a request id",
+    "schema": "SendMessageRequest",
+    "value": {
+      "text": "hello"
+    }
+  },
+  {
+    "name": "blank message",
+    "schema": "SendMessageRequest",
+    "value": {
+      "requestId": "0b9f3c52-7a1e-4c1c-8f6e-5d2c1b0a9f8e",
+      "text": " \n "
+    }
+  },
+  {
+    "name": "QR with a public address",
+    "schema": "Qr",
+    "value": {
+      "t": "bitcode",
+      "v": 1,
+      "h": [
+        "8.8.8.8"
+      ],
+      "p": 7341,
+      "f": "8tAITw1c8nuk44Xc-Nop5TWJeqMj_-PXGe8fH2S9JNI",
+      "c": "d1v5EQVbRlsPNKzb8Sujng"
+    }
+  },
+  {
+    "name": "QR with a host outside 172.16.0.0/12",
+    "schema": "Qr",
+    "value": {
+      "t": "bitcode",
+      "v": 1,
+      "h": [
+        "172.32.0.1"
+      ],
+      "p": 7341,
+      "f": "8tAITw1c8nuk44Xc-Nop5TWJeqMj_-PXGe8fH2S9JNI",
+      "c": "d1v5EQVbRlsPNKzb8Sujng"
+    }
+  },
+  {
+    "name": "QR with a short code",
+    "schema": "Qr",
+    "value": {
+      "t": "bitcode",
+      "v": 1,
+      "h": [
+        "192.168.1.20"
+      ],
+      "p": 7341,
+      "f": "8tAITw1c8nuk44Xc-Nop5TWJeqMj_-PXGe8fH2S9JNI",
+      "c": "c2hvcnQ"
+    }
+  },
+  {
+    "name": "raw signature length in hex",
+    "schema": "SessionRequest",
+    "value": {
+      "deviceId": "d_eb9dcc9a06637c99a857bb77e442bb66",
+      "challenge": "HnWFnU2D2v4knx0xP0UDiEQsNNHGTWBDy8ARhJjz1-4",
+      "signature": "abababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababab"
+    }
+  },
+  {
+    "name": "approved pairing without a device id",
+    "schema": "PairStatusResponse",
+    "value": {
+      "state": "approved"
+    }
+  },
+  {
+    "name": "tool detail event",
+    "schema": "Event",
+    "value": {
+      "id": "9f2c4e6a8b0d1f35.9",
+      "event": "tool.detail",
+      "data": {
+        "chatId": "2026-12-23T19-40-11-204Z-a1b2c3",
+        "summary": "cat .env"
+      }
+    }
+  },
+  {
+    "name": "chat name chosen by the app",
+    "schema": "CreateChatRequest",
+    "value": {
+      "requestId": "5e2d7f10-3b4c-4d5e-a6f7-8091a2b3c4d5",
+      "projectId": "p_0f3a9c5d7e1b2a48",
+      "mode": "manual",
+      "name": "Review",
+      "sat": null,
+      "model": null
+    }
+  },
+  {
+    "name": "request id that is not UUID version 4",
+    "schema": "SendMessageRequest",
+    "value": {
+      "requestId": "0b9f3c52-7a1e-1c1c-8f6e-5d2c1b0a9f8e",
+      "text": "hello"
+    }
+  },
+  {
+    "name": "16 bytes in a second base64url spelling",
+    "schema": "PairStatusRequest",
+    "value": {
+      "pairingId": "AAAAAAAAAAAAAAAAAAAAAB"
+    }
+  },
+  {
+    "name": "32 bytes in a second base64url spelling",
+    "schema": "SessionRequest",
+    "value": {
+      "deviceId": "d_eb9dcc9a06637c99a857bb77e442bb66",
+      "challenge": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAB",
+      "signature": "MEUCIQDqNOGSqn-la7xQNKxipuAkoCcedtvzQmMNyeJtXXXXiQIgEjoPcVuz-YyfYMoARu1Q0QMb_dk-eaXYqDdqoXe8ddg"
+    }
+  },
+  {
+    "name": "public key in a second base64url spelling",
+    "schema": "PairRequest",
+    "value": {
+      "code": "d1v5EQVbRlsPNKzb8Sujng",
+      "publicKey": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEAt667WaF2FSJT8DNYNLpCzgNa0lTpycltgmzaSpfC4SoG2L4VXEMKVHN0ShCHJZaDxh6ya2SWVuIr9UukUAT-B",
+      "deviceName": "Xiaomi 17",
+      "signature": "MEYCIQDE1GpVYLBInPz6xN6cXM0tl4NuB8oCaYy-3cIB5lFiZgIhAJKLV3IcQT-hfQXmfkKbLJgBIj50SMqwuj_hsn9eNtm1"
+    }
+  },
+  {
+    "name": "polling without a pause",
+    "schema": "PairStatusResponse",
+    "value": {
+      "state": "waiting",
+      "expiresInMs": 1000,
+      "pollAfterMs": 0
+    }
+  },
+  {
+    "name": "ping without a pause",
+    "schema": "Event",
+    "value": {
+      "event": "hello",
+      "data": {
+        "protocol": 1,
+        "desktopVersion": "1.2.0",
+        "pingMs": 0
+      }
+    }
+  },
+  {
+    "name": "rate limit without a delay",
+    "schema": "ErrorResponse",
+    "value": {
+      "error": {
+        "code": "RATE_LIMITED",
+        "message": "Too many requests"
+      }
+    }
+  },
+  {
+    "name": "old app without the minimum version",
+    "schema": "ErrorResponse",
+    "value": {
+      "error": {
+        "code": "APP_TOO_OLD",
+        "message": "Update the app"
+      }
+    }
+  },
+  {
+    "name": "error code outside the list",
+    "schema": "ErrorResponse",
+    "value": {
+      "error": {
+        "code": "SOMETHING_ELSE",
+        "message": "No"
+      }
+    }
+  },
+  {
+    "name": "idle chat with a pending request",
+    "schema": "Chat",
+    "value": {
+      "chatId": "2026-12-23T19-40-11-204Z-a1b2c3",
+      "projectId": "p_0f3a9c5d7e1b2a48",
+      "name": "Fix the login test",
+      "mode": "assisted",
+      "state": "idle",
+      "runId": null,
+      "pending": [
+        {
+          "kind": "command",
+          "count": 1
+        }
+      ],
+      "canSend": true,
+      "updatedAt": 1798056000000,
+      "lastRun": {
+        "runId": "6c1d3a52-0f0e-4d1b-9a55-1c2b3d4e5f60",
+        "outcome": "success",
+        "endedAt": 1798056000000
+      }
+    }
+  },
+  {
+    "name": "active run without an id",
+    "schema": "Chat",
+    "value": {
+      "chatId": "2026-12-23T19-40-11-204Z-a1b2c3",
+      "projectId": "p_0f3a9c5d7e1b2a48",
+      "name": "Fix the login test",
+      "mode": "assisted",
+      "state": "running",
+      "runId": null,
+      "pending": [],
+      "canSend": true,
+      "updatedAt": 1798056001000,
+      "lastRun": {
+        "runId": "6c1d3a52-0f0e-4d1b-9a55-1c2b3d4e5f60",
+        "outcome": "success",
+        "endedAt": 1798056000000
+      }
+    }
+  },
+  {
+    "name": "unfinished state as an outcome",
+    "schema": "Chat",
+    "value": {
+      "chatId": "2026-12-23T19-40-11-204Z-a1b2c3",
+      "projectId": "p_0f3a9c5d7e1b2a48",
+      "name": "Fix the login test",
+      "mode": "assisted",
+      "state": "idle",
+      "runId": null,
+      "pending": [],
+      "canSend": true,
+      "updatedAt": 1798056000000,
+      "lastRun": {
+        "runId": "6c1d3a52-0f0e-4d1b-9a55-1c2b3d4e5f60",
+        "outcome": "running",
+        "endedAt": 1798056000000
+      }
+    }
+  },
+  {
+    "name": "unattended chat that accepts messages",
+    "schema": "Chat",
+    "value": {
+      "chatId": "2026-12-22T08-15-30-010Z-d4e5f6",
+      "projectId": "p_9b1c2d3e4f506172",
+      "name": "Nightly cleanup",
+      "mode": "unattended",
+      "state": "idle",
+      "runId": null,
+      "pending": [],
+      "canSend": true,
+      "updatedAt": 1797966000000,
+      "lastRun": null
+    }
+  },
+  {
+    "name": "state event without an id",
+    "schema": "Event",
+    "value": {
+      "event": "chat.removed",
+      "data": {
+        "chatId": "2026-12-23T19-40-11-204Z-a1b2c3"
+      }
+    }
+  },
+  {
+    "name": "model address in the list",
+    "schema": "Model",
+    "value": {
+      "id": "ollama/qwen3-coder:30b",
+      "place": "computer",
+      "baseURL": "http://127.0.0.1:11434/v1"
+    }
+  },
+  {
+    "name": "chat options without a model",
+    "schema": "ChatOptionsRequest",
+    "value": {
+      "sat": "node"
+    }
+  },
+  {
+    "name": "unknown Sat",
+    "schema": "ChatOptionsRequest",
+    "value": {
+      "sat": "satoshi",
+      "model": null
+    }
+  },
+  {
+    "name": "model named by its path",
+    "schema": "Model",
+    "value": {
+      "id": "llamacpp//home/user/models/small.gguf",
+      "place": "computer"
+    }
+  }
+]

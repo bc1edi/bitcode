@@ -13,8 +13,12 @@ import { probeSandbox, spawnWorker } from './core/sandbox.mjs';
 import { atomicJSON, fail, loadJSON, workspacePath } from './core/primitives.mjs';
 import { createAttachments } from './core/attachments.mjs';
 import { ensureCertificate, hashPassword, startLanServer } from './core/lan.mjs';
+import { createDevices } from './core/lan-devices.mjs';
+import { createRequestLog } from './core/lan-requests.mjs';
+import { createDeviceApi } from './core/lan-api.mjs';
+import { createEventHub } from './core/lan-events.mjs';
 import { LAN_PAGE, LAN_SCRIPT } from './core/lan-page.mjs';
-import { HIDDEN_ARG, MIN_WINDOW, autostartEntry, autostartFile, createCrashPolicy, restoreBounds, trayModel, mainWords } from './core/shell.mjs';
+import { HIDDEN_ARG, MIN_WINDOW, autostartEntry, autostartFile, createCrashPolicy, createPairingAlert, restoreBounds, trayModel, mainWords } from './core/shell.mjs';
 import { watchTree } from './core/watcher.mjs';
 
 const appDir = path.dirname(fileURLToPath(import.meta.url)); // dist/
@@ -85,9 +89,10 @@ function remoteAccess() {
   const addresses = Object.values(os.networkInterfaces()).flat().filter(a => a && !a.internal && a.family === 'IPv4').map(a => a.address);
   return { user: os.userInfo().username, sshd, addresses, hosts: [...new Set([...saved.filter(h => SSH_HOST.test(h)), ...sshConfigHosts()])], saved };
 }
-// ---- LAN access: runs only while the remote mode is "lan" and a password is set; bound to one chosen LAN address ----
+// ---- LAN access: runs only while the remote mode is "lan" and there is a password, a linked phone or an open pairing window ----
 const lanFile = path.join(home, 'desktop', 'lan.json');
-let lan = { server: null, error: null, fingerprint: null };
+let lan = { server: null, api: null, host: null, error: null, fingerprint: null };
+let phones = null, lanQueue = Promise.resolve();
 const lanConfig = () => { try { return { port: 7341, host: null, passwordHash: null, ...loadJSON(lanFile, {}) }; } catch { return { port: 7341, host: null, passwordHash: null }; } };
 const privateIPv4 = () => Object.values(os.networkInterfaces()).flat().filter(a => a && !a.internal && a.family === 'IPv4' && /^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(a.address)).map(a => a.address);
 function lanStatus() {
@@ -95,18 +100,63 @@ function lanStatus() {
   return { mode: controller?.settings().remoteMode || 'off', running: !!lan.server, host: c.host || addresses[0] || null, port: c.port, addresses, passwordSet: !!c.passwordHash, fingerprint: lan.fingerprint, error: lan.error,
     url: lan.server ? `https://${c.host || addresses[0]}:${c.port}/` : null };
 }
-async function syncLan() {
-  const c = lanConfig(), want = controller?.settings().remoteMode === 'lan' && !!c.passwordHash;
-  if (lan.server) { await lan.server.close().catch(() => {}); lan.server = null; }
-  lan.error = null;
-  if (!want) return lanStatus();
+function linkedPhones() {
+  // A running server keeps the certificate it was started with.
+  if (phones && lan.server) return phones;
+  const dir = path.join(home, 'desktop');
+  // The phone protocol writes the certificate fingerprint as base64url of the SHA-256.
+  const fingerprint = Buffer.from(ensureCertificate(dir).fingerprint.replaceAll(':', ''), 'hex').toString('base64url');
+  if (phones?.fingerprint === fingerprint) return phones;
+  // The phone picks its own name, so the notification does not repeat it; the number is shown only in the window.
+  const alertPairing = createPairingAlert(() => notify(words().phone, words().phoneBody));
+  const devices = createDevices({ file: path.join(dir, 'lan-devices.json'), fingerprint, now: Date.now, onChange: () => { send('lan', { type: 'phones' }); alertPairing(devices.pending()); } });
+  // The request journal outlives the certificate: two instances must never write the same file.
+  const requests = phones?.requests || createRequestLog({ file: path.join(dir, 'lan-requests.jsonl'), now: Date.now });
+  devices.onRevoke(deviceId => { lan.api?.hub.closeDevice(deviceId, 'revoked'); requests.forget(deviceId); });
+  return (phones = { devices, requests, fingerprint });
+}
+// An unreadable list still needs the server, so that phones get UNAVAILABLE and keep their data.
+function hasLinkedPhones() { try { return linkedPhones().devices.list().length > 0; } catch { return true; } }
+async function stopLan() {
+  if (!lan.server) return;
+  lan.api.hub.dispose();
+  const { server } = lan; lan.server = null; lan.api = null;
+  await server.close().catch(() => {});
+}
+async function startLan(c) {
   const host = c.host && privateIPv4().includes(c.host) ? c.host : privateIPv4()[0];
-  if (!host) { lan.error = 'No private LAN address'; return lanStatus(); }
+  if (!host) { lan.error = 'No private LAN address'; return; }
+  let hub = null;
   try {
     const tls = ensureCertificate(path.join(home, 'desktop')); lan.fingerprint = tls.fingerprint;
-    lan.server = await startLanServer({ host, port: c.port, tls, passwordHash: c.passwordHash, page: LAN_PAGE, script: LAN_SCRIPT, invoke: (m, p, origin) => controller.invoke(m, p, origin) });
-  } catch (e) { lan.error = e.code === 'ENOENT' ? 'openssl is required for the LAN certificate' : e.message; }
-  return lanStatus();
+    const { devices, requests } = linkedPhones();
+    hub = createEventHub({ controller, now: Date.now });
+    const api = createDeviceApi({ controller, requests, hub, now: Date.now });
+    lan.server = await startLanServer({ host, port: c.port, tls, passwordHash: c.passwordHash, page: LAN_PAGE, script: LAN_SCRIPT, invoke: (m, p, origin) => controller.invoke(m, p, origin), devices, deviceApi: api });
+    lan.api = api; lan.host = host;
+  } catch (e) { hub?.dispose(); lan.error = e.code === 'ENOENT' ? 'openssl is required for the LAN certificate' : e.message; }
+}
+// Starts and stops are queued: two callers must never open two servers.
+function syncLan({ pairing = false } = {}) {
+  const run = async () => {
+    const c = lanConfig(), enabled = controller?.settings().remoteMode === 'lan', wasRunning = !!lan.server;
+    // Opening the pairing window must not restart a running server.
+    if (pairing && wasRunning) return lanStatus();
+    await stopLan();
+    lan.error = null;
+    if (!enabled) phones?.devices.closePairing();
+    else if (pairing || wasRunning || c.passwordHash || hasLinkedPhones()) await startLan(c);
+    return lanStatus();
+  };
+  const result = lanQueue.then(run);
+  lanQueue = result.catch(() => {});
+  return result;
+}
+async function openPhonePairing() {
+  if (controller.settings().remoteMode !== 'lan') throw fail('INVALID_PARAMS', 'LAN access is off');
+  const status = await syncLan({ pairing: true });
+  if (!lan.server) throw fail('UNAVAILABLE', status.error || 'LAN access is not running');
+  return linkedPhones().devices.openPairing({ hosts: [lan.host], port: lanConfig().port });
 }
 async function configureLan({ password, host, port }) {
   const c = lanConfig();
@@ -192,9 +242,9 @@ function watchRenderer(w) {
     const step = policy.next(reason);
     if (step === 'reload') return setTimeout(() => { if (!w.isDestroyed()) w.webContents.reload(); }, 100);
     if (step !== 'stop') return;
-    const w = words();
-    const { response } = await dialog.showMessageBox({ type: 'error', buttons: [w.reload, w.quit], defaultId: 0, cancelId: 1,
-      message: w.crashTitle, detail: w.crashDetail(reason) });
+    const text = words();
+    const { response } = await dialog.showMessageBox({ type: 'error', buttons: [text.reload, text.quit], defaultId: 0, cancelId: 1,
+      message: text.crashTitle, detail: text.crashDetail(reason) });
     if (response === 0 && !w.isDestroyed()) { policy.reset(); w.webContents.reload(); } else quit();
   });
 }
@@ -256,7 +306,7 @@ async function quit() {
   }
   shutdown(); app.quit();
 }
-function shutdown() { try { globalShortcut.unregisterAll(); } catch {} lan.server?.close().catch(() => {}); quitting = true; saveGeometry(); keepAwake(false); controller?.shutdown(); for (const t of ptys.values()) t.kill(); }
+function shutdown() { try { globalShortcut.unregisterAll(); } catch {} stopLan().catch(() => {}); quitting = true; saveGeometry(); keepAwake(false); controller?.shutdown(); for (const t of ptys.values()) t.kill(); }
 
 // Update check (plan 7A): one request to the public release feed, only on demand; installing stays a human apt step.
 const RELEASES = 'https://api.github.com/repos/bc1edi/bitcode/releases/latest';
@@ -339,6 +389,19 @@ const mainMethods = {
   'pty.openRgbFix': openRgbFix,
   'lan.status': () => lanStatus(),
   'lan.configure': params => configureLan(params),
+  // Linking phones is reachable from these windows only: no other origin can call a main-process method.
+  'phones.status': () => ({ ...lanStatus(), pending: phones?.devices.pending() || null, unsavedRevocations: phones?.devices.unsavedRevocations() || [] }),
+  'phones.pair.open': () => openPhonePairing(),
+  'phones.pair.close': () => { linkedPhones().devices.closePairing(); return true; },
+  'phones.pair.resolve': async ({ pairingId, approve }) => {
+    if (typeof pairingId !== 'string' || typeof approve !== 'boolean') throw fail('INVALID_PARAMS');
+    await linkedPhones().devices.resolvePairing(pairingId, approve); return true;
+  },
+  'phones.list': () => linkedPhones().devices.list(),
+  'phones.revoke': async ({ deviceId }) => {
+    if (typeof deviceId !== 'string') throw fail('INVALID_PARAMS');
+    await linkedPhones().devices.revoke(deviceId); return true;
+  },
   'pty.write': ({ ptyId, data }) => { if (typeof data !== 'string' || data.length > 65536) throw fail('INVALID_PARAMS'); ptyOf(ptyId).write(data); return true; },
   'pty.resize': ({ ptyId, cols, rows }) => { if (!(cols > 1 && rows > 1 && cols < 1000 && rows < 500)) throw fail('INVALID_PARAMS'); ptyOf(ptyId).resize(cols | 0, rows | 0); return true; },
   'pty.close': ({ ptyId }) => { ptyOf(ptyId).kill(); ptys.delete(ptyId); return true; },

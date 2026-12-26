@@ -25,7 +25,8 @@ Names differ per surface for historical reasons; values come from one place. Sec
 | `tokens/tokens.css` | Generated CSS variables, both themes. |
 | `logo/` | Mark (pixel "b"), header lockup (pixel b + `bitcode_` in JetBrains Mono), wordmark (pixel b + "bitcode" in Inter 600), terminal lockup, on-dark and mono variants, ASCII. Type is outlined in `glyphs.json`, so no SVG needs a font. |
 | `tools/` | `outline-glyphs.py` regenerates `logo/glyphs.json`; only needed if typeface or weight changes. |
-| `mascots/` | Sats: framework, profiles. See `mascots/framework.md`. |
+| `sats/` | Sats: framework, profiles. See `sats/framework.md`. |
+| `archive/` | Retired artwork, kept for reference and not used by any product. |
 | `logo/masters/` | Original 2000 px raster masters of the mark (orange and ink variants). |
 | `mockups/` | Static desktop app mockups. |
 
@@ -59,7 +60,7 @@ Inter for text, JetBrains Mono for code, numbers and labels. Both are bundled (O
 Plain, concrete, short sentences. No hype, no price talk, no emoji in product UI. Italian and English are equal: never machine-translate, rewrite.
 
 ## Sats
-Secondary to the logo. Follow `mascots/framework.md` (Yuru-chara rules, modules, guardrails).
+Secondary to the logo. They are felt shapes with eyes, generated into `assets/sats/` by `npm run build:sats`. Follow `sats/framework.md` (Yuru-chara rules, modules, guardrails).
 
 ## Don'ts
 No gradients on the mark. No third accent color. No Sat over the logo. No new asset outside `brand/` without a token or generator behind it.

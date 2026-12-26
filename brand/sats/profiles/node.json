@@ -1,0 +1,34 @@
+{
+  "id": "node",
+  "name": "Node",
+  "role": "Bitcoin infrastructure",
+  "role_it": "Infrastruttura Bitcoin",
+  "kami": "Spirit of the Bitcoin network: the quiet machine that keeps the chain alive and answers when asked.",
+  "local_love": [
+    "blue felt disc",
+    "a round node, like the ones that relay blocks"
+  ],
+  "flawed_physics": "Rolls to a stop a beat too late, when the peers have already synced.",
+  "unpolished_kawaii": "A disc of tennis-ball felt, slightly fuzzy at the edge.",
+  "personality": [
+    "dependable",
+    "slow to speak",
+    "protective"
+  ],
+  "voice": "Short and steady. States facts, then waits.",
+  "color": "node",
+  "modules": [
+    "promotion",
+    "social",
+    "support"
+  ],
+  "poses": [
+    "idle",
+    "focus",
+    "working",
+    "ask",
+    "happy",
+    "concerned"
+  ],
+  "shared_anatomy": "One shape of tennis-ball felt with two glossy black eyes. No arms, feet, visor or badge."
+}

@@ -193,7 +193,7 @@ table.list th { font-size: 12px; color: var(--muted); font-weight: 500; }
 .form { display: grid; grid-template-columns: 240px minmax(0, 440px); gap: 12px 20px; align-items: center; }
 .form label { color: var(--mutedStrong); }
 .status { color: var(--muted); font-size: 12px; }
-.m-bot .who { white-space: nowrap; overflow: hidden; } .m-bot .who .num { overflow: hidden; text-overflow: ellipsis; }
+.m-bot .who { white-space: nowrap; overflow: hidden; } .m-bot.live .who { overflow: visible; } .m-bot .who .num { overflow: hidden; text-overflow: ellipsis; }
 .sidebar { grid-column: 1; } .center { grid-column: 2; } .panel { grid-column: 3; }
 
 /* ---------- brand marks ---------- */
@@ -201,38 +201,43 @@ table.list th { font-size: 12px; color: var(--muted); font-weight: 500; }
 .logo.build .lp { animation: lp-drop .54s steps(6, end) calc(.08s + var(--i) * .16s) both; }
 @keyframes lp-drop { from { transform: translateY(-3px); opacity: 0; } to { transform: none; opacity: 1; } }
 
-/* Sats: geometric dots with eyes (blink, gaze, bob), states driven by events */
+/* Sats: felt shapes with eyes (blink, gaze, bob), states driven by events. The expressions are those of scripts/sats/faces.mjs */
 .sat { display: block; flex: none; overflow: visible; }
-.sat .body { fill: var(--sat); stroke: var(--sat); }
-.sat .eye .open { fill: #0b0e11; }
-.sat .eye .arc, .sat .eye .slant { fill: none; stroke: #0b0e11; stroke-width: 5; stroke-linecap: round; opacity: 0; }
+.sat .eye .open { fill: #0b0e11; transition: transform .18s ease-out; }
+.sat .eye .gloss { fill: #fff; opacity: .8; }
+.sat .eye .arc { fill: none; stroke: #0b0e11; stroke-width: 6; stroke-linecap: round; opacity: 0; }
 .sat .eyes { transform-box: fill-box; transform-origin: center; animation: sat-blink 4.6s infinite; }
 .sat-script .eyes { animation-delay: -1.2s; } .sat-hash .eyes { animation-delay: -2.5s; } .sat-merkle .eyes { animation-delay: -3.4s; }
-.sat .bob { transform-box: view-box; transform-origin: 50% 90%; }
+.sat .bob { transform-box: view-box; transform-origin: 50px 87px; }
 .sat .halo { fill: none; stroke: var(--sat); stroke-width: 3; opacity: 0; transform-box: fill-box; transform-origin: center; }
 .sat .think circle { fill: var(--sat); opacity: 0; }
 @keyframes sat-blink { 0%, 92%, 100% { transform: scaleY(1); } 95% { transform: scaleY(.1); } }
 @keyframes sat-float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-4px); } }
 @keyframes sat-work { 0%, 100% { transform: translateY(0) rotate(0); } 25% { transform: translateY(-5px) rotate(-4deg); } 75% { transform: translateY(-5px) rotate(4deg); } }
-@keyframes sat-scan { 0%, 100% { transform: translateX(-6px); } 50% { transform: translateX(6px); } }
+@keyframes sat-scan { 0%, 100% { transform: translate(-6px, 5px); } 50% { transform: translate(6px, 5px); } }
 @keyframes sat-halo { 0% { opacity: .7; transform: scale(.9); } 100% { opacity: 0; transform: scale(1.25); } }
 @keyframes sat-dots { 0%, 100% { opacity: .15; } 50% { opacity: 1; } }
 @keyframes sat-hop { 0%, 100% { transform: translateY(0); } 40% { transform: translateY(-9px) scale(1.04, .97); } }
 .st-idle .bob { animation: sat-float 3.6s ease-in-out infinite; }
-.st-thinking .eyes, .st-drafting .eyes { animation: none; transform: translate(4px, -5px); }
+.st-thinking .eyes, .st-drafting .eyes { animation: none; transform: translate(4px, -6px); }
 .st-thinking .think circle, .st-drafting .think circle { animation: sat-dots 1.1s ease-in-out infinite; }
 .st-thinking .think circle + circle, .st-drafting .think circle + circle { animation-delay: .3s; }
 .st-thinking .bob { animation: sat-float 2.4s ease-in-out infinite; }
-.st-reading .eyes { animation: sat-scan 1.4s ease-in-out infinite; }
+.st-reading .eyes { transform: translate(-4px, 5px); animation: sat-scan 1.4s ease-in-out infinite; }
+.st-running .open rect { x: -7px; y: -4px; width: 14px; height: 11px; rx: 5.5px; }
+.st-running .gloss { cy: -1.8px; ry: 1px; }
 .st-running .bob { animation: sat-work .7s ease-in-out infinite; }
 .st-running .halo { animation: sat-halo 1.2s ease-out infinite; }
+.st-waiting .left .open { transform: scale(1.12, 1.18); }
+.st-waiting .right .open { transform: scale(1, .72); }
 .st-waiting .halo { stroke: var(--accent); animation: sat-halo 1s ease-out infinite; }
 .st-waiting .bob { animation: sat-hop 1.2s ease-in-out infinite; }
-.st-happy .eye .open, .st-concerned .eye .open { opacity: 0; }
-.st-happy .eye .arc, .st-concerned .eye .slant { opacity: 1; }
+.st-happy .eye .open { opacity: 0; }
+.st-happy .eye .arc { opacity: 1; }
+.st-concerned .left .open { transform: rotate(18deg) scale(1, .8); }
+.st-concerned .right .open { transform: rotate(-18deg) scale(1, .8); }
 .st-happy .bob { animation: sat-hop .9s ease-in-out 2; }
-.st-concerned .body { filter: saturate(.5); }
-@media (prefers-reduced-motion: reduce) { .sat *, .logo * { animation: none !important; } }
+@media (prefers-reduced-motion: reduce) { .sat *, .logo * { animation: none !important; transition: none !important; } .st-thinking .think circle, .st-drafting .think circle { opacity: 1; } }
 
 .typing { display: inline-flex; gap: 4px; align-items: center; }
 .typing i { width: 6px; height: 6px; border-radius: 50%; background: var(--dot, var(--accent)); animation: sat-dots 1.1s ease-in-out infinite; }
@@ -940,6 +945,39 @@ html.mini .ksplit { display: none; }
 .kfade-x[data-overflow="end"] { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - var(--kfade)), transparent); mask-image: linear-gradient(to right, #000 calc(100% - var(--kfade)), transparent); }
 .kfade-x[data-overflow="start"] { -webkit-mask-image: linear-gradient(to left, #000 calc(100% - var(--kfade)), transparent); mask-image: linear-gradient(to left, #000 calc(100% - var(--kfade)), transparent); }
 .kfade-x[data-overflow="both"] { -webkit-mask-image: linear-gradient(to right, transparent, #000 var(--kfade), #000 calc(100% - var(--kfade)), transparent); mask-image: linear-gradient(to right, transparent, #000 var(--kfade), #000 calc(100% - var(--kfade)), transparent); }
+
+/* ==================== remote access: linked phones (phones.js) ==================== */
+.phone-lead { max-width: 640px; margin: 0 0 16px; color: var(--mutedStrong); font-size: 13px; }
+#phones { display: grid; gap: 12px; max-width: 760px; }
+.phones { margin: 0; padding: 0; list-style: none; border-radius: 12px; background: var(--card); }
+.phones li { display: flex; align-items: center; gap: 16px; padding: 12px 16px; }
+.phones li + li { border-top: 1px solid var(--hairline); }
+.phone-id { flex: 1; min-width: 0; }
+.phone-name { display: block; color: var(--ink); font-weight: 600; overflow-wrap: anywhere; }
+.phone-dates { display: flex; flex-wrap: wrap; gap: 0 16px; color: var(--mutedStrong); font-size: 12px; font-variant-numeric: tabular-nums; }
+.phone-note { margin: 0; color: var(--mutedStrong); font-size: 12px; line-height: 1.5; }
+.phone-alert { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 16px; padding: 14px 16px; }
+.phone-alert > div { flex: 1 1 280px; min-width: 0; overflow-wrap: anywhere; }
+.phone-alert b { color: var(--ink); }
+.phone-alert p { margin: 0; } .phone-alert b + p, .phone-alert p + p { margin-top: 4px; } .phone-alert .mono { font-size: 12px; }
+.phone-link { width: min(400px, calc(100vw - 32px)); max-height: calc(100vh - 32px); overflow: auto; }
+/* In a short window the text scrolls and the buttons stay in view. */
+.phone-link .kconfirm-actions { position: sticky; bottom: -20px; margin: 8px 0 -20px; padding: 12px 0 20px; background: var(--surface); }
+.phone-link .kconfirm-title { outline: none; box-shadow: none; }
+/* Fixed colours in both themes: a camera needs dark modules on a light ground. */
+.phone-qr { --qr-ink: #000; --qr-paper: #fff; width: fit-content; max-width: 100%; margin: 16px auto 12px; overflow: hidden; border-radius: 12px; background: var(--qr-paper); }
+.phone-qr svg { display: block; max-width: 100%; height: auto; fill: var(--qr-ink); }
+.phone-countdown { margin: 12px 0 0; color: var(--ink); font-size: 13px; text-align: center; }
+.phone-qr ~ .phone-note { margin-top: 4px; text-align: center; }
+.phone-number { display: flex; justify-content: center; gap: .35em; margin: 20px 0; color: var(--ink); font-size: 44px; font-weight: 600; line-height: 1; letter-spacing: .04em; }
+.phone-link .kappr-details { margin: 0 0 12px; }
+.phone-problem { margin: 8px 0 0; color: color-mix(in srgb, var(--down) 70%, var(--ink)); font-size: 13px; }
+.phone-problem:empty { display: none; }
+.lan-error { color: color-mix(in srgb, var(--down) 70%, var(--ink)); font-size: 13px; }
+.lan-page { max-width: 760px; margin-top: 28px; }
+.lan-page summary { width: fit-content; border-radius: 4px; color: var(--mutedStrong); font-size: 13px; font-weight: 600; cursor: pointer; }
+.lan-page > .status { max-width: 640px; margin: 8px 0 16px; }
+.lan-fingerprint { font-size: 11px; word-break: break-all; }
 
 /* ==================== layout: text reflow by pane width (container queries) ====================
    Each pane reflows on its own width, so dragging a splitter and resizing the window behave the same. */

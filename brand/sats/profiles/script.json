@@ -1,0 +1,33 @@
+{
+  "id": "script",
+  "name": "Script",
+  "role": "Implementation",
+  "role_it": "Implementazione",
+  "kami": "Spirit of implementation: the hands that write and fix code.",
+  "local_love": [
+    "orange felt square, the closest to the brand color",
+    "rounded corners, a block of code"
+  ],
+  "flawed_physics": "Bobs in bursts, tips over a corner, always catches itself.",
+  "unpolished_kawaii": "A cushion with soft corners, a little too eager to move.",
+  "personality": [
+    "eager",
+    "hands-on",
+    "a little messy"
+  ],
+  "voice": "Casual and quick. Says what it just changed.",
+  "color": "script",
+  "modules": [
+    "promotion",
+    "social"
+  ],
+  "poses": [
+    "idle",
+    "focus",
+    "working",
+    "ask",
+    "happy",
+    "concerned"
+  ],
+  "shared_anatomy": "One shape of tennis-ball felt with two glossy black eyes. No arms, feet, visor or badge."
+}

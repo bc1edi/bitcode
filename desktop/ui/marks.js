@@ -1,5 +1,5 @@
-// Vector brand marks: the bitcode pixel "b" and the four Sats as geometric
-// "dots" with eyes. No raster assets; every state is a CSS class driven by
+// Brand marks: the bitcode pixel "b" as vector and the four Sats as felt shapes
+// (ui/felt, from scripts/sats/build-assets.mjs) with vector eyes. Every state is a CSS class driven by
 // real run events (idle, thinking, reading, running, drafting, waiting, happy, concerned).
 const NS = 'http://www.w3.org/2000/svg';
 const el = (tag, attrs = {}, children = []) => {
@@ -21,29 +21,23 @@ export function logo({ size = 24, build = false, variant = 'ink' } = {}) {
 }
 
 export const SAT_META = {
-  node: { color: 'var(--sat-node)', shape: 'circle' },
-  script: { color: 'var(--sat-script)', shape: 'square' },
-  hash: { color: 'var(--sat-hash)', shape: 'hex' },
-  merkle: { color: 'var(--sat-merkle)', shape: 'diamond' }
-};
-const BODY = {
-  circle: () => el('circle', { cx: 50, cy: 52, r: 38, class: 'body' }),
-  square: () => el('rect', { x: 14, y: 16, width: 72, height: 72, rx: 18, class: 'body' }),
-  hex: () => el('path', { d: 'M50 12 L85 32 L85 72 L50 92 L15 72 L15 32 Z', 'stroke-linejoin': 'round', 'stroke-width': 8, class: 'body' }),
-  diamond: () => el('path', { d: 'M50 10 L90 52 L50 94 L10 52 Z', 'stroke-linejoin': 'round', 'stroke-width': 10, class: 'body' })
+  node: { color: 'var(--sat-node)' },
+  script: { color: 'var(--sat-script)' },
+  hash: { color: 'var(--sat-hash)' },
+  merkle: { color: 'var(--sat-merkle)' }
 };
 const STATES = new Set(['idle', 'thinking', 'reading', 'running', 'drafting', 'waiting', 'happy', 'concerned']);
+// The viewBox is the box around the widest shape, so a Sat fills its size; halo and dots go past it.
 export function sat(id, { size = 28, state = 'idle', title } = {}) {
-  const meta = SAT_META[id] || SAT_META.node;
-  const eye = x => el('g', { class: 'eye', transform: `translate(${x} 50)` }, [
-    el('rect', { x: -6, y: -11, width: 12, height: 22, rx: 6, class: 'open' }),
-    el('path', { d: 'M-7 3 Q0 -7 7 3', class: 'arc' }),
-    el('path', { d: x < 50 ? 'M-7 -2 L7 3' : 'M-7 3 L7 -2', class: 'slant' })
+  const felt = SAT_META[id] ? id : 'node', meta = SAT_META[felt];
+  const eye = (x, side) => el('g', { class: `eye ${side}`, transform: `translate(${x} 50)` }, [
+    el('g', { class: 'open' }, [el('rect', { x: -6, y: -11, width: 12, height: 22, rx: 6 }), el('ellipse', { cx: 0, cy: -7, rx: 2.2, ry: 1.4, class: 'gloss' })]),
+    el('path', { d: 'M-8 4 Q0 -9 8 4', class: 'arc' })
   ]);
-  const svg = el('svg', { viewBox: '0 0 100 104', width: size, height: size, class: `sat sat-${id} st-${STATES.has(state) ? state : 'thinking'}`, style: `--sat:${meta.color}`, role: 'img', 'aria-label': title || id }, [
+  const svg = el('svg', { viewBox: '6 8 88 88', width: size, height: size, class: `sat sat-${id} st-${STATES.has(state) ? state : 'thinking'}`, style: `--sat:${meta.color}`, role: 'img', 'aria-label': title || id }, [
     title ? el('title', {}, [document.createTextNode(title)]) : '',
     el('circle', { cx: 50, cy: 52, r: 48, class: 'halo' }),
-    el('g', { class: 'bob' }, [BODY[meta.shape](), el('g', { class: 'eyes' }, [eye(37), eye(63)])]),
+    el('g', { class: 'bob' }, [el('image', { href: `felt/${felt}.webp`, width: 100, height: 104, class: 'body' }), el('g', { class: 'eyes' }, [eye(37, 'left'), eye(63, 'right')])]),
     el('g', { class: 'think' }, [el('circle', { cx: 82, cy: 14, r: 7 }), el('circle', { cx: 95, cy: 3, r: 4.5 })])
   ].filter(Boolean));
   return svg;

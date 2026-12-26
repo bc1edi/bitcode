@@ -1,0 +1,33 @@
+{
+  "note": "Public test data. The certificate and phone keys were generated for this file and their private halves were discarded.",
+  "certificatePem": "-----BEGIN CERTIFICATE-----\nMIIBijCCAS+gAwIBAgIUFNlocqrKf/zbytqlvvfgWZJRVMowCgYIKoZIzj0EAwIw\nGjEYMBYGA1UEAwwPYml0Y29kZS1kZXNrdG9wMB4XDTI2MTIyMzIxNDQzN1oXDTI5\nMDMyNzIxNDQzN1owGjEYMBYGA1UEAwwPYml0Y29kZS1kZXNrdG9wMFkwEwYHKoZI\nzj0CAQYIKoZIzj0DAQcDQgAE5lrq412/f08HLCy62bG9JRoWHBkOZAk6sawQs1nI\njPVeDpwBZR12e5SeXHznSrTOk5uAr3iBmHsjQm0YBhS78aNTMFEwHQYDVR0OBBYE\nFKiWO32RuiXe1T1lSAby/EN3YT6kMB8GA1UdIwQYMBaAFKiWO32RuiXe1T1lSAby\n/EN3YT6kMA8GA1UdEwEB/wQFMAMBAf8wCgYIKoZIzj0EAwIDSQAwRgIhAMtv5OCI\nQ0kHmzFbN5O4nFWUth8jRnsYuOhXluZSTUKPAiEA8nBGGnrnOQN5Tq5jmScEPIMo\nDjxD76ezkf0ZfAzGXiU=\n-----END CERTIFICATE-----\n",
+  "certificateFingerprint": "8tAITw1c8nuk44Xc-Nop5TWJeqMj_-PXGe8fH2S9JNI",
+  "publicKey": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEAt667WaF2FSJT8DNYNLpCzgNa0lTpycltgmzaSpfC4SoG2L4VXEMKVHN0ShCHJZaDxh6ya2SWVuIr9UukUAT-A",
+  "publicKeyBytes": 91,
+  "deviceId": "d_eb9dcc9a06637c99a857bb77e442bb66",
+  "pair": {
+    "fields": {
+      "fingerprint": "8tAITw1c8nuk44Xc-Nop5TWJeqMj_-PXGe8fH2S9JNI",
+      "code": "d1v5EQVbRlsPNKzb8Sujng",
+      "publicKey": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEAt667WaF2FSJT8DNYNLpCzgNa0lTpycltgmzaSpfC4SoG2L4VXEMKVHN0ShCHJZaDxh6ya2SWVuIr9UukUAT-A"
+    },
+    "statement": "bitcode-mobile-pair\n1\n8tAITw1c8nuk44Xc-Nop5TWJeqMj_-PXGe8fH2S9JNI\nd1v5EQVbRlsPNKzb8Sujng\nMFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEAt667WaF2FSJT8DNYNLpCzgNa0lTpycltgmzaSpfC4SoG2L4VXEMKVHN0ShCHJZaDxh6ya2SWVuIr9UukUAT-A\n",
+    "statementBytes": 212,
+    "statementSha256": "c8efbb44bf3589901beb935485a78d841757cfa03aeac9eaeafbb45652b835b9",
+    "signature": "MEYCIQDE1GpVYLBInPz6xN6cXM0tl4NuB8oCaYy-3cIB5lFiZgIhAJKLV3IcQT-hfQXmfkKbLJgBIj50SMqwuj_hsn9eNtm1",
+    "verificationNumber": "154244"
+  },
+  "session": {
+    "fields": {
+      "deviceId": "d_eb9dcc9a06637c99a857bb77e442bb66",
+      "fingerprint": "8tAITw1c8nuk44Xc-Nop5TWJeqMj_-PXGe8fH2S9JNI",
+      "challenge": "HnWFnU2D2v4knx0xP0UDiEQsNNHGTWBDy8ARhJjz1-4",
+      "expiresAt": 1798056060000
+    },
+    "statement": "bitcode-mobile-session\n1\nd_eb9dcc9a06637c99a857bb77e442bb66\n8tAITw1c8nuk44Xc-Nop5TWJeqMj_-PXGe8fH2S9JNI\nHnWFnU2D2v4knx0xP0UDiEQsNNHGTWBDy8ARhJjz1-4\n1798056060000\n",
+    "statementBytes": 162,
+    "statementSha256": "3b94b744924e75d2ca998d666f4e0c343fefb56abe403fb18a6000fa7f039d57",
+    "signature": "MEUCIQDqNOGSqn-la7xQNKxipuAkoCcedtvzQmMNyeJtXXXXiQIgEjoPcVuz-YyfYMoARu1Q0QMb_dk-eaXYqDdqoXe8ddg",
+    "rawSignature": "OPr0VGp3OIViZqEie7E0nLhxJ2VHeAoiuA8w3p-tjx1xQh85WFxaAVK_TSAP2-pIAlUbCzuqvQSuKYPRQiqiBw"
+  }
+}

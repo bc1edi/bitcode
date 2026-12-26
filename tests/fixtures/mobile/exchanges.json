@@ -1,0 +1,1761 @@
+[
+  {
+    "name": "pair",
+    "request": {
+      "method": "POST",
+      "path": "/api/v1/pair",
+      "headers": {
+        "Bitcode-App": "android/1.2.0",
+        "Content-Type": "application/json"
+      },
+      "schema": "PairRequest",
+      "body": {
+        "code": "d1v5EQVbRlsPNKzb8Sujng",
+        "publicKey": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEAt667WaF2FSJT8DNYNLpCzgNa0lTpycltgmzaSpfC4SoG2L4VXEMKVHN0ShCHJZaDxh6ya2SWVuIr9UukUAT-A",
+        "deviceName": "Xiaomi 17",
+        "signature": "MEYCIQDE1GpVYLBInPz6xN6cXM0tl4NuB8oCaYy-3cIB5lFiZgIhAJKLV3IcQT-hfQXmfkKbLJgBIj50SMqwuj_hsn9eNtm1"
+      }
+    },
+    "response": {
+      "status": 202,
+      "headers": {
+        "Content-Type": "application/json; charset=utf-8",
+        "Cache-Control": "no-store",
+        "Bitcode-Protocols": "1"
+      },
+      "schema": "PairResponse",
+      "body": {
+        "pairingId": "C6l5WFdhqSRak43NC9JCOA",
+        "state": "waiting",
+        "expiresInMs": 120000,
+        "pollAfterMs": 1000
+      }
+    }
+  },
+  {
+    "name": "pair repeated while waiting",
+    "request": {
+      "method": "POST",
+      "path": "/api/v1/pair",
+      "headers": {
+        "Bitcode-App": "android/1.2.0",
+        "Content-Type": "application/json"
+      },
+      "schema": "PairRequest",
+      "body": {
+        "code": "d1v5EQVbRlsPNKzb8Sujng",
+        "publicKey": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEAt667WaF2FSJT8DNYNLpCzgNa0lTpycltgmzaSpfC4SoG2L4VXEMKVHN0ShCHJZaDxh6ya2SWVuIr9UukUAT-A",
+        "deviceName": "Xiaomi 17",
+        "signature": "MEYCIQDE1GpVYLBInPz6xN6cXM0tl4NuB8oCaYy-3cIB5lFiZgIhAJKLV3IcQT-hfQXmfkKbLJgBIj50SMqwuj_hsn9eNtm1"
+      }
+    },
+    "response": {
+      "status": 202,
+      "headers": {
+        "Content-Type": "application/json; charset=utf-8",
+        "Cache-Control": "no-store",
+        "Bitcode-Protocols": "1"
+      },
+      "schema": "PairResponse",
+      "body": {
+        "pairingId": "C6l5WFdhqSRak43NC9JCOA",
+        "state": "waiting",
+        "expiresInMs": 113000,
+        "pollAfterMs": 1000
+      }
+    }
+  },
+  {
+    "name": "pair code already used by another phone",
+    "request": {
+      "method": "POST",
+      "path": "/api/v1/pair",
+      "headers": {
+        "Bitcode-App": "android/1.2.0",
+        "Content-Type": "application/json"
+      },
+      "schema": "PairRequest",
+      "body": {
+        "code": "d1v5EQVbRlsPNKzb8Sujng",
+        "publicKey": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEHVZrtnni5ePmFWw3fgcDvgUrmui33-mf_B9zWpQLA6eqdYhjQk8q4mHfyUxa1jlJ5eCvkU5zM3wwoP8SjvlXjg",
+        "deviceName": "Another phone",
+        "signature": "MEYCIQCXOd8bKxzS5ElN3K2Md56jVBD0DVKKMq5E7O5giERUpAIhAOVz5kbKzmp7dQWS-BBTB6A07bsM50kXw2Fj1F1asgRj"
+      }
+    },
+    "response": {
+      "status": 409,
+      "headers": {
+        "Content-Type": "application/json; charset=utf-8",
+        "Cache-Control": "no-store",
+        "Bitcode-Protocols": "1"
+      },
+      "schema": "ErrorResponse",
+      "body": {
+        "error": {
+          "code": "PAIRING_CODE_USED",
+          "message": "Pairing code already used"
+        }
+      }
+    }
+  },
+  {
+    "name": "pair status waiting",
+    "request": {
+      "method": "POST",
+      "path": "/api/v1/pair/status",
+      "headers": {
+        "Bitcode-App": "android/1.2.0",
+        "Content-Type": "application/json"
+      },
+      "schema": "PairStatusRequest",
+      "body": {
+        "pairingId": "C6l5WFdhqSRak43NC9JCOA"
+      }
+    },
+    "response": {
+      "status": 200,
+      "headers": {
+        "Content-Type": "application/json; charset=utf-8",
+        "Cache-Control": "no-store",
+        "Bitcode-Protocols": "1"
+      },
+      "schema": "PairStatusResponse",
+      "body": {
+        "state": "waiting",
+        "expiresInMs": 87000,
+        "pollAfterMs": 1000
+      }
+    }
+  },
+  {
+    "name": "pair status approved",
+    "request": {
+      "method": "POST",
+      "path": "/api/v1/pair/status",
+      "headers": {
+        "Bitcode-App": "android/1.2.0",
+        "Content-Type": "application/json"
+      },
+      "schema": "PairStatusRequest",
+      "body": {
+        "pairingId": "C6l5WFdhqSRak43NC9JCOA"
+      }
+    },
+    "response": {
+      "status": 200,
+      "headers": {
+        "Content-Type": "application/json; charset=utf-8",
+        "Cache-Control": "no-store",
+        "Bitcode-Protocols": "1"
+      },
+      "schema": "PairStatusResponse",
+      "body": {
+        "state": "approved",
+        "deviceId": "d_eb9dcc9a06637c99a857bb77e442bb66"
+      }
+    }
+  },
+  {
+    "name": "pair status denied",
+    "request": {
+      "method": "POST",
+      "path": "/api/v1/pair/status",
+      "headers": {
+        "Bitcode-App": "android/1.2.0",
+        "Content-Type": "application/json"
+      },
+      "schema": "PairStatusRequest",
+      "body": {
+        "pairingId": "C6l5WFdhqSRak43NC9JCOA"
+      }
+    },
+    "response": {
+      "status": 200,
+      "headers": {
+        "Content-Type": "application/json; charset=utf-8",
+        "Cache-Control": "no-store",
+        "Bitcode-Protocols": "1"
+      },
+      "schema": "PairStatusResponse",
+      "body": {
+        "state": "denied"
+      }
+    }
+  },
+  {
+    "name": "challenge",
+    "request": {
+      "method": "POST",
+      "path": "/api/v1/challenge",
+      "headers": {
+        "Bitcode-App": "android/1.2.0",
+        "Content-Type": "application/json"
+      },
+      "schema": "ChallengeRequest",
+      "body": {
+        "deviceId": "d_eb9dcc9a06637c99a857bb77e442bb66"
+      }
+    },
+    "response": {
+      "status": 200,
+      "headers": {
+        "Content-Type": "application/json; charset=utf-8",
+        "Cache-Control": "no-store",
+        "Bitcode-Protocols": "1"
+      },
+      "schema": "ChallengeResponse",
+      "body": {
+        "challenge": "HnWFnU2D2v4knx0xP0UDiEQsNNHGTWBDy8ARhJjz1-4",
+        "expiresAt": 1798056060000,
+        "expiresInMs": 60000
+      }
+    }
+  },
+  {
+    "name": "challenge for a revoked phone",
+    "request": {
+      "method": "POST",
+      "path": "/api/v1/challenge",
+      "headers": {
+        "Bitcode-App": "android/1.2.0",
+        "Content-Type": "application/json"
+      },
+      "schema": "ChallengeRequest",
+      "body": {
+        "deviceId": "d_eb9dcc9a06637c99a857bb77e442bb66"
+      }
+    },
+    "response": {
+      "status": 403,
+      "headers": {
+        "Content-Type": "application/json; charset=utf-8",
+        "Cache-Control": "no-store",
+        "Bitcode-Protocols": "1"
+      },
+      "schema": "ErrorResponse",
+      "body": {
+        "error": {
+          "code": "DEVICE_NOT_LINKED",
+          "message": "This phone is not linked"
+        }
+      }
+    }
+  },
+  {
+    "name": "session",
+    "request": {
+      "method": "POST",
+      "path": "/api/v1/session",
+      "headers": {
+        "Bitcode-App": "android/1.2.0",
+        "Content-Type": "application/json"
+      },
+      "schema": "SessionRequest",
+      "body": {
+        "deviceId": "d_eb9dcc9a06637c99a857bb77e442bb66",
+        "challenge": "HnWFnU2D2v4knx0xP0UDiEQsNNHGTWBDy8ARhJjz1-4",
+        "signature": "MEUCIQDqNOGSqn-la7xQNKxipuAkoCcedtvzQmMNyeJtXXXXiQIgEjoPcVuz-YyfYMoARu1Q0QMb_dk-eaXYqDdqoXe8ddg"
+      }
+    },
+    "response": {
+      "status": 200,
+      "headers": {
+        "Content-Type": "application/json; charset=utf-8",
+        "Cache-Control": "no-store",
+        "Bitcode-Protocols": "1"
+      },
+      "schema": "SessionResponse",
+      "body": {
+        "token": "1aFcdNNlzfgh76sVKT3nrhg_lnMEoI9Qr5h7WDsXSZ4",
+        "expiresInMs": 3600000,
+        "desktopVersion": "1.2.0"
+      }
+    }
+  },
+  {
+    "name": "session with a used challenge",
+    "request": {
+      "method": "POST",
+      "path": "/api/v1/session",
+      "headers": {
+        "Bitcode-App": "android/1.2.0",
+        "Content-Type": "application/json"
+      },
+      "schema": "SessionRequest",
+      "body": {
+        "deviceId": "d_eb9dcc9a06637c99a857bb77e442bb66",
+        "challenge": "HnWFnU2D2v4knx0xP0UDiEQsNNHGTWBDy8ARhJjz1-4",
+        "signature": "MEUCIQDqNOGSqn-la7xQNKxipuAkoCcedtvzQmMNyeJtXXXXiQIgEjoPcVuz-YyfYMoARu1Q0QMb_dk-eaXYqDdqoXe8ddg"
+      }
+    },
+    "response": {
+      "status": 401,
+      "headers": {
+        "Content-Type": "application/json; charset=utf-8",
+        "Cache-Control": "no-store",
+        "Bitcode-Protocols": "1"
+      },
+      "schema": "ErrorResponse",
+      "body": {
+        "error": {
+          "code": "CHALLENGE_INVALID",
+          "message": "Challenge expired or already used"
+        }
+      }
+    }
+  },
+  {
+    "name": "projects",
+    "request": {
+      "method": "GET",
+      "path": "/api/v1/projects",
+      "headers": {
+        "Bitcode-App": "android/1.2.0",
+        "Authorization": "Bearer 1aFcdNNlzfgh76sVKT3nrhg_lnMEoI9Qr5h7WDsXSZ4"
+      }
+    },
+    "response": {
+      "status": 200,
+      "headers": {
+        "Content-Type": "application/json; charset=utf-8",
+        "Cache-Control": "no-store",
+        "Bitcode-Protocols": "1"
+      },
+      "schema": "ProjectsResponse",
+      "body": {
+        "projects": [
+          {
+            "projectId": "p_0f3a9c5d7e1b2a48",
+            "name": "bitcode"
+          },
+          {
+            "projectId": "p_9b1c2d3e4f506172",
+            "name": "notes"
+          }
+        ],
+        "truncated": false
+      }
+    }
+  },
+  {
+    "name": "list models",
+    "request": {
+      "method": "GET",
+      "path": "/api/v1/models",
+      "headers": {
+        "Bitcode-App": "android/1.2.0",
+        "Authorization": "Bearer 1aFcdNNlzfgh76sVKT3nrhg_lnMEoI9Qr5h7WDsXSZ4"
+      }
+    },
+    "response": {
+      "status": 200,
+      "headers": {
+        "Content-Type": "application/json; charset=utf-8",
+        "Cache-Control": "no-store",
+        "Bitcode-Protocols": "1"
+      },
+      "schema": "ModelsResponse",
+      "body": {
+        "default": {
+          "id": "ollama/qwen3-coder:30b",
+          "place": "computer"
+        },
+        "satDefaults": {
+          "node": {
+            "id": "ollama/qwen3-coder:30b",
+            "place": "computer"
+          },
+          "script": {
+            "id": "ollama/qwen3-coder:30b",
+            "place": "computer"
+          },
+          "hash": {
+            "id": "anthropic/claude-sonnet-4-6",
+            "place": "cloud"
+          },
+          "merkle": {
+            "id": "ollama/qwen3-coder:30b",
+            "place": "computer"
+          }
+        },
+        "models": [
+          {
+            "id": "ollama/qwen3-coder:30b",
+            "place": "computer"
+          },
+          {
+            "id": "ollama/gpt-oss:20b",
+            "place": "computer"
+          },
+          {
+            "id": "anthropic/claude-sonnet-4-6",
+            "place": "cloud"
+          }
+        ],
+        "truncated": false
+      }
+    }
+  },
+  {
+    "name": "chats",
+    "request": {
+      "method": "GET",
+      "path": "/api/v1/chats",
+      "headers": {
+        "Bitcode-App": "android/1.2.0",
+        "Authorization": "Bearer 1aFcdNNlzfgh76sVKT3nrhg_lnMEoI9Qr5h7WDsXSZ4"
+      }
+    },
+    "response": {
+      "status": 200,
+      "headers": {
+        "Content-Type": "application/json; charset=utf-8",
+        "Cache-Control": "no-store",
+        "Bitcode-Protocols": "1"
+      },
+      "schema": "ChatsResponse",
+      "body": {
+        "cursor": "9f2c4e6a8b0d1f35.41",
+        "chats": [
+          {
+            "chatId": "2026-12-23T19-40-11-204Z-a1b2c3",
+            "projectId": "p_0f3a9c5d7e1b2a48",
+            "name": "Fix the login test",
+            "mode": "assisted",
+            "state": "idle",
+            "runId": null,
+            "pending": [],
+            "canSend": true,
+            "updatedAt": 1798056000000,
+            "lastRun": {
+              "runId": "6c1d3a52-0f0e-4d1b-9a55-1c2b3d4e5f60",
+              "outcome": "success",
+              "endedAt": 1798056000000
+            },
+            "sat": "script"
+          },
+          {
+            "chatId": "2026-12-22T08-15-30-010Z-d4e5f6",
+            "projectId": "p_9b1c2d3e4f506172",
+            "name": "Nightly cleanup",
+            "mode": "unattended",
+            "state": "idle",
+            "runId": null,
+            "pending": [],
+            "canSend": false,
+            "updatedAt": 1797966000000,
+            "lastRun": null,
+            "sat": null
+          }
+        ],
+        "truncated": false
+      }
+    }
+  },
+  {
+    "name": "create chat",
+    "request": {
+      "method": "POST",
+      "path": "/api/v1/chats",
+      "headers": {
+        "Bitcode-App": "android/1.2.0",
+        "Authorization": "Bearer 1aFcdNNlzfgh76sVKT3nrhg_lnMEoI9Qr5h7WDsXSZ4",
+        "Content-Type": "application/json"
+      },
+      "schema": "CreateChatRequest",
+      "body": {
+        "requestId": "5e2d7f10-3b4c-4d5e-a6f7-8091a2b3c4d5",
+        "projectId": "p_0f3a9c5d7e1b2a48",
+        "mode": "manual",
+        "sat": "script",
+        "model": "ollama/qwen3-coder:30b"
+      }
+    },
+    "response": {
+      "status": 201,
+      "headers": {
+        "Content-Type": "application/json; charset=utf-8",
+        "Cache-Control": "no-store",
+        "Bitcode-Protocols": "1"
+      },
+      "schema": "CreateChatResponse",
+      "body": {
+        "duplicate": false,
+        "chat": {
+          "chatId": "2026-12-23T20-05-00-120Z-0a1b2c",
+          "projectId": "p_0f3a9c5d7e1b2a48",
+          "name": "New session",
+          "mode": "manual",
+          "state": "idle",
+          "runId": null,
+          "pending": [],
+          "canSend": true,
+          "updatedAt": 1798056300000,
+          "lastRun": null,
+          "sat": "script",
+          "model": "ollama/qwen3-coder:30b"
+        }
+      }
+    }
+  },
+  {
+    "name": "create chat repeated",
+    "request": {
+      "method": "POST",
+      "path": "/api/v1/chats",
+      "headers": {
+        "Bitcode-App": "android/1.2.0",
+        "Authorization": "Bearer 1aFcdNNlzfgh76sVKT3nrhg_lnMEoI9Qr5h7WDsXSZ4",
+        "Content-Type": "application/json"
+      },
+      "schema": "CreateChatRequest",
+      "body": {
+        "requestId": "5e2d7f10-3b4c-4d5e-a6f7-8091a2b3c4d5",
+        "projectId": "p_0f3a9c5d7e1b2a48",
+        "mode": "manual",
+        "sat": "script",
+        "model": "ollama/qwen3-coder:30b"
+      }
+    },
+    "response": {
+      "status": 200,
+      "headers": {
+        "Content-Type": "application/json; charset=utf-8",
+        "Cache-Control": "no-store",
+        "Bitcode-Protocols": "1"
+      },
+      "schema": "CreateChatResponse",
+      "body": {
+        "duplicate": true,
+        "chat": {
+          "chatId": "2026-12-23T20-05-00-120Z-0a1b2c",
+          "projectId": "p_0f3a9c5d7e1b2a48",
+          "name": "New session",
+          "mode": "manual",
+          "state": "idle",
+          "runId": null,
+          "pending": [],
+          "canSend": true,
+          "updatedAt": 1798056300000,
+          "lastRun": null,
+          "sat": "script",
+          "model": "ollama/qwen3-coder:30b"
+        }
+      }
+    }
+  },
+  {
+    "name": "choose Sat and model",
+    "request": {
+      "method": "POST",
+      "path": "/api/v1/chats/2026-12-23T20-05-00-120Z-0a1b2c/options",
+      "headers": {
+        "Bitcode-App": "android/1.2.0",
+        "Authorization": "Bearer 1aFcdNNlzfgh76sVKT3nrhg_lnMEoI9Qr5h7WDsXSZ4",
+        "Content-Type": "application/json"
+      },
+      "schema": "ChatOptionsRequest",
+      "body": {
+        "sat": "hash",
+        "model": null
+      }
+    },
+    "response": {
+      "status": 200,
+      "headers": {
+        "Content-Type": "application/json; charset=utf-8",
+        "Cache-Control": "no-store",
+        "Bitcode-Protocols": "1"
+      },
+      "schema": "ChatOptionsResponse",
+      "body": {
+        "chat": {
+          "chatId": "2026-12-23T20-05-00-120Z-0a1b2c",
+          "projectId": "p_0f3a9c5d7e1b2a48",
+          "name": "New session",
+          "mode": "manual",
+          "state": "idle",
+          "runId": null,
+          "pending": [],
+          "canSend": true,
+          "updatedAt": 1798056300000,
+          "lastRun": null,
+          "sat": "hash",
+          "model": null
+        }
+      }
+    }
+  },
+  {
+    "name": "open chat",
+    "request": {
+      "method": "GET",
+      "path": "/api/v1/chats/2026-12-23T19-40-11-204Z-a1b2c3",
+      "headers": {
+        "Bitcode-App": "android/1.2.0",
+        "Authorization": "Bearer 1aFcdNNlzfgh76sVKT3nrhg_lnMEoI9Qr5h7WDsXSZ4"
+      }
+    },
+    "response": {
+      "status": 200,
+      "headers": {
+        "Content-Type": "application/json; charset=utf-8",
+        "Cache-Control": "no-store",
+        "Bitcode-Protocols": "1"
+      },
+      "schema": "ChatResponse",
+      "body": {
+        "cursor": "9f2c4e6a8b0d1f35.41",
+        "chat": {
+          "chatId": "2026-12-23T19-40-11-204Z-a1b2c3",
+          "projectId": "p_0f3a9c5d7e1b2a48",
+          "name": "Fix the login test",
+          "mode": "assisted",
+          "state": "idle",
+          "runId": null,
+          "pending": [],
+          "canSend": true,
+          "updatedAt": 1798056000000,
+          "lastRun": {
+            "runId": "6c1d3a52-0f0e-4d1b-9a55-1c2b3d4e5f60",
+            "outcome": "success",
+            "endedAt": 1798056000000
+          }
+        },
+        "messages": [
+          {
+            "role": "user",
+            "text": "Why does the login test fail?",
+            "truncated": false
+          },
+          {
+            "role": "assistant",
+            "text": "The mocked clock is one hour behind, so the token has already expired.",
+            "truncated": false
+          }
+        ],
+        "hasOlder": false,
+        "partial": null
+      }
+    }
+  },
+  {
+    "name": "open chat while the agent writes",
+    "request": {
+      "method": "GET",
+      "path": "/api/v1/chats/2026-12-23T19-40-11-204Z-a1b2c3",
+      "headers": {
+        "Bitcode-App": "android/1.2.0",
+        "Authorization": "Bearer 1aFcdNNlzfgh76sVKT3nrhg_lnMEoI9Qr5h7WDsXSZ4"
+      }
+    },
+    "response": {
+      "status": 200,
+      "headers": {
+        "Content-Type": "application/json; charset=utf-8",
+        "Cache-Control": "no-store",
+        "Bitcode-Protocols": "1"
+      },
+      "schema": "ChatResponse",
+      "body": {
+        "cursor": "9f2c4e6a8b0d1f35.46",
+        "chat": {
+          "chatId": "2026-12-23T19-40-11-204Z-a1b2c3",
+          "projectId": "p_0f3a9c5d7e1b2a48",
+          "name": "Fix the login test",
+          "mode": "assisted",
+          "state": "running",
+          "runId": "2f6b8f0e-7f6a-4a53-8b7e-3a0a5a1f9c11",
+          "pending": [],
+          "canSend": true,
+          "updatedAt": 1798056001000,
+          "lastRun": {
+            "runId": "6c1d3a52-0f0e-4d1b-9a55-1c2b3d4e5f60",
+            "outcome": "success",
+            "endedAt": 1798056000000
+          }
+        },
+        "messages": [
+          {
+            "role": "user",
+            "text": "Why does the login test fail?",
+            "truncated": false
+          },
+          {
+            "role": "assistant",
+            "text": "The mocked clock is one hour behind, so the token has already expired.",
+            "truncated": false
+          },
+          {
+            "role": "user",
+            "text": "Run the tests and fix the failing one.",
+            "truncated": false
+          }
+        ],
+        "hasOlder": false,
+        "partial": {
+          "runId": "2f6b8f0e-7f6a-4a53-8b7e-3a0a5a1f9c11",
+          "text": "I will run ",
+          "truncated": false
+        }
+      }
+    }
+  },
+  {
+    "name": "open chat waiting for the computer",
+    "request": {
+      "method": "GET",
+      "path": "/api/v1/chats/2026-12-23T19-40-11-204Z-a1b2c3",
+      "headers": {
+        "Bitcode-App": "android/1.2.0",
+        "Authorization": "Bearer 1aFcdNNlzfgh76sVKT3nrhg_lnMEoI9Qr5h7WDsXSZ4"
+      }
+    },
+    "response": {
+      "status": 200,
+      "headers": {
+        "Content-Type": "application/json; charset=utf-8",
+        "Cache-Control": "no-store",
+        "Bitcode-Protocols": "1"
+      },
+      "schema": "ChatResponse",
+      "body": {
+        "cursor": "9f2c4e6a8b0d1f35.48",
+        "chat": {
+          "chatId": "2026-12-23T19-40-11-204Z-a1b2c3",
+          "projectId": "p_0f3a9c5d7e1b2a48",
+          "name": "Fix the login test",
+          "mode": "assisted",
+          "state": "awaiting_approval",
+          "runId": "2f6b8f0e-7f6a-4a53-8b7e-3a0a5a1f9c11",
+          "pending": [
+            {
+              "kind": "command",
+              "count": 1
+            }
+          ],
+          "canSend": true,
+          "updatedAt": 1798056001000,
+          "lastRun": {
+            "runId": "6c1d3a52-0f0e-4d1b-9a55-1c2b3d4e5f60",
+            "outcome": "success",
+            "endedAt": 1798056000000
+          }
+        },
+        "messages": [
+          {
+            "role": "user",
+            "text": "Why does the login test fail?",
+            "truncated": false
+          },
+          {
+            "role": "assistant",
+            "text": "The mocked clock is one hour behind, so the token has already expired.",
+            "truncated": false
+          },
+          {
+            "role": "user",
+            "text": "Run the tests and fix the failing one.",
+            "truncated": false
+          }
+        ],
+        "hasOlder": false,
+        "partial": {
+          "runId": "2f6b8f0e-7f6a-4a53-8b7e-3a0a5a1f9c11",
+          "text": "I will run the tests.",
+          "truncated": false
+        }
+      }
+    }
+  },
+  {
+    "name": "send message",
+    "request": {
+      "method": "POST",
+      "path": "/api/v1/chats/2026-12-23T19-40-11-204Z-a1b2c3/messages",
+      "headers": {
+        "Bitcode-App": "android/1.2.0",
+        "Authorization": "Bearer 1aFcdNNlzfgh76sVKT3nrhg_lnMEoI9Qr5h7WDsXSZ4",
+        "Content-Type": "application/json"
+      },
+      "schema": "SendMessageRequest",
+      "body": {
+        "requestId": "0b9f3c52-7a1e-4c1c-8f6e-5d2c1b0a9f8e",
+        "text": "Run the tests and fix the failing one."
+      }
+    },
+    "response": {
+      "status": 202,
+      "headers": {
+        "Content-Type": "application/json; charset=utf-8",
+        "Cache-Control": "no-store",
+        "Bitcode-Protocols": "1"
+      },
+      "schema": "SendMessageResponse",
+      "body": {
+        "duplicate": false,
+        "chatId": "2026-12-23T19-40-11-204Z-a1b2c3",
+        "runId": "2f6b8f0e-7f6a-4a53-8b7e-3a0a5a1f9c11"
+      }
+    }
+  },
+  {
+    "name": "send message repeated",
+    "request": {
+      "method": "POST",
+      "path": "/api/v1/chats/2026-12-23T19-40-11-204Z-a1b2c3/messages",
+      "headers": {
+        "Bitcode-App": "android/1.2.0",
+        "Authorization": "Bearer 1aFcdNNlzfgh76sVKT3nrhg_lnMEoI9Qr5h7WDsXSZ4",
+        "Content-Type": "application/json"
+      },
+      "schema": "SendMessageRequest",
+      "body": {
+        "requestId": "0b9f3c52-7a1e-4c1c-8f6e-5d2c1b0a9f8e",
+        "text": "Run the tests and fix the failing one."
+      }
+    },
+    "response": {
+      "status": 200,
+      "headers": {
+        "Content-Type": "application/json; charset=utf-8",
+        "Cache-Control": "no-store",
+        "Bitcode-Protocols": "1"
+      },
+      "schema": "SendMessageResponse",
+      "body": {
+        "duplicate": true,
+        "chatId": "2026-12-23T19-40-11-204Z-a1b2c3",
+        "runId": "2f6b8f0e-7f6a-4a53-8b7e-3a0a5a1f9c11"
+      }
+    }
+  },
+  {
+    "name": "send message while a run is active",
+    "request": {
+      "method": "POST",
+      "path": "/api/v1/chats/2026-12-23T19-40-11-204Z-a1b2c3/messages",
+      "headers": {
+        "Bitcode-App": "android/1.2.0",
+        "Authorization": "Bearer 1aFcdNNlzfgh76sVKT3nrhg_lnMEoI9Qr5h7WDsXSZ4",
+        "Content-Type": "application/json"
+      },
+      "schema": "SendMessageRequest",
+      "body": {
+        "requestId": "c4a7e1b2-5d6f-4a3b-9c8d-7e6f5a4b3c2d",
+        "text": "Run the tests and fix the failing one."
+      }
+    },
+    "response": {
+      "status": 409,
+      "headers": {
+        "Content-Type": "application/json; charset=utf-8",
+        "Cache-Control": "no-store",
+        "Bitcode-Protocols": "1"
+      },
+      "schema": "ErrorResponse",
+      "body": {
+        "error": {
+          "code": "CHAT_BUSY",
+          "message": "A run is already active in this chat"
+        }
+      }
+    }
+  },
+  {
+    "name": "send message to an unattended chat",
+    "request": {
+      "method": "POST",
+      "path": "/api/v1/chats/2026-12-22T08-15-30-010Z-d4e5f6/messages",
+      "headers": {
+        "Bitcode-App": "android/1.2.0",
+        "Authorization": "Bearer 1aFcdNNlzfgh76sVKT3nrhg_lnMEoI9Qr5h7WDsXSZ4",
+        "Content-Type": "application/json"
+      },
+      "schema": "SendMessageRequest",
+      "body": {
+        "requestId": "c4a7e1b2-5d6f-4a3b-9c8d-7e6f5a4b3c2d",
+        "text": "Run the tests and fix the failing one."
+      }
+    },
+    "response": {
+      "status": 403,
+      "headers": {
+        "Content-Type": "application/json; charset=utf-8",
+        "Cache-Control": "no-store",
+        "Bitcode-Protocols": "1"
+      },
+      "schema": "ErrorResponse",
+      "body": {
+        "error": {
+          "code": "CHAT_READ_ONLY",
+          "message": "Unattended chats are read-only from a phone"
+        }
+      }
+    }
+  },
+  {
+    "name": "send message with unknown outcome",
+    "request": {
+      "method": "POST",
+      "path": "/api/v1/chats/2026-12-23T19-40-11-204Z-a1b2c3/messages",
+      "headers": {
+        "Bitcode-App": "android/1.2.0",
+        "Authorization": "Bearer 1aFcdNNlzfgh76sVKT3nrhg_lnMEoI9Qr5h7WDsXSZ4",
+        "Content-Type": "application/json"
+      },
+      "schema": "SendMessageRequest",
+      "body": {
+        "requestId": "0b9f3c52-7a1e-4c1c-8f6e-5d2c1b0a9f8e",
+        "text": "Run the tests and fix the failing one."
+      }
+    },
+    "response": {
+      "status": 409,
+      "headers": {
+        "Content-Type": "application/json; charset=utf-8",
+        "Cache-Control": "no-store",
+        "Bitcode-Protocols": "1"
+      },
+      "schema": "ErrorResponse",
+      "body": {
+        "error": {
+          "code": "OUTCOME_UNKNOWN",
+          "message": "This request may already have been executed"
+        }
+      }
+    }
+  },
+  {
+    "name": "cancel run",
+    "request": {
+      "method": "POST",
+      "path": "/api/v1/runs/2f6b8f0e-7f6a-4a53-8b7e-3a0a5a1f9c11/cancel",
+      "headers": {
+        "Bitcode-App": "android/1.2.0",
+        "Authorization": "Bearer 1aFcdNNlzfgh76sVKT3nrhg_lnMEoI9Qr5h7WDsXSZ4",
+        "Content-Type": "application/json"
+      },
+      "schema": "CancelRunRequest",
+      "body": {}
+    },
+    "response": {
+      "status": 202,
+      "headers": {
+        "Content-Type": "application/json; charset=utf-8",
+        "Cache-Control": "no-store",
+        "Bitcode-Protocols": "1"
+      },
+      "schema": "CancelRunResponse",
+      "body": {
+        "runId": "2f6b8f0e-7f6a-4a53-8b7e-3a0a5a1f9c11",
+        "state": "stopping"
+      }
+    }
+  },
+  {
+    "name": "cancel finished run",
+    "request": {
+      "method": "POST",
+      "path": "/api/v1/runs/6c1d3a52-0f0e-4d1b-9a55-1c2b3d4e5f60/cancel",
+      "headers": {
+        "Bitcode-App": "android/1.2.0",
+        "Authorization": "Bearer 1aFcdNNlzfgh76sVKT3nrhg_lnMEoI9Qr5h7WDsXSZ4",
+        "Content-Type": "application/json"
+      },
+      "schema": "CancelRunRequest",
+      "body": {}
+    },
+    "response": {
+      "status": 200,
+      "headers": {
+        "Content-Type": "application/json; charset=utf-8",
+        "Cache-Control": "no-store",
+        "Bitcode-Protocols": "1"
+      },
+      "schema": "CancelRunResponse",
+      "body": {
+        "runId": "6c1d3a52-0f0e-4d1b-9a55-1c2b3d4e5f60",
+        "state": "finished"
+      }
+    }
+  },
+  {
+    "name": "expired token",
+    "request": {
+      "method": "GET",
+      "path": "/api/v1/chats",
+      "headers": {
+        "Bitcode-App": "android/1.2.0",
+        "Authorization": "Bearer 1aFcdNNlzfgh76sVKT3nrhg_lnMEoI9Qr5h7WDsXSZ4"
+      }
+    },
+    "response": {
+      "status": 401,
+      "headers": {
+        "Content-Type": "application/json; charset=utf-8",
+        "Cache-Control": "no-store",
+        "Bitcode-Protocols": "1"
+      },
+      "schema": "ErrorResponse",
+      "body": {
+        "error": {
+          "code": "TOKEN_INVALID",
+          "message": "Token expired or unknown"
+        }
+      }
+    }
+  },
+  {
+    "name": "rate limited",
+    "request": {
+      "method": "GET",
+      "path": "/api/v1/chats",
+      "headers": {
+        "Bitcode-App": "android/1.2.0",
+        "Authorization": "Bearer 1aFcdNNlzfgh76sVKT3nrhg_lnMEoI9Qr5h7WDsXSZ4"
+      }
+    },
+    "response": {
+      "status": 429,
+      "headers": {
+        "Content-Type": "application/json; charset=utf-8",
+        "Cache-Control": "no-store",
+        "Bitcode-Protocols": "1",
+        "Retry-After": "12"
+      },
+      "schema": "ErrorResponse",
+      "body": {
+        "error": {
+          "code": "RATE_LIMITED",
+          "message": "Too many requests",
+          "retryAfterMs": 12000
+        }
+      }
+    }
+  },
+  {
+    "name": "app too old",
+    "request": {
+      "method": "POST",
+      "path": "/api/v1/challenge",
+      "headers": {
+        "Bitcode-App": "android/1.0.0",
+        "Content-Type": "application/json"
+      },
+      "schema": "ChallengeRequest",
+      "body": {
+        "deviceId": "d_eb9dcc9a06637c99a857bb77e442bb66"
+      }
+    },
+    "response": {
+      "status": 400,
+      "headers": {
+        "Content-Type": "application/json; charset=utf-8",
+        "Cache-Control": "no-store",
+        "Bitcode-Protocols": "1"
+      },
+      "schema": "ErrorResponse",
+      "body": {
+        "error": {
+          "code": "APP_TOO_OLD",
+          "message": "Update the app",
+          "minAppVersion": "1.2.0"
+        }
+      }
+    }
+  },
+  {
+    "name": "cut JSON",
+    "request": {
+      "method": "POST",
+      "path": "/api/v1/challenge",
+      "headers": {
+        "Bitcode-App": "android/1.2.0",
+        "Content-Type": "application/json"
+      },
+      "rawBody": "{\"deviceId\":"
+    },
+    "response": {
+      "status": 400,
+      "headers": {
+        "Content-Type": "application/json; charset=utf-8",
+        "Cache-Control": "no-store",
+        "Bitcode-Protocols": "1"
+      },
+      "schema": "ErrorResponse",
+      "body": {
+        "error": {
+          "code": "INVALID_JSON",
+          "message": "Body is not valid JSON"
+        }
+      }
+    }
+  },
+  {
+    "name": "unknown request field",
+    "request": {
+      "method": "POST",
+      "path": "/api/v1/chats",
+      "headers": {
+        "Bitcode-App": "android/1.2.0",
+        "Authorization": "Bearer 1aFcdNNlzfgh76sVKT3nrhg_lnMEoI9Qr5h7WDsXSZ4",
+        "Content-Type": "application/json"
+      },
+      "schema": "CreateChatRequest",
+      "body": {
+        "requestId": "5e2d7f10-3b4c-4d5e-a6f7-8091a2b3c4d5",
+        "projectId": "p_0f3a9c5d7e1b2a48",
+        "mode": "manual",
+        "model": null,
+        "sat": null,
+        "name": "x"
+      },
+      "invalid": true
+    },
+    "response": {
+      "status": 400,
+      "headers": {
+        "Content-Type": "application/json; charset=utf-8",
+        "Cache-Control": "no-store",
+        "Bitcode-Protocols": "1"
+      },
+      "schema": "ErrorResponse",
+      "body": {
+        "error": {
+          "code": "INVALID_REQUEST",
+          "message": "Unknown or invalid field"
+        }
+      }
+    }
+  },
+  {
+    "name": "slash command",
+    "request": {
+      "method": "POST",
+      "path": "/api/v1/chats/2026-12-23T19-40-11-204Z-a1b2c3/messages",
+      "headers": {
+        "Bitcode-App": "android/1.2.0",
+        "Authorization": "Bearer 1aFcdNNlzfgh76sVKT3nrhg_lnMEoI9Qr5h7WDsXSZ4",
+        "Content-Type": "application/json"
+      },
+      "schema": "SendMessageRequest",
+      "body": {
+        "requestId": "c4a7e1b2-5d6f-4a3b-9c8d-7e6f5a4b3c2d",
+        "text": " /status"
+      }
+    },
+    "response": {
+      "status": 400,
+      "headers": {
+        "Content-Type": "application/json; charset=utf-8",
+        "Cache-Control": "no-store",
+        "Bitcode-Protocols": "1"
+      },
+      "schema": "ErrorResponse",
+      "body": {
+        "error": {
+          "code": "COMMAND_NOT_ALLOWED",
+          "message": "Commands work only on the computer"
+        }
+      }
+    }
+  },
+  {
+    "name": "raw signature",
+    "request": {
+      "method": "POST",
+      "path": "/api/v1/session",
+      "headers": {
+        "Bitcode-App": "android/1.2.0",
+        "Content-Type": "application/json"
+      },
+      "schema": "SessionRequest",
+      "body": {
+        "deviceId": "d_eb9dcc9a06637c99a857bb77e442bb66",
+        "challenge": "HnWFnU2D2v4knx0xP0UDiEQsNNHGTWBDy8ARhJjz1-4",
+        "signature": "OPr0VGp3OIViZqEie7E0nLhxJ2VHeAoiuA8w3p-tjx1xQh85WFxaAVK_TSAP2-pIAlUbCzuqvQSuKYPRQiqiBw"
+      }
+    },
+    "response": {
+      "status": 401,
+      "headers": {
+        "Content-Type": "application/json; charset=utf-8",
+        "Cache-Control": "no-store",
+        "Bitcode-Protocols": "1"
+      },
+      "schema": "ErrorResponse",
+      "body": {
+        "error": {
+          "code": "SIGNATURE_INVALID",
+          "message": "Signature does not verify"
+        }
+      }
+    }
+  },
+  {
+    "name": "request from a web page",
+    "request": {
+      "method": "GET",
+      "path": "/api/v1/chats",
+      "headers": {
+        "Bitcode-App": "android/1.2.0",
+        "Authorization": "Bearer 1aFcdNNlzfgh76sVKT3nrhg_lnMEoI9Qr5h7WDsXSZ4",
+        "Origin": "https://example.com"
+      }
+    },
+    "response": {
+      "status": 403,
+      "headers": {
+        "Content-Type": "application/json; charset=utf-8",
+        "Cache-Control": "no-store",
+        "Bitcode-Protocols": "1"
+      },
+      "schema": "ErrorResponse",
+      "body": {
+        "error": {
+          "code": "ORIGIN_FORBIDDEN",
+          "message": "Browser requests are refused"
+        }
+      }
+    }
+  },
+  {
+    "name": "request from a public address",
+    "request": {
+      "method": "GET",
+      "path": "/api/v1/chats",
+      "headers": {
+        "Bitcode-App": "android/1.2.0",
+        "Authorization": "Bearer 1aFcdNNlzfgh76sVKT3nrhg_lnMEoI9Qr5h7WDsXSZ4"
+      }
+    },
+    "response": {
+      "status": 403,
+      "headers": {
+        "Content-Type": "application/json; charset=utf-8",
+        "Cache-Control": "no-store",
+        "Bitcode-Protocols": "1"
+      },
+      "schema": "ErrorResponse",
+      "body": {
+        "error": {
+          "code": "PRIVATE_NETWORK_ONLY",
+          "message": "Only private addresses are accepted"
+        }
+      }
+    }
+  },
+  {
+    "name": "canceled pairing code",
+    "request": {
+      "method": "POST",
+      "path": "/api/v1/pair",
+      "headers": {
+        "Bitcode-App": "android/1.2.0",
+        "Content-Type": "application/json"
+      },
+      "schema": "PairRequest",
+      "body": {
+        "code": "d1v5EQVbRlsPNKzb8Sujng",
+        "publicKey": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEAt667WaF2FSJT8DNYNLpCzgNa0lTpycltgmzaSpfC4SoG2L4VXEMKVHN0ShCHJZaDxh6ya2SWVuIr9UukUAT-A",
+        "deviceName": "Xiaomi 17",
+        "signature": "MEYCIQDE1GpVYLBInPz6xN6cXM0tl4NuB8oCaYy-3cIB5lFiZgIhAJKLV3IcQT-hfQXmfkKbLJgBIj50SMqwuj_hsn9eNtm1"
+      }
+    },
+    "response": {
+      "status": 403,
+      "headers": {
+        "Content-Type": "application/json; charset=utf-8",
+        "Cache-Control": "no-store",
+        "Bitcode-Protocols": "1"
+      },
+      "schema": "ErrorResponse",
+      "body": {
+        "error": {
+          "code": "PAIRING_CODE_INVALID",
+          "message": "Unknown pairing code"
+        }
+      }
+    }
+  },
+  {
+    "name": "expired pairing code",
+    "request": {
+      "method": "POST",
+      "path": "/api/v1/pair",
+      "headers": {
+        "Bitcode-App": "android/1.2.0",
+        "Content-Type": "application/json"
+      },
+      "schema": "PairRequest",
+      "body": {
+        "code": "d1v5EQVbRlsPNKzb8Sujng",
+        "publicKey": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEAt667WaF2FSJT8DNYNLpCzgNa0lTpycltgmzaSpfC4SoG2L4VXEMKVHN0ShCHJZaDxh6ya2SWVuIr9UukUAT-A",
+        "deviceName": "Xiaomi 17",
+        "signature": "MEYCIQDE1GpVYLBInPz6xN6cXM0tl4NuB8oCaYy-3cIB5lFiZgIhAJKLV3IcQT-hfQXmfkKbLJgBIj50SMqwuj_hsn9eNtm1"
+      }
+    },
+    "response": {
+      "status": 410,
+      "headers": {
+        "Content-Type": "application/json; charset=utf-8",
+        "Cache-Control": "no-store",
+        "Bitcode-Protocols": "1"
+      },
+      "schema": "ErrorResponse",
+      "body": {
+        "error": {
+          "code": "PAIRING_CODE_EXPIRED",
+          "message": "Pairing code expired"
+        }
+      }
+    }
+  },
+  {
+    "name": "unattended chat from a phone",
+    "request": {
+      "method": "POST",
+      "path": "/api/v1/chats",
+      "headers": {
+        "Bitcode-App": "android/1.2.0",
+        "Authorization": "Bearer 1aFcdNNlzfgh76sVKT3nrhg_lnMEoI9Qr5h7WDsXSZ4",
+        "Content-Type": "application/json"
+      },
+      "schema": "CreateChatRequest",
+      "body": {
+        "requestId": "5e2d7f10-3b4c-4d5e-a6f7-8091a2b3c4d5",
+        "projectId": "p_0f3a9c5d7e1b2a48",
+        "mode": "unattended",
+        "sat": null,
+        "model": null
+      },
+      "invalid": true
+    },
+    "response": {
+      "status": 403,
+      "headers": {
+        "Content-Type": "application/json; charset=utf-8",
+        "Cache-Control": "no-store",
+        "Bitcode-Protocols": "1"
+      },
+      "schema": "ErrorResponse",
+      "body": {
+        "error": {
+          "code": "MODE_NOT_ALLOWED",
+          "message": "This mode is not available from a phone"
+        }
+      }
+    }
+  },
+  {
+    "name": "model without a saved key",
+    "request": {
+      "method": "POST",
+      "path": "/api/v1/chats/2026-12-23T20-05-00-120Z-0a1b2c/options",
+      "headers": {
+        "Bitcode-App": "android/1.2.0",
+        "Authorization": "Bearer 1aFcdNNlzfgh76sVKT3nrhg_lnMEoI9Qr5h7WDsXSZ4",
+        "Content-Type": "application/json"
+      },
+      "schema": "ChatOptionsRequest",
+      "body": {
+        "sat": null,
+        "model": "openai/gpt-6-astra"
+      }
+    },
+    "response": {
+      "status": 403,
+      "headers": {
+        "Content-Type": "application/json; charset=utf-8",
+        "Cache-Control": "no-store",
+        "Bitcode-Protocols": "1"
+      },
+      "schema": "ErrorResponse",
+      "body": {
+        "error": {
+          "code": "MODEL_NOT_ALLOWED",
+          "message": "This model is not ready on the computer"
+        }
+      }
+    }
+  },
+  {
+    "name": "Sat in an RGB chat",
+    "request": {
+      "method": "POST",
+      "path": "/api/v1/chats/2026-12-23T20-05-00-120Z-0a1b2c/options",
+      "headers": {
+        "Bitcode-App": "android/1.2.0",
+        "Authorization": "Bearer 1aFcdNNlzfgh76sVKT3nrhg_lnMEoI9Qr5h7WDsXSZ4",
+        "Content-Type": "application/json"
+      },
+      "schema": "ChatOptionsRequest",
+      "body": {
+        "sat": "node",
+        "model": null
+      }
+    },
+    "response": {
+      "status": 403,
+      "headers": {
+        "Content-Type": "application/json; charset=utf-8",
+        "Cache-Control": "no-store",
+        "Bitcode-Protocols": "1"
+      },
+      "schema": "ErrorResponse",
+      "body": {
+        "error": {
+          "code": "SAT_NOT_ALLOWED",
+          "message": "Sats are not available in this chat"
+        }
+      }
+    }
+  },
+  {
+    "name": "unknown route",
+    "request": {
+      "method": "GET",
+      "path": "/api/v1/files",
+      "headers": {
+        "Bitcode-App": "android/1.2.0",
+        "Authorization": "Bearer 1aFcdNNlzfgh76sVKT3nrhg_lnMEoI9Qr5h7WDsXSZ4"
+      }
+    },
+    "response": {
+      "status": 404,
+      "headers": {
+        "Content-Type": "application/json; charset=utf-8",
+        "Cache-Control": "no-store",
+        "Bitcode-Protocols": "1"
+      },
+      "schema": "ErrorResponse",
+      "body": {
+        "error": {
+          "code": "ROUTE_NOT_FOUND",
+          "message": "Unknown route"
+        }
+      }
+    }
+  },
+  {
+    "name": "pairing lost after a restart",
+    "request": {
+      "method": "POST",
+      "path": "/api/v1/pair/status",
+      "headers": {
+        "Bitcode-App": "android/1.2.0",
+        "Content-Type": "application/json"
+      },
+      "schema": "PairStatusRequest",
+      "body": {
+        "pairingId": "C6l5WFdhqSRak43NC9JCOA"
+      }
+    },
+    "response": {
+      "status": 404,
+      "headers": {
+        "Content-Type": "application/json; charset=utf-8",
+        "Cache-Control": "no-store",
+        "Bitcode-Protocols": "1"
+      },
+      "schema": "ErrorResponse",
+      "body": {
+        "error": {
+          "code": "PAIRING_NOT_FOUND",
+          "message": "Unknown pairing request"
+        }
+      }
+    }
+  },
+  {
+    "name": "closed project",
+    "request": {
+      "method": "POST",
+      "path": "/api/v1/chats",
+      "headers": {
+        "Bitcode-App": "android/1.2.0",
+        "Authorization": "Bearer 1aFcdNNlzfgh76sVKT3nrhg_lnMEoI9Qr5h7WDsXSZ4",
+        "Content-Type": "application/json"
+      },
+      "schema": "CreateChatRequest",
+      "body": {
+        "requestId": "5e2d7f10-3b4c-4d5e-a6f7-8091a2b3c4d5",
+        "projectId": "p_0f3a9c5d7e1b2a48",
+        "mode": "manual",
+        "sat": null,
+        "model": null
+      }
+    },
+    "response": {
+      "status": 404,
+      "headers": {
+        "Content-Type": "application/json; charset=utf-8",
+        "Cache-Control": "no-store",
+        "Bitcode-Protocols": "1"
+      },
+      "schema": "ErrorResponse",
+      "body": {
+        "error": {
+          "code": "PROJECT_NOT_FOUND",
+          "message": "Unknown project"
+        }
+      }
+    }
+  },
+  {
+    "name": "deleted chat",
+    "request": {
+      "method": "GET",
+      "path": "/api/v1/chats/2026-12-22T08-15-30-010Z-d4e5f6",
+      "headers": {
+        "Bitcode-App": "android/1.2.0",
+        "Authorization": "Bearer 1aFcdNNlzfgh76sVKT3nrhg_lnMEoI9Qr5h7WDsXSZ4"
+      }
+    },
+    "response": {
+      "status": 404,
+      "headers": {
+        "Content-Type": "application/json; charset=utf-8",
+        "Cache-Control": "no-store",
+        "Bitcode-Protocols": "1"
+      },
+      "schema": "ErrorResponse",
+      "body": {
+        "error": {
+          "code": "CHAT_NOT_FOUND",
+          "message": "Unknown chat"
+        }
+      }
+    }
+  },
+  {
+    "name": "unknown run",
+    "request": {
+      "method": "POST",
+      "path": "/api/v1/runs/b7a0c2f4-19c3-4c5e-9d64-0e8f7a6b5c4d/cancel",
+      "headers": {
+        "Bitcode-App": "android/1.2.0",
+        "Authorization": "Bearer 1aFcdNNlzfgh76sVKT3nrhg_lnMEoI9Qr5h7WDsXSZ4",
+        "Content-Type": "application/json"
+      },
+      "schema": "CancelRunRequest",
+      "body": {}
+    },
+    "response": {
+      "status": 404,
+      "headers": {
+        "Content-Type": "application/json; charset=utf-8",
+        "Cache-Control": "no-store",
+        "Bitcode-Protocols": "1"
+      },
+      "schema": "ErrorResponse",
+      "body": {
+        "error": {
+          "code": "RUN_NOT_FOUND",
+          "message": "Unknown run"
+        }
+      }
+    }
+  },
+  {
+    "name": "wrong method",
+    "request": {
+      "method": "DELETE",
+      "path": "/api/v1/chats/2026-12-23T19-40-11-204Z-a1b2c3",
+      "headers": {
+        "Bitcode-App": "android/1.2.0",
+        "Authorization": "Bearer 1aFcdNNlzfgh76sVKT3nrhg_lnMEoI9Qr5h7WDsXSZ4"
+      }
+    },
+    "response": {
+      "status": 405,
+      "headers": {
+        "Content-Type": "application/json; charset=utf-8",
+        "Cache-Control": "no-store",
+        "Bitcode-Protocols": "1"
+      },
+      "schema": "ErrorResponse",
+      "body": {
+        "error": {
+          "code": "METHOD_NOT_ALLOWED",
+          "message": "Method not allowed"
+        }
+      }
+    }
+  },
+  {
+    "name": "body over the limit",
+    "request": {
+      "method": "POST",
+      "path": "/api/v1/challenge",
+      "headers": {
+        "Bitcode-App": "android/1.2.0",
+        "Content-Type": "application/json"
+      },
+      "bodyBytes": 1025
+    },
+    "response": {
+      "status": 413,
+      "headers": {
+        "Content-Type": "application/json; charset=utf-8",
+        "Cache-Control": "no-store",
+        "Bitcode-Protocols": "1"
+      },
+      "schema": "ErrorResponse",
+      "body": {
+        "error": {
+          "code": "TOO_LARGE",
+          "message": "Body too large"
+        }
+      }
+    }
+  },
+  {
+    "name": "form body",
+    "request": {
+      "method": "POST",
+      "path": "/api/v1/challenge",
+      "headers": {
+        "Bitcode-App": "android/1.2.0",
+        "Content-Type": "application/x-www-form-urlencoded"
+      },
+      "rawBody": "deviceId=d_eb9dcc9a06637c99a857bb77e442bb66"
+    },
+    "response": {
+      "status": 415,
+      "headers": {
+        "Content-Type": "application/json; charset=utf-8",
+        "Cache-Control": "no-store",
+        "Bitcode-Protocols": "1"
+      },
+      "schema": "ErrorResponse",
+      "body": {
+        "error": {
+          "code": "UNSUPPORTED_MEDIA_TYPE",
+          "message": "Use application/json"
+        }
+      }
+    }
+  },
+  {
+    "name": "request id reused in another chat",
+    "request": {
+      "method": "POST",
+      "path": "/api/v1/chats/2026-12-22T08-15-30-010Z-d4e5f6/messages",
+      "headers": {
+        "Bitcode-App": "android/1.2.0",
+        "Authorization": "Bearer 1aFcdNNlzfgh76sVKT3nrhg_lnMEoI9Qr5h7WDsXSZ4",
+        "Content-Type": "application/json"
+      },
+      "schema": "SendMessageRequest",
+      "body": {
+        "requestId": "0b9f3c52-7a1e-4c1c-8f6e-5d2c1b0a9f8e",
+        "text": "Run the tests and fix the failing one."
+      }
+    },
+    "response": {
+      "status": 422,
+      "headers": {
+        "Content-Type": "application/json; charset=utf-8",
+        "Cache-Control": "no-store",
+        "Bitcode-Protocols": "1"
+      },
+      "schema": "ErrorResponse",
+      "body": {
+        "error": {
+          "code": "REQUEST_ID_REUSED",
+          "message": "Request id already used for another request"
+        }
+      }
+    }
+  },
+  {
+    "name": "unexpected failure",
+    "request": {
+      "method": "GET",
+      "path": "/api/v1/projects",
+      "headers": {
+        "Bitcode-App": "android/1.2.0",
+        "Authorization": "Bearer 1aFcdNNlzfgh76sVKT3nrhg_lnMEoI9Qr5h7WDsXSZ4"
+      }
+    },
+    "response": {
+      "status": 500,
+      "headers": {
+        "Content-Type": "application/json; charset=utf-8",
+        "Cache-Control": "no-store",
+        "Bitcode-Protocols": "1"
+      },
+      "schema": "ErrorResponse",
+      "body": {
+        "error": {
+          "code": "INTERNAL",
+          "message": "Unexpected error"
+        }
+      }
+    }
+  },
+  {
+    "name": "model not available",
+    "request": {
+      "method": "POST",
+      "path": "/api/v1/chats/2026-12-23T19-40-11-204Z-a1b2c3/messages",
+      "headers": {
+        "Bitcode-App": "android/1.2.0",
+        "Authorization": "Bearer 1aFcdNNlzfgh76sVKT3nrhg_lnMEoI9Qr5h7WDsXSZ4",
+        "Content-Type": "application/json"
+      },
+      "schema": "SendMessageRequest",
+      "body": {
+        "requestId": "c4a7e1b2-5d6f-4a3b-9c8d-7e6f5a4b3c2d",
+        "text": "Run the tests and fix the failing one."
+      }
+    },
+    "response": {
+      "status": 503,
+      "headers": {
+        "Content-Type": "application/json; charset=utf-8",
+        "Cache-Control": "no-store",
+        "Bitcode-Protocols": "1"
+      },
+      "schema": "ErrorResponse",
+      "body": {
+        "error": {
+          "code": "RUN_UNAVAILABLE",
+          "message": "The agent cannot start"
+        }
+      }
+    }
+  },
+  {
+    "name": "device list unreadable",
+    "request": {
+      "method": "POST",
+      "path": "/api/v1/challenge",
+      "headers": {
+        "Bitcode-App": "android/1.2.0",
+        "Content-Type": "application/json"
+      },
+      "schema": "ChallengeRequest",
+      "body": {
+        "deviceId": "d_eb9dcc9a06637c99a857bb77e442bb66"
+      }
+    },
+    "response": {
+      "status": 503,
+      "headers": {
+        "Content-Type": "application/json; charset=utf-8",
+        "Cache-Control": "no-store",
+        "Bitcode-Protocols": "1"
+      },
+      "schema": "ErrorResponse",
+      "body": {
+        "error": {
+          "code": "UNAVAILABLE",
+          "message": "Temporarily unavailable"
+        }
+      }
+    }
+  }
+]

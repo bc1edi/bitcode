@@ -44,7 +44,7 @@ tool boundary, not a new OS sandbox. Existing workspace restrictions and permiss
 modes remain in effect.
 
 Custom personas keep the existing generic tool policy minus recursive delegation.
-They appear as `custom` plus their display name in activity, without a fifth mascot.
+They appear as `custom` plus their display name in activity, without a fifth Sat.
 An unknown explicit name is an error. `/subagent -- <task>` selects the generic
 runner deliberately.
 
@@ -137,13 +137,14 @@ the repository. GIFs are 48-frame, 3-second body loops; CSS drives stoppable UI
 motion. Reduced motion, hidden tabs, offscreen cards and disconnected views stop
 animation. Success has one brief live gesture followed by a static pose.
 
-Assets were reused from the existing Sats implementation worktree, including its
-original PNGs and identity-preserving expression atlases. Generation provenance
-and prompts are in `assets/sats/sources/prompts.json`. Non-idle 1024px masters
-are normalized/resampled from 512px atlas cells, not native 1024px renders.
-The measured idle WebP total is 165,650 bytes; all poses total 977,926 bytes.
+A Sat is one shape of tennis-ball felt with two eyes: Node a disc, Script a
+square, Hash a hexagon, Merkle a diamond. The bodies in `assets/sats/sources/` are
+1000x1040 renders of the 3D felt Sats without a face. `npm run build:sats` draws the
+eyes of each pose over them (`scripts/sats/faces.mjs`) and writes the files here,
+the bodies used by Desktop and the images of the wallpapers.
+The measured idle WebP total is 51,008 bytes; all poses total 309,856 bytes.
 PNG fallbacks and licensed local fonts have separate sizes. Production npm
-packaging excludes source atlases, masters, GIFs and brand cards.
+packaging excludes the source bodies, masters, GIFs and brand cards.
 
 ## Verification and development
 

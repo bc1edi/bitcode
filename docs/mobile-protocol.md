@@ -1,0 +1,490 @@
+# Mobile protocol, version 1
+
+This is the contract between bitcode Desktop and the Android app. The server side runs in Desktop's LAN server and the client side in the app. Both teams work from this file and from the examples in [tests/fixtures/mobile](../tests/fixtures/mobile). If the two disagree, stop and report it. Desktop 1.1.0 does not implement this protocol.
+
+The folder also has the QR text (`qr.json`), the error codes with their status (`errors.json`) and values that both sides must refuse to produce (`invalid.json`).
+
+The phone can list and read chats, create a chat, choose the Sat and the model that answer in it, send a message, stop a run and follow progress. Approvals and payments happen only on the computer. Provider keys, files, wallets and nodes never leave it.
+
+"Must" marks a requirement. Everything else describes behavior that follows from the requirements.
+
+## Transport
+
+- HTTPS over HTTP/1.1, TLS 1.2 or later, on one private IPv4 address of the computer. The default port is 7341. Private means `10.0.0.0/8`, `172.16.0.0/12` or `192.168.0.0/16`.
+- All routes start with `/api/v1`. Request and response bodies are UTF-8 JSON objects, except the event stream.
+- The server must refuse `/api/v1` requests whose source address is not private (`PRIVATE_NETWORK_ONLY`). An IPv4-mapped IPv6 address counts as its IPv4 address. The app must refuse to connect to an address that is not private. Server tests on loopback may inject a different check.
+- The certificate is the self-signed one Desktop already creates. The app must compare the SHA-256 of the leaf certificate's DER bytes with the fingerprint from the QR during the TLS handshake, before it sends any HTTP bytes. That comparison replaces the checks on certificate authority, host name and validity dates, for this connection only. A mismatch ends the connection.
+- The app must not follow redirects and must not send cookies. The server ignores cookies on `/api/v1`, refuses any request that has an `Origin` header (`ORIGIN_FORBIDDEN`) and sends no CORS headers.
+
+The password page and its routes (`/`, `/app.js`, `/api/login` and the others without `v1`) keep working as they do today. Its cookie gives no access to `/api/v1`, and a phone token gives no access to the password routes. Without a password, those routes return 404.
+
+The server runs only while remote mode is set to LAN. It starts when there is a password, a linked phone or an open pairing window, and then stays on until LAN mode is turned off or Desktop quits. Approving, denying or revoking a phone and closing the pairing window must not restart it.
+
+### Headers
+
+| Header | Direction | Value |
+| --- | --- | --- |
+| `Bitcode-App` | Request, required | `android/1.2.0`: platform, slash, app version as three numbers |
+| `Content-Type` | Every POST, required | `application/json`, optionally with `charset=utf-8` |
+| `Authorization` | Request, where a token is required | `Bearer ` followed by the token |
+| `Last-Event-ID` | `GET /events`, optional | Last event id received |
+| `Bitcode-Protocols` | Every response | Supported versions separated by commas, currently `1` |
+| `Cache-Control` | Every response | `no-store` |
+| `Retry-After` | 429 responses | Whole seconds |
+
+A missing or malformed `Bitcode-App` is `INVALID_REQUEST`.
+
+### Values
+
+- Binary values are base64url (RFC 4648, section 5) without padding. Only the canonical form is valid: encoding the decoded bytes again must give the same text. Otherwise the request is `INVALID_REQUEST`.
+- Times are integers in Unix milliseconds on the computer's clock. Fields ending in `Ms` are durations. The app must use durations for its timers, because the two clocks may differ. A session starts counting when the response arrives.
+- `chatId` and `runId` are Desktop's session id and run id. A `requestId` is a lowercase UUID version 4 created by the phone.
+- Text lengths are counted in UTF-16 code units, which is `length` in both JavaScript and Kotlin. Truncation must not split a surrogate pair. JSON Schema counts code points, so the server must check lengths itself as well.
+- The server refuses unknown request fields with `INVALID_REQUEST`. The app must ignore unknown response fields and event names, so that version 1 can gain optional ones.
+
+## Linking a phone
+
+### QR code
+
+The user opens the pairing window on Desktop. Desktop creates a random 16-byte code and shows a QR code that encodes this ASCII text, with the keys in this order and no spaces:
+
+```json
+{"t":"bitcode","v":1,"h":["192.168.1.20"],"p":7341,"f":"<43 characters>","c":"<22 characters>"}
+```
+
+| Key | Meaning |
+| --- | --- |
+| `t` | Always `bitcode` |
+| `v` | Protocol version, an integer |
+| `h` | One to four private IPv4 addresses where the server is listening. Desktop listens on one today |
+| `p` | Port, 1024 to 65535 |
+| `f` | SHA-256 of the certificate's DER bytes, 32 bytes |
+| `c` | Pairing code, 16 bytes |
+
+The app refuses text over 512 bytes, invalid JSON, a different `t` or an address that is not private. It reads `v` before the other keys, and a version it does not know shows "Update the app". The text is deliberately not a URL, so a generic camera app has nothing to open.
+
+The code lasts five minutes and works once. Desktop keeps it only in memory, with one code at a time. An expired or used code is remembered until the next one is created. Closing the pairing window cancels an unused code, which is then `PAIRING_CODE_INVALID`. While a phone waits for confirmation, Desktop cannot create another code, and closing the window denies the request. Desktop allows at most eight linked phones and does not show a QR code when the list is full.
+
+### Requesting the link
+
+The app creates a new P-256 key pair in Android Keystore for every link, signs the pairing statement (see [Signatures](#signatures)) and calls `POST /pair`.
+
+The server checks the code, the public key and the signature. A valid request consumes the code and Desktop asks the user to confirm. The confirmation shows the phone's name as plain text, its address and a six-digit verification number. The phone shows the same number, computed on its own. The user confirms on Desktop if the numbers match. Confirm must not be the default button.
+
+The user has two minutes. The phone polls `POST /pair/status` every `pollAfterMs`.
+
+| State | Meaning | App |
+| --- | --- | --- |
+| `waiting` | Desktop is asking the user | Show the number and "Confirm on the computer" |
+| `approved` | The key is saved. The response has `deviceId` | Open a session |
+| `denied` | The user refused, or closed the window | Delete the key and offer a new scan |
+| `expired` | Two minutes passed | Delete the key and offer a new scan |
+
+Desktop saves the phone before it reports `approved`. Final states stay available for five minutes, in memory. If the app loses the final answer or gets `PAIRING_NOT_FOUND`, for example after a Desktop restart, it tries to open a session once. `DEVICE_NOT_LINKED` then means the link was not saved.
+
+Repeating `POST /pair` with the same code and the same public key returns the existing request and its current `pairingId`, with 202, until that request reaches a final state. This covers a lost response. Any other use of a consumed code is `PAIRING_CODE_USED`. The app then also tries to open a session once, in case the used code was its own.
+
+### What Desktop stores
+
+The list of phones is a file readable only by its owner (`0600`) with device id, public key, name, link time and last access. The device id is `d_` followed by the first 32 hexadecimal characters of the SHA-256 of the public key's DER bytes. Desktop removes control characters and bidirectional formatting characters from the name. If nothing is left, the request is `INVALID_REQUEST`.
+
+If the file cannot be read, the server must answer `UNAVAILABLE`. It must not answer `DEVICE_NOT_LINKED`, because that makes the app erase its data. Creating a new certificate removes all linked phones.
+
+## Signatures
+
+Keys are ECDSA on P-256 (`secp256r1`). The public key is sent as X.509 SubjectPublicKeyInfo in DER, with an uncompressed point. That is what Android's `publicKey.encoded` returns. It is always 91 bytes, or 122 base64url characters. The server refuses any other length, algorithm or curve, and any point that is not on the curve.
+
+Signatures use SHA-256 and the ASN.1 DER format (`SHA256withECDSA` on Android, the default of `crypto.verify` in Node). The raw 64-byte format is refused. The statement is hashed once, by the signature algorithm.
+
+A statement is ASCII text made of lines. Every line, including the last, ends with one LF byte (`0x0a`). There is no carriage return and no byte order mark. Values are written exactly as they appear in JSON or in the QR code, and the expiry is a decimal integer without leading zeros.
+
+The pairing statement has five lines:
+
+```text
+bitcode-mobile-pair
+1
+<certificate fingerprint>
+<pairing code>
+<public key>
+```
+
+The session statement has six:
+
+```text
+bitcode-mobile-session
+1
+<device id>
+<certificate fingerprint>
+<challenge>
+<challenge expiresAt>
+```
+
+The second line is the protocol version. The phone uses the fingerprint of the certificate it accepted for the connection. The server rebuilds the statement from its own certificate and stored values, and never from a statement sent by the phone.
+
+The verification number is the first four bytes of the SHA-256 of the pairing statement, read as an unsigned big-endian integer, modulo 1,000,000, padded with zeros to six digits.
+
+[signing.json](../tests/fixtures/mobile/signing.json) has a test certificate, a public key, both statements, their hashes, valid signatures and the expected number. ECDSA signatures differ each time, so test that a signature verifies and do not compare it with the example. `tests/mobile-protocol.test.mjs` verifies the vector with Node.
+
+## Sessions
+
+1. The app calls `POST /challenge` with its device id and receives a random 32-byte challenge that lasts 60 seconds.
+2. It signs the session statement and calls `POST /session`.
+3. The server uses up the challenge, whether or not the signature is valid. If it is valid, the server returns a random 32-byte token that lasts 60 minutes.
+
+A challenge belongs to one device. Each device has at most three open challenges, and a new one replaces the oldest. A device has one valid token. A new session replaces it at once, and the stream opened with the old token closes with `replaced`.
+
+Challenges and tokens live only in memory, on both sides, and are lost when the LAN server restarts. The app opens a new session when the token expires or after `TOKEN_INVALID`, then retries the original request once. It must open one session at a time and make its other requests wait for it. When a request fails with `TOKEN_INVALID`, the app opens a session only if the refused token is still its current one. Otherwise it retries with the current token. The Keystore key must be usable while the screen is locked, because the background service has to open sessions.
+
+### Revocation
+
+When the user revokes a phone, Desktop acts in this order:
+
+1. It blocks the device in memory and drops its challenges and token.
+2. It sends `closing` with reason `revoked` and closes the stream and connections.
+3. It removes the phone and its request ids from the files.
+
+If a file cannot be written, the block in memory stays and Desktop tells the user that the revocation is not saved. Until a later write succeeds, restarting Desktop links the phone again.
+
+The server checks the token when a request arrives and again after reading the body, immediately before it executes a command. Revocation does not undo what the phone already did. A run it started continues, and the user can stop it on the computer.
+
+On `revoked` or `DEVICE_NOT_LINKED` the app deletes its key, cached chats and queued messages, and shows that the phone is no longer linked. A connection failure or a fingerprint mismatch must not delete anything. A phone that is offline keeps its cached chats until it connects again. If it was the last phone and there is no password, the server does not start after Desktop restarts, so that phone may never learn that it was revoked.
+
+## Routes
+
+Unless noted, a route needs a token and has the common errors `INVALID_JSON`, `INVALID_REQUEST`, `TOKEN_INVALID`, `RATE_LIMITED`, `TOO_LARGE`, `UNSUPPORTED_MEDIA_TYPE`, `APP_TOO_OLD`, `ORIGIN_FORBIDDEN`, `PRIVATE_NETWORK_ONLY`, `INTERNAL` and `UNAVAILABLE`. All bodies are defined in [schema.json](../tests/fixtures/mobile/schema.json), and [exchanges.json](../tests/fixtures/mobile/exchanges.json) has an example of each.
+
+| Route | Token | Success | Body limit | Specific errors |
+| --- | --- | --- | --- | --- |
+| `POST /pair` | No | 202 | 2 KiB | `PAIRING_CODE_INVALID`, `PAIRING_CODE_USED`, `PAIRING_CODE_EXPIRED`, `SIGNATURE_INVALID` |
+| `POST /pair/status` | No | 200 | 1 KiB | `PAIRING_NOT_FOUND` |
+| `POST /challenge` | No | 200 | 1 KiB | `DEVICE_NOT_LINKED` |
+| `POST /session` | No | 200 | 2 KiB | `DEVICE_NOT_LINKED`, `CHALLENGE_INVALID`, `SIGNATURE_INVALID` |
+| `GET /projects` | Yes | 200 | | |
+| `GET /models` | Yes | 200 | | |
+| `GET /chats` | Yes | 200 | | |
+| `POST /chats` | Yes | 201 | 2 KiB | `PROJECT_NOT_FOUND`, `MODE_NOT_ALLOWED`, `MODEL_NOT_ALLOWED`, `REQUEST_ID_REUSED`, `OUTCOME_UNKNOWN` |
+| `GET /chats/:chatId` | Yes | 200 | | `CHAT_NOT_FOUND` |
+| `POST /chats/:chatId/messages` | Yes | 202 | 256 KiB | `CHAT_NOT_FOUND`, `CHAT_READ_ONLY`, `CHAT_BUSY`, `COMMAND_NOT_ALLOWED`, `RUN_UNAVAILABLE`, `REQUEST_ID_REUSED`, `OUTCOME_UNKNOWN` |
+| `POST /chats/:chatId/options` | Yes | 200 | 1 KiB | `CHAT_NOT_FOUND`, `CHAT_READ_ONLY`, `CHAT_BUSY`, `MODEL_NOT_ALLOWED`, `SAT_NOT_ALLOWED` |
+| `POST /runs/:runId/cancel` | Yes | 202 or 200 | 1 KiB | `RUN_NOT_FOUND` |
+| `GET /events` | Yes | 200 | | `CHAT_NOT_FOUND` |
+
+The controller gives phones one synchronous read method. It returns projects, chats or one chat with exactly the fields listed below, and the server calls it directly because `invoke` is asynchronous. The list of models, new chats, chat options, messages and stops go through `invoke` with the origin `device`. The controller has a separate allowlist for that origin and refuses everything else, such as `approval.*`, `finance.*`, `settings.*`, `mode.set` and `run.start`. `session.create` and `session.update` accept from a phone only the fields described here.
+
+### Linking and session bodies
+
+| Route | Request | Response |
+| --- | --- | --- |
+| `/pair` | `code`, `publicKey`, `deviceName` (1 to 64), `signature` | `pairingId` (16 random bytes), `state`, `expiresInMs`, `pollAfterMs` |
+| `/pair/status` | `pairingId` | `state`, then `expiresInMs` and `pollAfterMs` while waiting, or `deviceId` once approved |
+| `/challenge` | `deviceId` | `challenge`, `expiresAt`, `expiresInMs` |
+| `/session` | `deviceId`, `challenge`, `signature` | `token`, `expiresInMs`, `desktopVersion` |
+
+The `pairingId` lets its holder read the state of the request, so it is handled like the code and the token.
+
+### Reading projects and chats
+
+`GET /projects` returns `projects` and `truncated`. Each project has only `projectId` and `name`, which is the folder's own name without its location. The list has at most 200 projects, the most recently opened first.
+
+`GET /chats` returns `cursor`, `chats` and `truncated`. It has the 100 most recently updated chats that are not archived and whose project is open on Desktop. A chat that is archived, deleted or in a closed project is `CHAT_NOT_FOUND` on the chat routes, and its runs are `RUN_NOT_FOUND`.
+
+A chat has these fields and no others:
+
+| Field | Meaning |
+| --- | --- |
+| `chatId`, `projectId`, `name` | Identity. The name has at most 80 characters |
+| `mode` | `manual`, `assisted` or `unattended` |
+| `state` | `idle`, `queued`, `running` or `awaiting_approval` |
+| `runId` | The active run, or `null` when idle |
+| `pending` | Requests waiting on the computer, as a list of `kind` and `count` |
+| `canSend` | `false` for unattended chats. It does not say whether a run is active |
+| `updatedAt` | Time of the last change |
+| `lastRun` | `runId`, `outcome` and `endedAt` of the last finished run, or `null` if none finished since Desktop started |
+| `sat` | Optional. The Sat that answers: `node`, `script`, `hash` or `merkle`, or `null` for the general agent. During a run it is the Sat of that run, otherwise the one selected in the chat. The app treats a missing or unknown value as `null` |
+| `model` | Optional. The id of the model chosen for the chat, or `null` when Desktop's settings decide or when the model is named by an absolute path. The app treats a missing value as `null` |
+
+Desktop's run state `starting` is reported as `queued`. `pending` counts only the requests of the active run, and the state is `awaiting_approval` exactly when it is not empty. The controller must keep these rules:
+
+- The first final state of a run sets its outcome and end time. Later changes are ignored.
+- Ending a run closes its pending requests.
+- A run stopped before its worker starts must not start the worker.
+
+Names often repeat the start of the first message. Desktop must remove known provider keys from the whole text before it shortens it to a name, and again from the name it sends.
+
+The kinds are `patch`, `command`, `network`, `egress`, `payment`, `install` and `other`. Any new kind on Desktop is `other` until this document changes. The phone never receives the request's id, digest, command, diff, destination, amount or expiry. The outcomes are `success`, `error`, `cancelled` and `interrupted`. The cause of an error is shown only on the computer, because error text can contain addresses and paths.
+
+`GET /chats/:chatId` returns `cursor`, `chat`, `messages`, `hasOlder` and `partial`.
+
+- `messages` is in chronological order. Each item has `role` (`user` or `assistant`), `text` and `truncated`. Tool output, system messages, tool names and messages without text are left out.
+- A text has at most 50,000 characters. The list has at most 200 messages and 1,000,000 characters in total, keeping the newest. `hasOlder` says that older ones were dropped. Version 1 has no way to fetch them.
+- `partial` is the answer being written: `runId`, `text` and `truncated`. It is `null` when nothing is being written. It contains only text of the chat's main agent. Text from delegated agents and model reasoning is never sent.
+
+The server must flush the events it is holding back, call the read method and take `cursor` in one synchronous step, so that the snapshot includes every event up to the cursor and none after it. `GET /chats` follows the same rule.
+
+### Models
+
+`GET /models` returns `default`, `satDefaults`, `models` and `truncated`. A model has only `id` and `place`.
+
+- `id` is the provider's name, a slash and the model's name, for example `ollama/qwen3-coder:30b`. It has at most 200 characters. Some local servers name a model by its file. Desktop leaves out a model named by an absolute path.
+- `place` is `computer` when the model runs on this computer and `cloud` otherwise.
+- `default` is the model Desktop uses when nothing else is chosen. `satDefaults` has the one for each Sat, which can differ. Either is `null` when that model cannot be used as described below or is named by an absolute path.
+
+The list has the models served by the local servers configured on Desktop, then those of the cloud providers whose key is already saved on the computer. In local-only mode there are no cloud models. The response never says which keys are missing and has no address, key or error text. It holds at most 1,000 models. Asking a provider for its models can take a few seconds.
+
+The phone cannot add a key or a provider. Naming a model that does not run on the computer and has no saved key is `MODEL_NOT_ALLOWED`, and so is any cloud model in local-only mode. Desktop does not check that the provider still offers the model.
+
+### Creating a chat
+
+The request has `requestId`, `projectId`, `mode`, `sat` and `model`. The mode is `manual` or `assisted`; `unattended` gets `MODE_NOT_ALLOWED` and any other value `INVALID_REQUEST`. `sat` is a Sat or `null` for the general agent. `model` is the id of a model or `null` for Desktop's default, which may be a cloud model. The phone cannot choose the name or the profile. Desktop names the chat from the first 48 characters of its first message, as described above.
+
+The response has `duplicate` and `chat`. The first message is a separate request.
+
+In `assisted` mode file edits run without confirmation, and commands covered by the project policy do too. The app must say so where the user picks the mode.
+
+### Choosing the Sat and the model
+
+`POST /chats/:chatId/options` has `sat` and `model`, with the same values as a new chat, and replaces both. If the chat's model could not be shown and was sent as `null`, a `null` that comes back leaves it as it is. The response has `chat`. The call can be repeated safely, so it has no `requestId`.
+
+The choice applies from the next message. During a run the answer is `CHAT_BUSY` and nothing changes. An unattended chat returns `CHAT_READ_ONLY`. An RGB chat has no Sats: any Sat is `SAT_NOT_ALLOWED`, while the model can change.
+
+A model chosen on the phone also replaces the one Desktop's settings have for that Sat, in this chat only. If the user then chooses a model on Desktop, the last choice wins.
+
+The app must say, where the user picks a model, that a cloud model receives the chat and the files the agent reads, and that the provider may charge for it.
+
+### Sending a message
+
+The request has `requestId` and `text`, from 1 to 32,768 characters and not blank. Text that starts with `/` after trimming is `COMMAND_NOT_ALLOWED`. The response has `duplicate`, `chatId` and `runId`. A 202 means the message is saved in the chat and the run exists. It does not mean the run has started.
+
+An unattended chat returns `CHAT_READ_ONLY`. If a run is active in the chat, the answer is `CHAT_BUSY`, and Desktop does not save or queue the message. The controller must check the mode and the active run in the same synchronous step that registers the new run, after any asynchronous preparation.
+
+Any failure while preparing the run, such as a missing sandbox, model provider or RGB node, is `RUN_UNAVAILABLE`, and nothing is saved. If saving the message itself fails, the server answers `INTERNAL` and must not leave the run active.
+
+RGB chats accept messages from a phone. Payments the agent asks for still wait for confirmation on the computer.
+
+### Stopping a run
+
+The body is `{}`. The response has `runId` and `state`: `finished` with 200 if the run has ended by the time the server answers, which includes a run stopped while queued, otherwise `stopping` with 202. The call can be repeated safely. Stopping can take a few seconds, and the final outcome arrives in `chat.updated`. A phone may stop any run in a chat it can read, including one started on the computer or in an unattended chat. Desktop forgets its runs when it restarts, and they are then `RUN_NOT_FOUND`.
+
+## Request ids and lost responses
+
+`POST /chats` and `POST /chats/:chatId/messages` have a `requestId` so that the phone can repeat a request after a lost response. The app saves the id and the request before the first attempt and reuses both on every retry.
+
+The server keeps a record for each device and request id in a file (`0600`) that survives restarts. The record has the id, a SHA-256 of the method, the full path and all body fields, the time, the state and the resulting ids. It does not contain the text. If the file cannot be read, both routes return `UNAVAILABLE`.
+
+The server looks for the record after checking the token, limits and fields, and before checking the project, the chat, its mode or its active run.
+
+1. Before executing, the server writes the record as `received`, atomically.
+2. If the controller refuses the request before saving anything (`CHAT_BUSY`, `RUN_UNAVAILABLE` and the other expected errors), the server deletes the record. The same id can be tried again later.
+3. If it succeeds, the server marks the record `done` with the resulting ids, then responds.
+4. A repeat of a `done` request returns 200 with `duplicate: true` and the same ids. Nothing runs again. A repeated chat creation returns the chat as it is now, or `CHAT_NOT_FOUND` if it was deleted.
+5. A repeat that arrives while the first is still executing waits for it and gets the same result.
+6. If Desktop stopped between steps 1 and 3, or failed with an unexpected error, a repeat returns `OUTCOME_UNKNOWN`. The app rereads the chat, or the chat list after a creation, and asks the user whether to send again. A new attempt uses a new id.
+7. The same id with a different path or content, including the same text for another chat, is `REQUEST_ID_REUSED`.
+
+Records last 48 hours from receipt. The app must not repeat a request automatically more than 24 hours after its first attempt; after that it asks the user and uses a new id. These rules mean Desktop runs a request at most once while its record exists. They do not guarantee that it runs, and restoring an old copy of Desktop's files loses the protection.
+
+### Messages waiting on the phone
+
+Messages written while the phone is offline or while a run is active stay in a queue on the phone, at most 20 per chat. The user can see them and delete those that have never been attempted. The app reads the chat again before it starts sending. It sends one message at a time, oldest first, while the chat is `idle`.
+
+The app stops the chat's queue and asks the user in any of these cases:
+
+- a message is more than 24 hours old
+- the run the message was waiting for did not end with `success`, or its outcome is unknown
+- the chat's mode is not the one shown when the message was written
+- the server returned an error with an action other than `retry_later`, `new_session` or `wait_idle`
+
+A mode changed on the computer between the reread and the request is not detected, unless it is now `unattended`. The app never stops a run to make room for a message.
+
+## Event stream
+
+`GET /events` returns `text/event-stream` in UTF-8, without compression. The optional query `chat=<chatId>` adds the text of that chat while it is being written. Without it the stream carries only state changes, which is what the background service should use. A chat id is not a secret. Other query parameters are `INVALID_REQUEST`.
+
+Each event is an optional `id` line, one `event` line, one `data` line with compact JSON, and an empty line, all ending in LF. [stream.sse](../tests/fixtures/mobile/stream.sse) has the exact bytes of a stream and [streams.json](../tests/fixtures/mobile/streams.json) has four cases.
+
+| Event | Id | Data | App |
+| --- | --- | --- | --- |
+| `hello` | No | `protocol`, `desktopVersion`, `pingMs` | Always first |
+| `resync` | Yes | `{}` | Read the chat list and the open chat again |
+| `chat.updated` | Yes | `chat`, all fields | Insert or replace the chat |
+| `chat.removed` | Yes | `chatId` | Remove the chat: it was deleted or archived, or its project was closed |
+| `messages.changed` | Yes | `chatId` | If the chat is open, read it again |
+| `message.delta` | Yes | `chatId`, `runId`, `text` (1 to 16,384) | Append to the partial answer. Only with `chat` |
+| `ping` | No | `{}` | Restart the silence timer |
+| `closing` | No | `reason`: `token_expired`, `revoked`, `replaced` or `shutdown` | See below |
+
+No other controller event reaches the phone. The server builds each event from the listed fields and must not copy a controller payload and remove fields from it.
+
+These actions must produce events, wherever they start:
+
+| Event | Actions |
+| --- | --- |
+| `chat.updated` | Create, fork, rename by hand or by the model, change mode, move to another project, unarchive or reopen the project of a chat. Select a Sat or a model. Start a run, change its state or finish it. Open or close a pending request |
+| `chat.removed` | Delete one or more chats, expire, archive, or close the project |
+| `messages.changed` | Save a user message, save the agent's progress, compact the chat |
+
+Creating and running a scheduled task counts as creating a chat and starting a run.
+
+### Numbering and resuming
+
+An event id is `<epoch>.<sequence>`. The epoch is 16 random hexadecimal characters, new every time the LAN server starts. The sequence starts at 1 and increases by at least one for each event. It is shared by all phones, so numbers can be missing in a stream that leaves some events out. The app must not treat a missing number as a loss. The connection delivers events in order, and the server detects what was lost between connections.
+
+The server keeps the last 2,000 events or 2 MiB, whichever is smaller. When a stream opens it sends `hello` and then does one of the following:
+
+- With a `Last-Event-ID` from this epoch that is still covered, it sends the later events that match the stream's `chat` option, then continues live.
+- Otherwise it sends `resync` with the current id. This happens without the header, with another epoch, when the events are gone, and when the number is in the future or the value is malformed.
+
+There must be no gap between the replayed and live events.
+
+The app keeps an event's id for `Last-Event-ID` only after it has applied the event. For `messages.changed`, marking the chat as out of date is enough, as long as the mark lasts until the reread succeeds. After `resync` the app keeps no id, from that event or later ones, until the rereads succeed. If the connection drops before then, it reconnects without the header and gets another `resync`. The id can stay in memory.
+
+When the app reads a chat or the list, it keeps the events that arrive meanwhile. It then replaces its copy with the response and applies only events after `cursor`, comparing the epoch for equality and the sequence as a number. If the epochs differ it reads again. When it opens a chat, the app opens the stream with `chat` first and reads the chat after `hello`.
+
+After `messages.changed` the app keeps showing the partial answer until the reread returns. The next `message.delta` belongs to a new partial. Several `messages.changed` can be handled with one reread, at most one per second. A partial answer that Desktop did not save, for example because the run was stopped, disappears at the reread.
+
+The server may join consecutive deltas for up to 100 ms and may merge `chat.updated` events for the same chat for up to 250 ms, sending the last state. A partial over 50,000 characters is marked `truncated` in the snapshot and sends no more deltas.
+
+### Keeping the connection
+
+The server sends `ping` every 25 seconds, and the interval is in `hello`. The app treats the connection as lost after 60 seconds without any bytes. It reconnects after 1, 2, 4, 8, 16 and then 30 seconds, with up to 20% random variation, and goes back to 1 second after a `hello`. It tries at once when the network returns or the user opens the app.
+
+A phone has one stream. A new one replaces the old one, which receives `closing` with `replaced`, but only after the new request has passed every check. A request that fails leaves the old stream open. For `replaced` the app reconnects with the current token, unless it has already opened a newer stream. For `token_expired` it opens a session and reconnects, for `shutdown` it uses the normal delays and for `revoked` it follows [Revocation](#revocation). A stream closes when the token that opened it expires. `closing` may be missing if the connection or Desktop stops suddenly.
+
+If more than 1 MiB is waiting to be written to a phone, the server closes the connection. The phone reconnects and either resumes or receives `resync`.
+
+### Notifications
+
+The app takes notifications from chat state, so that they also work after a resync. "Answer ready" appears when `lastRun` has an outcome of `success` and a `runId` not yet notified. "Your confirmation is needed on the computer" appears when the pending count goes from zero to more. The first list after linking sets the starting point and notifies nothing. If a run known to be active is gone and `lastRun` does not name it, its outcome is unknown: another run may have finished after it, or Desktop may have restarted. The app must not report it as interrupted. Notification text never includes chat content.
+
+## Limits
+
+A limit exceeded by a phone or an address returns `RATE_LIMITED` with `retryAfterMs` and `Retry-After`.
+
+| Limit | Value |
+| --- | --- |
+| Failed `/pair`, `/pair/status`, `/challenge` and `/session` together | 5 in the last 60 seconds per address, then 60 seconds of refusal for those routes |
+| `/pair/status` | 90 per minute per address |
+| `/challenge` and `/session` | 20 each per minute per address |
+| Requests with a token | 120 per minute per phone |
+| New chats | 10 per minute per phone |
+| Lists of models | 20 per minute per phone |
+| Choices of Sat and model | 20 per minute per phone |
+| Messages | 20 per minute per phone |
+| Opening the stream | 30 per minute per phone |
+| Time to send the headers, and then the body | 10 seconds each |
+| Open connections | 64 per address and 256 in total |
+| Answers not fully received, without the stream | 8 per phone |
+| Time to receive an answer, without the stream | 30 seconds without progress, 5 minutes in total |
+
+A failure is any answer with a status from 400 to 499, except 429 and `APP_TOO_OLD`. A success does not clear earlier failures. All limits per minute count the last 60 seconds, and counters are in memory. The table of addresses holds at most 1,000 entries. A request that is too slow is closed without an answer, and so is a connection over the limit. An answer that takes too long is cut off. `CHAT_BUSY` and duplicates count as messages.
+
+## Errors
+
+Every error has the same form. `message` is short English text for diagnosis. It must not repeat request content or contain paths, addresses, commands or internal error text. The app chooses its own wording from `code`. `RATE_LIMITED` adds `retryAfterMs` and `APP_TOO_OLD` adds `minAppVersion`.
+
+```json
+{"error":{"code":"RATE_LIMITED","message":"Too many requests","retryAfterMs":12000}}
+```
+
+| Code | Status | Action |
+| --- | --- | --- |
+| `INVALID_JSON` | 400 | `stop` |
+| `INVALID_REQUEST` | 400 | `stop` |
+| `COMMAND_NOT_ALLOWED` | 400 | `tell_user` |
+| `APP_TOO_OLD` | 400 | `update_app` |
+| `SIGNATURE_INVALID` | 401 | `stop` |
+| `CHALLENGE_INVALID` | 401 | `new_challenge` |
+| `TOKEN_INVALID` | 401 | `new_session` |
+| `ORIGIN_FORBIDDEN` | 403 | `stop` |
+| `PRIVATE_NETWORK_ONLY` | 403 | `tell_user` |
+| `PAIRING_CODE_INVALID` | 403 | `scan_again` |
+| `DEVICE_NOT_LINKED` | 403 | `unlink` |
+| `CHAT_READ_ONLY` | 403 | `tell_user` |
+| `MODE_NOT_ALLOWED` | 403 | `stop` |
+| `MODEL_NOT_ALLOWED` | 403 | `tell_user` |
+| `SAT_NOT_ALLOWED` | 403 | `tell_user` |
+| `ROUTE_NOT_FOUND` | 404 | `update_desktop` |
+| `PAIRING_NOT_FOUND` | 404 | `try_session` |
+| `PROJECT_NOT_FOUND` | 404 | `reread` |
+| `CHAT_NOT_FOUND` | 404 | `reread` |
+| `RUN_NOT_FOUND` | 404 | `reread` |
+| `METHOD_NOT_ALLOWED` | 405 | `stop` |
+| `PAIRING_CODE_USED` | 409 | `try_session` |
+| `CHAT_BUSY` | 409 | `wait_idle` |
+| `OUTCOME_UNKNOWN` | 409 | `ask_resend` |
+| `PAIRING_CODE_EXPIRED` | 410 | `scan_again` |
+| `TOO_LARGE` | 413 | `tell_user` |
+| `UNSUPPORTED_MEDIA_TYPE` | 415 | `stop` |
+| `REQUEST_ID_REUSED` | 422 | `stop` |
+| `RATE_LIMITED` | 429 | `retry_later` |
+| `INTERNAL` | 500 | `retry_later` |
+| `RUN_UNAVAILABLE` | 503 | `tell_user` |
+| `UNAVAILABLE` | 503 | `retry_later` |
+
+The app does the following for each action, which `errors.json` also lists:
+
+| Action | App |
+| --- | --- |
+| `stop` | Show a generic error and do not retry. It is a bug |
+| `tell_user` | Explain the reason. Retry only if the user asks |
+| `update_app` | Show "Update the app" and stop all requests |
+| `update_desktop` | Show "Update bitcode on the computer" |
+| `scan_again` | Offer a new scan |
+| `try_session` | Try to open a session once, then offer a new scan |
+| `new_challenge` | Ask for a new challenge, once |
+| `new_session` | Open a new session, then retry once |
+| `unlink` | Delete local data and offer a new link |
+| `reread` | Read again the list that contained the missing item |
+| `wait_idle` | Keep the message and read the chat again. If it is `idle`, retry after one second, otherwise wait until it is |
+| `ask_resend` | Read again and ask the user whether to send a new request |
+| `retry_later` | Wait `retryAfterMs`, or use the reconnection delays. After `INTERNAL`, at most three times |
+
+An unknown code follows its status: 5xx as `INTERNAL`, anything else as a stop. A body that is not in this form, on a connection with the right fingerprint, is treated as `ROUTE_NOT_FOUND`. Desktop releases without this protocol answer that way.
+
+The checks run in this order: source address, `Origin`, protocol version and app version, route and method, limits per address, token, limits per phone, body size and format, fields, then the action itself.
+
+## Versions
+
+The version is in the path, in the QR code and in both signed statements. Adding an optional response field or a new event keeps version 1. Changing a statement, removing a field or changing its meaning needs a new version.
+
+- Desktop has a minimum app version. An older app gets `APP_TOO_OLD` on every route, including linking.
+- If Desktop drops version 1, it keeps answering `/api/v1` with `APP_TOO_OLD`.
+- If the app asks for a version Desktop does not know, it gets `ROUTE_NOT_FOUND` and shows "Update bitcode on the computer". `Bitcode-Protocols` says which versions it can use.
+
+An app that is too old keeps its key and data, so updating it does not require a new link.
+
+## Address and certificate changes
+
+If the computer's address changes, the app tries the addresses it knows and lets the user type a new one. The fingerprint and the key stay the same, so no new link is needed. A different certificate at a known address is reported as a different computer and requires a new QR code. The app must not offer to accept it.
+
+The certificate lasts 825 days, but the app ignores its dates. Browsers using the password page do check them. If Desktop creates a new certificate, every phone needs a new link.
+
+## Privacy
+
+Pairing codes, pairing ids, challenges, signatures, tokens and message text must not appear in URLs, logs, crash reports or analytics on either side. Logs may contain the route pattern, status, error code and duration.
+
+No structured field contains a local path, command, diff, digest or amount. Chat text is different. It is what the user and the model wrote, so it can contain paths, file contents, commands, amounts or passwords that someone pasted. Desktop replaces only the provider keys it knows. A key split between two deltas can get through, and so can part of a key in a chat name created by an older version. TLS and the fingerprint protect that text on the network. After that it is as safe as the phone and the computer that show it.
+
+A `projectId` is derived from a hash of the project's path. It does not reveal the path, but someone who guesses a path can check the guess.
+
+The app encrypts the chats it caches and the queue, keeps both out of Android backups and hides its content in the recent apps view.
+
+## Threats
+
+What the design protects against:
+
+- Someone on the same network can see that the phone and the computer communicate, when, and how much. They cannot read or change the content without the certificate's private key. A server with another certificate is refused before the app sends anything.
+- Someone who copies the list of linked phones gets public keys, which do not open a session.
+- A captured session signature is tied to one device, one certificate and one challenge that is used once.
+- A phone, or someone holding its token, cannot approve requests, make payments, change settings or send to an unattended chat, because Desktop refuses those calls.
+
+What it does not protect against:
+
+- Photographed QR code. Whoever scans it first can request the link. The confirmation, the name and the number help the user notice, because their own phone shows `PAIRING_CODE_USED` and no number. A user who confirms without checking links the wrong phone.
+- Relayed QR code. An attacker who can make the user scan another QR code, and who also has the real one, can stand between the two during linking. There are only a million numbers, so an ordinary computer can also find a key that gives the same six digits in the time available. The number helps catch mistakes and does not stop this attack. The user has to scan the code directly from their own computer's screen.
+- Stolen phone that is unlocked. The app lock slows access, but an attacker who gets past it can read chats, create them, send messages and change files through `assisted` mode until the phone is revoked. They can also choose a cloud model whose key is saved on the computer, which sends it the chat and can cost money. A revoked phone that stays offline keeps the chats it has cached. The server cannot tell whether the app lock was used.
+- Compromised phone. Keystore keeps the key from being exported where the hardware supports it. Malware that controls the app can still use the key and read the screen.
+- Another process of the same user on the computer. It can read the certificate's private key and the chats, add a phone to the list or change Desktop's files. The `0600` permission stops other users only.
+- Denial of service. Any device on the network can use up connections or trigger the limits for its own address.
+- Port forwarding. The address checks refuse public sources, but a router or proxy that rewrites the source address makes a remote connection look local.
+- Content that influences the model. Text in a chat or a project can lead the agent to act within its mode, whether the message came from the phone or the computer.

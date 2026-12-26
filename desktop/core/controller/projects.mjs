@@ -8,7 +8,7 @@ import { fileVersion, projectIdFor } from './constants.mjs';
 
 /** Create the projects, workspace buffers, notes/plans, git, worktree, and forge-items controller area. */
 export function createProjects(ctx) {
-  const { dir, now, projects, worktrees, runs, redactor, saveMeta, log, project, lockFor, emit, secrets, githubFetch } = ctx;
+  const { dir, now, projects, sessions, chatSignal, worktrees, runs, redactor, saveMeta, log, project, lockFor, emit, secrets, githubFetch } = ctx;
 
   const notesFile = projectId => path.join(dir, 'projects', projectId, 'notes.json');
   const cleanTodos = todos => (Array.isArray(todos) ? todos : [])
@@ -28,17 +28,24 @@ export function createProjects(ctx) {
     walk(''); return out;
   };
 
+  const signalChats = (projectId, type) => {
+    for (const s of sessions.values()) if (s.projectId === projectId && !s.archived) chatSignal({ type, chatId: s.sessionId });
+  };
+
   const methods = {
     'project.open': ({ path: p }) => {
       const root = realpathSync(p); if (!statSync(root).isDirectory()) throw fail('INVALID_PARAMS', 'Not a directory');
       const projectId = projectIdFor(root); const entry = { projectId, root, name: path.basename(root), openedAt: now() };
-      projects.set(projectId, entry); saveMeta(); return entry;
+      const reopened = !projects.has(projectId);
+      projects.set(projectId, entry); saveMeta();
+      if (reopened) signalChats(projectId, 'updated');
+      return entry;
     },
     'project.list': () => [...projects.values()].sort((a, b) => b.openedAt - a.openedAt),
     'project.close': ({ projectId }) => {
       project(projectId);
       if ([...runs.values()].some(r => r.projectId === projectId && !r.endedAt)) throw fail('PROJECT_BUSY', 'Stop the project’s running work first');
-      projects.delete(projectId); saveMeta(); return true;
+      projects.delete(projectId); saveMeta(); signalChats(projectId, 'removed'); return true;
     },
     'fs.tree': ({ projectId, path: rel = '.' }) => {
       const root = project(projectId).root, abs = workspacePath(root, rel);

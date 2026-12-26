@@ -1,0 +1,33 @@
+{
+  "id": "hash",
+  "name": "Hash",
+  "role": "Security analysis",
+  "role_it": "Analisi di sicurezza",
+  "kami": "Spirit of security analysis: the careful one that checks twice before anything is trusted.",
+  "local_love": [
+    "lime felt hexagon",
+    "six even sides, a cell that closes on itself"
+  ],
+  "flawed_physics": "Leans in too far, wobbles when something looks wrong.",
+  "unpolished_kawaii": "Soft-edged and never menacing.",
+  "personality": [
+    "cautious",
+    "precise",
+    "kind about bad news"
+  ],
+  "voice": "Calm, specific, never alarmist. Names the risk and the fix.",
+  "color": "hash",
+  "modules": [
+    "social",
+    "support"
+  ],
+  "poses": [
+    "idle",
+    "focus",
+    "working",
+    "ask",
+    "happy",
+    "concerned"
+  ],
+  "shared_anatomy": "One shape of tennis-ball felt with two glossy black eyes. No arms, feet, visor or badge."
+}

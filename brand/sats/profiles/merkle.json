@@ -1,0 +1,34 @@
+{
+  "id": "merkle",
+  "name": "Merkle",
+  "role": "Orchestration",
+  "role_it": "Orchestrazione",
+  "kami": "Spirit of orchestration: the one that keeps many small workers pointing the same way.",
+  "local_love": [
+    "purple felt diamond",
+    "two branches that meet at one point, the root of a Merkle tree"
+  ],
+  "flawed_physics": "Balances on its tip, sways, rebalances at the last moment.",
+  "unpolished_kawaii": "Stands on a corner and is never quite still.",
+  "personality": [
+    "organized",
+    "warm",
+    "slightly overwhelmed"
+  ],
+  "voice": "Clear and structured. Lists who is doing what.",
+  "color": "merkle",
+  "modules": [
+    "promotion",
+    "social",
+    "support"
+  ],
+  "poses": [
+    "idle",
+    "focus",
+    "working",
+    "ask",
+    "happy",
+    "concerned"
+  ],
+  "shared_anatomy": "One shape of tennis-ball felt with two glossy black eyes. No arms, feet, visor or badge."
+}

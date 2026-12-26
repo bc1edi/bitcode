@@ -252,7 +252,8 @@ export function createWorkbench({ S, h, fill, api, toast, guard, t, icon, md, di
         if (!text || chosen.length < 2) return toast(t('wb_mrPickTwo'), true);
         const group = { id: crypto.randomUUID(), prompt: text, sessions: [] };
         for (const spec of chosen) {
-          const meta = await api('session.create', { projectId: S.projectId, name: `⚖ ${spec.split('/').pop()} · ${text.slice(0, 40)}`, model: spec, mode: 'manual' });
+          const prefix = `⚖ ${spec.split('/').pop()} · `;
+          const meta = await api('session.create', { projectId: S.projectId, name: prefix + text, nameLimit: prefix.length + 40, model: spec, mode: 'manual' });
           await api('chat.submit', { sessionId: meta.sessionId, text });
           group.sessions.push({ sessionId: meta.sessionId, model: spec });
         }

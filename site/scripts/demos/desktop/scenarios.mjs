@@ -125,8 +125,8 @@ export const scenarios = {
       await s.click(win.getByRole('button', { name: /^More$/ }).first(), { pause: 450 });
       await s.click(win.getByText('Remote access').first(), { pause: 1800 });
       s.caption('With LAN access a phone can chat; approvals and payments stay on this computer.', 'Con l’accesso LAN il telefono può chattare; approvazioni e pagamenti restano su questo computer.');
-      await s.click(win.getByText('LAN with password', { exact: true }).first(), { pause: 1200 });
-      await s.moveTo(win.getByText(/approvals, payments/).first());
+      await s.click(win.getByText('Local network', { exact: true }).first(), { pause: 1200 });
+      await s.moveTo(win.getByText(/approvals and payments/i).first());
       await s.wait(3200);
       s.caption('Back in a chat: choose how much it may do on its own.', 'Di nuovo in chat: scegli quanto può fare da sola.');
       await s.click(win.getByText('New chat').first(), { pause: 900 });

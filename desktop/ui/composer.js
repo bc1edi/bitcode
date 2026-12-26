@@ -109,7 +109,7 @@ export function renderComposer() {
     }
     let session = S.session;
     if (!session) {
-      const meta = await api('session.create', { projectId: S.projectId, name: text.replace(/^\/\S+\s*/, '').replace(/\s+/g, ' ').slice(0, 48) || text.slice(0, 48), mode: S.newMode || 'assisted', satId: S.agent, model: S.newModel || undefined });
+      const meta = await api('session.create', { projectId: S.projectId, name: text.replace(/^\/\S+\s*/, '').replace(/\s+/g, ' ') || text, nameLimit: 48, mode: S.newMode || 'assisted', satId: S.agent, model: S.newModel || undefined });
       await loadSessions(); await openSession(meta.sessionId); session = S.session; renderShell();
     }
     const withFiles = S.attachments.length && !text.startsWith('/') ? `${text}\n\n${attachmentLines()}` : text;

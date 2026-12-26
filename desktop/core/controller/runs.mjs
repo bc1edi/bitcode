@@ -11,7 +11,7 @@ import { satEvents } from '../../../src/sat-events.mjs';
 import { atomicJSON, fail, loadJSON } from '../primitives.mjs';
 import { runError, buildFixPrompt } from '../run-errors.mjs';
 import * as G from '../git.mjs';
-import { BUILTIN_COMMANDS, DESKTOP_TOOLS, FINANCIAL_NAMESPACES, PLAN_SYSTEM, PROFILES, SATS } from './constants.mjs';
+import { BUILTIN_COMMANDS, DESKTOP_TOOLS, FIRST_MESSAGE_NAME_LENGTH, FINANCIAL_NAMESPACES, PLAN_SYSTEM, PROFILES, SATS } from './constants.mjs';
 
 /** Create the runs, worker dispatch, slash commands, schedules, and usage-ledger controller area. */
 export function createRuns(ctx) {
@@ -58,14 +58,20 @@ export function createRuns(ctx) {
   };
 
   const setState = (r, state, extra = {}) => {
+    if (r.endedAt) return;
     if (['error', 'interrupted'].includes(state)) {
       const details = runError({ message: extra.error || 'Execution interrupted', code: extra.errorCode, statusCode: extra.errorStatus }, state === 'interrupted' ? 'WORKER_EXIT' : 'UNCLASSIFIED_ERROR');
       extra = { ...extra, ...details, error: redactor.text(details.error) };
     }
     if (extra.error) extra = { ...extra, error: redactor.text(extra.error) };
     Object.assign(r, { state }, extra);
-    if (['success', 'error', 'cancelled', 'interrupted'].includes(state) && !r.endedAt) { r.endedAt = now(); r.probe?.stop(); recordUsage(r); }
+    if (['success', 'error', 'cancelled', 'interrupted'].includes(state)) {
+      r.endedAt = now(); r.probe?.stop(); recordUsage(r);
+      r.aborter.abort(); // closes the run's pending requests and lease waits
+    }
     emit('run', publicRun(r));
+    // A partial answer that was never saved must disappear from the phone at its next read.
+    if (r.endedAt && r.partial) ctx.chatSignal({ type: 'messages', chatId: r.sessionId });
   };
 
   // The agent's own checklist: display-only state, kept on the chat so it survives reopening.
@@ -102,6 +108,7 @@ export function createRuns(ctx) {
     } else if (msg.type === 'event' && msg.event?.v === 1) {
       if (msg.event.type === 'run.started') r.executingSat = SATS.includes(msg.event.agentId) ? msg.event.agentId : r.agentId;
       if (msg.event.type === 'run.finished') r.executingSat = r.agentId;
+      if (msg.event.parentRunId && ['run.started', 'run.finished'].includes(msg.event.type)) r.delegating = msg.event.type === 'run.started';
       emit('feed', { ...msg.event, projectId: r.projectId });
       if (SATS.includes(msg.event.agentId)) {
         for (const event of satEvents(msg.event)) emit('sat', { ...event, sessionId: r.sessionId, projectId: r.projectId });
@@ -114,7 +121,7 @@ export function createRuns(ctx) {
       }
     } else if (msg.type === 'checkpoint' && Array.isArray(msg.messages)) {
       const s = sessions.get(r.sessionId); if (!s) return;
-      s.messages = msg.messages; s.updatedAt = now(); ctx.persistSession(s);
+      s.messages = msg.messages; s.updatedAt = now(); r.partial = null; ctx.persistSession(s);
       sessionEvent(r.sessionId, 'messages', { messages: ctx.transcript(s.messages) });
     } else if (msg.type === 'done') {
       if (r.kind === 'plan' && typeof msg.answer === 'string' && msg.answer.trim()) {
@@ -130,10 +137,18 @@ export function createRuns(ctx) {
   }
 
   // ---- runs (§8, §9) ----
-  async function startRun({ sessionId, prompt, agent, kind = 'chat', readOnly = false, systemExtra = '' }) {
+  async function startRun({ sessionId, prompt, agent, kind = 'chat', readOnly = false, systemExtra = '', fromDevice = false, isActive }) {
     const s = session(sessionId), p = project(s.projectId);
     agent ??= kind === 'plan' ? undefined : s.satId;
-    if ([...runs.values()].some(r => r.sessionId === sessionId && !r.endedAt)) throw fail('BUSY', 'A run is already active in this session');
+    // Checked again after the asynchronous preparation, in the same synchronous step that registers the run.
+    const assertStartable = () => {
+      if (isActive && !isActive()) throw fail('TOKEN_INVALID', 'Session no longer valid');
+      if (sessions.get(sessionId) !== s || !projects.has(p.projectId)) throw fail('NOT_FOUND', 'Unknown session');
+      if (fromDevice && s.archived) throw fail('NOT_FOUND', 'Unknown session');
+      if (fromDevice && s.mode === 'unattended') throw fail('CHAT_READ_ONLY', 'Unattended chats are read-only on a phone');
+      if ([...runs.values()].some(r => r.sessionId === sessionId && !r.endedAt)) throw fail('BUSY', 'A run is already active in this session');
+    };
+    assertStartable();
     if (!sandbox.available) throw fail('SANDBOX_UNAVAILABLE', sandbox.detail || 'bubblewrap is required');
     if (agent && !SATS.includes(agent)) throw fail('INVALID_PARAMS', 'Unknown agent');
     const model = ctx.describeModel(s.model || ctx.defaultSpec());
@@ -146,6 +161,7 @@ export function createRuns(ctx) {
     const profile = s.profile === 'rgb' ? 'rgb' : 'code';
     if (profile === 'rgb' && agent) throw fail('INVALID_PARAMS', 'Sats are not available in the RGB wallet profile');
     const rgbSession = profile === 'rgb' ? await rgb.prepare() : null;
+    assertStartable();
     const config = Object.freeze({
       mode: s.mode, profile, model: model.spec, locality: model.locality, satModels: Object.freeze(satModels),
       localOnly: settings.localOnly, policyVersion: pol.version, limits: Object.freeze({ maxSteps: 60, maxTotalToolCalls: 200 }),
@@ -157,20 +173,33 @@ export function createRuns(ctx) {
       aborter: new AbortController(), egress: new Set(), kind, readOnly,
     };
     runs.set(r.runId, r);
-    s.messages = [...(s.messages || []), { role: 'user', content: prompt }]; s.updatedAt = now(); ctx.persistSession(s);
+    const unsaved = { messages: s.messages, updatedAt: s.updatedAt, name: s.name, namePending: s.namePending };
+    const named = s.namePending;
+    try {
+      if (named) { s.name = ctx.chatName(prompt.replace(/\s+/g, ' ').trim(), FIRST_MESSAGE_NAME_LENGTH); delete s.namePending; }
+      s.messages = [...(s.messages || []), { role: 'user', content: prompt }]; s.updatedAt = now(); ctx.persistSession(s);
+    } catch (e) {
+      runs.delete(r.runId); Object.assign(s, unsaved);
+      throw Object.assign(e, { phase: 'save' });
+    }
+    if (named) emit('session', { sessionId, type: 'created', data: ctx.sessionMeta(s) });
     sessionEvent(sessionId, 'messages', { messages: ctx.transcript(s.messages) });
     emit('run', publicRun(r));
     (async () => {
       let release;
       try {
         release = await queue.acquire(r.aborter.signal);
+        const stoppedBeforeWorker = () => r.aborter.signal.aborted || r.endedAt;
+        if (stoppedBeforeWorker()) return;
         setState(r, 'starting');
         // Read-only runs (/plan) cannot change files, so they read the project folder itself, uncommitted work included.
         if (config.mode === 'unattended' && !readOnly) {
           const wt = await G.addWorktree(p.root, path.join(dir, 'worktrees', r.runId));
+          if (stoppedBeforeWorker()) { await G.removeWorktree(p.root, wt.dir); return; }
           r.worktree = wt; r.root = wt.dir;
           worktrees.set(r.runId, { runId: r.runId, projectId: p.projectId, sessionId, dir: wt.dir, base: wt.base, createdAt: now() }); saveMeta();
         }
+        if (stoppedBeforeWorker()) return;
         await new Promise(resolve => {
           r.worker = spawnWorker({
             appDir, root: r.root, runId: r.runId,
@@ -220,7 +249,7 @@ export function createRuns(ctx) {
       if (arg === 'info') return { ...selected, ...satWorkspace(selected.id, { home }), history: satHistory(selected.id, { home, cwd: project(s.projectId).root }) };
       if (arg === 'workspace') return { workspace: satWorkspace(selected.id, { home }).workspace };
       if (ctx.sessionMeta(s).active) throw fail('BUSY', 'Wait for the active run before selecting a Sat');
-      s.satId = selected.id; saveMeta(); return { satId: selected.id, role: selected.role };
+      s.satId = selected.id; saveMeta(); ctx.chatSignal({ type: 'updated', chatId: sessionId }); return { satId: selected.id, role: selected.role };
     }
     const pending = ctx.approvals.list().filter(a => a.sessionId === sessionId);
     const pick = () => {
@@ -241,14 +270,14 @@ export function createRuns(ctx) {
       if (!PROFILES.includes(rest)) throw fail('INVALID_PARAMS', 'Use /profile code or /profile rgb');
       if (ctx.sessionMeta(s).active) throw fail('BUSY', 'Wait for the active run');
       const env = rest === 'rgb' ? (await rgb.prepare()).env : null;
-      ctx.loadMessages(s); s.profile = rest; s.rgbNetwork = env?.network || null; if (rest === 'rgb') s.satId = ''; ctx.persistSession(s);
+      ctx.loadMessages(s); s.profile = rest; s.rgbNetwork = env?.network || null; if (rest === 'rgb') s.satId = ''; ctx.persistSession(s); ctx.chatSignal({ type: 'updated', chatId: sessionId });
       return { profile: rest, ...(env ? { network: env.network, node: env.nodeUrl, height: env.height } : {}), session: ctx.sessionMeta(s) };
     }
     if (cmd === '/model') {
       if (!rest) return { model: ctx.describeModel(s.model || ctx.defaultSpec()) };
       const m = ctx.describeModel(rest); if (m.error) throw fail('PROVIDER_UNAVAILABLE', m.error);
       if (settings.localOnly && m.locality !== 'local') throw fail('LOCAL_ONLY', 'Local-only mode rejects cloud models');
-      ctx.loadMessages(s); s.model = m.spec; ctx.persistSession(s); return { model: m, session: ctx.sessionMeta(s) };
+      ctx.loadMessages(s); s.model = m.spec; s.satModels = s.satId ? { [s.satId]: m.spec } : {}; ctx.persistSession(s); ctx.chatSignal({ type: 'updated', chatId: sessionId }); return { model: m, session: ctx.sessionMeta(s) };
     }
     if (cmd === '/status') {
       const usage = [...runs.values()].filter(r => r.sessionId === sessionId).reduce((u, r) => ({ inputTokens: u.inputTokens + r.usage.inputTokens, outputTokens: u.outputTokens + r.usage.outputTokens }), { inputTokens: 0, outputTokens: 0 });
@@ -281,7 +310,7 @@ export function createRuns(ctx) {
     const every = ['hourly', 'daily', 'weekly'].includes(x?.every) ? x.every : null, at = /^([01]\d|2[0-3]):[0-5]\d$/.test(x?.at || '') ? x.at : '09:00';
     if (!every || typeof x.prompt !== 'string' || !x.prompt.trim() || x.prompt.length > 20_000 || typeof x.projectId !== 'string') throw fail('INVALID_PARAMS', 'Invalid scheduled task');
     return {
-      id: typeof x.id === 'string' && x.id ? x.id.slice(0, 64) : randomUUID(), projectId: x.projectId, name: String(x.name || x.prompt).slice(0, 80),
+      id: typeof x.id === 'string' && x.id ? x.id.slice(0, 64) : randomUUID(), projectId: x.projectId, name: ctx.chatName(x.name || x.prompt),
       prompt: x.prompt, every, at, weekday: Number.isInteger(x.weekday) && x.weekday >= 0 && x.weekday <= 6 ? x.weekday : 1,
       model: typeof x.model === 'string' && x.model ? x.model : null, enabled: x.enabled !== false,
     };
@@ -294,7 +323,7 @@ export function createRuns(ctx) {
     let add = (t.weekday - d.getDay() + 7) % 7; if (add === 0 && d.getTime() <= from) add = 7; d.setDate(d.getDate() + add); return d.getTime();
   };
   async function runSchedule(t) {
-    const s = { sessionId: newSessionId(), projectId: t.projectId, name: `⏰ ${t.name}`.slice(0, 80), mode: 'manual', model: t.model, satModels: {}, keep: false, updatedAt: now(), messages: [], satId: '', scheduled: t.id };
+    const s = { sessionId: newSessionId(), projectId: t.projectId, name: ctx.chatName(`⏰ ${t.name}`), mode: 'manual', model: t.model, satModels: {}, keep: false, updatedAt: now(), messages: [], satId: '', scheduled: t.id };
     sessions.set(s.sessionId, s); ctx.persistSession(s); emit('session', { sessionId: s.sessionId, type: 'created', data: ctx.sessionMeta(s) });
     t.lastRunAt = now(); t.nextRunAt = t.enabled ? nextRun(t, now()) : null; saveSchedules();
     const started = await startRun({ sessionId: s.sessionId, prompt: t.prompt });

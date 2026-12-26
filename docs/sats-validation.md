@@ -59,8 +59,8 @@ materials are excluded. Persona, registry and static asset paths are package-rel
 | Merkle | 1,212,281 | 512×512, 48 frames, 3000ms |
 
 Each runtime WebP is ≤100 KiB; initial idle total is ≤400 KiB; all poses are
-≤2 MiB; every GIF is ≤2 MiB. PNG fallbacks/fonts are additional bytes. Non-idle
-masters are resampled from 512px atlas cells, as documented in the asset report.
+≤2 MiB; every GIF is ≤2 MiB. PNG fallbacks/fonts are additional bytes. Every
+master is the same 1000x1040 felt body with the eyes of its pose.
 
 ## Acceptance evidence
 
