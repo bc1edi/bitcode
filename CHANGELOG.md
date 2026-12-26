@@ -2,11 +2,16 @@
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-12-26
+
+The first release with the Android app. Payments still run on test networks only.
+
 ### Android app
 
 - A new app lists and reads the chats of bitcode Desktop on your home network,
   sends and queues messages, stops runs and creates Manual or Assisted chats.
-  Approvals and payments stay on the computer. No APK is published yet.
+  Approvals and payments stay on the computer. The release includes a signed APK
+  for 64-bit ARM phones, with Android 7.0 or later.
 - It can notify you when an answer is ready or your confirmation is needed, and
   has an app lock. See [docs/mobile.md](docs/mobile.md).
 

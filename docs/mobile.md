@@ -4,8 +4,8 @@ The Android app is a remote control for bitcode Desktop on your home network. Th
 agent, the models, your files and your wallets stay on the computer. The phone
 shows your chats and lets you write to them.
 
-No APK is published yet. The app needs a version of bitcode Desktop newer than
-1.1.0, which has no support for phones, and that version is not released either.
+The app needs bitcode Desktop 1.2.0 or later. The APK and the Desktop packages
+are in the [releases](https://github.com/bc1edi/bitcode/releases).
 
 ## What it does
 
@@ -54,7 +54,7 @@ settings of Desktop, so it can also be a cloud model; the app says so when it is
 ## Requirements
 
 - Android 7.0 or later.
-- bitcode Desktop with phone support, running on the computer. Closing the window
+- bitcode Desktop 1.2.0 or later, running on the computer. Closing the window
   to the tray is fine.
 - The phone and the computer on the same home network.
 - A private IPv4 address on the computer: `10.x.x.x`, `172.16.x.x` to
@@ -63,9 +63,22 @@ settings of Desktop, so it can also be a cloud model; the app says so when it is
 
 ## Install the APK
 
-Until an APK is published you have to build it. You need Node 22.13 or later, JDK
-17 and the Android SDK with build-tools 36.0.0, with `ANDROID_HOME` pointing to
-it. From the repository:
+Download `bitcode-android-1.2.0-arm64-v8a.apk` and `SHA256SUMS-android` from the
+[release](https://github.com/bc1edi/bitcode/releases/tag/v1.2.0), then check the
+file:
+
+```sh
+sha256sum -c SHA256SUMS-android
+```
+
+The APK is signed with a certificate whose SHA-256 fingerprint is
+`06a01e5861ec995bc7626d34951ea373ba55d7c2800bde5d6f41a86598efce95`. You can
+read it with `apksigner verify --print-certs` from the Android build-tools.
+
+### Build it yourself
+
+You need Node 22.13 or later, JDK 17 and the Android SDK with build-tools 36.0.0,
+with `ANDROID_HOME` pointing to it. From the repository:
 
 ```sh
 (cd mobile && npm ci --ignore-scripts)
@@ -75,21 +88,11 @@ npm run build:apk -- --debug-sign
 The build installs no missing SDK parts. If it stops because one is missing,
 install it with the SDK manager, or add `--sdk-download`.
 
-The file is `artifacts/mobile/bitcode-android-1.1.0-arm64-v8a-debug-signed.apk`,
+The file is `artifacts/mobile/bitcode-android-1.2.0-arm64-v8a-debug-signed.apk`,
 for the 64-bit ARM processor of current phones. For an emulator on a PC add
 `--abi x86_64`. `--debug-sign` signs with the public debug key of the Expo
 template: use this APK to try the app, not to distribute it. Without the option
 the APK is unsigned and Android does not install it.
-
-If you copy the APK from another machine, check that it arrived unchanged. Run
-this on both machines, or compare with the checksum published next to the file:
-
-```sh
-sha256sum bitcode-android-1.1.0-arm64-v8a-debug-signed.apk
-```
-
-The two values must be identical. If they differ, delete the file. A matching
-checksum does not tell you who built it, so take both from a source you trust.
 
 To install, copy the file to the phone and open it. Android asks you to allow
 installation from the app you opened it with. With USB debugging enabled you can

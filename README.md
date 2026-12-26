@@ -36,8 +36,8 @@ owns `/usr/bin/bitcode`. Each release includes `SHA256SUMS` to check the downloa
 
 ## Android app
 
-An Android app for reading and writing your Desktop chats from your home network
-is in development. No APK is published yet. See [bitcode for Android](docs/mobile.md).
+The Android app reads and writes your Desktop chats from your home network. Each
+release from 1.2.0 includes its APK. See [bitcode for Android](docs/mobile.md).
 
 ## Use it in the terminal
 
