@@ -10,6 +10,7 @@ export const FAILURE_TEXTS: Record<WalletErrorCode, WalletTextKey> = {
   AUTH_CANCELLED: 'fail_cancelled',
   KEY_INVALIDATED: 'fail_keyInvalidated',
   PHRASE_INVALID: 'fail_phrase',
+  PHRASE_UNCONFIRMED: 'fail_unconfirmed',
   DESTINATION_INVALID: 'fail_destination',
   WRONG_NETWORK: 'fail_network',
   ASSET_UNKNOWN: 'fail_assetUnknown',

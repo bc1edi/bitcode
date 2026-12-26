@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { createWalletController, hasUncertainSend } from '../src/wallet/controller.ts';
+import { createWalletController, hasUncertainSend, openReserve } from '../src/wallet/controller.ts';
 import { assets, createFakeEngine } from './wallet-fake-engine.mjs';
 
 const toBob = { assetId: 'btc', destination: 'tb1qw508d6qejxtdg4y5r3zarvary0c5xw7kxpjzsx', amount: '1000', feeRate: 'normal' };
@@ -122,6 +122,39 @@ test('a send in doubt never starts again on its own', async () => {
   assert.equal(hasUncertainSend(state()), true);
 });
 
+test('a doubt ends when the history knows the payment, or with the wallet', async () => {
+  const { wallet, state, engine, nextOutcome } = await opened();
+  nextOutcome('uncertain');
+  await wallet.prepare(toBob);
+  await wallet.confirm();
+  const known = { ...state(), send: { ...state().send, txid: 'a' }, movements: [{ ...state().movements[0], state: 'confirmed', txid: 'a' }] };
+  assert.equal(hasUncertainSend(known), false);
+  await engine.erase();
+  await tick();
+  assert.deepEqual([state().send.step, hasUncertainSend(state())], ['idle', false]);
+});
+
+test('a refresh opens again a wallet that the network contradicted', async () => {
+  const { wallet, state } = await opened({ phase: 'blocked' });
+  assert.deepEqual([state().status.phase, state().balances], ['blocked', []]);
+  await wallet.refresh();
+  await tick();
+  assert.deepEqual([state().status.phase, state().balances.length], ['ready', 1]);
+});
+
+test('a send goes on while a new screen takes the place of the old one', async () => {
+  const { wallet, state, hold } = await opened();
+  await wallet.prepare(toBob);
+  const release = hold('confirmSend');
+  const confirming = wallet.confirm();
+  void wallet.open();
+  wallet.close();
+  release();
+  await confirming;
+  assert.equal(state().send.step, 'sent');
+  assert.equal(state().movements.length, 1);
+});
+
 test('after a restart the doubt is read from the history', async () => {
   const { wallet, engine, nextOutcome, count } = await opened();
   nextOutcome('uncertain');
@@ -201,14 +234,16 @@ test('an asset without its reserve can be sent after creating it once', async ()
   const { wallet, state, count } = await opened({ sats: '50000', usdt: '2000000', hasReserve: false });
   const token = { ...toBob, assetId: assets.usdt.id, amount: '1000000' };
   await wallet.prepare(token);
-  assert.deepEqual([state().send.step, state().sendError, state().hasReserved], ['idle', 'INSUFFICIENT_SATS', false]);
+  assert.deepEqual([state().send.step, state().sendError, openReserve(state())], ['idle', 'INSUFFICIENT_SATS', null]);
   await wallet.prepareReserve('normal');
   assert.deepEqual([state().send.step, state().send.review.reservedSats], ['reserve', '10000']);
   await Promise.all([wallet.confirmReserve(), wallet.confirmReserve()]);
   assert.equal(count('confirmSend'), 1);
-  assert.deepEqual([state().send.step, state().sendError, state().hasReserved], ['idle', null, true]);
+  assert.deepEqual([state().send.step, state().sendError, openReserve(state())?.state], ['idle', null, 'pending']);
   await wallet.prepare(token);
   assert.equal(state().send.step, 'review');
+  await wallet.refresh();
+  assert.equal(openReserve(state()), null);
 });
 
 test('a reserve can be tried again, dropped or left to expire like a payment', async () => {
@@ -217,7 +252,7 @@ test('a reserve can be tried again, dropped or left to expire like a payment', a
   await wallet.prepareReserve('normal');
   failNext('confirmSend', 'AUTH_CANCELLED');
   await wallet.confirmReserve();
-  assert.deepEqual([state().send.step, state().send.isConfirming, state().hasReserved], ['reserve', false, false]);
+  assert.deepEqual([state().send.step, state().send.isConfirming, openReserve(state())], ['reserve', false, null]);
   wallet.discard();
   assert.deepEqual([state().send.step, count('discard')], ['idle', 1]);
   await wallet.prepareReserve('normal');
@@ -227,11 +262,11 @@ test('a reserve can be tried again, dropped or left to expire like a payment', a
 });
 
 test('a reserve whose outcome is unknown is not offered again', async () => {
-  const { wallet, state, failNext } = await opened({ sats: '50000' });
+  const { wallet, state, nextOutcome } = await opened({ sats: '50000' });
   await wallet.prepareReserve('normal');
-  failNext('confirmSend', 'INTERNAL');
+  nextOutcome('uncertain');
   await wallet.confirmReserve();
-  assert.deepEqual([state().send.step, state().hasReserved], ['idle', true]);
+  assert.deepEqual([state().send.step, openReserve(state())?.state, hasUncertainSend(state())], ['idle', 'uncertain', true]);
 });
 
 test('a refresh refused by a busy engine is not a problem to show', async () => {

@@ -42,6 +42,7 @@ export default function Index() {
           isOpen={tab === 'wallet'}
           onCreate={() => router.push({ pathname: '/wallet/servers', params: { purpose: 'create' } })}
           onRestore={() => router.push({ pathname: '/wallet/servers', params: { purpose: 'restore' } })}
+          onServers={() => router.push('/wallet/servers')}
           onReceive={() => router.push('/wallet/receive')}
           onSend={() => router.push('/wallet/send')}
           onMovements={() => router.push('/wallet/movements')}

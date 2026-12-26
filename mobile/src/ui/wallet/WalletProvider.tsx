@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
-import { createWalletController, type WalletController, type WalletViewState } from '../../wallet/controller.ts';
+import type { WalletController, WalletViewState } from '../../wallet/controller.ts';
 import type { WalletPreferences } from '../../wallet/preferences.ts';
 import type { PriceQuote } from '../../wallet/prices.ts';
 import type { AssetInfo, WalletEngine, WalletServers } from '../../wallet/types.ts';
@@ -37,8 +37,9 @@ export function useWallet(): Wallet {
 }
 
 export type WalletProviderProps = WalletSetup & {
-  /** The same object for the whole life of the app. */
+  /** The same objects for the whole life of the app: a send goes on while Android replaces the activity. */
   engine: WalletEngine;
+  controller: WalletController;
   preferences: WalletPreferences;
   onPreferences(change: Partial<WalletPreferences>): void;
   /** `createPriceReader(...).read`. It is not called while `showEuro` is off. */
@@ -46,8 +47,7 @@ export type WalletProviderProps = WalletSetup & {
   children: ReactNode;
 };
 
-export function WalletProvider({ engine, publicServers, testToken: firstToken, preferences, onPreferences, readPrice, children }: WalletProviderProps) {
-  const [controller] = useState(() => createWalletController(engine));
+export function WalletProvider({ engine, controller, publicServers, testToken: firstToken, preferences, onPreferences, readPrice, children }: WalletProviderProps) {
   const [actions] = useState(() => createWalletActions(engine, controller));
   const state = useSyncExternalStore(controller.subscribe, controller.getState);
   const [price, setPrice] = useState<PriceQuote | null>(null);
@@ -64,10 +64,11 @@ export function WalletProvider({ engine, publicServers, testToken: firstToken, p
   }, [controller]);
 
   useEffect(() => {
+    if (!hasWallet) return;
     void actions.tokens().then((tokens) => {
       if (tokens.ok && tokens.value[0]) setTestToken(tokens.value[0]);
     });
-  }, [actions]);
+  }, [actions, hasWallet]);
 
   const updatePrice = useCallback(async () => {
     if (!latest.current.wantsPrice) return;
@@ -101,10 +102,7 @@ export function WalletProvider({ engine, publicServers, testToken: firstToken, p
       refresh: async () => {
         await Promise.all([controller.refresh(), updatePrice()]);
       },
-      reopen: () => {
-        controller.close();
-        void controller.open();
-      },
+      reopen: () => void controller.reopen(),
     }),
     [state, controller, actions, price, preferences, publicServers, testToken, chosenServers, updatePrice],
   );

@@ -9,7 +9,10 @@ const FRESH_FOR_MS = 15_000;
 export function useFreshWallet(isOpen: boolean): void {
   const { state, refresh } = useWallet();
   const phase = state.status?.phase;
-  const canRefresh = isOpen && (phase === 'ready' || phase === 'unconfirmed') && state.send.step === 'idle';
+  const isReadable = phase === 'ready' || phase === 'unconfirmed' || phase === 'blocked';
+  // A token that was sent leaves the phone only at a later refresh.
+  const isSending = !['idle', 'sent', 'uncertain'].includes(state.send.step);
+  const canRefresh = isOpen && isReadable && !isSending;
   const latest = useRef(refresh);
   latest.current = refresh;
   const startedAt = useRef(-Infinity);

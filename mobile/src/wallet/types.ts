@@ -22,7 +22,12 @@ export type WalletPhase =
   | 'ready'
   /** The data on the phone cannot be read. Nothing is overwritten and nothing is sent. */
   | 'damaged'
-  /** Android destroyed the key, usually because the screen lock was removed. Only erasing and restoring helps. */
+  /**
+   * The data can be read, but the network contradicts it, as after restoring an old copy. Only `refresh`, `setServers`
+   * and `erase` work, and a refresh that finds no contradiction opens the wallet again.
+   */
+  | 'blocked'
+  /** Android destroyed the key, usually because the screen lock was removed. `restore` takes the same phrase again. */
   | 'key_lost';
 
 export type WalletStatus = {
@@ -118,6 +123,8 @@ export type MovementState = 'pending' | 'confirmed' | 'failed' | 'uncertain';
 
 export type Movement = {
   id: string;
+  /** A `reserve` moves sats inside the wallet: only its fee is spent, and its amount is zero. */
+  kind: 'payment' | 'reserve';
   asset: AssetInfo;
   direction: 'in' | 'out';
   amount: Amount;
@@ -137,6 +144,7 @@ export type WalletErrorCode =
   | 'AUTH_CANCELLED'
   | 'KEY_INVALIDATED'
   | 'PHRASE_INVALID'
+  | 'PHRASE_UNCONFIRMED'
   | 'DESTINATION_INVALID'
   | 'WRONG_NETWORK'
   | 'ASSET_UNKNOWN'

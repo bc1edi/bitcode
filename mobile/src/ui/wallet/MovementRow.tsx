@@ -8,7 +8,7 @@ import { useTheme } from '../theme';
 import { radii, space } from '../tokens.ts';
 import { clock } from './days.ts';
 import { LARGE_TEXT } from './layout.ts';
-import { movementState } from './movements.ts';
+import { amountMoved, movementState } from './movements.ts';
 import { useMoney } from './useMoney';
 import { useWalletText } from './useWalletText';
 import { WalletIcon } from './WalletIcon';
@@ -38,16 +38,17 @@ export function MovementRow({ movement, isFirst, isLast, timeOnly = false, onPre
   const isLarge = useWindowDimensions().fontScale >= LARGE_TEXT;
   const { asset, direction, state } = movement;
   const isIn = direction === 'in';
-  const title = t(isIn ? 'movement_received' : 'movement_sent', { ticker: money.symbol(asset) });
+  const moved = amountMoved(movement);
+  const title = movement.kind === 'reserve' ? t('movement_reserve') : t(isIn ? 'movement_received' : 'movement_sent', { ticker: money.symbol(asset) });
   const when = timeOnly ? clock(movement.at, locale) : time.moment(movement.at);
   const status = state === 'confirmed' ? when : `${t(movementState(movement))}, ${when}`;
-  const amount = `${isIn ? '+' : '−'}${money.amount(movement.amount, asset)}`;
-  const euro = money.euroShort(movement.amount, asset);
+  const amount = `${isIn ? '+' : '−'}${money.amount(moved, asset)}`;
+  const euro = money.euroShort(moved, asset);
   const align = isLarge ? undefined : styles.right;
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={[title, money.amount(movement.amount, asset), euro, t(movementState(movement)), when].filter(Boolean).join('. ')}
+      accessibilityLabel={[title, money.amount(moved, asset), euro, t(movementState(movement)), when].filter(Boolean).join('. ')}
       onPress={onPress}
       android_ripple={{ color: theme.line }}
       style={[styles.row, { backgroundColor: theme.raised, borderColor: theme.line }, isFirst && styles.first, isLast && styles.last]}

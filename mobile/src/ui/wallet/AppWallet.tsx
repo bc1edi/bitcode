@@ -1,10 +1,12 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { walletEngine } from '../../../modules/bitcode-wallet';
 import { useBitcode } from '../../core/context';
+import { createWalletController } from '../../wallet/controller.ts';
 import { createPriceReader } from '../../wallet/prices.ts';
 import { FIRST_TOKEN, PUBLIC_SERVERS } from '../../wallet/setup.ts';
 import { useWallet, WalletProvider } from './WalletProvider';
 
+const controller = createWalletController(walletEngine);
 let isPriceWanted = false;
 const prices = createPriceReader({ fetch: (url, init) => fetch(url, init), enabled: () => isPriceWanted });
 
@@ -23,6 +25,7 @@ export function AppWallet({ children }: { children: ReactNode }) {
   return (
     <WalletProvider
       engine={engine}
+      controller={controller}
       publicServers={PUBLIC_SERVERS}
       testToken={FIRST_TOKEN}
       preferences={wallet}

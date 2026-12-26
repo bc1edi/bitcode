@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { BackHandler } from 'react-native';
 import { useLocale } from '../../i18n';
 import { withDestination, type SendDraft } from '../../ui/wallet/sendDraft.ts';
@@ -23,28 +23,35 @@ export default function Send({ onBack, onMovement }: SendProps) {
   const [isScanning, setScanning] = useState(false);
   const request = useRef<SendRequest | null>(null);
   const { step } = send;
+  const isOver = step === 'sent' || step === 'uncertain';
   const isSigning = step === 'confirming' || (step === 'reserve' && send.isConfirming);
+
+  const leave = useCallback(() => {
+    controller.dismiss();
+    onBack();
+  }, [controller, onBack]);
 
   useEffect(
     () => () => {
       controller.discard();
-      // An uncertain send stays: only its own button closes it.
+      // An uncertain send stays: only its own screen closes it.
       if (controller.getState().send.step === 'sent') controller.dismiss();
     },
     [controller],
   );
 
   useEffect(() => {
-    const isInside = isScanning || step === 'review' || step === 'reserve' || isSigning;
+    const isInside = isScanning || step === 'review' || step === 'reserve' || isSigning || isOver;
     if (!isInside) return;
     const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
       if (isSigning) return true;
-      if (step === 'review' || step === 'reserve') controller.discard();
+      if (isOver) leave();
+      else if (step === 'review' || step === 'reserve') controller.discard();
       else setScanning(false);
       return true;
     });
     return () => subscription.remove();
-  }, [isScanning, step, isSigning, controller]);
+  }, [isScanning, step, isSigning, isOver, leave, controller]);
 
   const change = (next: Partial<SendDraft>) => {
     setDraft((known) => ({ ...known, ...next }));
@@ -55,10 +62,6 @@ export default function Send({ onBack, onMovement }: SendProps) {
   const prepare = (next: SendRequest) => {
     request.current = next;
     void controller.prepare(next);
-  };
-  const leave = () => {
-    controller.dismiss();
-    onBack();
   };
   const openMovement = (id: string) => {
     controller.dismiss();

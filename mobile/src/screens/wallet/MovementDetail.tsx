@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useLocale } from '../../i18n';
 import { CopyButton } from '../../ui/CopyButton';
@@ -10,6 +11,7 @@ import { BigAmount } from '../../ui/wallet/Amount';
 import { longMoment } from '../../ui/wallet/days.ts';
 import { CodeFact, Fact, Group } from '../../ui/wallet/Facts';
 import { FAILURE_TEXTS } from '../../ui/wallet/failures.ts';
+import { amountMoved } from '../../ui/wallet/movements.ts';
 import { Hint, Lead } from '../../ui/wallet/Paragraph';
 import { useMoney } from '../../ui/wallet/useMoney';
 import { useRequest } from '../../ui/wallet/useRequest';
@@ -26,6 +28,7 @@ export default function MovementDetail({ id, onBack }: MovementDetailProps) {
   const money = useMoney();
   const { state, actions, refresh } = useWallet();
   const retry = useRequest();
+  const [isStillUnknown, setStillUnknown] = useState(false);
   const movement = state.movements.find((known) => known.id === id);
   if (!movement) {
     return (
@@ -34,7 +37,13 @@ export default function MovementDetail({ id, onBack }: MovementDetailProps) {
       </WalletScreen>
     );
   }
-  const { asset, amount, direction, feeSats, txid, at } = movement;
+  const { asset, direction, feeSats, txid, at } = movement;
+  const isReserve = movement.kind === 'reserve';
+  const amount = amountMoved(movement);
+  const sendAgain = () => {
+    setStillUnknown(false);
+    void retry.run(() => actions.retryUncertain(id), (outcome) => setStillUnknown(outcome.state === 'uncertain'));
+  };
   const isUncertain = movement.state === 'uncertain';
   const euro = money.euro(amount, asset);
   return (
@@ -44,11 +53,11 @@ export default function MovementDetail({ id, onBack }: MovementDetailProps) {
       actions={
         isUncertain ? (
           <>
-            <Problem text={retry.problem} />
+            <Problem text={retry.problem ?? (isStillUnknown ? t('uncertain_retryUnknown') : null)} />
             <ActionButton primary icon="refresh" busy={state.refreshing && !retry.isBusy} label={t('uncertain_check')} onPress={() => void refresh()} />
             {direction === 'out' ? (
               <>
-                <ActionButton icon="send" busy={retry.isBusy} label={t('uncertain_retry')} onPress={() => void retry.run(() => actions.retryUncertain(id))} />
+                <ActionButton icon="send" busy={retry.isBusy} label={t('uncertain_retry')} onPress={sendAgain} />
                 <Hint centered>{t('uncertain_retryBody')}</Hint>
               </>
             ) : null}
@@ -57,7 +66,7 @@ export default function MovementDetail({ id, onBack }: MovementDetailProps) {
       }
     >
       <View style={styles.amount}>
-        <Text tone="secondary">{t(direction === 'in' ? 'movement_in' : 'movement_out')}</Text>
+        <Text tone="secondary">{t(isReserve ? 'movement_reserveFee' : direction === 'in' ? 'movement_in' : 'movement_out')}</Text>
         <BigAmount value={amount} asset={asset} size="headline" />
         {euro ? (
           <Text variant="small" tone="secondary">
@@ -73,7 +82,7 @@ export default function MovementDetail({ id, onBack }: MovementDetailProps) {
       <Group>
         <Fact label={t('movement_date')} value={longMoment(at, Date.now(), locale)} />
         {asset.id === 'btc' ? null : <Fact label={t('origin')} value={money.issuer(asset)} />}
-        {feeSats === null ? null : <FeeFact feeSats={feeSats} />}
+        {feeSats === null || isReserve ? null : <FeeFact feeSats={feeSats} />}
         {txid === null ? null : <CodeFact label={t('movement_transaction')} code={txid} trailing={<CopyButton label={t('movement_copy')} text={txid} />} />}
         <Fact label={t('network')} value={t('network_name')} />
       </Group>

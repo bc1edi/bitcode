@@ -26,7 +26,7 @@ import { WalletIcon } from '../../ui/wallet/WalletIcon';
 import { useWallet } from '../../ui/wallet/WalletProvider';
 import { WalletScreen } from '../../ui/wallet/WalletScreen';
 import { amountToInput } from '../../wallet/amounts.ts';
-import { hasUncertainSend } from '../../wallet/controller.ts';
+import { hasUncertainSend, openReserve } from '../../wallet/controller.ts';
 import type { FeeRate, SendRequest } from '../../wallet/types.ts';
 
 type SendFormProps = {
@@ -67,6 +67,7 @@ export default function SendForm({ draft, isPreparing, onChange, onDestination, 
   const tokens = state.balances.map((balance) => balance.asset).filter(({ id, source }) => id !== 'btc' && id !== testToken.id && source !== 'unknown');
   const assets = state.status?.assetsMissing ? [BITCOIN] : [BITCOIN, testToken, ...tokens];
   const needsReserve = !isBitcoin && state.sendError === 'INSUFFICIENT_SATS';
+  const reserve = openReserve(state);
   // The amount of a token is checked above, so what is missing here is bitcoin.
   const failure = !isBitcoin && state.sendError === 'INSUFFICIENT_FUNDS' ? 'INSUFFICIENT_SATS' : state.sendError;
   const [feeTitle] = FEES[draft.feeRate];
@@ -83,7 +84,7 @@ export default function SendForm({ draft, isPreparing, onChange, onDestination, 
       onBack={onBack}
       actions={
         <>
-          <Problem text={needsReserve ? (state.hasReserved ? t('reserve_wait') : null) : failure && t(FAILURE_TEXTS[failure])} />
+          <Problem text={needsReserve ? (reserve ? t('reserve_wait') : null) : failure && t(FAILURE_TEXTS[failure])} />
           <ActionButton primary busy={isPreparing} disabled={!destination.trim() || !amount.trim()} label={t('send_review')} onPress={review} />
         </>
       }
@@ -110,8 +111,8 @@ export default function SendForm({ draft, isPreparing, onChange, onDestination, 
         onBlur={() => setShown((known) => ({ ...known, destination: true }))}
         trailing={<IconButton icon="scan" label={t('send_scan')} disabled={isPreparing} onPress={onScan} />}
       />
-      {needsReserve && !state.hasReserved ? <Alert icon="wallet" title={t('reserve_title')} body={t('reserve_body')} onPress={onReserve} /> : null}
-      {!isBitcoin && state.hasReserved && !state.sendError ? <Alert icon="check" title={t('reserve_done')} body={t('reserve_doneBody')} /> : null}
+      {needsReserve && !reserve ? <Alert icon="wallet" title={t('reserve_title')} body={t('reserve_body')} onPress={onReserve} /> : null}
+      {!isBitcoin && reserve?.state === 'pending' && !state.sendError ? <Alert icon="check" title={t('reserve_done')} body={t('reserve_doneBody')} /> : null}
       {draft.note ? <Alert icon="warning" title={t('send_note')} body={draft.note} /> : null}
       <View>
         <Field

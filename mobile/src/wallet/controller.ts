@@ -22,12 +22,10 @@ export type WalletViewState = {
   refreshing: boolean;
   error: WalletErrorCode | null;
   sendError: WalletErrorCode | null;
-  /** A reserve was sent since the app opened: another one would only lock more sats. */
-  hasReserved: boolean;
 };
 
 const INITIAL: WalletViewState = {
-  status: null, balances: [], movements: [], send: { step: 'idle' }, refreshing: false, error: null, sendError: null, hasReserved: false,
+  status: null, balances: [], movements: [], send: { step: 'idle' }, refreshing: false, error: null, sendError: null,
 };
 
 /** After these the transaction was not sent and the same review can be approved again. */
@@ -35,7 +33,13 @@ const KEEPS_REVIEW: WalletErrorCode[] = ['AUTH_CANCELLED', 'WALLET_BUSY'];
 
 /** A send in doubt survives a restart only in the history. */
 export function hasUncertainSend({ send, movements }: WalletViewState): boolean {
-  return send.step === 'uncertain' || movements.some((m) => m.direction === 'out' && m.state === 'uncertain');
+  if (movements.some((m) => m.direction === 'out' && m.state === 'uncertain')) return true;
+  return send.step === 'uncertain' && !movements.some((m) => m.txid !== null && m.txid === send.txid);
+}
+
+/** The reserve the network has not settled yet. Another one would only lock more sats. */
+export function openReserve({ movements }: Pick<WalletViewState, 'movements'>): Movement | null {
+  return movements.find((m) => m.kind === 'reserve' && (m.state === 'pending' || m.state === 'uncertain')) ?? null;
 }
 
 export async function settle<T>(call: () => Promise<WalletResult<T>>): Promise<WalletResult<T>> {
@@ -55,6 +59,8 @@ const isOpenDraft = (send: SendState): boolean =>
 export function createWalletController(engine: WalletEngine, { now = Date.now }: { now?: () => number } = {}) {
   let state = INITIAL;
   let subscriptions: WalletSubscription[] = [];
+  // While Android replaces the activity, the new screen may open before the old one closes.
+  let openings = 0;
   let refreshing: Promise<void> | null = null;
   // One counter per slice: an answer is applied only if nothing newer touched its slice since it was asked.
   const versions = { status: 0, balances: 0, movements: 0, send: 0 };
@@ -80,9 +86,11 @@ export function createWalletController(engine: WalletEngine, { now = Date.now }:
     if (!hasData(status)) {
       versions.balances += 1;
       versions.movements += 1;
-      update({ balances: [], movements: [], hasReserved: false });
+      update({ balances: [], movements: [] });
     }
-    if (status.phase !== 'ready' && isOpenDraft(state.send)) discard();
+    if (status.phase !== 'ready') discard();
+    // The outcome belongs to a wallet that is no longer on the phone.
+    if (status.phase === 'none' && state.send.step !== 'idle') setSend({ step: 'idle' });
     if (opened) void load();
   }
 
@@ -131,6 +139,15 @@ export function createWalletController(engine: WalletEngine, { now = Date.now }:
     await drop(review);
   }
 
+  /** Everything is rebuilt from the engine, so it also serves after a restart of the app. */
+  async function reopen(): Promise<void> {
+    update({ error: null });
+    const known = hasData(state.status);
+    await read('status', () => engine.status(), applyStatus);
+    // applyStatus loads the data when the wallet appears; a reopened controller already had it.
+    if (known && hasData(state.status)) await load();
+  }
+
   return {
     getState: (): WalletViewState => state,
     subscribe(listener: () => void): () => void {
@@ -138,9 +155,9 @@ export function createWalletController(engine: WalletEngine, { now = Date.now }:
       return () => listeners.delete(listener);
     },
 
-    /** Everything is rebuilt from the engine, so it also serves after a restart of the app. */
     async open(): Promise<void> {
-      if (subscriptions.length > 0) return;
+      openings += 1;
+      if (openings > 1) return;
       subscriptions = [
         engine.addListener('onStatus', applyStatus),
         engine.addListener('onBalances', (balances) => {
@@ -149,14 +166,14 @@ export function createWalletController(engine: WalletEngine, { now = Date.now }:
         }),
         engine.addListener('onMovements', () => void loadHistory()),
       ];
-      update({ error: null });
-      const known = hasData(state.status);
-      await read('status', () => engine.status(), applyStatus);
-      // applyStatus loads the data when the wallet appears; a reopened controller already had it.
-      if (known && hasData(state.status)) await load();
+      await reopen();
     },
 
+    reopen,
+
     close(): void {
+      openings = Math.max(0, openings - 1);
+      if (openings > 0) return;
       for (const subscription of subscriptions) subscription.remove();
       subscriptions = [];
       discard();
@@ -226,11 +243,10 @@ export function createWalletController(engine: WalletEngine, { now = Date.now }:
       }
       setSend({ step: 'reserve', review, isConfirming: true });
       const result = await settle(() => engine.confirmSend(review.id));
-      const mayHaveLeft = result.ok || result.code === 'INTERNAL';
-      if (mayHaveLeft) update({ hasReserved: true });
+      // The history says whether the reserve left, so it comes before the form that reads it.
+      if (hasData(state.status)) await load();
       const canRetry = !result.ok && KEEPS_REVIEW.includes(result.code);
       setSend(canRetry ? { step: 'reserve', review, isConfirming: false } : { step: 'idle' }, result.ok ? null : result.code);
-      if (hasData(state.status)) await load();
     },
 
     discard,

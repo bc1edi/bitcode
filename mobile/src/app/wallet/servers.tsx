@@ -14,7 +14,7 @@ export default function ServersRoute() {
   const { purpose } = useLocalSearchParams<{ purpose?: string }>();
   const phase = useWallet().state.status?.phase;
   // Decided once: the wallet appears while the last step of its creation is still open.
-  const [known] = useState(() => readPurpose(purpose, phase === 'ready' || phase === 'unconfirmed'));
+  const [known] = useState(() => readPurpose(purpose, phase === 'ready' || phase === 'unconfirmed' || phase === 'blocked'));
   const done = { create: () => router.dismissTo('/'), restore: () => router.push('/wallet/restore'), change: () => router.back() };
   return <Servers purpose={known} onBack={() => router.back()} onDone={done[known]} />;
 }

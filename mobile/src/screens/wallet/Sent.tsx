@@ -17,15 +17,17 @@ export type OutcomeProps<Txid = string> = { review: SendReview; txid: Txid; onWa
 export default function Sent({ review, txid, onWallet, onMovement }: OutcomeProps) {
   const t = useWalletText();
   const { state } = useWallet();
-  useAnnounced(t('sent_title'));
+  const isBitcoin = review.asset.id === 'btc';
+  const title = t(isBitcoin ? 'sent_title' : 'sent_tokenTitle');
+  useAnnounced(title);
   const movement = state.movements.find((known) => known.txid === txid);
   return (
     <StageScreen shape="band" mood="happy">
       <TestBadge />
       <Text variant="stage" tone="ink" accessibilityRole="header" maxFontSizeMultiplier={1.5}>
-        {t('sent_title')}
+        {title}
       </Text>
-      <Text tone="secondary">{t('sent_body')}</Text>
+      <Text tone="secondary">{t(isBitcoin ? 'sent_body' : 'sent_tokenBody')}</Text>
       <View style={styles.facts}>
         <Group>
           <AmountFact review={review} />

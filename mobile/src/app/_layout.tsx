@@ -28,6 +28,7 @@ function Routes() {
   const phase = useWallet().state.status?.phase;
   // Before the first answer they stay reachable, for the activity that replaces a recreated one.
   const isWalletOpen = phase === undefined || phase === 'ready' || phase === 'unconfirmed';
+  const canPay = phase === undefined || phase === 'ready';
   const router = useRouter();
   const open = state.ready && state.linked;
   const isReduced = useReducedMotion();
@@ -60,9 +61,14 @@ function Routes() {
             <Stack.Screen name="new" />
             <Stack.Screen name="settings" />
           </Stack.Protected>
-          <Stack.Protected guard={isWalletOpen}>
+          <Stack.Protected guard={canPay}>
             <Stack.Screen name="wallet/receive" />
             <Stack.Screen name="wallet/send" />
+          </Stack.Protected>
+          <Stack.Protected guard={phase === undefined || phase === 'none'}>
+            <Stack.Screen name="wallet/restore" />
+          </Stack.Protected>
+          <Stack.Protected guard={isWalletOpen}>
             <Stack.Screen name="wallet/movements" />
             <Stack.Screen name="wallet/movement/[id]" />
             <Stack.Screen name="wallet/backup" />

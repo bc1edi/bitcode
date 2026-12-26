@@ -12,6 +12,8 @@ const RESERVE_SATS = 10_000n;
 const ok = (value) => ({ ok: true, value });
 const failure = (code) => ({ ok: false, code, detail: null });
 
+const WORKS_BLOCKED = ['refresh', 'setServers', 'balances', 'history'];
+
 /**
  * A wallet without keys or network. `failNext(method, code)` breaks the next call, `nextOutcome` makes a send end
  * in doubt, `hold(method)` keeps a call pending until the returned function runs.
@@ -48,6 +50,7 @@ export function createFakeEngine({ phase = 'none', sats = '0', usdt = '0', hasRe
     }
     if (needsWallet && state.phase === 'none') return failure('NO_WALLET');
     if (needsWallet && state.phase === 'damaged') return failure('WALLET_DAMAGED');
+    if (needsWallet && state.phase === 'blocked' && !WORKS_BLOCKED.includes(name)) return failure('BACKUP_OUTDATED');
     return run(...args);
   };
 
@@ -96,10 +99,18 @@ export function createFakeEngine({ phase = 'none', sats = '0', usdt = '0', hasRe
     reviews.delete(id);
     if (review.expiresAt <= now()) return failure('REQUEST_EXPIRED');
     if ('reservedSats' in review) {
-      hasReserve = true;
+      const isSent = outcome === 'sent';
+      outcome = 'sent';
+      hasReserve = isSent;
       funds = { ...funds, btc: BigInt(review.changeSats) };
+      const txid = String(counter).padStart(64, '0');
+      movements = [{
+        id: `movement-${review.id}`, kind: 'reserve', asset: assets.btc, direction: 'out', amount: '0', feeSats: review.feeSats,
+        state: isSent ? 'pending' : 'uncertain', txid, at: now(),
+      }, ...movements];
       emit('onBalances', balances());
-      return ok({ state: 'sent', txid: String(counter).padStart(64, '0') });
+      emit('onMovements');
+      return ok({ state: isSent ? 'sent' : 'uncertain', txid });
     }
     const isBitcoin = review.asset.id === 'btc';
     funds = { btc: BigInt(review.changeSats), usdt: isBitcoin ? funds.usdt : funds.usdt - BigInt(review.amount) };
@@ -107,7 +118,7 @@ export function createFakeEngine({ phase = 'none', sats = '0', usdt = '0', hasRe
     outcome = 'sent';
     const txid = String(counter).padStart(64, '0');
     movements = [{
-      id: `movement-${review.id}`, asset: review.asset, direction: 'out', amount: review.amount, feeSats: review.feeSats,
+      id: `movement-${review.id}`, kind: 'payment', asset: review.asset, direction: 'out', amount: review.amount, feeSats: review.feeSats,
       state: isSent ? 'pending' : 'uncertain', txid: isSent ? txid : null, at: now(),
     }, ...movements];
     if (!isBitcoin || funds.usdt > 0n) setState({ backup: { ...state.backup, outdated: true } });
@@ -142,7 +153,8 @@ export function createFakeEngine({ phase = 'none', sats = '0', usdt = '0', hasRe
       return ok(null);
     }),
     refresh: method('refresh', true, () => {
-      setState({ refreshedAt: now() });
+      movements = movements.map((known) => (known.kind === 'reserve' && known.state === 'pending' ? { ...known, state: 'confirmed' } : known));
+      setState({ refreshedAt: now(), ...(state.phase === 'blocked' && { phase: 'ready' }) });
       emit('onBalances', balances());
       return ok(structuredClone(state));
     }),
