@@ -139,8 +139,33 @@ class AssetTest {
     phone.refresh()
     assertFalse(phone.core.status().isBlocked)
     phone.restart()
+  }
+
+  @Test fun `a network that contradicts the data blocks the wallet until a refresh agrees again`() {
+    val phone = owner(Origin.CREATED)
+    val seen = phone.view()
+    phone.restart()
+    phone.view()
     phone.library.connectFailure = WalletFailure(WalletErrorCode.BACKUP_OUTDATED)
-    assertFails(WalletErrorCode.WALLET_DAMAGED) { phone.refresh() }
+    assertFails(WalletErrorCode.BACKUP_OUTDATED) { phone.refresh() }
+    assertTrue(phone.core.status().isBlocked)
+    assertEquals(seen, phone.view())
+
+    phone.library.connectFailure = null
+    assertFails(WalletErrorCode.BACKUP_OUTDATED) { phone.prepare() }
+    assertFails(WalletErrorCode.BACKUP_OUTDATED) { runBlocking { phone.core.receive(BITCOIN, null) } }
+    assertFails(WalletErrorCode.BACKUP_OUTDATED) { runBlocking { phone.core.prepareReserve(FeeRate.SLOW) } }
+    assertFails(WalletErrorCode.BACKUP_OUTDATED) { phone.retry("any") { throw AssertionError("asked") } }
+    phone.restart()
+    val data = phone.root.walkTopDown().toSet()
+    val other = publicServers.copy(esploraUrl = "https://other.example")
+    runBlocking { phone.core.setServers(other) }
+    assertEquals(data, phone.root.walkTopDown().toSet())
+    assertTrue(phone.core.status().isBlocked)
+    phone.refresh()
+    assertFalse(phone.core.status().isBlocked)
+    assertEquals(other, phone.core.status().servers)
+    assertEquals(seen, phone.view())
   }
 
   @Test fun `a wrong password or a damaged copy leaves nothing behind`() {

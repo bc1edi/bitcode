@@ -39,21 +39,20 @@ internal class WalletHost(
   suspend fun status(): Map<String, Any?> = withContext(Dispatchers.IO) {
     val state = vault.state()
     if (state == VaultState.NONE) return@withContext statusOf("none", EMPTY)
-    val engine = try {
-      // The copy is known to be outdated only after reading the data.
-      if (hasPhrase(state) && !core.status().isBlocked) runCatching { core.view() }
-      core.status()
-    } catch (e: WalletFailure) {
+    // The copy is known to be outdated only after reading the data.
+    val isReadable = !hasPhrase(state) || try { core.view(); true } catch (e: WalletFailure) { e.code != WalletErrorCode.WALLET_DAMAGED }
+    val engine = try { core.status() } catch (e: WalletFailure) {
       if (e.code != WalletErrorCode.WALLET_DAMAGED) throw e
-      EMPTY.copy(isBlocked = true)
+      null
     }
     val phase = when {
       state == VaultState.KEY_INVALIDATED -> "key_lost"
-      state == VaultState.DAMAGED || engine.isBlocked -> "damaged"
+      state == VaultState.DAMAGED || engine == null || !isReadable -> "damaged"
+      engine.isBlocked -> "blocked"
       state == VaultState.UNCONFIRMED -> "unconfirmed"
       else -> "ready"
     }
-    statusOf(phase, engine)
+    statusOf(phase, engine ?: EMPTY)
   }
 
   suspend fun view(): WalletView {

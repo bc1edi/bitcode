@@ -106,12 +106,13 @@ internal class WalletCore(
   fun status(): EngineStatus {
     val state = files.readState() ?: return EngineStatus(null, null, BackupState(null, false), false, false)
     return EngineStatus(
-      state.servers, state.refreshedAt, BackupState(state.copyMadeAt, isCopyOutdated), state.blocked != null, state.isMissingAssets
+      state.servers, state.refreshedAt, BackupState(state.copyMadeAt, isCopyOutdated), state.isBlocked, state.isMissingAssets
     )
   }
 
   @Volatile private var isCopyOutdated = false
 
+  /** While blocked only a view read earlier is left, and no longer after a change of server. */
   suspend fun view(): WalletView = lastView ?: exclusive { updateView(openLedger()) }
 
   // Operations
@@ -125,8 +126,9 @@ internal class WalletCore(
     files.writeState(state.copy(servers = servers))
   }
 
+  /** Also the way out of a block. */
   suspend fun refresh() = exclusive {
-    val ledger = connect()
+    val ledger = connect(unblocks = true)
     ledger.refresh(closesExpired = files.readSends().none { it.state == SendState.ATTEMPTED && it.kind == DraftKind.ASSET })
     settleDoubts(ledger)
     // The contracts already known are enough to go on.
@@ -200,6 +202,7 @@ internal class WalletCore(
    * fingerprint or the PIN. SERVER_REFUSED means that it has failed for good and its coins are free.
    */
   suspend fun retry(movementId: String, approve: suspend () -> Unit): SendOutcome = exclusive(Turn.PROMPTING) {
+    requireUsableState()
     val txid = openLedger().transfers().find { History.idOf(it) == movementId }?.txid ?: movementId
     val send = files.readSends().find { it.txid == txid } ?: fail(WalletErrorCode.REVIEW_NOT_FOUND)
     when (send.state) {
@@ -242,7 +245,7 @@ internal class WalletCore(
   }
 
   /** The first comparison of an imported copy with the chain. */
-  suspend fun verifyImported() = exclusive { updateView(connect()) }
+  suspend fun verifyImported() = exclusive { updateView(connect(unblocks = true)) }
 
   // Sending
 
@@ -433,7 +436,7 @@ internal class WalletCore(
   }
 
   private fun requireState() = files.readState() ?: fail(WalletErrorCode.NO_WALLET)
-  private fun requireUsableState() = requireState().also { if (it.blocked != null) fail(it.blocked) }
+  private fun requireUsableState() = requireState().also { if (it.isBlocked) fail(WalletErrorCode.BACKUP_OUTDATED, BLOCKED) }
   private fun ledgerFolder(name: String) = files.folder(name).resolve(LEDGER)
 
   private fun openLedger(): Ledger = ledger ?: requireState().let { state ->
@@ -451,9 +454,12 @@ internal class WalletCore(
     lastView = null
   }
 
-  /** The network and the coins are checked once for each opening. A failure keeps the data and blocks its use. */
-  private fun connect(): Ledger {
-    val state = requireState()
+  /**
+   * The network and the coins are checked once for each opening. Coins that do not match the data block its use, and
+   * only a check asked for with [unblocks] can end that. The data stays as it is.
+   */
+  private fun connect(unblocks: Boolean = false): Ledger {
+    val state = if (unblocks) requireState() else requireUsableState()
     val ledger = openLedger()
     if (isOnline) return ledger
     requireServers(state.servers)
@@ -461,12 +467,10 @@ internal class WalletCore(
       ledger.connect(state.servers.esploraUrl)
     } catch (e: WalletFailure) {
       if (e.code != WalletErrorCode.BACKUP_OUTDATED) throw e
-      val code = if (state.origin == Origin.COPY && state.refreshedAt == null) WalletErrorCode.BACKUP_OUTDATED else WalletErrorCode.WALLET_DAMAGED
-      files.writeState(state.copy(blocked = code))
-      lastView = null
-      fail(code, "coins spent elsewhere")
+      files.writeState(state.copy(isBlocked = true))
+      fail(WalletErrorCode.BACKUP_OUTDATED, BLOCKED)
     }
-    files.writeState(state.copy(blocked = null, isMissingAssets = findsUnknownCoins(ledger, state)))
+    files.writeState(state.copy(isBlocked = false, isMissingAssets = findsUnknownCoins(ledger, state)))
     freeOrphans(ledger)
     isOnline = true
     return ledger
@@ -545,6 +549,7 @@ internal class WalletCore(
     private const val INDEXING_MS = 60_000L
     private const val PROXY_MEMORY_S = 23 * 3600L
     private const val FAILED_FOR_GOOD = "failed for good"
+    private const val BLOCKED = "the coins on the chain do not match the data"
     private const val LEDGER = "ledger"
     private const val SIGNER = "signer"
   }

@@ -19,7 +19,7 @@ internal data class EngineState(
   val servers: WalletServers,
   val refreshedAt: Long? = null,
   /** The coins on the chain do not match the data. Cleared only by a check that succeeds. */
-  val blocked: WalletErrorCode? = null,
+  val isBlocked: Boolean = false,
   val isMissingAssets: Boolean = false,
   val copyMadeAt: Long? = null,
   /** The asset data inside the last copy. */
@@ -77,7 +77,7 @@ internal class EngineFiles(val root: File, syncDirectory: (File) -> Unit) {
   private fun jsonOf(state: EngineState) = JSONObject()
     .put("vanilla", state.keys.vanilla).put("colored", state.keys.colored).put("fingerprint", state.keys.fingerprint)
     .put("folder", state.folder).put("origin", state.origin.name).put("servers", JSONObject(state.servers.toMap()))
-    .putOpt("refreshedAt", state.refreshedAt).putOpt("blocked", state.blocked?.name).put("isMissingAssets", state.isMissingAssets)
+    .putOpt("refreshedAt", state.refreshedAt).put("isBlocked", state.isBlocked).put("isMissingAssets", state.isMissingAssets)
     .putOpt("copyMadeAt", state.copyMadeAt).putOpt("copyDigest", state.copyDigest)
     .put("firstSeen", JSONObject(state.firstSeen))
 
@@ -90,7 +90,7 @@ internal class EngineFiles(val root: File, syncDirectory: (File) -> Unit) {
       origin = Origin.valueOf(json.getString("origin")),
       servers = WalletServers(servers.getString("kind"), servers.getString("esploraUrl"), servers.getString("rgbProxyUrl")),
       refreshedAt = json.longOrNull("refreshedAt"),
-      blocked = json.textOrNull("blocked")?.let(WalletErrorCode::valueOf),
+      isBlocked = json.optBoolean("isBlocked"),
       isMissingAssets = json.getBoolean("isMissingAssets"),
       copyMadeAt = json.longOrNull("copyMadeAt"),
       copyDigest = json.textOrNull("copyDigest"),
