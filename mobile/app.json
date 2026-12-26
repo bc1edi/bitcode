@@ -2,7 +2,7 @@
   "expo": {
     "name": "bitcode",
     "slug": "bitcode",
-    "version": "1.1.0",
+    "version": "1.2.0",
     "platforms": [
       "android"
     ],
@@ -13,7 +13,7 @@
     "android": {
       "package": "io.github.bc1edi.bitcode",
       "allowBackup": false,
-      "versionCode": 10100,
+      "versionCode": 10200,
       "adaptiveIcon": {
         "foregroundImage": "./assets/app-icon/foreground.png",
         "monochromeImage": "./assets/app-icon/monochrome.png",
