@@ -11,7 +11,7 @@ import { findRgbTool } from '../../src/finance/rails/rgb.mjs';
 import { proposalFields } from '../../src/finance/review.mjs';
 import { rlnRequest } from '../../src/rgb/node-api.mjs';
 import { fail } from './primitives.mjs';
-import { FIX, discoverNodes, fixCommand, kaleidoBinary, probeNode, sameNode } from './rgb-nodes.mjs';
+import { FIX, discoverNodes, fixCommand, kaleidoBinary, probeNode, proxyEndpoint, sameNode } from './rgb-nodes.mjs';
 import os from 'node:os';
 import path from 'node:path';
 
@@ -66,10 +66,16 @@ export function createRgb({ config, fetchImpl = fetch, mcpToolsImpl = mcpTools, 
     return { nodeUrl, reported: info.network, network, environment, height: info.height };
   }
 
+  function withProxyEndpoint(server) {
+    const endpoint = proxyEndpoint(known().find(n => n.configured)?.version);
+    if (!endpoint || server.env?.RGB_PROXY_ENDPOINT) return server;
+    return { ...server, env: { ...server.env, RGB_PROXY_ENDPOINT: endpoint } };
+  }
+
   async function connect() {
     if (connection) return connection;
     const { cfg, name, server } = spec();
-    const { tools: raw, servers } = await mcpToolsImpl({ ...cfg, mcp: { [name]: server } });
+    const { tools: raw, servers } = await mcpToolsImpl({ ...cfg, mcp: { [name]: withProxyEndpoint(server) } });
     const report = servers?.find(s => s.name === name);
     if (report && !report.ok) throw fail('RGB_UNAVAILABLE', `RGB MCP server failed: ${report.error}`);
     const tools = rgbTools(raw, cfg, {

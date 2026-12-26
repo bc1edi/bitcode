@@ -13,6 +13,16 @@ const UNREACHABLE = /ECONNREFUSED|ECONNRESET|EHOSTUNREACH|ENOTFOUND|fetch failed
 
 export const FIX = { locked: 'unlock', uninitialized: 'init', stopped: 'start' };
 
+// RGB Lightning Node 0.11 speaks only proxy protocol 1.0, while kaleido-mcp
+// defaults to the 0.2 endpoint, the one 0.10 needs.
+const PROXY_V1 = 'rpcs://proxy.iriswallet.com/1.0/json-rpc';
+const NODE_IMAGE = /^\s*image:\s*["']?\S*rgb-lightning-node:v?(\d+\.\d+(?:\.\d+)?)/m;
+
+export function proxyEndpoint(version) {
+  const [major, minor] = String(version || '').split('.').map(Number);
+  return major > 0 || minor >= 11 ? PROXY_V1 : null;
+}
+
 export async function probeNode(nodeUrl, fetchImpl = fetch, timeoutMs = 10_000) {
   let res, body;
   try {
@@ -37,7 +47,8 @@ export function discoverNodes(kaleidoHome) {
     const composeFile = path.join(kaleidoHome, name, 'docker-compose.yml');
     let text; try { text = readFileSync(composeFile, 'utf8'); } catch { return []; }
     const port = /^\s*-\s*["']?(?:[\d.]+:)?(\d+):3001["']?\s*$/m.exec(text)?.[1];
-    return port ? [{ name, nodeUrl: `http://localhost:${port}`, composeFile }] : [];
+    const version = NODE_IMAGE.exec(text)?.[1] || null;
+    return port ? [{ name, nodeUrl: `http://localhost:${port}`, composeFile, version }] : [];
   });
 }
 
