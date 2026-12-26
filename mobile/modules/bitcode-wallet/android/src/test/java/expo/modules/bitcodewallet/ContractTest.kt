@@ -42,6 +42,11 @@ class ContractTest {
     }
   }
 
+  @Test fun `the screen before the words warns about the screen lock`() {
+    val layout = File(mobile, "modules/bitcode-wallet/android/src/main/res/layout/bitcode_wallet_warning.xml").readText()
+    assertTrue(layout.contains("@string/bitcode_wallet_warning_lock_why"))
+  }
+
   private fun strings(folder: String): Map<String, String> {
     val file = File(mobile, "modules/bitcode-wallet/android/src/main/res/$folder/bitcode_wallet_strings.xml")
     val nodes = DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(file).getElementsByTagName("string")

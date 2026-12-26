@@ -48,4 +48,6 @@
   <string name="bitcode_wallet_unlock_open_why">bitcode prepara il wallet su questo telefono.</string>
   <string name="bitcode_wallet_not_saved">Le parole sono giuste, ma la verifica non è stata salvata. Riprova.</string>
   <string name="bitcode_wallet_words_hidden">Le parole sono state nascoste perché nessuno toccava lo schermo.</string>
+  <string name="bitcode_wallet_warning_lock">Tieni il blocco schermo</string>
+  <string name="bitcode_wallet_warning_lock_why">Se lo togli, il wallet su questo telefono non si apre più e servono le 12 parole.</string>
 </resources>

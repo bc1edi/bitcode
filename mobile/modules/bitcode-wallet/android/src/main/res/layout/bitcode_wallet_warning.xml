@@ -125,6 +125,48 @@
         android:layout_height="24dp"
         android:layout_marginEnd="14dp"
         android:importantForAccessibility="no"
+        android:src="@drawable/bitcode_wallet_lock_quiet"/>
+
+      <LinearLayout
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_weight="1"
+        android:orientation="vertical">
+
+        <TextView
+          android:layout_width="match_parent"
+          android:layout_height="wrap_content"
+          android:text="@string/bitcode_wallet_warning_lock"
+          android:textColor="@color/bitcode_wallet_ink"
+          android:textSize="16sp"
+          android:textStyle="bold"/>
+
+        <TextView
+          android:layout_width="match_parent"
+          android:layout_height="wrap_content"
+          android:layout_marginTop="2dp"
+          android:lineSpacingExtra="3dp"
+          android:text="@string/bitcode_wallet_warning_lock_why"
+          android:textColor="@color/bitcode_wallet_body"
+          android:textSize="15sp"/>
+      </LinearLayout>
+    </LinearLayout>
+
+    <View
+      android:layout_width="match_parent"
+      android:layout_height="1dp"
+      android:background="@color/bitcode_wallet_line"/>
+
+    <LinearLayout
+      android:layout_width="match_parent"
+      android:layout_height="wrap_content"
+      android:padding="16dp">
+
+      <ImageView
+        android:layout_width="24dp"
+        android:layout_height="24dp"
+        android:layout_marginEnd="14dp"
+        android:importantForAccessibility="no"
         android:src="@drawable/bitcode_wallet_phones"/>
 
       <LinearLayout
