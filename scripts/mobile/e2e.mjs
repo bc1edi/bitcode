@@ -6,6 +6,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { it } from '../../mobile/src/i18n/it.ts';
+import { walletIt } from '../../mobile/src/i18n/wallet.it.ts';
 import { lanAddress, startDesktop } from './e2e-desktop.mjs';
 import { APPROVED_END, startModel } from './e2e-model.mjs';
 import { CAMERA, startPhone } from './e2e-phone.mjs';
@@ -86,6 +87,7 @@ async function steps() {
     await desktop.screenshot('desktop-codice');
     phone = await startPhone({ avd: process.env.BITCODE_E2E_AVD || 'spike', camera, logFile: path.join(out, 'emulator.log') });
     await phone.prepare(apk);
+    await phone.tap(walletIt.tab_chat, { timeout: 90_000 });
     await phone.tap(it.scanCode, { timeout: 90_000 });
     const label = new RegExp(`^${it.pair_number.replace('{digits}', '([\\d ]+)')}$`);
     const number = (await phone.waitFor(label, { timeout: 90_000 })).label.match(label)[1].replaceAll(' ', '');
