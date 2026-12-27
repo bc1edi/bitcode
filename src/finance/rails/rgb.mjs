@@ -3,7 +3,10 @@ import { mcpConnect, mcpResult } from "../../mcp.mjs";
 import { formatUnits, parseRgbInvoiceDetails, parseUnits } from "../../rgb/format.mjs";
 import { FEE_RATE, decodeInvoice, deliverySatsFor, listNodeOutgoing, listNodeTransfers, listNodeUnspents, neverStarted, parseFeeRate, readNodeKey, recipientKeysOf, requestedUnits, rlnRequest, sendRgbBody } from "../../rgb/node-api.mjs";
 import { maxSendFeeSats } from "../../rgb/send-fee.mjs";
+import { tokenUnit } from "../../rgb/token-text.mjs";
+import { cleanTicker } from "../../rgb/tokens.mjs";
 import { isSameNetwork } from "../../bitcoin/signet.mjs";
+import { REQUEST_USED } from "../refusals.mjs";
 import { ACTIVE_STATES, railOf } from "../store.mjs";
 import { NotListedError, isClosedUnlisted, isTaken, notExecuted } from "../engine.mjs";
 
@@ -22,7 +25,7 @@ const RLN_NETWORKS = {
   signetcustom: "signetcustom",
   regtest: "regtest",
 };
-const TEST_NETWORKS = new Set(["testnet", "testnet4", "signet", "signetcustom", "regtest"]);
+export const TEST_NETWORKS = new Set(["testnet", "testnet4", "signet", "signetcustom", "regtest"]);
 /** @type {Record<string, Set<string>>} */
 const INVOICE_PREFIXES = {
   signet: new Set(["sbc"]),
@@ -256,7 +259,7 @@ const isUncertain = p => ["executing", "unknown"].includes(p.status) && !p.txid;
  */
 async function assertUnusedRequest(ctx, assets, recipientId) {
   const transfers = await Promise.all(assets.map(asset => readTransfers(ctx, asset.asset_id)));
-  if (sendsTo(transfers.flat(), recipientId).length) throw new Error("this request has already been used for a payment; ask the receiver for a new one");
+  if (sendsTo(transfers.flat(), recipientId).length) throw new Error(REQUEST_USED);
 }
 
 function matchTransfer(transfers, p, others) {
@@ -456,16 +459,17 @@ export function createRgbRail(impls = {}) {
         }
       }
 
+      const ticker = cleanTicker(asset.ticker) || cleanTicker(asset.name) || null;
       const spendable = BigInt(asset.balance?.spendable ?? 0);
       if (spendable < units) {
-        throw new Error(`insufficient spendable ${asset.ticker || asset.asset_id} balance (have ${formatUnits(spendable, precision) || spendable}, need ${displayAmount})`);
+        throw new Error(`insufficient spendable ${ticker || asset.asset_id} balance (have ${formatUnits(spendable, precision) || spendable}, need ${displayAmount})`);
       }
 
       const decoded = ctx.nodeRequest ? await decodeInvoice(ctx.nodeRequest, intent) : null;
       const recipientKeys = recipientKeysOf(decoded, intent.recipientId);
       const requested = requestedUnits(decoded);
       if (requested != null && requested !== units) {
-        const message = `the request asks for exactly ${formatUnits(requested, precision)} ${asset.ticker || "units"}, not ${displayAmount}`;
+        const message = `the request asks for exactly ${formatUnits(requested, precision)} ${tokenUnit(asset.asset_id)}, not ${displayAmount}`;
         throw Object.assign(new Error(message), { code: "REQUEST_AMOUNT", details: { amount: String(requested) } });
       }
       if (intent.amountSats && !recipientKeys) {
@@ -479,7 +483,7 @@ export function createRgbRail(impls = {}) {
       return {
         wallet: ctx.identity,
         assetId: asset.asset_id,
-        ticker: asset.ticker || asset.name || null,
+        ticker,
         precision,
         displayAmount,
         baseUnits,
@@ -498,7 +502,7 @@ export function createRgbRail(impls = {}) {
 
     conflicts(proposal, proposals) {
       const dup = proposals.some(p => railOf(p) === "rgb" && p.to === proposal.to && !SETTLED_ELSEWHERE.has(p.status));
-      if (dup) return "this RGB recipient invoice already has an open or settled proposal";
+      if (dup) return REQUEST_USED;
       const reserved = proposals
         .filter(p => ACTIVE_STATES.has(p.status) && railOf(p) === "rgb" && p.wallet === proposal.wallet && p.assetId === proposal.assetId)
         .reduce((sum, p) => sum + BigInt(p.baseUnits), 0n);

@@ -24,13 +24,13 @@ type WalletOverview = {
     spendBlockers: string[];       // stessi codici di fin_block_*
     openProposal: object | null;   // proposta "prepared" ancora valida, con origin: 'agent' | 'user'
   };
-  phone: { status: 'not_linked' | 'not_shared' | 'shared'; name: string | null; at: number | null; assets: Balance[]; movements: Movement[] };
+  phone: { status: 'not_linked' | 'not_shared' | 'shared' | 'unavailable'; name: string | null; at: number | null; assets: Balance[]; movements: Movement[] };
   policy: { maxPaymentSats: number; dailyLimitSats: number; maxFeeSats: number; minReserveSats: number } | null;
   oldWallet: { network: string; confirmedSats: null } | null;
   price: { eurCentsPerBitcoin: string; at: number; stale: boolean } | null;
 };
 type Balance = { assetId: string; ticker: string; name: string; precision: number; source: 'bitcoin' | 'kaleidoswap-test' | 'unknown'; contract: Contract | null; verification: Verification | null; spendable: string; incoming: string; reserved: string };
-type Contract = { issued: string | null; createdAt: number | null; imitates: 'USDT' | 'BTC' | null };  // null per BTC e per i token del telefono
+type Contract = { issued: string | null; createdAt: number | null; imitates: 'USDT' | 'BTC' | null };  // null per BTC; per i token del telefono vale solo imitates
 type Verification = { method: 'catalog' | 'issued' | 'compared'; at: number | null };
 type Movement = { id: string; assetId: string; ticker: string; precision: number; direction: 'in' | 'out'; amount: string; feeSats: string | null; state: 'waiting' | 'confirming' | 'done' | 'failed' | 'uncertain'; at: number; txid: string | null; proposalId: string | null; canClose: boolean };
 ```
@@ -54,6 +54,48 @@ L'ID di un contratto RGB è l'impronta dell'atto di creazione, che comprende nom
 - `wallet.verifyToken` riceve `{ assetId, publishedId }` e restituisce `{ result: 'same' | 'different' | 'incomplete', verification }`. Il confronto ignora spazi, prefisso `rgb:` e trattini, e distingue maiuscole e minuscole. Solo `same` viene salvato.
 - `wallet.unverifyToken` riceve `{ assetId }` e toglie il confronto salvato. Sono due metodi umani: agente, terminale e telefono non possono chiamarli.
 - I confronti stanno in `desktop/verified-tokens.json` nella cartella dei dati, con permessi 0600 e per ID completo. Se il file manca o è rovinato, i token confrontati tornano da verificare e la pagina si apre lo stesso.
+
+## Wallet del telefono
+
+Il protocollo è in [mobile-protocol.md](../mobile-protocol.md#phone-wallet). Desktop ha un solo "wallet del telefono": quello scelto dall'utente o, senza una scelta, il telefono che condivide da più tempo. `wallet.overview.phone` mostra quello. `status: 'unavailable'` vuol dire che i file non si leggono: la pagina non deve presentarlo come un telefono senza saldo o non collegato.
+
+Due letture, senza parametri:
+
+```ts
+// wallet.phones
+type Phones = {
+  chosen: string | null;    // scelta dell'utente
+  selected: string | null;  // telefono mostrato ora, anche senza una scelta
+  phones: { deviceId: string; name: string; lastAccessAt: number; sharing: boolean; acceptsProposals: boolean; receivedAt: number | null }[];
+  copies: { deviceId: string; name: string | null; linked: boolean; releasedTo: string | null; copies: Copy[] }[];  // un gruppo per telefono, anche rimosso
+};
+type Copy = { copyId: string; walletId: string; madeAt: number; receivedAt: number; bytes: number; sha256: string; outdated: boolean | null };
+// wallet.phoneProposals: { proposals: PhoneProposal[] }, dalla più recente, per 30 giorni
+type PhoneProposal = {
+  proposalId: string; deviceId: string; phoneName: string; chatId: string; chatName: string;
+  assetId: string; ticker: string | null; precision: number | null; amount: string; destination: string; reason: string;
+  state: 'open' | 'signing' | 'sent' | 'rejected' | 'expired' | 'failed' | 'uncertain' | 'withdrawn'; code: string | null;
+  createdAt: number; expiresAt: number; updatedAt: number; closedAt: number | null; canWithdraw: boolean; canClose: boolean;
+};
+```
+
+`outdated` è `true` se la copia è vecchia, `false` se l'ultimo avviso del telefono non segnalava modifiche, `null` se non si sa.
+
+Cinque comandi, solo dalla finestra di Desktop. L'agente, la sua shell, il terminale collegato, il browser in rete e il telefono ricevono `FORBIDDEN_ORIGIN`. I primi tre rispondono come `wallet.phones`, gli altri come `wallet.phoneProposals`.
+
+| Metodo | Parametri | Effetto |
+| --- | --- | --- |
+| `wallet.choosePhone` | `{ deviceId: string \| null }` | Sceglie il wallet del telefono. `null` toglie la scelta. Le proposte già aperte restano al loro telefono |
+| `wallet.deletePhoneCopy` | `{ deviceId, copyId, confirmedId }` | Elimina una copia per sempre. `confirmedId` ripete `copyId` dopo la conferma dell'utente |
+| `wallet.releasePhoneCopies` | `{ fromDeviceId, toDeviceId: string \| null }` | Rende leggibili a un telefono collegato le copie di uno rimosso. `null` revoca il rilascio. Un telefono riceve le copie di uno solo alla volta |
+| `wallet.withdrawPhoneProposal` | `{ proposalId }` | Ritira una proposta ancora `open` |
+| `wallet.closePhoneProposal` | `{ proposalId, confirmedId }` | Chiude una proposta `signing` o `uncertain` senza esito da un'ora. Non annulla un pagamento già partito, e un esito che arriva dopo viene registrato |
+
+Errori: `INVALID_PARAMS`, `NOT_FOUND`, `UNAVAILABLE`, `PROPOSAL_CLOSED` (non è più `open`), `PROPOSAL_NOT_CLOSABLE`. L'evento `wallet` con `{ type: 'phone' }` dice che uno di questi dati è cambiato e va riletto.
+
+L'agente ha due strumenti, offerti all'inizio di un'esecuzione solo se il telefono condivide: `phone_wallet_status` e, se accetta proposte, `phone_payment_propose`. Nelle chat Autonome sono rifiutati entrambi, nelle esecuzioni in sola lettura il secondo. I Sat e il profilo RGB non li hanno. L'esito di una proposta si legge con `phone_wallet_status` nella stessa chat: Desktop non avvia un'esecuzione per comunicarlo.
+
+I dati stanno in `desktop/phone-wallet/` nella cartella dei dati, con permessi 0600: `state.json`, `copies.json` e i file cifrati in `copies/`.
 
 ## Ricevere
 

@@ -1,0 +1,42 @@
+[
+  {
+    "name": "Desktop with both parts",
+    "schema": "HelloEvent",
+    "event": {
+      "event": "hello",
+      "data": {
+        "protocol": 1,
+        "desktopVersion": "1.4.0",
+        "pingMs": 25000,
+        "features": [
+          "wallet.read",
+          "wallet.propose"
+        ]
+      }
+    }
+  },
+  {
+    "name": "a proposal to check",
+    "schema": "ProposalEvent",
+    "event": {
+      "id": "9f2c4e6a8b0d1f35.60",
+      "event": "wallet.proposal",
+      "data": {
+        "proposalId": "7b1f0c52-6a3d-4e8f-9c21-0d4e5f6a7b8c",
+        "state": "open"
+      }
+    }
+  },
+  {
+    "name": "the proposal is closed",
+    "schema": "ProposalEvent",
+    "event": {
+      "id": "9f2c4e6a8b0d1f35.61",
+      "event": "wallet.proposal",
+      "data": {
+        "proposalId": "7b1f0c52-6a3d-4e8f-9c21-0d4e5f6a7b8c",
+        "state": "closed"
+      }
+    }
+  }
+]

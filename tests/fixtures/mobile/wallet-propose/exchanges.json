@@ -1,0 +1,540 @@
+[
+  {
+    "name": "accept proposals",
+    "request": {
+      "method": "PUT",
+      "path": "/api/v1/wallet/state",
+      "headers": {
+        "Bitcode-App": "android/1.4.0",
+        "Authorization": "Bearer 1aFcdNNlzfgh76sVKT3nrhg_lnMEoI9Qr5h7WDsXSZ4",
+        "Content-Type": "application/json"
+      },
+      "schema": "WalletStateRequest",
+      "body": {
+        "sharing": true,
+        "revision": 43,
+        "walletId": "ERPwqU9FxLBoh26RdfaHsA",
+        "network": "mutinynet",
+        "refreshedAgoMs": 4200,
+        "assets": [
+          {
+            "assetId": "btc",
+            "ticker": "BTC",
+            "name": "Bitcoin",
+            "precision": 8,
+            "spendable": "152300",
+            "incoming": "0",
+            "reserved": "10000"
+          },
+          {
+            "assetId": "rgb:rHl0WnFw-o_q5Ms6-iBo5mbV-v4V_Wmg-_UY93Ya-fQLQ7Vo",
+            "ticker": "USDT",
+            "name": "Tether USD",
+            "precision": 6,
+            "spendable": "20000000",
+            "incoming": "1000000",
+            "reserved": "0"
+          }
+        ],
+        "assetsTruncated": false,
+        "movements": [
+          {
+            "id": "KuLw3suB_B7Hsdy8GZErGQ",
+            "assetId": "rgb:rHl0WnFw-o_q5Ms6-iBo5mbV-v4V_Wmg-_UY93Ya-fQLQ7Vo",
+            "direction": "in",
+            "amount": "1000000",
+            "state": "pending",
+            "at": 1798390740000
+          },
+          {
+            "id": "t0PL4bsQcDNFhpR3StcUbQ",
+            "assetId": "btc",
+            "direction": "out",
+            "amount": "25000",
+            "state": "confirmed",
+            "at": 1798383600000
+          }
+        ],
+        "latestCopy": {
+          "copyId": "c_3925a19d3768aafaf12bd48c7d69e631",
+          "outdated": true
+        },
+        "acceptsProposals": true
+      }
+    },
+    "response": {
+      "status": 200,
+      "headers": {
+        "Content-Type": "application/json; charset=utf-8",
+        "Cache-Control": "no-store",
+        "Bitcode-Protocols": "1"
+      },
+      "schema": "wallet-read#WalletStateResponse",
+      "body": {
+        "sharing": true,
+        "revision": 43,
+        "receivedAt": 1798390800000
+      }
+    }
+  },
+  {
+    "name": "open proposal",
+    "request": {
+      "method": "GET",
+      "path": "/api/v1/wallet/proposals",
+      "headers": {
+        "Bitcode-App": "android/1.4.0",
+        "Authorization": "Bearer 1aFcdNNlzfgh76sVKT3nrhg_lnMEoI9Qr5h7WDsXSZ4"
+      }
+    },
+    "response": {
+      "status": 200,
+      "headers": {
+        "Content-Type": "application/json; charset=utf-8",
+        "Cache-Control": "no-store",
+        "Bitcode-Protocols": "1"
+      },
+      "schema": "ProposalsResponse",
+      "body": {
+        "proposals": [
+          {
+            "proposalId": "7b1f0c52-6a3d-4e8f-9c21-0d4e5f6a7b8c",
+            "chatId": "2026-12-23T19-40-11-204Z-a1b2c3",
+            "chatName": "Pay the test invoice",
+            "assetId": "btc",
+            "amount": "25000",
+            "destination": "tb1qw508d6qejxtdg4y5r3zarvary0c5xw7kxpjzsx",
+            "reason": "Test invoice 12",
+            "state": "open",
+            "createdAt": 1798390800000,
+            "expiresAt": 1798391400000,
+            "expiresInMs": 598000
+          }
+        ]
+      }
+    }
+  },
+  {
+    "name": "no open proposal",
+    "request": {
+      "method": "GET",
+      "path": "/api/v1/wallet/proposals",
+      "headers": {
+        "Bitcode-App": "android/1.4.0",
+        "Authorization": "Bearer 1aFcdNNlzfgh76sVKT3nrhg_lnMEoI9Qr5h7WDsXSZ4"
+      }
+    },
+    "response": {
+      "status": 200,
+      "headers": {
+        "Content-Type": "application/json; charset=utf-8",
+        "Cache-Control": "no-store",
+        "Bitcode-Protocols": "1"
+      },
+      "schema": "ProposalsResponse",
+      "body": {
+        "proposals": []
+      }
+    }
+  },
+  {
+    "name": "proposal being signed, read after a restart",
+    "request": {
+      "method": "GET",
+      "path": "/api/v1/wallet/proposals",
+      "headers": {
+        "Bitcode-App": "android/1.4.0",
+        "Authorization": "Bearer 1aFcdNNlzfgh76sVKT3nrhg_lnMEoI9Qr5h7WDsXSZ4"
+      }
+    },
+    "response": {
+      "status": 200,
+      "headers": {
+        "Content-Type": "application/json; charset=utf-8",
+        "Cache-Control": "no-store",
+        "Bitcode-Protocols": "1"
+      },
+      "schema": "ProposalsResponse",
+      "body": {
+        "proposals": [
+          {
+            "proposalId": "7b1f0c52-6a3d-4e8f-9c21-0d4e5f6a7b8c",
+            "chatId": "2026-12-23T19-40-11-204Z-a1b2c3",
+            "chatName": "Pay the test invoice",
+            "assetId": "btc",
+            "amount": "25000",
+            "destination": "tb1qw508d6qejxtdg4y5r3zarvary0c5xw7kxpjzsx",
+            "reason": "Test invoice 12",
+            "state": "signing",
+            "createdAt": 1798390800000,
+            "expiresAt": 1798391400000,
+            "expiresInMs": 0
+          }
+        ]
+      }
+    }
+  },
+  {
+    "name": "ask to sign",
+    "request": {
+      "method": "POST",
+      "path": "/api/v1/wallet/proposals/7b1f0c52-6a3d-4e8f-9c21-0d4e5f6a7b8c/outcome",
+      "headers": {
+        "Bitcode-App": "android/1.4.0",
+        "Authorization": "Bearer 1aFcdNNlzfgh76sVKT3nrhg_lnMEoI9Qr5h7WDsXSZ4",
+        "Content-Type": "application/json"
+      },
+      "schema": "OutcomeRequest",
+      "body": {
+        "state": "signing"
+      }
+    },
+    "response": {
+      "status": 200,
+      "headers": {
+        "Content-Type": "application/json; charset=utf-8",
+        "Cache-Control": "no-store",
+        "Bitcode-Protocols": "1"
+      },
+      "schema": "OutcomeResponse",
+      "body": {
+        "proposalId": "7b1f0c52-6a3d-4e8f-9c21-0d4e5f6a7b8c",
+        "state": "signing",
+        "duplicate": false
+      }
+    }
+  },
+  {
+    "name": "ask to sign again after a lost answer",
+    "request": {
+      "method": "POST",
+      "path": "/api/v1/wallet/proposals/7b1f0c52-6a3d-4e8f-9c21-0d4e5f6a7b8c/outcome",
+      "headers": {
+        "Bitcode-App": "android/1.4.0",
+        "Authorization": "Bearer 1aFcdNNlzfgh76sVKT3nrhg_lnMEoI9Qr5h7WDsXSZ4",
+        "Content-Type": "application/json"
+      },
+      "schema": "OutcomeRequest",
+      "body": {
+        "state": "signing"
+      }
+    },
+    "response": {
+      "status": 200,
+      "headers": {
+        "Content-Type": "application/json; charset=utf-8",
+        "Cache-Control": "no-store",
+        "Bitcode-Protocols": "1"
+      },
+      "schema": "OutcomeResponse",
+      "body": {
+        "proposalId": "7b1f0c52-6a3d-4e8f-9c21-0d4e5f6a7b8c",
+        "state": "signing",
+        "duplicate": true
+      }
+    }
+  },
+  {
+    "name": "sent",
+    "request": {
+      "method": "POST",
+      "path": "/api/v1/wallet/proposals/7b1f0c52-6a3d-4e8f-9c21-0d4e5f6a7b8c/outcome",
+      "headers": {
+        "Bitcode-App": "android/1.4.0",
+        "Authorization": "Bearer 1aFcdNNlzfgh76sVKT3nrhg_lnMEoI9Qr5h7WDsXSZ4",
+        "Content-Type": "application/json"
+      },
+      "schema": "OutcomeRequest",
+      "body": {
+        "state": "sent"
+      }
+    },
+    "response": {
+      "status": 200,
+      "headers": {
+        "Content-Type": "application/json; charset=utf-8",
+        "Cache-Control": "no-store",
+        "Bitcode-Protocols": "1"
+      },
+      "schema": "OutcomeResponse",
+      "body": {
+        "proposalId": "7b1f0c52-6a3d-4e8f-9c21-0d4e5f6a7b8c",
+        "state": "sent",
+        "duplicate": false
+      }
+    }
+  },
+  {
+    "name": "sent, repeated",
+    "request": {
+      "method": "POST",
+      "path": "/api/v1/wallet/proposals/7b1f0c52-6a3d-4e8f-9c21-0d4e5f6a7b8c/outcome",
+      "headers": {
+        "Bitcode-App": "android/1.4.0",
+        "Authorization": "Bearer 1aFcdNNlzfgh76sVKT3nrhg_lnMEoI9Qr5h7WDsXSZ4",
+        "Content-Type": "application/json"
+      },
+      "schema": "OutcomeRequest",
+      "body": {
+        "state": "sent"
+      }
+    },
+    "response": {
+      "status": 200,
+      "headers": {
+        "Content-Type": "application/json; charset=utf-8",
+        "Cache-Control": "no-store",
+        "Bitcode-Protocols": "1"
+      },
+      "schema": "OutcomeResponse",
+      "body": {
+        "proposalId": "7b1f0c52-6a3d-4e8f-9c21-0d4e5f6a7b8c",
+        "state": "sent",
+        "duplicate": true
+      }
+    }
+  },
+  {
+    "name": "refused by the user",
+    "request": {
+      "method": "POST",
+      "path": "/api/v1/wallet/proposals/7b1f0c52-6a3d-4e8f-9c21-0d4e5f6a7b8c/outcome",
+      "headers": {
+        "Bitcode-App": "android/1.4.0",
+        "Authorization": "Bearer 1aFcdNNlzfgh76sVKT3nrhg_lnMEoI9Qr5h7WDsXSZ4",
+        "Content-Type": "application/json"
+      },
+      "schema": "OutcomeRequest",
+      "body": {
+        "state": "rejected"
+      }
+    },
+    "response": {
+      "status": 200,
+      "headers": {
+        "Content-Type": "application/json; charset=utf-8",
+        "Cache-Control": "no-store",
+        "Bitcode-Protocols": "1"
+      },
+      "schema": "OutcomeResponse",
+      "body": {
+        "proposalId": "7b1f0c52-6a3d-4e8f-9c21-0d4e5f6a7b8c",
+        "state": "rejected",
+        "duplicate": false
+      }
+    }
+  },
+  {
+    "name": "failed before leaving",
+    "request": {
+      "method": "POST",
+      "path": "/api/v1/wallet/proposals/7b1f0c52-6a3d-4e8f-9c21-0d4e5f6a7b8c/outcome",
+      "headers": {
+        "Bitcode-App": "android/1.4.0",
+        "Authorization": "Bearer 1aFcdNNlzfgh76sVKT3nrhg_lnMEoI9Qr5h7WDsXSZ4",
+        "Content-Type": "application/json"
+      },
+      "schema": "OutcomeRequest",
+      "body": {
+        "state": "failed",
+        "code": "INSUFFICIENT_FUNDS"
+      }
+    },
+    "response": {
+      "status": 200,
+      "headers": {
+        "Content-Type": "application/json; charset=utf-8",
+        "Cache-Control": "no-store",
+        "Bitcode-Protocols": "1"
+      },
+      "schema": "OutcomeResponse",
+      "body": {
+        "proposalId": "7b1f0c52-6a3d-4e8f-9c21-0d4e5f6a7b8c",
+        "state": "failed",
+        "duplicate": false
+      }
+    }
+  },
+  {
+    "name": "in doubt",
+    "request": {
+      "method": "POST",
+      "path": "/api/v1/wallet/proposals/7b1f0c52-6a3d-4e8f-9c21-0d4e5f6a7b8c/outcome",
+      "headers": {
+        "Bitcode-App": "android/1.4.0",
+        "Authorization": "Bearer 1aFcdNNlzfgh76sVKT3nrhg_lnMEoI9Qr5h7WDsXSZ4",
+        "Content-Type": "application/json"
+      },
+      "schema": "OutcomeRequest",
+      "body": {
+        "state": "uncertain"
+      }
+    },
+    "response": {
+      "status": 200,
+      "headers": {
+        "Content-Type": "application/json; charset=utf-8",
+        "Cache-Control": "no-store",
+        "Bitcode-Protocols": "1"
+      },
+      "schema": "OutcomeResponse",
+      "body": {
+        "proposalId": "7b1f0c52-6a3d-4e8f-9c21-0d4e5f6a7b8c",
+        "state": "uncertain",
+        "duplicate": false
+      }
+    }
+  },
+  {
+    "name": "ask to sign after a final outcome",
+    "request": {
+      "method": "POST",
+      "path": "/api/v1/wallet/proposals/7b1f0c52-6a3d-4e8f-9c21-0d4e5f6a7b8c/outcome",
+      "headers": {
+        "Bitcode-App": "android/1.4.0",
+        "Authorization": "Bearer 1aFcdNNlzfgh76sVKT3nrhg_lnMEoI9Qr5h7WDsXSZ4",
+        "Content-Type": "application/json"
+      },
+      "schema": "OutcomeRequest",
+      "body": {
+        "state": "signing"
+      }
+    },
+    "response": {
+      "status": 409,
+      "headers": {
+        "Content-Type": "application/json; charset=utf-8",
+        "Cache-Control": "no-store",
+        "Bitcode-Protocols": "1"
+      },
+      "schema": "ErrorResponse",
+      "body": {
+        "error": {
+          "code": "PROPOSAL_CLOSED",
+          "message": "This proposal is closed"
+        }
+      }
+    }
+  },
+  {
+    "name": "ask to sign too late",
+    "request": {
+      "method": "POST",
+      "path": "/api/v1/wallet/proposals/7b1f0c52-6a3d-4e8f-9c21-0d4e5f6a7b8c/outcome",
+      "headers": {
+        "Bitcode-App": "android/1.4.0",
+        "Authorization": "Bearer 1aFcdNNlzfgh76sVKT3nrhg_lnMEoI9Qr5h7WDsXSZ4",
+        "Content-Type": "application/json"
+      },
+      "schema": "OutcomeRequest",
+      "body": {
+        "state": "signing"
+      }
+    },
+    "response": {
+      "status": 410,
+      "headers": {
+        "Content-Type": "application/json; charset=utf-8",
+        "Cache-Control": "no-store",
+        "Bitcode-Protocols": "1"
+      },
+      "schema": "ErrorResponse",
+      "body": {
+        "error": {
+          "code": "PROPOSAL_EXPIRED",
+          "message": "This proposal has expired"
+        }
+      }
+    }
+  },
+  {
+    "name": "proposal of another phone",
+    "request": {
+      "method": "POST",
+      "path": "/api/v1/wallet/proposals/1c2d3e4f-5a6b-4c7d-8e9f-0a1b2c3d4e5f/outcome",
+      "headers": {
+        "Bitcode-App": "android/1.4.0",
+        "Authorization": "Bearer 1aFcdNNlzfgh76sVKT3nrhg_lnMEoI9Qr5h7WDsXSZ4",
+        "Content-Type": "application/json"
+      },
+      "schema": "OutcomeRequest",
+      "body": {
+        "state": "signing"
+      }
+    },
+    "response": {
+      "status": 404,
+      "headers": {
+        "Content-Type": "application/json; charset=utf-8",
+        "Cache-Control": "no-store",
+        "Bitcode-Protocols": "1"
+      },
+      "schema": "ErrorResponse",
+      "body": {
+        "error": {
+          "code": "PROPOSAL_NOT_FOUND",
+          "message": "Unknown proposal"
+        }
+      }
+    }
+  },
+  {
+    "name": "outcome with a txid",
+    "request": {
+      "method": "POST",
+      "path": "/api/v1/wallet/proposals/7b1f0c52-6a3d-4e8f-9c21-0d4e5f6a7b8c/outcome",
+      "headers": {
+        "Bitcode-App": "android/1.4.0",
+        "Authorization": "Bearer 1aFcdNNlzfgh76sVKT3nrhg_lnMEoI9Qr5h7WDsXSZ4",
+        "Content-Type": "application/json"
+      },
+      "schema": "OutcomeRequest",
+      "invalid": true,
+      "body": {
+        "state": "sent",
+        "txid": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      }
+    },
+    "response": {
+      "status": 400,
+      "headers": {
+        "Content-Type": "application/json; charset=utf-8",
+        "Cache-Control": "no-store",
+        "Bitcode-Protocols": "1"
+      },
+      "schema": "mobile#ErrorResponse",
+      "body": {
+        "error": {
+          "code": "INVALID_REQUEST",
+          "message": "Unknown or invalid field"
+        }
+      }
+    }
+  },
+  {
+    "name": "proposals on Desktop 1.3",
+    "request": {
+      "method": "GET",
+      "path": "/api/v1/wallet/proposals",
+      "headers": {
+        "Bitcode-App": "android/1.4.0",
+        "Authorization": "Bearer 1aFcdNNlzfgh76sVKT3nrhg_lnMEoI9Qr5h7WDsXSZ4"
+      }
+    },
+    "response": {
+      "status": 404,
+      "headers": {
+        "Content-Type": "application/json; charset=utf-8",
+        "Cache-Control": "no-store",
+        "Bitcode-Protocols": "1"
+      },
+      "schema": "mobile#ErrorResponse",
+      "body": {
+        "error": {
+          "code": "ROUTE_NOT_FOUND",
+          "message": "Unknown route"
+        }
+      }
+    }
+  }
+]

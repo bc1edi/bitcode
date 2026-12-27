@@ -1,7 +1,8 @@
 // @ts-check
 import { financeStatus, prepareProposal } from "./engine.mjs";
 import { createRails } from "./rails/index.mjs";
-import { rgbServer } from "../rgb/tools.mjs";
+import { rgbNodeUrl, rgbServer } from "../rgb/tools.mjs";
+import { readFinanceWallet, withReview } from "./wallet.mjs";
 
 export function assertFinanceModel(target) {
   if (target.provider?.api !== "openai") throw new Error("finance mode requires a local OpenAI-compatible model endpoint");
@@ -10,7 +11,7 @@ export function assertFinanceModel(target) {
     throw new Error("finance mode requires a loopback HTTP model endpoint");
 }
 
-export function financeAgentTools(config, root = process.cwd(), rails = createRails()) {
+export function financeAgentTools(config, root = process.cwd(), rails = createRails(), { fetchImpl = fetch } = {}) {
   const prepare = (rail, input) => prepareProposal(rail, config, input, { root, origin: "agent" });
   /** @type {any[]} */
   const tools = [
@@ -68,7 +69,13 @@ export function financeAgentTools(config, root = process.cwd(), rails = createRa
       invoice: { type: "string", minLength: 1 },
       amount: { type: ["string", "number"] },
     }, required: ["asset_id", "invoice", "amount"], additionalProperties: false },
-    run: ({ asset_id, invoice, amount }) => prepare(rails.rgb, { assetId: asset_id, invoice, amount }),
+    run: async ({ asset_id, invoice, amount }) => withReview(config, await prepare(rails.rgb, { assetId: asset_id, invoice, amount }), { fetchImpl }),
+  });
+  if (rgbNodeUrl(config)) tools.push({
+    name: "finance_wallet", mutating: false,
+    description: "Read the balances and movements of the test RGB node: BTC and tokens with their full contract ID, whether that ID was verified, and whether the name imitates USDT or BTC. Cannot verify a token, close a payment or send.",
+    parameters: { type: "object", properties: {} },
+    run: () => readFinanceWallet(config, { root, fetchImpl }),
   });
   return tools;
 }

@@ -3,11 +3,14 @@ import { agentLimits } from "../agent.mjs";
 import { resolveNetwork } from "../bitcoin/network.mjs";
 import { wallet } from "../bitcoin/wallet.mjs";
 import { financeBox, reviewCard } from "../cli-brand.mjs";
+import { walletBoxes } from "../cli-wallet.mjs";
 import { assertFinanceModel, financeAgentTools } from "../finance/agent.mjs";
-import { executeProposal, financeStatus, prepareProposal, reconcileProposal, recoverProposal, setFinancePolicy } from "../finance/engine.mjs";
+import { NotListedError, executeProposal, financeStatus, isClosable, prepareProposal, reconcileProposal, recoverProposal, setFinancePolicy } from "../finance/engine.mjs";
 import { createRails, isBolt11, isRgbTarget } from "../finance/rails/index.mjs";
+import { refusalText } from "../finance/refusals.mjs";
 import { deliveryReason, proposalFields } from "../finance/review.mjs";
 import { recoverFinanceLock } from "../finance/store.mjs";
+import { readFinanceWallet, readReviewedToken, withReview } from "../finance/wallet.mjs";
 import { closeMcpConnections } from "../mcp.mjs";
 import { satLang } from "../sat-states.mjs";
 import { detectCaps } from "../term-caps.mjs";
@@ -62,6 +65,17 @@ export async function walletCommand(sub, config) {
   process.exit(1);
 }
 
+// Closing an unlisted payment stays in Desktop: a shell command can give itself a
+// terminal, so nothing here proves that a person, and not the agent, is typing.
+async function reconcileFromTerminal(config, id) {
+  try { return await reconcileProposal(createRails(), config, id); }
+  catch (err) {
+    const proposal = financeStatus().proposals.find((p) => p.id === id);
+    if (!(err instanceof NotListedError) || !isClosable(proposal)) throw err;
+    throw new Error(`${err.message}. It can be closed on the Wallet page of bitcode Desktop.`, { cause: err });
+  }
+}
+
 export async function financeCommand(args, config, opts) {
   const [sub, ...values] = args;
   try {
@@ -70,6 +84,11 @@ export async function financeCommand(args, config, opts) {
       return process.stdout.isTTY && !opts.json && caps.level !== "text"
         ? out(financeBox(financeStatus(), caps, satLang()))
         : printData(financeStatus(), opts);
+    }
+    if (sub === "wallet") {
+      if (values.length) throw new Error("usage: bitcode finance wallet [--json]");
+      const caps = detectCaps(), nodeWallet = await readFinanceWallet(config);
+      return process.stdout.isTTY && !opts.json ? out(walletBoxes(nodeWallet, caps, satLang())) : printData(nodeWallet, opts);
     }
     if (sub === "policy") {
       if (!process.stdin.isTTY || opts.json || values.length !== 4) {
@@ -101,7 +120,7 @@ export async function financeCommand(args, config, opts) {
       if (isRgbTarget(target) || isRgbTarget(values[1])) {
         if (values.length !== 3) throw new Error("usage: bitcode finance prepare <rgb-invoice> <asset-id> <amount>");
         const [invoice, assetId, amount] = isRgbTarget(target) ? values : [values[1], values[0], values[2]];
-        return printData(await prepareProposal(rails.rgb, config, { assetId, invoice, amount }), opts);
+        return printData(await withReview(config, await prepareProposal(rails.rgb, config, { assetId, invoice, amount })), opts);
       }
       if (values.length < 2 || values.length > 3) {
         throw new Error("usage: bitcode finance prepare <address> <amount-sats> [fee-rate-sat/vB] | <bolt11-invoice> [max-fee-sats] | cashu <send|melt> ... | <rgb-invoice> <asset-id> <amount>");
@@ -114,11 +133,11 @@ export async function financeCommand(args, config, opts) {
       }
       const result = await executeProposal(createRails(), config, values[0], {
         approve: async (proposal) => {
-          const caps = detectCaps();
-          if (caps.level !== "text") out("\n" + reviewCard(proposal, caps, satLang()));
+          const caps = detectCaps(), token = await readReviewedToken(config, proposal);
+          if (caps.level !== "text") out("\n" + reviewCard(proposal, caps, satLang(), token));
           else {
             out(`\nReview ${proposal.rail} payment:`);
-            for (const [label, value] of proposalFields(proposal)) out(`  ${label}: ${value}`);
+            for (const [label, value] of proposalFields(proposal, token)) out(`  ${label}: ${value}`);
             const reason = deliveryReason(proposal);
             if (reason) out(`  ${reason}`);
           }
@@ -131,7 +150,7 @@ export async function financeCommand(args, config, opts) {
     }
     if (sub === "reconcile") {
       if (values.length !== 1) throw new Error("usage: bitcode finance reconcile <proposal-id>");
-      return printData(await reconcileProposal(createRails(), config, values[0]), opts);
+      return printData(await reconcileFromTerminal(config, values[0]), opts);
     }
     if (sub === "recover") {
       if (!process.stdin.isTTY || opts.json || values.length !== 1) {
@@ -151,7 +170,10 @@ export async function financeCommand(args, config, opts) {
       if ((await question('Type "UNLOCK" after inspecting the process: ')).trim() !== "UNLOCK") return out("cancelled");
       return out(recoverFinanceLock() ? "stale lock removed; inspect finance status and reconcile uncertain payments" : "no lock present");
     }
-    throw new Error("usage: bitcode finance <status|policy|prepare|execute|reconcile|recover|unlock>");
+    throw new Error("usage: bitcode finance <status|wallet|policy|prepare|execute|reconcile|recover|unlock>");
+  } catch (err) {
+    if (err instanceof TypeError || err instanceof ReferenceError) throw err;
+    throw Object.assign(new Error(refusalText(err.message, satLang()), { cause: err }), { isRefusal: true });
   } finally {
     await closeMcpConnections();
   }
