@@ -251,6 +251,8 @@ test('a BTC send that lost its answer is one row to check, not two payments', ()
   assert.deepEqual(sorted(rows([sent], { earlierTxids: [sent.txid] })), apart);
   assert.deepEqual(sorted(rows([sent], { feeLimitSats: 600 })), apart);
   assert.equal(rows([sent, { ...sent, txid: txid('e') }]).length, 3);
+  const settled = { ...proposal, id: 'p2', status: 'confirmed', txid: sent.txid };
+  assert.deepEqual(mergeMovements({ transfers: [], transactions: [sent], proposals: [proposal, settled], assets: [], at: NOW }).map(row => [row.txid, row.proposalId]).sort(), [[null, 'p1'], [sent.txid, 'p2']].sort());
 });
 
 test('a transfer made before a payment to the same request does not hide that payment', async t => {

@@ -97,7 +97,7 @@ function unlistedMovement(proposal, assets, now) {
 
 // The rule of rails/rgb-bitcoin.mjs: the node does not list recipients, so a send that lost its answer is recognised by its amount.
 function findInterruptedSends(proposals, transactions) {
-  const isLookedFor = (p, t) => t.transaction_type === 'SendBtc' && t.sent - t.received - t.fee === p.amountSats && t.fee <= p.feeLimitSats && !p.earlierTxids?.includes(t.txid);
+  const isLookedFor = (p, t) => t.transaction_type === 'SendBtc' && t.sent - t.received - t.fee === p.amountSats && t.fee <= p.feeLimitSats && !p.earlierTxids?.includes(t.txid) && !proposals.some(x => x.txid === t.txid);
   const found = new Map();
   for (const p of proposals.filter(x => x.rail === 'rgb-bitcoin' && !x.txid && ['executing', 'unknown'].includes(x.status))) {
     const matches = transactions.filter(t => isLookedFor(p, t));
