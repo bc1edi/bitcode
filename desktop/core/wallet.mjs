@@ -5,7 +5,7 @@ import path from 'node:path';
 import { resolveNetwork } from '../../src/bitcoin/network.mjs';
 import { wallet as bitcoinWallet } from '../../src/bitcoin/wallet.mjs';
 import { financeStatus } from '../../src/finance/engine.mjs';
-import { proposalFields } from '../../src/finance/review.mjs';
+import { proposalFields, sendReview } from '../../src/finance/review.mjs';
 import { listNodeTransfers, rlnRequest } from '../../src/rgb/node-api.mjs';
 import { createPriceReader } from './prices.mjs';
 import { fail } from './primitives.mjs';
@@ -23,6 +23,9 @@ const TEST_USDT = [
 ];
 const BTC = { assetId: 'btc', ticker: 'BTC', name: 'Bitcoin', precision: 8, source: 'bitcoin' };
 const SEND_RAILS = new Set(['rgb', 'rgb-bitcoin']);
+// A proposal saved by an earlier version may lack the figures the review shows.
+const isReviewable = p => p.feeLimitSats != null && (p.rail === 'rgb-bitcoin' ? p.balanceSats : p.spendableBaseUnits) != null;
+const UNSETTLED = new Set(['executing', 'submitted', 'unknown']);
 const ASSET_STATES = { Initiated: 'waiting', WaitingCounterparty: 'waiting', WaitingConfirmations: 'confirming', Settled: 'done', Failed: 'failed' };
 // A send that left the computer, or may have, but that the node does not list yet.
 const UNLISTED_STATES = { executing: 'uncertain', unknown: 'uncertain', submitted: 'waiting', failed: 'failed' };
@@ -172,7 +175,7 @@ export function createWalletOverview({
   }
 
   async function reconcileOpenSends() {
-    const open = financialState().proposals.filter(p => SEND_RAILS.has(p.rail) && (p.status === 'submitted' || p.status === 'unknown'));
+    const open = financialState().proposals.filter(p => SEND_RAILS.has(p.rail) && UNSETTLED.has(p.status));
     const all = (async () => {
       for (const { id } of open) await Promise.resolve(finance.methods['finance.rgb.reconcile']({ proposalId: id })).catch(() => {});
     })();
@@ -222,13 +225,13 @@ export function createWalletOverview({
     if (state.error) errors.push(state.error);
     const proposals = state.proposals.filter(p => SEND_RAILS.has(p.rail) && (!identity || !p.wallet || p.wallet === identity || p.wallet === env.nodeUrl));
     const movements = mergeMovements({ transfers, transactions: history?.transactions || [], proposals, assets, at: now() });
-    const open = proposals.filter(p => p.status === 'prepared' && Date.parse(p.expiresAt) > now()).at(-1);
+    const open = proposals.filter(p => p.status === 'prepared' && Date.parse(p.expiresAt) > now() && isReviewable(p)).at(-1);
     const spendBlockers = state.policy ? [] : ['no_policy'];
     return {
       status: 'ready', network: await provenNetwork(env), nodeUrl: env.nodeUrl, fix: null, error: errors[0] || null,
       assets: balances(btc, assets, movements), movements,
       canReceive: true, canSpend: !spendBlockers.length, spendBlockers,
-      openProposal: open ? { ...open, fields: proposalFields(open) } : null,
+      openProposal: open ? { ...open, fields: proposalFields(open), review: sendReview(open) } : null,
     };
   }
 

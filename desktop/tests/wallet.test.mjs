@@ -199,18 +199,21 @@ test('open sends are reconciled on refresh and shown once', async t => {
   addProposals(page.root,
     proposal({ status: 'confirmed', assetId: USDT, ticker: 'USDT', precision: 6, baseUnits: 4_000_000, to: 'sbc:wvout:paid' }),
     proposal({ status: 'unknown', rail: 'rgb-bitcoin', amountSats: 7000, to: 'tb1qdestination', sendStartedAt: new Date(NOW - 500).toISOString() }),
-    proposal({ status: 'prepared', assetId: USDT, precision: 6, baseUnits: 1, to: 'sbc:wvout:next' }),
+    proposal({ status: 'executing', assetId: USDT, precision: 6, baseUnits: 3, to: 'sbc:wvout:interrupted', sendStartedAt: new Date(NOW - 400).toISOString() }),
+    proposal({ status: 'prepared', assetId: USDT, precision: 6, baseUnits: 1, spendableBaseUnits: 10, to: 'sbc:wvout:next' }),
+    proposal({ status: 'prepared', assetId: USDT, precision: 6, baseUnits: 1, to: 'sbc:wvout:older-version' }),
     proposal({ status: 'prepared', assetId: USDT, precision: 6, baseUnits: 2, to: 'sbc:wvout:other-node', wallet: 'another-node' }));
   await page.overview();
   assert.equal(reconciled.length, 0);
   const { computer } = await page.overview({ refresh: true });
-  assert.equal(reconciled.length, 1);
+  assert.equal(reconciled.length, 2);
   const paid = computer.movements.filter(m => m.txid === txid('a'));
   assert.equal(paid.length, 1);
   assert.ok(paid[0].proposalId);
-  const lost = computer.movements.find(m => m.state === 'uncertain');
+  const lost = computer.movements.find(m => m.state === 'uncertain' && m.assetId === 'btc');
   assert.deepEqual([lost.assetId, lost.amount, lost.proposalId], ['btc', '7000', reconciled[0]]);
   assert.equal(computer.openProposal.to, 'sbc:wvout:next');
+  assert.deepEqual([computer.openProposal.review.amount, computer.openProposal.review.assetLeft, computer.openProposal.review.maxFeeSats], ['1', '9', '900']);
   assert.deepEqual(computer.spendBlockers, ['no_policy']);
 });
 
