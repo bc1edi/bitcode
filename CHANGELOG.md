@@ -13,7 +13,8 @@ The Android app gets its own wallet. Payments still run on test networks only.
   [docs/mobile-wallet.md](docs/mobile-wallet.md).
 - The app opens on the wallet when no computer is linked, and the app lock covers
   the wallet too.
-- The app icon is the Hash Sat.
+- The app icon is the Hash Sat. In the wallet, its lime marks what protects your
+  funds.
 - The release includes a signed APK for 64-bit ARM phones, with Android 7.0 or
   later. The chats still need bitcode Desktop 1.2.0 or later.
 
