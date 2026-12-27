@@ -26,7 +26,7 @@ const SEND_RAILS = new Set(['rgb', 'rgb-bitcoin']);
 // A proposal saved by an earlier version may lack the figures the review shows.
 const isReviewable = p => p.feeLimitSats != null && (p.rail === 'rgb-bitcoin' ? p.balanceSats : p.spendableBaseUnits) != null;
 const UNSETTLED = new Set(['executing', 'submitted', 'unknown']);
-const ASSET_STATES = { Initiated: 'waiting', WaitingCounterparty: 'waiting', WaitingConfirmations: 'confirming', Settled: 'done', Failed: 'failed' };
+const ASSET_STATES = { Initiated: 'waiting', WaitingCounterparty: 'waiting', WaitingBroadcast: 'waiting', WaitingConfirmations: 'confirming', Settled: 'done', Failed: 'failed' };
 // A send that left the computer, or may have, but that the node does not list yet.
 const UNLISTED_STATES = { executing: 'uncertain', unknown: 'uncertain', submitted: 'waiting', failed: 'failed' };
 

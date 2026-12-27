@@ -132,6 +132,14 @@ test('the page gets balances and movements in the shape of the contract', async 
   } finally { c.shutdown(); }
 });
 
+test('a token that the payer has not broadcast yet is on its way, not a payment to check', async t => {
+  const transfer = { idx: 7, status: 'WaitingBroadcast', kind: 'ReceiveBlind', txid: txid('d'), assignments: [fungible(4_000_000)], requested_assignment: fungible(4_000_000), created_at: SECS, updated_at: SECS };
+  const { fetch } = node();
+  const chain = { fetch: async (url, init) => (new URL(url).pathname === '/listtransfers' ? answer({ transfers: [transfer] }) : fetch(url, init)) };
+  const { movements } = (await direct(t, { chain }).overview()).computer;
+  assert.deepEqual(movements.filter(m => m.assetId === USDT).map(m => [m.direction, m.state]), [['in', 'waiting']]);
+});
+
 test('with the euro value off no price request leaves the computer', async t => {
   isolateHome(t);
   const web = publicWeb();
