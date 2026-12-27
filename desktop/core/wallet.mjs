@@ -14,7 +14,7 @@ export const MUTINYNET_HEIGHT_URL = 'https://mutinynet.com/api/blocks/tip/height
 const HEIGHT_TOLERANCE = 20;
 const CACHE_MS = 5 * 60_000;
 const MAX_MOVEMENTS = 50;
-const TIMEOUTS = { node: 10_000, refresh: 8000, reconcile: 15_000, fix: 4000, oldWallet: 8000, price: 8000, height: 5000 };
+const TIMEOUTS = { node: 10_000, refresh: 8000, reconcile: 15_000, fix: 4000, price: 8000, height: 5000 };
 
 // The same KaleidoSwap test USDT contracts as the phone (TokenCatalog.kt).
 const TEST_USDT = [
@@ -159,7 +159,7 @@ export function createWalletOverview({
   const limits = { ...TIMEOUTS, ...timeouts };
   const root = path.join(home, 'desktop');
   const price = createPriceReader({ fetchImpl: publicFetch, enabled: () => settings.showEuro, now, timeoutMs: limits.price });
-  let tip = null, signet = null;
+  let tip = null;
 
   async function mutinynetHeight() {
     if (tip && now() - tip.readAt < CACHE_MS) return tip.height;
@@ -259,35 +259,18 @@ export function createWalletOverview({
     return { status: 'not_shared', name: typeof latest.name === 'string' ? latest.name : null, ...empty };
   }
 
-  async function readSignetWallet() {
-    const overview = await finance.methods['finance.overview']({ protocol: 'bitcoin' });
-    const confirmed = overview?.env?.environment === 'test' ? overview.balance?.confirmedSats : null;
-    return Number.isSafeInteger(confirmed) ? String(confirmed) : null;
-  }
-
-  // The old Signet wallet is queried on a public indexer, one address at a time, so its balance is kept for a while.
-  async function oldWallet(refresh) {
+  // Reading its balance would send its addresses to a public indexer: only the Node page does it.
+  function oldWallet() {
     try {
       const network = resolveNetwork(config());
-      if (network.name !== 'signet' || !bitcoinWallet(network).exists()) return null;
+      return network.name === 'signet' && bitcoinWallet(network).exists() ? { network: 'signet', confirmedSats: null } : null;
     } catch { return null; }
-    if (!signet || (!signet.pending && (refresh || now() - signet.readAt >= CACHE_MS))) {
-      const entry = { confirmedSats: signet?.confirmedSats ?? null, readAt: now() };
-      entry.pending = readSignetWallet()
-        .then(confirmedSats => { entry.confirmedSats = confirmedSats ?? entry.confirmedSats; })
-        .catch(() => {})
-        .finally(() => { entry.pending = null; });
-      signet = entry;
-    }
-    const current = signet;
-    if (current.pending) await withDeadline(current.pending, limits.oldWallet, 'the Signet indexer').catch(() => {});
-    return { network: 'signet', confirmedSats: current.confirmedSats };
   }
 
   return async function overview(params = {}) {
     const { refresh = false, ...unknown } = params;
     if (typeof refresh !== 'boolean' || Object.keys(unknown).length) throw fail('INVALID_PARAMS');
-    const [wallet, old, quote] = await Promise.all([computer(refresh), oldWallet(refresh), price.read().catch(() => null)]);
-    return { at: now(), computer: wallet, phone: phone(), policy: financialState().policy, oldWallet: old, price: quote };
+    const [wallet, quote] = await Promise.all([computer(refresh), price.read().catch(() => null)]);
+    return { at: now(), computer: wallet, phone: phone(), policy: financialState().policy, oldWallet: oldWallet(), price: quote };
   };
 }

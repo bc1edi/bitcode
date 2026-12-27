@@ -93,7 +93,7 @@
     },
     "oldWallet": {
       "network": "signet",
-      "confirmedSats": "12000"
+      "confirmedSats": null
     },
     "price": {
       "eurCentsPerBitcoin": "8500000",
@@ -231,7 +231,7 @@
     },
     "oldWallet": {
       "network": "signet",
-      "confirmedSats": "12000"
+      "confirmedSats": null
     },
     "price": {
       "eurCentsPerBitcoin": "8500000",
@@ -376,7 +376,7 @@
     "policy": null,
     "oldWallet": {
       "network": "signet",
-      "confirmedSats": "12000"
+      "confirmedSats": null
     },
     "price": {
       "eurCentsPerBitcoin": "8500000",
@@ -414,7 +414,7 @@
     },
     "oldWallet": {
       "network": "signet",
-      "confirmedSats": "12000"
+      "confirmedSats": null
     },
     "price": {
       "eurCentsPerBitcoin": "8500000",
@@ -452,7 +452,7 @@
     },
     "oldWallet": {
       "network": "signet",
-      "confirmedSats": "12000"
+      "confirmedSats": null
     },
     "price": {
       "eurCentsPerBitcoin": "8500000",
@@ -490,7 +490,7 @@
     },
     "oldWallet": {
       "network": "signet",
-      "confirmedSats": "12000"
+      "confirmedSats": null
     },
     "price": {
       "eurCentsPerBitcoin": "8500000",
@@ -530,7 +530,7 @@
     },
     "oldWallet": {
       "network": "signet",
-      "confirmedSats": "12000"
+      "confirmedSats": null
     },
     "price": {
       "eurCentsPerBitcoin": "8500000",
@@ -632,7 +632,7 @@
     },
     "oldWallet": {
       "network": "signet",
-      "confirmedSats": "12000"
+      "confirmedSats": null
     },
     "price": null
   }

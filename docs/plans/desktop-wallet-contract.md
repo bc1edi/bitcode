@@ -26,7 +26,7 @@ type WalletOverview = {
   };
   phone: { status: 'not_linked' | 'not_shared' | 'shared'; name: string | null; at: number | null; assets: Balance[]; movements: Movement[] };
   policy: { maxPaymentSats: number; dailyLimitSats: number; maxFeeSats: number; minReserveSats: number } | null;
-  oldWallet: { network: string; confirmedSats: string | null } | null;
+  oldWallet: { network: string; confirmedSats: null } | null;
   price: { eurCentsPerBitcoin: string; at: number; stale: boolean } | null;
 };
 type Balance = { assetId: string; ticker: string; name: string; precision: number; source: 'bitcoin' | 'kaleidoswap-test' | 'unknown'; spendable: string; incoming: string; reserved: string };
@@ -38,6 +38,7 @@ type Movement = { id: string; assetId: string; ticker: string; precision: number
 - Un token con una quantità non rappresentabile esattamente (oltre 2^53) si salta, con i suoi movimenti, e `computer.error` lo dice. Tutto il resto resta visibile.
 - Una richiesta di ricezione non ancora pagata non è un movimento.
 - `network` è `mutinynet` solo se il nodo dichiara `SignetCustom` e la sua altezza coincide con quella di Mutinynet, con uno scarto di 20 blocchi. Altrimenti resta `signetcustom`. Il confronto non invia dati del wallet. L'ammissione degli invii dipende dalla classificazione `test`, come oggi.
+- `oldWallet` dice solo che il vecchio wallet Signet esiste. Il saldo si legge dalla pagina Nodo, con `finance.overview`: aprire Wallet non invia i suoi indirizzi a nessuno.
 - `source: 'unknown'` vale per ogni token fuori dal catalogo: non si chiama mai USDT nell'interfaccia.
 
 ## Ricevere

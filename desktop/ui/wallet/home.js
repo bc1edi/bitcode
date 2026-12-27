@@ -11,7 +11,7 @@ export function createHome({ parts, W, limits, actions }) {
   const { h, t, fill, glyph, mark, button, squareButton, when, clock, network, testLine, page, heading, alert, section, readOnly, assetCard, movementList } = parts;
 
   function signetNotice(oldWallet) {
-    if (!oldWallet || oldWallet.confirmedSats === '0' || W.noticeSeen || noticeSeen()) return null;
+    if (!oldWallet || W.noticeSeen || noticeSeen()) return null;
     return alert({ className: 'wtop', lead: glyph('info'), title: t('wa_signetTitle'), body: t('wa_signetBody'), actions: [button(t('wa_openNode'), { onClick: actions.openOldWallet }),
       button(t('wa_understood'), { variant: 'ghost', onClick: () => { W.noticeSeen = true; rememberNotice(); actions.rerender(); document.querySelector('.w h1')?.focus(); } })] });
   }

@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import test from 'node:test';
-import { confirmedBalanceHistory, viewName } from '../ui/finance.js';
+import { confirmedBalanceHistory, createFinanceView, viewName } from '../ui/finance.js';
 import { amountInput, amountText, dayOf, euroText, parseAmount, satsText } from '../ui/wallet/format.js';
 import { checkLimits } from '../ui/wallet/limits.js';
 import { checkDraft, largestAmount, outcomeOf } from '../ui/wallet/review.js';
@@ -103,6 +103,33 @@ test('the old view name opens the Wallet', () => {
   assert.equal(viewName('bitcoin'), 'wallet');
   assert.equal(viewName('node'), 'node');
   assert.equal(typeof confirmedBalanceHistory, 'function');
+});
+
+test('the addresses of the old wallet are read from the Node page only', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const drawing = { setAttribute() {}, append() {} };
+  globalThis.document = { createElementNS: () => drawing, createTextNode: () => drawing, getElementById: () => null, documentElement: { lang: 'it' } };
+  globalThis.matchMedia = () => ({ matches: true });
+  t.after(() => { delete globalThis.document; delete globalThis.matchMedia; });
+  const asked = [], h = (tag, attributes, ...children) => ({ ...attributes, children });
+  const textOf = node => (Array.isArray(node) ? node.map(textOf).join(' ') : node && typeof node === 'object' ? textOf(node.children ?? []) : node ?? '');
+  const find = (node, id) => (Array.isArray(node) ? node.reduce((found, child) => found || find(child, id), null) : !node || typeof node !== 'object' ? null : node.id === id ? node : find(node.children ?? [], id));
+  const api = async (method, params) => {
+    if (method === 'wallet.overview') return fixture.ready;
+    if (method === 'finance.overview') { asked.push(params.protocol); return params.protocol === 'bitcoin' ? { env: { status: 'connected', environment: 'test' }, balance: { confirmedSats: 12_000 } } : { env: { status: 'not_configured' } }; }
+    return {};
+  };
+  let view = 'wallet';
+  const nodeView = { summary: () => ({ loaded: true, instances: [], candidates: [] }), watch() {} };
+  const finance = createFinanceView({ h, api, toast() {}, guard: fn => fn, t: key => walletTexts.it[key] ?? key, language: () => 'it', showsEuro: () => false, currentView: () => view, showView: next => { view = next; }, rerender() {}, nodeView });
+  const settle = () => new Promise(resolve => setImmediate(() => setImmediate(resolve)));
+  finance.walletPage(); await settle();
+  find(finance.walletPage(), 'w-protocols').onClick(); await settle();
+  finance.walletPage(); await settle();
+  assert.ok(asked.includes('lightning') && !asked.includes('bitcoin'), asked.join());
+  finance.nodePage(() => {}); await settle();
+  assert.equal(asked.filter(protocol => protocol === 'bitcoin').length, 1);
+  assert.match(textOf(finance.nodePage(() => {})), /Saldo su Signet 0,00012000/);
 });
 
 test('both languages have the same texts, with the same values to fill', () => {
