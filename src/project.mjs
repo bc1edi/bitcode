@@ -1,14 +1,13 @@
-import { existsSync, readFileSync, realpathSync } from "node:fs";
+import { existsSync } from "node:fs";
 import path from "node:path";
+import { projectRoot, readProjectFile } from "./project-files.mjs";
+
+export { projectRoot, relativeProjectPath, resolveWorkspacePath } from "./project-files.mjs";
 
 export const PROFILES = new Set(["code", "bitcoin", "rgb"]);
 
-export function projectRoot(cwd = process.cwd()) {
-  return realpathSync(path.resolve(cwd));
-}
-
-function json(file) {
-  try { return JSON.parse(readFileSync(file, "utf8")); } catch { return null; }
+function manifest(root) {
+  try { return JSON.parse(readProjectFile(root, "package.json") ?? "null"); } catch { return null; }
 }
 
 // Deliberately use only package/configuration signals. A README can mention
@@ -20,7 +19,7 @@ export function detectsBitcoinProject(cwd = process.cwd()) {
     "cashu.toml", "cashu.json", "wavelength.toml", "wavelength.json",
   ];
   if (configNames.some(name => existsSync(path.join(root, name)))) return true;
-  const pkg = json(path.join(root, "package.json"));
+  const pkg = manifest(root);
   const names = Object.keys({ ...(pkg?.dependencies || {}), ...(pkg?.devDependencies || {}), ...(pkg?.peerDependencies || {}) });
   const known = /(?:^|[\/@_-])(bitcoin-core|bitcoind-rpc|bitcoinjs-lib|ln-service|lnd-grpc|lightning|cashu|taproot-assets?|tapd|wavelength)(?:$|[\/@_-])/i;
   return known.test(String(pkg?.name || "")) || names.some(name => known.test(name));
@@ -43,52 +42,22 @@ export function discoverProject(cwd = process.cwd()) {
   };
   const commands = [];
   const add = (command, kind) => { if (!commands.some(x => x.command === command)) commands.push({ command, kind }); };
-  const pkg = json(files.package);
+  const pkg = manifest(root);
   if (pkg?.scripts && typeof pkg.scripts === "object") {
     for (const [name] of Object.entries(pkg.scripts)) {
       if (/^(test|lint|build)(?::|$)/.test(name)) add(`npm run ${name}`, name.split(":")[0]);
     }
   }
   if (existsSync(files.make)) {
-    const text = readFileSync(files.make, "utf8");
+    const text = readProjectFile(root, "Makefile") ?? "";
     for (const name of ["test", "lint", "build"]) if (new RegExp(`^${name}\\s*:` , "m").test(text)) add(`make ${name}`, name);
   }
   if (existsSync(files.pyproject)) {
-    const text = readFileSync(files.pyproject, "utf8");
+    const text = readProjectFile(root, "pyproject.toml") ?? "";
     if (/pytest|\[tool\.pytest/i.test(text)) add("pytest", "test");
     if (/ruff/i.test(text)) add("ruff check .", "lint");
   }
   if (existsSync(files.cargo)) { add("cargo test", "test"); add("cargo build", "build"); }
   if (existsSync(files.go)) { add("go test ./...", "test"); add("go build ./...", "build"); }
   return { root, files: Object.fromEntries(Object.entries(files).filter(([, file]) => existsSync(file))), commands };
-}
-
-function contains(root, candidate) {
-  const rel = path.relative(root, candidate);
-  return rel === "" || (!rel.startsWith(".." + path.sep) && rel !== ".." && !path.isAbsolute(rel));
-}
-
-// Resolves both existing paths and paths whose final component does not exist.
-// Every existing ancestor is realpathed, preventing traversal through symlinks.
-export function resolveWorkspacePath(root, input = ".") {
-  const realRoot = projectRoot(root);
-  const candidate = path.resolve(realRoot, input);
-  if (!contains(realRoot, candidate)) throw new Error("path is outside the project root");
-  let ancestor = candidate;
-  const suffix = [];
-  while (!existsSync(ancestor)) {
-    const parent = path.dirname(ancestor);
-    if (parent === ancestor) throw new Error("path has no existing ancestor");
-    suffix.unshift(path.basename(ancestor));
-    ancestor = parent;
-  }
-  const realAncestor = realpathSync(ancestor);
-  if (!contains(realRoot, realAncestor)) throw new Error("path resolves outside the project root through a symlink");
-  const resolved = suffix.length ? path.join(realAncestor, ...suffix) : realAncestor;
-  if (!contains(realRoot, resolved)) throw new Error("path resolves outside the project root");
-  return resolved;
-}
-
-export function relativeProjectPath(root, file) {
-  return path.relative(projectRoot(root), file).split(path.sep).join("/") || ".";
 }

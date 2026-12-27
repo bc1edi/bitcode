@@ -124,7 +124,7 @@ export async function main(argv) {
   if (opts.command === "attach") return attachCommand(opts.commandArgs || [], config, opts);
   if (opts.command === "finance") return financeCommand(opts.commandArgs || [], config, opts);
   if (opts.command === "commands") return printData(loadCommands().map(({ name, description }) => ({ name, description })), opts);
-  if (opts.command === "skills") return printData(loadSkills(), opts);
+  if (opts.command === "skills") return printData(loadSkills().map(({ name, file, description }) => ({ name, file, description })), opts);
   if (opts.command === "session" && ![undefined, "list"].includes(opts.commandArgs?.[0])) {
     throw new Error("use /session in interactive mode for save/load/export, or --resume for one-shot continuation");
   }

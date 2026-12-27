@@ -1,5 +1,5 @@
 import { bitcodeHome } from "./paths.mjs";
-import { isProtected } from "./shell-boundary.mjs";
+import { listProjectDir, readProjectFile } from "./project-files.mjs";
 import { existsSync, readFileSync, readdirSync, realpathSync, statSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -7,10 +7,10 @@ import { fileURLToPath } from "node:url";
 export function projectInstructions(cwd = process.cwd()) {
   const dirs = [];
   for (let dir = path.resolve(cwd); ; dir = path.dirname(dir)) { dirs.unshift(dir); if (path.dirname(dir) === dir) break; }
-  const files = dirs.map(dir => path.join(dir, "AGENTS.md")).filter(file => existsSync(file) && !isProtected(file));
+  const found = dirs.map(dir => ({ file: path.join(dir, "AGENTS.md"), text: readProjectFile(dir, "AGENTS.md", { sharedMarkdown: true }) }));
   let remaining = 60_000;
-  return files.map(file => {
-    const text = readFileSync(file, "utf8");
+  return found.flatMap(({ file, text }) => {
+    if (text === null) return [];
     const body = text.slice(0, Math.max(0, remaining)); remaining -= body.length;
     return { file, body: body + (body.length < text.length ? "\n[truncated; read the complete file before working in this scope]" : "") };
   });
@@ -19,18 +19,17 @@ export function projectInstructions(cwd = process.cwd()) {
 export function loadSkills(cwd = process.cwd()) {
   const here = path.dirname(fileURLToPath(import.meta.url));
   const bundled = [path.join(here, "../content/skills"), path.join(here, "skills")].find(existsSync);
-  const roots = [...(bundled ? [bundled] : []), path.join(bitcodeHome(), "skills"), path.join(cwd, ".agents", "skills"), path.join(cwd, ".bitcode", "skills")];
+  const own = [...(bundled ? [bundled] : []), path.join(bitcodeHome(), "skills")].filter(existsSync).flatMap(root =>
+    readdirSync(root, { withFileTypes: true }).filter(entry => entry.isDirectory()).map(entry => ({ root, name: entry.name, project: null })));
+  const local = [".agents", ".bitcode"].map(folder => path.join(cwd, folder, "skills")).flatMap(root =>
+    listProjectDir(cwd, root).filter(entry => entry.directory).map(entry => ({ root, name: entry.name, project: cwd })));
   const skills = new Map();
-  for (const root of roots) {
-    if (!existsSync(root)) continue;
-    for (const entry of readdirSync(root, { withFileTypes: true })) {
-      if (!entry.isDirectory()) continue;
-      const file = path.join(root, entry.name, "SKILL.md");
-      if (!existsSync(file)) continue;
-      const text = readFileSync(file, "utf8");
-      const description = /^description:\s*(.+)$/m.exec(text)?.[1]?.replace(/^["']|["']$/g, "") || "Local skill";
-      skills.set(entry.name, { name: entry.name, file, description });
-    }
+  for (const { root, name, project } of [...own, ...local]) {
+    const file = path.join(root, name, "SKILL.md");
+    const text = project ? readProjectFile(project, file) : existsSync(file) ? readFileSync(file, "utf8") : null;
+    if (text === null) continue;
+    const description = /^description:\s*(.+)$/m.exec(text)?.[1]?.replace(/^["']|["']$/g, "") || "Local skill";
+    skills.set(name, { name, file, description, ...(project ? { project } : {}) });
   }
   return [...skills.values()];
 }
@@ -173,5 +172,7 @@ export function readSkillResource(skill, resource = 'SKILL.md') {
   const root = realpathSync(path.dirname(skill.file));
   const file = realpathSync(path.resolve(root, resource));
   if (!file.startsWith(root + path.sep) || statSync(file).size > 50_000) throw new Error('Skill resource denied');
-  return readFileSync(file, 'utf8');
+  const text = skill.project ? readProjectFile(skill.project, file) : readFileSync(file, 'utf8');
+  if (text === null) throw new Error('Skill resource denied');
+  return text;
 }

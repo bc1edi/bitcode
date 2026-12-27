@@ -4,6 +4,7 @@
 // The filename (without .md) is the item's name.
 import { readdirSync, readFileSync, existsSync } from "node:fs";
 import path from "node:path";
+import { listProjectDir, readProjectFile } from "./project-files.mjs";
 
 function parseFrontmatter(raw) {
   if (!raw.startsWith("---\n") && !raw.startsWith("---\r\n")) {
@@ -27,12 +28,14 @@ function parseFrontmatter(raw) {
 
 // Reads every *.md file directly inside `dir` (no recursion). Returns
 // [] if the directory doesn't exist — these features are all optional.
-export function loadMarkdownDir(dir) {
-  if (!existsSync(dir)) return [];
+// `project` is the root of the project the folder belongs to: links that leave it are skipped.
+export function loadMarkdownDir(dir, project = null) {
+  const names = project ? listProjectDir(project, dir).map(({ name }) => name) : existsSync(dir) ? readdirSync(dir).sort() : [];
   const items = [];
-  for (const file of readdirSync(dir).sort()) {
+  for (const file of names) {
     if (!file.endsWith(".md")) continue;
-    const raw = readFileSync(path.join(dir, file), "utf8");
+    const raw = project ? readProjectFile(project, path.join(dir, file)) : readFileSync(path.join(dir, file), "utf8");
+    if (raw === null) continue;
     const { meta, body } = parseFrontmatter(raw);
     items.push({
       name: file.slice(0, -3),

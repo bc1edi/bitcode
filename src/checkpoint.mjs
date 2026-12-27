@@ -4,8 +4,8 @@ import { existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, rmSync, co
 import os from "node:os";
 import path from "node:path";
 import { bitcodeHome } from "./paths.mjs";
-import { projectRoot, resolveWorkspacePath, relativeProjectPath } from "./project.mjs";
-import { confinedGit, isProtected } from "./shell-boundary.mjs";
+import { isPrivate, projectRoot, resolveWorkspacePath, relativeProjectPath } from "./project-files.mjs";
+import { confinedGit, isProtected, protectedPaths } from "./shell-boundary.mjs";
 
 const ignored = new Set([".git", "node_modules"]);
 const EXCLUDED_DIRS = new Set([".bitcode", ".aws", ".ssh", ".gnupg"]);
@@ -69,7 +69,9 @@ export function isExcludedCheckpointPath(relPath, root = null, extraHome = null)
     const realRoot = realPathSafe(root);
     const candidate = path.resolve(realRoot, raw);
     const resolved = resolveTargetSafe(candidate);
-    if (homes.some(h => h !== realRoot && isInsideDir(h, resolved))) return true;
+    // An Unattended worktree is a project inside BITCODE_HOME.
+    const isOwn = h => h === realRoot || (isInsideDir(h, realRoot) && isInsideDir(realRoot, resolved));
+    if (homes.some(h => isInsideDir(h, resolved) && !isOwn(h))) return true;
     if (isInsideDir(realRoot, resolved)) {
       const resolvedRel = path.relative(realRoot, resolved).split(path.sep).join("/");
       if (isExcludedRel(resolvedRel)) return true;
@@ -93,7 +95,7 @@ function runGit(root, args) {
   try { return execFileSync(command.file, command.args, { cwd: root, env: command.env, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }); } catch { return null; }
 }
 function isGit(root) { return runGit(root, ["rev-parse", "--is-inside-work-tree"])?.trim() === "true"; }
-function walk(root, base = root, out = new Set(), budget = null) {
+function walk(root, base = root, out = new Set(), budget = null, hidden = protectedPaths()) {
   let names = [];
   try { names = readdirSync(root); } catch { return out; }
   for (const name of names) {
@@ -102,9 +104,9 @@ function walk(root, base = root, out = new Set(), budget = null) {
     if (ignored.has(name)) continue;
     const file = path.join(root, name);
     const rel = path.relative(base, file).split(path.sep).join("/");
-    if (isExcludedCheckpointPath(rel, base)) continue;
+    if (isExcludedCheckpointPath(rel, base) || isPrivate(base, file, hidden)) continue;
     let st; try { st = lstatSync(file); } catch { continue; }
-    if (st.isDirectory()) { walk(file, base, out, budget); continue; }
+    if (st.isDirectory()) { walk(file, base, out, budget, hidden); continue; }
     out.add(rel);
     if (budget && (out.size > budget.files || (budget.bytes -= st.size) < 0)) throw new WorkspaceTooLarge();
   }
@@ -179,7 +181,8 @@ export class TurnCheckpoint {
   finalize() {
     if (!this.active || this.oversized) return [];
     const current = walk(this.root);
-    const all = new Set([...this.before.keys(), ...current].filter(rel => !isExcludedCheckpointPath(rel, this.root)));
+    const hidden = protectedPaths();
+    const all = new Set([...this.before.keys(), ...current].filter(rel => !isExcludedCheckpointPath(rel, this.root) && !isPrivate(this.root, path.join(this.root, rel), hidden)));
     this.after = new Map([...all].map(rel => [rel, fingerprint(path.join(this.root, rel))]));
     this.changed = [...all].filter(rel => this.before.get(rel) !== this.after.get(rel)).sort();
     if (this.index) this.afterIndex = fingerprint(this.index);
@@ -217,7 +220,9 @@ export class TurnCheckpoint {
     }
     if (this.git && this.index) {
       const saved = path.join(this.dir, "index-before");
-      if (existsSync(saved)) copyFileSync(saved, this.index); else removeOne(this.index);
+      // The turn may have left a link here: it is removed, never written through.
+      removeOne(this.index);
+      if (existsSync(saved) && !isProtected(path.dirname(this.index))) copyFileSync(saved, this.index);
     }
     const undone = restore.slice(); this.reset();
     return { ok: true, files: undone };
