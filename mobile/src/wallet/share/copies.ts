@@ -57,6 +57,8 @@ export function createCopies(
   let stoppedFor: string | null = null;
   let notBefore = 0;
   let attempts = 0;
+  /** The user can delete a copy on the computer while this phone is away. */
+  let isCheckDue = false;
   const pump = createPump(link, step);
 
   function tell(change: Partial<CopyReport>): void {
@@ -81,7 +83,21 @@ export function createCopies(
     return latestCopy?.walletId === walletId && (contents === null || latestCopy.contents === contents);
   }
 
+  /** Forgets the last copy when a list that reads well no longer has it. */
+  async function checkStored(): Promise<void> {
+    const { copies, latestCopy } = saved.get();
+    if (!isCheckDue || !copies || !latestCopy || !link.hasFeature('wallet.read')) return;
+    const result = await link.call<{ copies: unknown }>('GET', '/wallet/backup');
+    if (!result.ok || !Array.isArray(result.value.copies)) return;
+    const listed: unknown[] = result.value.copies.map((copy) => copy?.copyId);
+    if (!listed.every((copyId) => typeof copyId === 'string' && COPY_ID.test(copyId))) return;
+    isCheckDue = false;
+    if (listed.includes(latestCopy.copyId) || saved.get().latestCopy?.copyId !== latestCopy.copyId) return;
+    await saved.change({ latestCopy: null }, { keep: true });
+  }
+
   async function step(): Promise<void> {
+    await checkStored();
     const status = readStatus();
     if (!saved.get().copies || !link.hasFeature('wallet.read') || !status?.walletId || isStored(status)) return;
     const name = `${status.walletId} ${status.contents}`;
@@ -156,6 +172,7 @@ export function createCopies(
       // The user may have made room on the computer. A copy too large, or without a key, stays as it is.
       if (report.problem === 'wallet_limit' || report.problem === 'refused') stoppedFor = null;
       attempts = 0;
+      isCheckDue = true;
       void pump.run();
     },
     retry(): void {

@@ -6,7 +6,7 @@ import { FAILURE_CODES, isRecent, isSamePayment, parseProposal, sameDestination 
 import type { FailureCode, ProposalOutcome, ProposalRecord, ProposedPayment, ReceivedProposal, WalletRecordStore } from './proposalRecords.ts';
 import type { SavedShareStore } from './saved.ts';
 
-/** After this long a refresh of the wallet would show a payment that had left. */
+/** After this long a refresh of the wallet would show a payment that had left. Measured by the clock that the user cannot move. */
 const PROOF_MS = 5 * 60_000;
 /** These depend on the proposal alone, so trying again cannot help. */
 const HOPELESS: WalletErrorCode[] = [
@@ -68,6 +68,8 @@ export function createProposals(
   let expiry: unknown = null;
   let isReadDue = false;
   let attempts = 0;
+  /** Of each payment in doubt: when this run of the app first looked for it, and the last refresh too early to prove anything. */
+  const searches = new Map<string, { since: number; earlyRefresh: number | null }>();
   const reader = createPump(link, read);
   const reporter = createPump(link, deliver);
 
@@ -89,7 +91,7 @@ export function createProposals(
 
   function add(received: Pick<ReceivedProposal, 'proposalId' | 'chatName' | 'payment'>): ProposalRecord {
     const { proposalId, chatName, payment } = received;
-    const record: ProposalRecord = { proposalId, chatName, payment, phase: 'open', outcome: null, reported: false, isOrphan: false, txid: null, handedAt: null, at: link.now() };
+    const record: ProposalRecord = { proposalId, chatName, payment, phase: 'open', outcome: null, reported: false, isOrphan: false, txid: null, at: link.now() };
     records.get()?.proposals.push(record);
     return record;
   }
@@ -263,12 +265,12 @@ export function createProposals(
 
     const { assetId, amount, destination } = record.payment;
     const payment = { txid: review.txid, assetId, amount, destination, at: link.now() };
-    Object.assign(record, { phase: 'handed', txid: review.txid, handedAt: payment.at, at: payment.at });
+    Object.assign(record, { phase: 'handed', txid: review.txid, at: payment.at });
     records.get()?.payments.push(payment);
     setLive({ step: 'signing' });
     if (!(await records.save())) {
       // The old note may be the one on the phone, so this one goes back to it.
-      Object.assign(record, { phase: 'signing', txid: null, handedAt: null });
+      Object.assign(record, { phase: 'signing', txid: null });
       dropPayment(review.txid);
       return stopWith('STORAGE_FAILED');
     }
@@ -285,21 +287,29 @@ export function createProposals(
     if (all) all.payments = all.payments.filter((payment) => payment.txid !== txid);
   }
 
+  /** Which refresh came last is told by a change of its date, whatever the date says. */
+  function isProvenAbsent(txid: string, { phase, refreshedAt }: WalletStatus): boolean {
+    const search = searches.get(txid) ?? { since: link.elapsedMs(), earlyRefresh: refreshedAt };
+    searches.set(txid, search);
+    if (link.elapsedMs() - search.since > PROOF_MS) return phase === 'ready' && refreshedAt !== null && refreshedAt !== search.earlyRefresh;
+    search.earlyRefresh = refreshedAt;
+    return false;
+  }
+
   /** A proposal the wallet had when the app closed, or left in doubt, takes its result from the history. */
   function settleFromHistory(): void {
     const { movements, loaded } = controller.getState();
     const status = readStatus();
     if (!loaded || !status) return;
     for (const record of records.get()?.proposals ?? []) {
-      const { phase, outcome, txid, handedAt } = record;
+      const { phase, outcome, txid } = record;
       const isOpen = phase === 'handed' ? !isBusy(record) : phase === 'closed' && outcome?.state === 'uncertain';
-      if (!isOpen || txid === null || handedAt === null) continue;
+      if (!isOpen || txid === null) continue;
       const movement = movements.find((known) => known.txid === txid);
-      const isProvenAbsent = status.phase === 'ready' && status.refreshedAt !== null && status.refreshedAt > handedAt + PROOF_MS;
       const found: ProposalOutcome = movement
         ? movement.state === 'failed' ? { state: 'failed', code: 'OTHER' } : { state: movement.state === 'uncertain' ? 'uncertain' : 'sent' }
         // Before the network the wallet writes the send, which the history shows: without it nothing has left.
-        : isProvenAbsent ? { state: 'failed', code: 'INTERRUPTED' } : { state: 'uncertain' };
+        : isProvenAbsent(txid, status) ? { state: 'failed', code: 'INTERRUPTED' } : { state: 'uncertain' };
       if (found.state !== outcome?.state) void close(record, found);
     }
   }

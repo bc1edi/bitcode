@@ -42,6 +42,21 @@ test('the examples of the contract are read, and what it refuses is not', () => 
   assert.deepEqual([...FAILURE_CODES], load('wallet-propose/schema.json').definitions.OutcomeRequest.oneOf[1].properties.code.enum);
 });
 
+test('the texts of the agent hold nothing invisible, on one line and within their length', () => {
+  const [example] = load('wallet-propose/exchanges.json').find(({ name }) => name === 'open proposal').response.body.proposals;
+  const read = (reason, chatName = 'Chat') => parseProposal({ ...example, reason, chatName });
+  const unseen = [0xad, 0x115f, 0x200b, 0x202e, 0x2066, 0x2800, 0x3164, 0xfe0f, 0xe0041].map((code) => String.fromCodePoint(code));
+  for (const character of unseen) {
+    const { proposal } = read(`Pay${character}ment`, `Ch${character}at`);
+    assert.deepEqual([proposal.payment.reason, proposal.chatName], ['Payment', 'Chat'], character.codePointAt(0).toString(16));
+    assert.deepEqual(read(character), { ok: false, proposalId: example.proposalId, code: 'OTHER' });
+  }
+  assert.equal(read('  two\n\tlines ').proposal.payment.reason, 'two lines');
+  const long = read('r'.repeat(281), 'c'.repeat(81)).proposal;
+  assert.deepEqual([long.payment.reason.length, long.chatName.length], [280, 80]);
+  assert.equal(long.payment.reason.at(-1), String.fromCodePoint(0x2026));
+});
+
 test('a proposal is shown, prepared by the wallet, allowed by the computer and signed once', async (t) => {
   const world = await accepting(t);
   const proposalId = await world.propose();
@@ -182,6 +197,28 @@ test('the app closes at every step: the payment leaves once or not at all, and t
     await world.settle();
     assert.equal(await world.onDesktop(proposalId), 'uncertain');
     await world.advance(6 * 60_000);
+    await world.wallet.engine.refresh();
+    await world.settle();
+    assert.equal(await world.onDesktop(proposalId), 'failed INTERRUPTED');
+  });
+  await t.test('after the wallet has it, with a clock that jumps ahead', async (s) => {
+    const world = await accepting(s);
+    const proposalId = await reviewed(world);
+    world.wallet.hold('confirmSend');
+    void world.share.actions.confirmProposal();
+    await world.settle();
+    await world.boot();
+    const refreshWithClockAhead = async () => {
+      world.wallet.setState({ refreshedAt: world.now() + 3_600_000 });
+      await world.settle();
+    };
+    await refreshWithClockAhead();
+    assert.equal(await world.onDesktop(proposalId), 'uncertain');
+    // Time alone proves nothing: the last refresh is still the early one.
+    await world.advance(6 * 60_000);
+    world.wallet.setState({});
+    await world.settle();
+    assert.equal(await world.onDesktop(proposalId), 'uncertain');
     await world.wallet.engine.refresh();
     await world.settle();
     assert.equal(await world.onDesktop(proposalId), 'failed INTERRUPTED');
