@@ -123,6 +123,15 @@ test("a lost answer stays unknown, is never sent again and is found on the node"
   assert.equal(x.node.sent.length, 1);
 });
 
+test("two payments of the same amount confirmed together leave one at a time", async t => {
+  const x = setup(t);
+  const proposals = [await x.prepare({ amountSats: 15_000 }), await x.prepare({ amountSats: 15_000, to: OTHER })];
+  const results = await Promise.allSettled(proposals.map(p => x.execute(p.id)));
+  assert.deepEqual(results.map(r => r.status), ["fulfilled", "rejected"]);
+  assert.match(results[1].reason.message, /same amount has an unknown outcome/);
+  assert.deepEqual([x.node.sent.length, ...proposals.map(p => x.find(p.id).status)], [1, "submitted", "prepared"]);
+});
+
 test("a lost request is not mistaken for an earlier, dearer or repeated payment", async t => {
   const x = setup(t);
   x.node.pay(20_000, "e1".repeat(32));

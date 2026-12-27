@@ -19,10 +19,10 @@ const sendsOf = (outgoing, amountSats) => outgoing.filter(transaction => transac
  * its amount. Another send of the same amount must wait until it is settled.
  * @param {any} proposal @param {any[]} proposals
  */
-export const findUnsettledTwin = (proposal, proposals) => proposals.find(p => p.id !== proposal.id && railOf(p) === RAIL && p.wallet === proposal.wallet
+const findUnsettledTwin = (proposal, proposals) => proposals.find(p => p.id !== proposal.id && railOf(p) === RAIL && p.wallet === proposal.wallet
   && p.amountSats === proposal.amountSats && ["executing", "unknown"].includes(p.status) && !p.txid) || null;
 
-export const UNSETTLED_TWIN = "a payment of the same amount has an unknown outcome; reconcile it first";
+const twinConflict = (proposal, proposals) => findUnsettledTwin(proposal, proposals) ? "a payment of the same amount has an unknown outcome; reconcile it first" : null;
 
 async function readFeeLimitSats(ctx, { amountSats, feeRate, to }) {
   const { outputVbytes } = parseTestAddress(to, ctx.network);
@@ -75,7 +75,8 @@ export function createRgbBitcoinRail(impls = {}) {
       }
       return { wallet: ctx.identity, to: address, amountSats, feeRate, feeLimitSats, earlierTxids, ...balance };
     },
-    conflicts: (proposal, proposals) => findUnsettledTwin(proposal, proposals) ? UNSETTLED_TWIN : null,
+    conflicts: twinConflict,
+    executionConflict: twinConflict,
     async live(ctx, p) {
       await assertPaysFrom(ctx, p);
       if (!(await readFeeLimitSats(ctx, p) <= p.feeLimitSats)) throw new Error("the network fee may now exceed the approved maximum; prepare the payment again");

@@ -19,7 +19,7 @@ import { financeStatus, setFinancePolicy, prepareBitcoin, executeBitcoin, reconc
 import { cancelProposal, closeUnlistedProposal, executeProposal, prepareProposal, publicProposal, reconcileProposal, recoverProposal } from '../../src/finance/engine.mjs';
 import { createRails } from '../../src/finance/rails/index.mjs';
 import { createRgbRail, probeRlnNetwork } from '../../src/finance/rails/rgb.mjs';
-import { UNSETTLED_TWIN, createRgbBitcoinRail, findUnsettledTwin } from '../../src/finance/rails/rgb-bitcoin.mjs';
+import { createRgbBitcoinRail } from '../../src/finance/rails/rgb-bitcoin.mjs';
 import { proposalFields, sendReview } from '../../src/finance/review.mjs';
 import { rgbServer } from '../../src/rgb/tools.mjs';
 import { isSameNetwork, signetByFirstBlock } from '../../src/bitcoin/signet.mjs';
@@ -382,22 +382,19 @@ export function createFinance({ home, emit = () => {}, configImpl, saveConfigImp
     sending.add(proposalId);
     try {
       await requireTestRgb();
-      const { proposal, proposals } = nodeProposal(proposalId);
-      if (proposal.rail === 'rgb-bitcoin' && findUnsettledTwin(proposal, proposals)) throw fail('POLICY_DENIED', UNSETTLED_TWIN);
       const res = await executeProposal(nodeRails(), config(), proposalId, { root: financeRoot(), approve: async p => p.id === proposalId && p.status === 'prepared' });
       emit('finance', { type: 'proposal', proposal: { id: proposalId, ...res } });
       return res;
     } catch (error) {
       // The store marks a proposal as executing before anything can leave.
-      if (['prepared', 'rejected'].includes(nodeProposal(proposalId).proposal.status)) throw fail('PAYMENT_NOT_SENT', error.message);
+      if (['prepared', 'rejected'].includes(nodeProposal(proposalId).status)) throw fail('PAYMENT_NOT_SENT', error.message);
       throw error;
     } finally { sending.delete(proposalId); }
   }
   function nodeProposal(proposalId) {
-    const { proposals } = financeStatus({ root: financeRoot() });
-    const proposal = proposals.find(p => p.id === proposalId && ['rgb', 'rgb-bitcoin'].includes(p.rail));
+    const proposal = financeStatus({ root: financeRoot() }).proposals.find(p => p.id === proposalId && ['rgb', 'rgb-bitcoin'].includes(p.rail));
     if (!proposal) throw fail('NOT_FOUND', 'Proposal not found');
-    return { proposal, proposals };
+    return proposal;
   }
   async function requireTestRgb() {
     const env = await verify('rgb');
@@ -423,7 +420,7 @@ export function createFinance({ home, emit = () => {}, configImpl, saveConfigImp
   // answer. After a crash the send is never repeated: a proposal that had not
   // reached the node is rejected, any other one is looked up on the node.
   async function reconcileRgb({ proposalId }) {
-    const { proposal } = nodeProposal(proposalId);
+    const proposal = nodeProposal(proposalId);
     const summary = { id: proposalId, rail: proposal.rail, status: proposal.status };
     if (sending.has(proposalId)) return { ...summary, status: 'executing' };
     if (FINAL_STATES.has(proposal.status)) return summary;
