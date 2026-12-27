@@ -1,6 +1,7 @@
 // The encrypted copies on the computer, against the real code of Desktop.
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { backupReminder } from '../src/wallet/backupReminder.ts';
 import { servers } from './wallet-fake-engine.mjs';
 import { ADDRESS, openShare, usdt } from './wallet-share-desktop.mjs';
 
@@ -134,6 +135,62 @@ test('a third wallet is refused until the user makes room on the computer', asyn
   assert.equal(puts(world).length, sent);
   const { value: copies } = await world.share.actions.loadCopies();
   assert.equal(new Set(copies.map(({ walletId }) => walletId)).size, 2);
+});
+
+const deleteOnDesktop = (world, copyId) => world.desktop.ui('wallet.deletePhoneCopy', { deviceId: world.lan.deviceId, copyId, confirmedId: copyId });
+function reminderOf(world) {
+  const { status, balances } = world.controller.getState();
+  return backupReminder({ status, stored: world.state().copies.stored, balances, dismissedAt: null, now: world.now() });
+}
+
+test('a copy deleted on the computer is missed at the next connection, and made again', async (t) => {
+  const world = await withCopies(t);
+  const { copyId } = world.state().copies.stored;
+  assert.equal(reminderOf(world), null);
+  await deleteOnDesktop(world, copyId);
+  await world.disconnect();
+  await world.advance(60_000);
+  const release = world.wallet.hold('makeStoredCopy');
+  await world.connect();
+  assert.equal(world.state().copies.stored, null);
+  assert.notEqual(reminderOf(world), null);
+  release();
+  await world.settle();
+  assert.equal(world.state().copies.stored.outdated, false);
+  assert.equal(puts(world).length, 2);
+  assert.equal((await world.share.actions.loadCopies()).value.length, 1);
+});
+
+test('a list that cannot be read, or that holds the copy, changes nothing', async (t) => {
+  const world = await withCopies(t);
+  const { stored } = world.state().copies;
+  const { answer } = world.h.computer;
+  const lists = [
+    { copies: null },
+    { copies: [{ copyId: 'cut' }] },
+    { copies: [null] },
+    // Ours, with a field this app cannot read.
+    { copies: [{ copyId: stored.copyId, madeAt: 'yesterday' }] },
+  ];
+  const reconnect = async () => {
+    await world.disconnect();
+    await world.advance(60_000);
+    await world.connect();
+    assert.deepEqual(world.state().copies.stored, stored);
+    assert.equal(puts(world).length, 1);
+  };
+  world.losesAnswer = (method, path) => path === '/wallet/backup';
+  await reconnect();
+  world.losesAnswer = () => false;
+  for (const list of lists) {
+    world.h.computer.answer = async (method, path, body) => {
+      const result = await answer(method, path, body);
+      return method === 'GET' && path === '/wallet/backup' ? { ...result, body: JSON.stringify(list) } : result;
+    };
+    await reconnect();
+  }
+  world.h.computer.answer = answer;
+  await reconnect();
 });
 
 test('turning copies off deletes the key and sends nothing more', async (t) => {
