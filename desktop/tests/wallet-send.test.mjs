@@ -8,6 +8,8 @@ import { openFinanceStore } from '../../src/finance/store.mjs';
 const USDT = 'rgb:lX~ToKsO-Iup7dJ5-UM794sA-9WD21ge-VHYzBGb-E9PA_h0';
 const TO = 'tb1qw508d6qejxtdg4y5r3zarvary0c5xw7kxpjzsx';
 const UI = 'ui:1';
+const EXPIRY = Math.floor(Date.now() / 1000) + 86_000;
+const REQUEST = `rgb:~/~/~/sbc:utxob:abc?expiry=${EXPIRY}&endpoints=rpcs://proxy.example/1.0/json-rpc`;
 const FIRST_NODE = 'http://127.0.0.1:3001', OTHER_NODE = 'http://127.0.0.1:3999';
 const KEYS = { [FIRST_NODE]: '02' + 'aa'.repeat(32), [OTHER_NODE]: '03' + 'bb'.repeat(32) };
 const nodeConfig = () => ({ ...config, mcp: { kaleido: { command: '/bin/false', env: { RLN_NODE_URL: FIRST_NODE } } } });
@@ -18,9 +20,11 @@ function walletDesktop(t, { network = 'SignetCustom' } = {}) {
   const routes = {
     '/networkinfo': () => ({ network, height: 10 }),
     '/address': () => ({ address: TO }),
-    '/decodergbinvoice': () => ({ encryption: 'Required' }),
+    '/decodergbinvoice': () => ({ encryption: 'Required', public_key: 'pk', expiration_timestamp: EXPIRY, recipient_id: 'sbc:utxob:abc', ...node.decoded }),
+    '/listtransfers': () => ({ transfers: [] }),
     '/btcbalance': () => ({ vanilla: { spendable: node.spendable }, colored: { spendable: 0 } }),
-    '/listunspents': () => ({ unspents: [{ utxo: { btc_amount: 100_000, colorable: false, exists: true }, rgb_allocations: [], pending_blinded: 0 }] }),
+    '/listunspents': () => ({ unspents: [{ utxo: { btc_amount: 100_000, colorable: false, exists: true }, rgb_allocations: [], pending_blinded: 0 },
+      { utxo: { btc_amount: 32_000, colorable: true, exists: true }, rgb_allocations: [{ asset_id: USDT, assignment: { type: 'Fungible', value: 21_000_000 } }], pending_blinded: 0 }] }),
     '/listtransactions': async () => { await node.beforeList?.(); return { transactions: node.transactions }; },
     '/rgbinvoice': body => { node.invoices.push(body); return { invoice: 'rgb:~/~/~/sbc:wvout:abc', expiration_timestamp: body.expiration_timestamp }; },
     '/sendbtc': async ({ amount }) => {
@@ -39,7 +43,8 @@ function walletDesktop(t, { network = 'SignetCustom' } = {}) {
     return { ok: !answer.refused, status: answer.refused ? 403 : 200, json: async () => (answer.refused ? { error: answer.refused, name: answer.refused } : answer) };
   };
   const toolsOf = key => [{ name: 'mcp_kaleido_rln_get_node_info', mcpServer: 'kaleido', run: async () => JSON.stringify({ pubkey: key }) },
-    ...['list_assets', 'send_asset', 'list_transfers'].map(name => ({ name: `mcp_kaleido_rln_${name}`, mcpServer: 'kaleido', run: async () => '[]' }))];
+    ...Object.entries({ list_assets: [{ asset_id: USDT, ticker: 'USDT', precision: 6, balance: { spendable: 21_000_000 } }], get_balances: { btc_onchain: { vanilla_spendable_sats: 100_000 } }, send_asset: [], list_transfers: [] })
+      .map(([name, answer]) => ({ name: `mcp_kaleido_rln_${name}`, mcpServer: 'kaleido', run: async () => JSON.stringify(answer) }))];
   const desktop = setup({ config: settings, rgbFetch, rgbMcpTools: async ({ mcp }) => {
     const url = mcp.kaleido.env.RLN_NODE_URL;
     node.opened.push(url);
@@ -60,7 +65,7 @@ function walletDesktop(t, { network = 'SignetCustom' } = {}) {
 test('wallet methods answer only the person at the Desktop', async t => {
   const { c, invoke, prepare, node } = walletDesktop(t);
   for (const origin of [undefined, 'worker', 'attach', 'remote'])
-    for (const method of ['wallet.receive', 'wallet.prepareSend', 'wallet.send', 'wallet.refreshSend', 'wallet.closeSend'])
+    for (const method of ['wallet.receive', 'wallet.prepareSend', 'wallet.send', 'wallet.refreshSend', 'wallet.closeSend', 'wallet.cancelSend'])
       await assert.rejects(c.invoke(method, {}, origin), { code: 'FORBIDDEN_ORIGIN' }, `${method} from ${origin}`);
   const p = await prepare();
   await assert.rejects(invoke('wallet.send', { proposalId: p.id, confirmedId: 'other' }), { code: 'APPROVAL_DIGEST_MISMATCH' });
@@ -146,6 +151,21 @@ test('a payment refused before it leaves has its own code and a status that can 
   const lost = await x.prepare();
   await assert.rejects(send(lost.id), error => error.code !== 'PAYMENT_NOT_SENT' && /outcome unknown/.test(error.message));
   assert.equal(x.node.sends, 0);
+});
+
+test('a prepared payment can be given up, one on its way cannot', async t => {
+  const x = walletDesktop(t);
+  const cancel = async id => (await x.invoke('wallet.cancelSend', { proposalId: id })).status;
+  const usdt = amount => x.invoke('wallet.prepareSend', { assetId: USDT, to: REQUEST, amount });
+  const first = await usdt('1000000');
+  await assert.rejects(usdt('2000000'), /already has an open or settled proposal/);
+  assert.deepEqual([await cancel(first.id), await cancel(first.id)], ['rejected', 'rejected']);
+  assert.equal((await usdt('2000000')).review.amount, '2000000');
+  const p = await x.prepare();
+  await x.invoke('wallet.send', { proposalId: p.id, confirmedId: p.id });
+  await assert.rejects(cancel(p.id), /submitted, expected prepared/);
+  await assert.rejects(cancel('missing'), { code: 'NOT_FOUND' });
+  await assert.rejects(x.c.invoke('wallet.cancelSend', { proposalId: p.id }, 'tray'), { code: 'FORBIDDEN_ORIGIN' });
 });
 
 test('while a payment is being checked nobody is told that it did not leave', async t => {

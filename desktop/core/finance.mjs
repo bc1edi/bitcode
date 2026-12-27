@@ -16,7 +16,7 @@ import { resolveLiquidNetwork } from '../../src/liquid/network.mjs';
 import { resolveCashuNetwork } from '../../src/cashu/network.mjs';
 import { httpGet } from '../../src/http.mjs';
 import { financeStatus, setFinancePolicy, prepareBitcoin, executeBitcoin, reconcileBitcoin } from '../../src/finance/bitcoin.mjs';
-import { closeUnlistedProposal, executeProposal, prepareProposal, publicProposal, reconcileProposal, recoverProposal } from '../../src/finance/engine.mjs';
+import { cancelProposal, closeUnlistedProposal, executeProposal, prepareProposal, publicProposal, reconcileProposal, recoverProposal } from '../../src/finance/engine.mjs';
 import { createRails } from '../../src/finance/rails/index.mjs';
 import { createRgbRail, probeRlnNetwork } from '../../src/finance/rails/rgb.mjs';
 import { UNSETTLED_TWIN, createRgbBitcoinRail, findUnsettledTwin } from '../../src/finance/rails/rgb-bitcoin.mjs';
@@ -448,6 +448,14 @@ export function createFinance({ home, emit = () => {}, configImpl, saveConfigImp
     emit('finance', { type: 'proposal', proposal: res });
     return res;
   }
+  async function walletCancelSend({ proposalId }, origin) {
+    if (!/^(ui:\d+)$/.test(origin || '')) throw fail('FORBIDDEN_ORIGIN');
+    nodeProposal(proposalId);
+    if (sending.has(proposalId)) throw fail('POLICY_DENIED', 'This payment is already being sent');
+    const res = cancelProposal(proposalId, { root: financeRoot() });
+    emit('finance', { type: 'proposal', proposal: res });
+    return res;
+  }
   function reviewProposal({ proposalId }) {
     const found = financeStatus({ root: financeRoot() }).proposals.find(p => p.id === proposalId);
     if (!found) throw fail('NOT_FOUND', 'Proposal not found');
@@ -505,13 +513,14 @@ export function createFinance({ home, emit = () => {}, configImpl, saveConfigImp
       'wallet.prepareSend': p => walletPrepareSend(p),
       'wallet.send': (p, origin) => executeRgb(p, origin),
       'wallet.refreshSend': p => reconcileRgb(p),
-      'wallet.closeSend': (p, origin) => walletCloseSend(p, origin)
+      'wallet.closeSend': (p, origin) => walletCloseSend(p, origin),
+      'wallet.cancelSend': (p, origin) => walletCancelSend(p, origin)
     },
     human: ['finance.configure', 'finance.cashuAllow', 'finance.bitcoin.createWallet', 'finance.bitcoin.policy', 'finance.bitcoin.prepare', 'finance.bitcoin.execute', 'finance.bitcoin.reconcile',
       'finance.lightning.prepare', 'finance.lightning.execute', 'finance.lightning.reconcile',
       'finance.cashu.prepare', 'finance.cashu.execute', 'finance.cashu.reconcile',
       'finance.rgb.prepare', 'finance.rgb.execute', 'finance.rgb.reconcile',
-      'wallet.receive', 'wallet.prepareSend', 'wallet.send', 'wallet.refreshSend', 'wallet.closeSend'],
+      'wallet.receive', 'wallet.prepareSend', 'wallet.send', 'wallet.refreshSend', 'wallet.closeSend', 'wallet.cancelSend'],
     verified
   };
 }

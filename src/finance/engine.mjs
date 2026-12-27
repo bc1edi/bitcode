@@ -238,4 +238,20 @@ export async function closeUnlistedProposal(rails, config, id, { root = process.
   });
 }
 
+/**
+ * Gives up a payment that nobody confirmed, so it stops reserving its amount.
+ * @param {string} id
+ * @param {{ root?: string }} [options]
+ */
+export function cancelProposal(id, { root = process.cwd() } = {}) {
+  return openFinanceStore(root).update((state, audit) => {
+    const p = state.proposals.find(x => x.id === id && x.status === "rejected") || assertProposal(state, id);
+    if (p.status === "prepared") {
+      p.status = "rejected";
+      audit("cancelled", id);
+    }
+    return { id, rail: railOf(p), status: p.status };
+  });
+}
+
 export const activeProposals = proposals => proposals.filter(p => ACTIVE_STATES.has(p.status));

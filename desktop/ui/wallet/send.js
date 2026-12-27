@@ -20,10 +20,21 @@ export function createSend({ parts, W, api, toast, errorText, rerender, rerender
     W.send.assetId = list.some(asset => asset.assetId === wanted) ? wanted : (list.find(asset => kindOf(asset) === 'usdt') || list[0]).assetId;
     rerender();
   }
-  function openReview(proposal) {
-    W.send.review = { proposalId: proposal.id, ...proposal.review, asset: assetById(proposal.review.assetId) };
+  function openReview(proposal, { fromForm = false } = {}) {
+    W.send.review = { proposalId: proposal.id, fromForm, ...proposal.review, asset: assetById(proposal.review.assetId) };
     W.send.assetId = W.send.review.assetId; W.send.failure = null;
     W.page = 'review'; rerender();
+  }
+
+  // Giving up the prepared payment frees its amount, so the same request can be checked again at once.
+  async function edit() {
+    const { review } = W.send, { computer } = W.data;
+    if (W.send.sending || review.isCancelling) return;
+    review.isCancelling = true;
+    try { await api('wallet.cancelSend', { proposalId: review.proposalId }); }
+    catch (error) { toast(errorText(error), true); goHome(); return; }
+    if (computer.openProposal?.id === review.proposalId) computer.openProposal = null;
+    if (W.page === 'review') open(review.assetId);
   }
 
   async function check(event) {
@@ -39,7 +50,7 @@ export function createSend({ parts, W, api, toast, errorText, rerender, rerender
     try {
       const proposal = await api('wallet.prepareSend', { assetId, to, amount: units, ...(feeRate ? { feeRate: Number(feeRate) } : {}) });
       W.send.checking = false;
-      if (W.page === 'send' && W.send.assetId === assetId) openReview(proposal);
+      if (W.page === 'send' && W.send.assetId === assetId) openReview(proposal, { fromForm: true });
     } catch (error) { W.send.checking = false; draft.failure = errorText(error); if (W.page === 'send') rerender(); }
   }
 
@@ -99,7 +110,7 @@ export function createSend({ parts, W, api, toast, errorText, rerender, rerender
   }
   function reviewView() {
     const { review, sending, failure } = W.send, { asset } = review, isBitcoin = review.assetId === 'btc', isExpired = review.expiresAt <= Date.now();
-    const goBack = () => { if (!W.send.sending) open(review.assetId); };
+    const goBack = () => { if (review.fromForm) edit(); else if (!sending) goHome(); };
     if (!asset) return page('wallet:review', 'wflow', header(t('wa_review'), goHome), alert({ lead: glyph('warning'), title: t('wa_unknownToken'), body: t('wa_errorBody') }));
     if (!sending) rerenderAt(review.expiresAt);
     return page('wallet:review', 'wflow', header(t('wa_review'), goBack), h('div', { class: 'wstack' }, h('div', { class: 'wbox' },
@@ -108,7 +119,7 @@ export function createSend({ parts, W, api, toast, errorText, rerender, rerender
       h('div', { class: 'wblock' }, h('h3', {}, t(isBitcoin ? 'wa_toAddress' : 'wa_toRequest')), h('div', { class: 'wcode mono' }, review.to), h('p', { class: 'wnote' }, t(isBitcoin ? 'wa_compareAddress' : 'wa_compareRequest'))),
       costs(review, asset), limits(review, asset)),
     failure ? h('div', { role: 'alert' }, alert({ lead: glyph('warning'), title: t('wa_notSentTitle'), body: failure })) : null,
-    failure ? h('div', { class: 'wactions' }, button(t('wa_redo'), { variant: 'primary big', id: 'w-redo', onClick: goBack })) : [h('div', { class: 'wactions' }, button(t('wa_edit'), { variant: 'big', id: 'w-edit', disabled: !!sending, onClick: goBack }), button(t('wa_confirm'), { variant: 'primary big', id: 'w-confirm', busy: !!sending, disabled: isExpired, onClick: confirm })),
+    failure ? h('div', { class: 'wactions' }, button(t('wa_redo'), { variant: 'primary big', id: 'w-redo', onClick: edit })) : [h('div', { class: 'wactions' }, button(t('wa_edit'), { variant: 'big', id: 'w-edit', disabled: !!sending, onClick: edit }), button(t('wa_confirm'), { variant: 'primary big', id: 'w-confirm', busy: !!sending, disabled: isExpired, onClick: confirm })),
     h('p', { class: 'wnote', role: isExpired ? 'alert' : false }, isExpired ? t('wa_reviewExpired') : fill('wa_noUndo', { time: clock(review.expiresAt) }))]));
   }
   function amountOf(units, asset) {

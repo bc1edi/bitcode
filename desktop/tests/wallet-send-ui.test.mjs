@@ -52,6 +52,29 @@ test('a payment refused before it leaves says that nothing left, and the review 
   }
 });
 
+test('"Edit" gives up the prepared payment and keeps what was typed; only looking at it does not', async () => {
+  const x = page();
+  x.replies['wallet.cancelSend'] = () => ({ status: 'rejected' });
+  x.replies['wallet.prepareSend'] = () => proposal(btc);
+  x.send.open('btc');
+  x.text();
+  Object.assign(x.W.send.drafts.btc, { to: 'tb1qexample', amount: '0,0001' });
+  await x.find('w-check').parent.onSubmit({ preventDefault() {} });
+  assert.equal(x.W.page, 'review');
+  await x.click('w-edit');
+  assert.deepEqual(x.calls.at(-1), ['wallet.cancelSend', { proposalId: 'p1' }]);
+  assert.deepEqual([x.W.page, x.W.send.drafts.btc.amount], ['send', '0,0001']);
+
+  const other = page();
+  other.send.openReview(proposal(btc));
+  await other.click('back');
+  assert.deepEqual([other.W.page, other.calls], ['home', []]);
+  other.replies['wallet.cancelSend'] = refusal('INTERNAL', 'proposal is submitted');
+  other.send.openReview(proposal(btc));
+  await other.click('w-edit');
+  assert.deepEqual([other.W.page, other.calls.at(-1)], ['home', ['toast', 'proposal is submitted']]);
+});
+
 test('the review of a token says that the limits count only its bitcoin', () => {
   const x = page();
   x.send.openReview(proposal(usdt));
