@@ -9,7 +9,7 @@ const FIELD_IDS = { to: 'w-to', amount: 'w-amount', feeRate: 'w-rate' };
 
 export function createSend({ parts, W, api, toast, errorText, rerender, rerenderAt, goHome, openLimits, refresh }) {
   const { h, t, fill, button, glyph, mark, clock, sats, bitcoin, unitOf, withUnit, euroLine, page, flowHeader, field, line, picker, alert, language } = parts;
-  const assets = () => (W.data?.computer.assets || []).filter(asset => asset.assetId === 'btc' || BigInt(asset.spendable) > 0n);
+  const assets = () => (W.data?.computer.assets || []).filter(asset => asset.assetId === 'btc' || BigInt(asset.spendable) > 0n || BigInt(asset.reserved) > 0n);
   const assetById = assetId => W.data.computer.assets.find(asset => asset.assetId === assetId);
   const draftOf = assetId => (W.send.drafts[assetId] ||= emptyDraft());
   const header = (title, onBack) => flowHeader(title, onBack, W.data.computer.network);

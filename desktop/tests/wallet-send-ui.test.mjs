@@ -52,6 +52,17 @@ test('a payment refused before it leaves says that nothing left, and the review 
   }
 });
 
+test('a token held by a payment under way can still be chosen, one that was never owned cannot', () => {
+  const chosen = change => {
+    const x = page();
+    x.W.data = { ...x.W.data, computer: { ...computer, assets: [btc, { ...usdt, ...change }] } };
+    x.send.open(usdt.assetId);
+    return x.W.send.assetId;
+  };
+  assert.equal(chosen({ spendable: '0', reserved: '980250000' }), usdt.assetId);
+  assert.equal(chosen({ spendable: '0', reserved: '0' }), 'btc');
+});
+
 test('"Edit" gives up the prepared payment and keeps what was typed; only looking at it does not', async () => {
   const x = page();
   x.replies['wallet.cancelSend'] = () => ({ status: 'rejected' });
