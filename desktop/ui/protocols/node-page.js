@@ -21,13 +21,14 @@ export function createNodePage({ kit, parts, wallet, nodeView, rerender, openPag
   function bitcoinNodes() {
     const { loaded, instances, candidates } = nodeView.summary();
     const add = () => nodeView.focusForm(() => openPage('bitcoin'));
-    const card = instance => h('div', { class: 'wbox wpad wstack' }, h('div', { class: 'wph' }, h('div', { class: 'wtxt' }, h('b', {}, instance.id), h('p', {}, [instance.id === instance.network ? null : instance.network, t(`nd_${instance.mode}`)].filter(Boolean).join(' · '))),
+    const addButton = variant => button(t('nd_add'), { variant, glyph: 'plus', id: 'w-add-node', onClick: add });
+    const card = (instance, index) => h('div', { class: 'wbox wpad wstack' }, h('div', { class: 'wph' }, h('div', { class: 'wtxt' }, h('b', {}, instance.id), h('p', {}, [instance.id === instance.network ? null : instance.network, t(`nd_${instance.mode}`)].filter(Boolean).join(' · '))),
       badge(h, { key: `node-home:${instance.id}`, tone: instance.tone, dot: true, label: instance.ready ? t('nd_ready') : instance.phase })), instance.progress,
-    h('div', { class: 'wbtns' }, instance.hasExplorer ? button(t('nd_explorer'), { onClick: () => { nodeView.openExplorer(instance.id); openPage('bitcoin'); } }) : null, button(t('nd_manage'), { id: `w-manage-${instance.id}`, onClick: () => openPage('bitcoin') })));
+    h('div', { class: 'wbtns' }, instance.hasExplorer ? button(t('nd_explorer'), { onClick: () => { nodeView.openExplorer(instance.id); openPage('bitcoin'); } }) : null, button(t('nd_manage'), { id: `w-manage-${instance.id}`, onClick: () => openPage('bitcoin') }), index === instances.length - 1 ? addButton('ghost') : null));
     const content = !loaded ? h('div', { class: 'wbox wpad', role: 'status' }, t('nd_loading'))
       : instances.length ? instances.map(card)
-        : h('div', { class: 'wbox wpad wstack' }, h('div', {}, h('b', { class: 'wstrong' }, t('nd_none')), h('p', { class: 'wnote' }, candidates.length ? fill('nd_found', { name: candidates.map(candidate => candidate.network).join(', ') }) : t('nd_noneBody'))));
-    return section('n-bitcoin', t('nd_bitcoin'), {}, content, loaded ? h('div', { class: 'wbtns' }, button(t('nd_add'), { variant: instances.length ? 'ghost' : 'primary', glyph: 'plus', id: 'w-add-node', onClick: add })) : null);
+        : h('div', { class: 'wbox wpad wstack' }, h('div', {}, h('b', { class: 'wstrong' }, t('nd_none')), h('p', { class: 'wnote' }, candidates.length ? fill('nd_found', { name: candidates.map(candidate => candidate.network).join(', ') }) : t('nd_noneBody'))), h('div', {}, addButton('primary')));
+    return section('n-bitcoin', t('nd_bitcoin'), {}, content);
   }
 
   function rgbNodes() {

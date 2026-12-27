@@ -53,7 +53,7 @@ export function createNodesView({ h, api, guard, toast, copyText, runInTerminal,
     state.timer = setInterval(async () => { if (!root.isConnected) { clearInterval(state.timer); return; } if (state.polling) return; state.polling = true; try { await refresh(); if (root.isConnected && !state.selected && !state.preview && !root.querySelector('input:focus,select:focus,textarea:focus')) redraw(); } catch (error) { state.error = error.message; } finally { state.polling = false; } }, 10_000);
   }
   function page(redraw, { onBack, backLabel } = {}) {
-    const back = onBack ? h('button', { class: 'btn', type: 'button', id: 'node-back', onClick: () => { state.selected = null; onBack(); } }, icon('back', { size: 16 }), backLabel) : null;
+    const back = onBack ? h('button', { class: 'btn node-back', type: 'button', id: 'node-back', onClick: () => { state.selected = null; onBack(); } }, icon('back', { size: 16 }), backLabel) : null;
     const root = h('section', { class: 'node-page', 'data-place': 'node:bitcoin' }, back, h('h1', { tabindex: '-1' }, label('Nodo Bitcoin', 'Bitcoin node')),
       h('p', {}, label('Installa e gestisci il tuo nodo. Il wizard funziona anche senza AI.', 'Install and manage your node. The wizard also works without AI.')));
     if (!state.loaded) { refresh().then(redraw).catch(e => { state.error = e.message; state.loaded = true; redraw(); }); root.append(label('Caricamento…', 'Loading…')); return root; }

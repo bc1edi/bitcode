@@ -1017,6 +1017,7 @@ html.mini .ksplit { display: none; }
 .w { max-width: 1180px; margin: 0 auto; }
 .w.wflow { max-width: 920px; }
 .w.is-entering { animation: kit-rise var(--kit-standard) var(--kit-ease-out); }
+.node-back { display: inline-flex; align-items: center; gap: 6px; margin-bottom: 16px; }
 .w .wico { display: block; flex: none; }
 .w .btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
 .w .btn:not(.primary):not(.ghost) { border-color: var(--hairlineStrong); }
@@ -1088,7 +1089,7 @@ html.mini .ksplit { display: none; }
 
 .wclose { padding: 0 16px 16px 64px; }
 .wclose p { margin: 0 0 12px; color: var(--body); font-size: 13.5px; line-height: 1.5; }
-.wval .wbtns { justify-content: flex-end; }
+.wfollow { padding: 0 16px 14px 64px; }
 
 .walert { display: flex; align-items: flex-start; gap: 12px; padding: 14px 16px; border-radius: 14px; background: var(--accentSoft); color: var(--body); }
 .walert > .wico { margin-top: 2px; color: var(--ink); }
@@ -1187,5 +1188,8 @@ html.mini .ksplit { display: none; }
   .wheadline .wamount { font-size: 32px; }
   .wconn form { grid-template-columns: minmax(0, 1fr); }
   .wrgb { flex-wrap: wrap; }
+  .wrgb .wtxt { min-width: 220px; }
+  .node-card label { flex-wrap: wrap; }
+  .node-card input:not([type=checkbox]), .node-card select { flex-basis: 220px; }
 }
 @media (max-width: 767px) { .sact { height: 40px; } .wlink { min-height: 32px; } }

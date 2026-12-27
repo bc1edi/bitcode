@@ -63,9 +63,9 @@ export function createParts({ h, t, language, showsEuro }) {
     const isClosing = follow?.closing?.proposalId === movement.proposalId && canClose;
     return h('li', {}, h('div', { class: 'wmove' }, h('span', { class: 'wtile' }, glyph(movement.direction === 'in' ? 'receive' : 'send')),
       h('div', { class: 'wtxt' }, h('b', {}, t(titleKey)), h('span', {}, stateKey ? glyph(['failed', 'uncertain'].includes(movement.state) ? 'warning' : 'clock', 16) : null, detail)),
-      h('div', { class: 'wval' }, `${sign}${amountText(amount, movement, language())} ${UNITS[kind] || t('wa_tokenUnit')}`,
-        follow && (canCheck || canClose) ? h('span', { class: 'wbtns' }, canCheck ? button(t('wa_checkNow'), { variant: 'sm', id: `w-check-${movement.id}`, onClick: () => follow.onCheck(movement.proposalId) }) : null,
-          canClose && !isClosing ? button(t('wa_closeSend'), { variant: 'sm', id: `w-close-${movement.proposalId}`, onClick: () => follow.onAskClose(movement.proposalId) }) : null) : null)),
+      h('div', { class: 'wval' }, `${sign}${amountText(amount, movement, language())} ${UNITS[kind] || t('wa_tokenUnit')}`)),
+      follow && (canCheck || canClose) && !isClosing ? h('div', { class: 'wbtns wfollow' }, canCheck ? button(t('wa_checkNow'), { variant: 'sm', id: `w-check-${movement.id}`, onClick: () => follow.onCheck(movement.proposalId) }) : null,
+        canClose ? button(t('wa_closeSend'), { variant: 'sm', id: `w-close-${movement.proposalId}`, onClick: () => follow.onAskClose(movement.proposalId) }) : null) : null,
       isClosing ? closePanel(movement, { busy: follow.closing.busy, onClose: follow.onClose, onCancel: follow.onCancelClose }) : null);
   }
   const movementList = (movements, assets, follow) => h('ul', { class: 'wbox wlist' }, movements.map(movement => movementRow(movement, assets, follow)));
