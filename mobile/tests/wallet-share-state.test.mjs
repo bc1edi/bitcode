@@ -132,6 +132,39 @@ test('turning off is told at every connection until the computer confirms, and a
   assert.equal((await world.desktop.ui('wallet.overview')).phone.status, 'not_shared');
 });
 
+test('off that could not be written is known, written as soon as there is room, and still off after a restart', async (t) => {
+  const world = await openShare(t, { usdt: '5000000' });
+  await world.shareEverything();
+  assert.equal((await world.share.actions.setCopies(true)).ok, true);
+  await world.settle();
+  assert.equal(world.state().unsaved, false);
+  await world.disconnect();
+  world.h.phone.writeError = true;
+  assert.equal((await world.share.actions.setSharing(false)).failure.code, 'STORAGE_FAILED');
+  assert.equal((await world.share.actions.setCopies(false)).failure.code, 'STORAGE_FAILED');
+  await world.advance(60_000);
+  const isOn = () => [world.state().sharing.on, world.state().proposals.on, world.state().copies.on];
+  assert.deepEqual([...isOn(), world.state().unsaved], [false, false, false, true]);
+  world.h.phone.writeError = false;
+  await world.advance(120_000);
+  assert.equal(world.state().unsaved, false);
+  await world.boot({ connect: false });
+  assert.deepEqual([...isOn(), world.state().sharing.computerHasOldData], [false, false, false, true]);
+});
+
+test('turning off again writes at once what could not be written', async (t) => {
+  const world = await openShare(t);
+  await world.shareEverything();
+  await world.disconnect();
+  world.h.phone.writeError = true;
+  await world.share.actions.setSharing(false);
+  world.h.phone.writeError = false;
+  assert.equal((await world.share.actions.setSharing(false)).ok, true);
+  assert.equal(world.state().unsaved, false);
+  await world.boot({ connect: false });
+  assert.equal(world.state().sharing.on, false);
+});
+
 test('a phone whose revision fell behind goes past the one of the computer', async (t) => {
   const world = await openShare(t);
   await world.share.actions.setSharing(true);
