@@ -574,6 +574,98 @@ Revoking a phone deletes its state and its revision after step 2 of [Revocation]
 
 On `revoked` or `DEVICE_NOT_LINKED` the app turns both switches off and deletes the revision and the key of the movement ids. It must not delete the wallet, its history or the phrase.
 
+### Part B: proposals
+
+The agent on the computer proposes a payment from the phone's wallet. The phone checks it, computes the fee, asks the user and signs. Desktop has no message that approves or signs, and an outcome is a report, never an instruction.
+
+| Route | Success | Body limit | Limit per phone | Specific errors |
+| --- | --- | --- | --- | --- |
+| `GET /wallet/proposals` | 200 | | 30 per minute | |
+| `POST /wallet/proposals/:id/outcome` | 200 | 1 KiB | 30 per minute | `PROPOSAL_NOT_FOUND`, `PROPOSAL_CLOSED`, `PROPOSAL_EXPIRED` |
+
+| Code | Status | Action |
+| --- | --- | --- |
+| `PROPOSAL_NOT_FOUND` | 404 | `reread` |
+| `PROPOSAL_CLOSED` | 409 | `reread` |
+| `PROPOSAL_EXPIRED` | 410 | `reread` |
+
+The state with sharing on gains an optional `acceptsProposals`, which the app sends only to a Desktop with `wallet.propose`. Missing means `false`. It has its own switch on the phone, off at first, and turning sharing off turns it off too.
+
+Desktop creates a proposal only if all of these hold: the phone is linked, its last state has `acceptsProposals: true`, it has no proposal in state `open`, `signing` or `uncertain`, and the chat is not unattended. Desktop checks this and saves the proposal in one step, before announcing it.
+
+`GET /wallet/proposals` returns `proposals`, with one item or none. It lists the proposal in state `open` or `signing` that belongs to the calling phone. When there is none, or proposals are not accepted, the list is empty.
+
+| Field | Value |
+| --- | --- |
+| `proposalId` | UUID version 4 created by Desktop and never reused |
+| `chatId`, `chatName` | Chat that made the proposal. The name has the limits and cleaning of [Reading projects and chats](#reading-projects-and-chats) |
+| `assetId` | `btc` or the full contract ID. There is no ticker or verification: the phone uses its own |
+| `amount` | Whole base units, at least 1 |
+| `destination` | Bitcoin address or RGB invoice, 14 to 2,048 printable ASCII characters without spaces. A BIP21 link is refused, because it can carry a second amount |
+| `reason` | Text from the agent, 1 to 280 characters, not blank, without control or bidirectional characters |
+| `state` | `open` or `signing` |
+| `createdAt`, `expiresAt`, `expiresInMs` | The proposal lasts 10 minutes. The phone uses only `expiresInMs`, counted from the arrival of the answer |
+
+There is no fee field. The destination is the one address in this protocol. It is the recipient's, goes from the computer to the phone inside TLS, and is never sent back.
+
+#### Event
+
+`wallet.proposal` has an id and the data `proposalId` and `state`: `open` for a new proposal, `closed` when it can no longer be signed. It is sent and replayed only to the phone the proposal belongs to. The app answers `open` with `GET /wallet/proposals`, and also reads it after `hello` and `resync` when it accepts proposals. The notification says only that there is a proposal to check, without amount, recipient, chat or reason. App 1.3 ignores the event.
+
+#### Checking and signing
+
+1. The phone reads the proposal and saves it by id. If the id is known with different content, it refuses it with `PROPOSAL_CHANGED`.
+2. The wallet prepares the payment as it does for one typed by the user, with its own checks and fee. The screen shows the origin chat, the full recipient, the amount, the fee, its own verification of the token and a warning if the recipient is new. Chat name and reason are plain text, marked as written by the agent.
+3. When the user presses Confirm, the phone saves the id as `signing` and reports `signing`. It continues only after a 200. Without an answer, or with an error, it does not sign and can repeat the report until the proposal expires.
+4. It saves that the payment has been handed to the wallet, then asks for the fingerprint or the PIN and signs once. If either save fails, it does not sign.
+5. It saves the result and reports it, repeating at every connection until Desktop answers.
+
+An id that has gone past step 4 is never signed again, whatever Desktop sends. After a restart, an id saved only as `signing` is reported as `failed` with `INTERRUPTED`. An id handed to the wallet takes its result from the history, and is `uncertain` if the history cannot prove one. The phone keeps ids and results for at least 30 days, longer while a result is not delivered or is `uncertain`.
+
+Two proposals with different ids are two payments. The phone must warn when recipient, amount and asset equal those of a payment sent or in doubt in the last 24 hours.
+
+#### Outcome
+
+The body is `{"state":"sent"}`, or `{"state":"failed","code":"INSUFFICIENT_FUNDS"}`. The codes are the ones in `OutcomeRequest` of the schema. There is no free text, transaction id or fee. The answer has `proposalId`, `state` and `duplicate`.
+
+| State | Meaning | Accepted after |
+| --- | --- | --- |
+| `signing` | The user pressed Confirm and nothing has been signed | `open`, before `expiresAt` |
+| `sent` | Handed to the network. It can still fail to confirm | `signing`, `uncertain` |
+| `rejected` | The user refused, or cancelled the fingerprint | `open`, `signing` |
+| `expired` | Time ran out before signing | `open`, `signing` |
+| `failed` | Nothing left the phone, or the payment has failed for good | `open`, `signing`, `uncertain` |
+| `uncertain` | It may have left | `signing` |
+
+[transitions.json](../tests/fixtures/mobile/wallet-propose/transitions.json) lists every pair. Reporting the current state again returns 200 with `duplicate: true` and changes nothing. Any other report on a closed proposal is `PROPOSAL_CLOSED`, or `PROPOSAL_EXPIRED` if it had expired. An id that Desktop does not know, or that belongs to another phone, is `PROPOSAL_NOT_FOUND`. Desktop saves a report before answering.
+
+At `expiresAt` Desktop closes a proposal that is still `open`. It does not expire one in `signing` or `uncertain`: until the phone reports, the chat reads "to be checked" and no other proposal can be made for that phone. The user can close it on Desktop after one hour. Closing says nothing about the payment, and a later `sent` or `failed` for it is still accepted and recorded. Desktop keeps closed proposals for 30 days.
+
+Desktop can withdraw a proposal while it is `open`, for example when its chat is deleted. The phone then gets `closed`, and `signing` is refused with `PROPOSAL_CLOSED`.
+
+#### Turning proposals off and removing the phone
+
+When a state arrives with `acceptsProposals` false or sharing off, Desktop withdraws the `open` proposal. One in `signing` or `uncertain` still accepts its outcome.
+
+Revoking the phone withdraws the `open` proposal too. Revocation does not undo a payment that the user has already confirmed. The phone can no longer report it, so the chat reads "to be checked on the phone". The app deletes proposals that were never confirmed and keeps the record of the others with the wallet.
+
+### Open decisions
+
+The contract uses the choice in the second column until each one is confirmed.
+
+| Question | Used here | Alternative |
+| --- | --- | --- |
+| Part A shares data with the agent? | Only the Wallet page reads it. A cloud model would send it off the computer | Let the agent read it, with the warning on the consent screen |
+| What does one switch turn on? | Three switches: sharing, copies, proposals | One switch for all |
+| What happens to copies when a phone is removed? | They stay until deleted on Desktop | Delete them with the phone |
+| Who can read them after a reinstall? | A phone to which the user releases them on Desktop | Every linked phone |
+| Three copies of what? | Of each phone, as in the plan. Three copies of a new wallet push out those of the old one | Three of each wallet |
+| Who types the password of an automatic copy? | Not defined. Today the user types it for every copy | Keep a key for copies on the phone, with a way to recover it |
+| How large is a copy? | At most 5 MiB. The size of real copies has not been measured | Send it in pieces |
+| Must the phone reach Desktop to sign a proposal? | Yes, to report `signing`. It prevents an expired proposal from being paid and proposed again | Sign offline and accept that risk |
+| Which phone gets a proposal when several accept them? | Not defined. A proposal belongs to one phone | The user picks a default phone on Desktop |
+| Which phone does the Wallet page show? | Not defined. `wallet.overview` has room for one | The most recently used, or a list |
+
 ## Address and certificate changes
 
 If the computer's address changes, the app tries the addresses it knows and lets the user type a new one. The fingerprint and the key stay the same, so no new link is needed. A different certificate at a known address is reported as a different computer and requires a new QR code. The app must not offer to accept it.
@@ -610,4 +702,5 @@ What it does not protect against:
 - Port forwarding. The address checks refuse public sources, but a router or proxy that rewrites the source address makes a remote connection look local.
 - Shared balances. Anyone with access to the user's account on the computer can read them. Amount and time can be enough to find a transaction on a public chain, even without its id.
 - Copies on the computer. Someone who takes one can try passwords on it without limits, and Desktop can delete a copy or return an older one. The words are still needed to spend.
+- Misleading proposals. A compromised computer, or a file that influences the agent, can propose any recipient with a convincing reason. The phone can show what will be signed, and only the user can tell whether it is right.
 - Content that influences the model. Text in a chat or a project can lead the agent to act within its mode, whether the message came from the phone or the computer.
