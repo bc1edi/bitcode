@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { mkdtempSync, mkdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { executeProposal, financeStatus, prepareProposal, reconcileProposal, recoverProposal, setFinancePolicy } from "../src/finance/engine.mjs";
+import { closeUnlistedProposal, executeProposal, financeStatus, prepareProposal, reconcileProposal, recoverProposal, setFinancePolicy } from "../src/finance/engine.mjs";
 import { createRails } from "../src/finance/rails/index.mjs";
 import { proposalFields, sendReview } from "../src/finance/review.mjs";
 import { openFinanceStore } from "../src/finance/store.mjs";
@@ -27,10 +27,10 @@ function setup(t, { network = "SignetCustom", encryption = "Required" } = {}) {
     else process.env.BITCODE_HOME = old;
     rmSync(base, { recursive: true, force: true });
   });
-  const node = { spendable: 100_000, unspents: [vanilla(100_000), colored(32_000, 5_000_000)], transactions: [], transfers: [], sent: [], beforeSend: () => {}, afterSend: () => {} };
+  const node = { key: "02" + "aa".repeat(32), spendable: 100_000, unspents: [vanilla(100_000), colored(32_000, 5_000_000)], transactions: [], transfers: [], sent: [], beforeSend: () => {}, afterSend: () => {} };
   const mcpImpl = {
     getNetworkInfo: async () => ({ network }),
-    getNodeInfo: async () => ({ pubkey: "02" + "aa".repeat(32) }),
+    getNodeInfo: async () => ({ pubkey: node.key }),
     listAssets: async () => [{ asset_id: USDT, ticker: "USDT", precision: 6, balance: { spendable: 5_000_000 } }],
     getBalances: async () => ({ btc_onchain: { vanilla_spendable_sats: node.spendable, colored_spendable_sats: 32_000 } }),
     sendAsset: async () => ({}),
@@ -136,6 +136,26 @@ test("a lost request is not mistaken for an earlier, dearer or repeated payment"
   x.node.pay(20_000, "e5".repeat(32));
   await assert.rejects(x.reconcile(p.id), /several payments/);
   assert.equal(x.find(p.id).status, "unknown");
+});
+
+test("a payment is reconciled only by the node that sent it", async t => {
+  const x = setup(t);
+  const btc = await x.prepare(), usdt = await x.prepareUsdt();
+  openFinanceStore(x.root).update(state => { for (const p of state.proposals) Object.assign(p, { status: "unknown", sendStartedAt: new Date(Date.now() - 2 * 3_600_000).toISOString() }); });
+  const first = x.node.key;
+  x.node.key = "03" + "bb".repeat(32);
+  for (const p of [btc, usdt]) {
+    await assert.rejects(closeUnlistedProposal(x.rails, {}, p.id, { root: x.root }), /different RGB node/);
+    assert.equal(x.find(p.id).status, "unknown", "the other node cannot say that this payment never left");
+  }
+  x.node.pay(20_000, "b1".repeat(32), { confirmation_time: { height: 1, timestamp: 1 } });
+  x.node.transfers = [{ idx: 1, kind: "Send", status: "Settled", txid: "b2".repeat(32), recipient_id: usdt.to, requested_assignment: { value: 1_000_000 } }];
+  for (const p of [btc, usdt]) {
+    await assert.rejects(x.reconcile(p.id), /different RGB node/);
+    assert.deepEqual([x.find(p.id).status, x.find(p.id).txid], ["unknown", undefined]);
+  }
+  x.node.key = first;
+  assert.equal((await x.reconcile(btc.id)).txid, "b1".repeat(32));
 });
 
 test("a refusal by the node or a closed port frees the money at once", async t => {

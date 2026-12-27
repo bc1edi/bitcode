@@ -4,7 +4,7 @@ import { maxBitcoinSendFeeSats } from "../../rgb/send-fee.mjs";
 import { parseTestAddress } from "../../rgb/test-address.mjs";
 import { NotListedError, notExecuted } from "../engine.mjs";
 import { railOf } from "../store.mjs";
-import { createRgbContext } from "./rgb.mjs";
+import { assertSentFrom, createRgbContext } from "./rgb.mjs";
 
 const RAIL = "rgb-bitcoin";
 const TXID = /^[a-f0-9]{64}$/;
@@ -95,6 +95,7 @@ export function createRgbBitcoinRail(impls = {}) {
       return { status: "submitted", txid };
     },
     async reconcile(ctx, p) {
+      assertSentFrom(ctx, p);
       const transaction = findTransaction(await listNodeOutgoing(ctx.nodeRequest), p);
       if (!transaction) throw new NotListedError("the node lists no transaction for this payment yet");
       const { txid, fee, confirmation_time: confirmation } = transaction;

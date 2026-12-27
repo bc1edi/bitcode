@@ -57,6 +57,8 @@ Ogni proposta registra i trasferimenti che il nodo elenca già: `earlierTxids` p
 
 4. `wallet.closeSend` riceve `{ proposalId, confirmedId }`. È un metodo umano. Chiude un invio `unknown` senza txid dopo un'ora, se una nuova lettura del nodo non lo trova; se lo trova, lo riconcilia. Un movimento con `canClose` mostra l'azione. L'interfaccia spiega che chiudere non annulla un pagamento già partito e non lo ripete.
 
+Solo il nodo che ha inviato può riconciliare o chiudere: se quello raggiunto è un altro, il metodo risponde con un errore e lo stato non cambia.
+
 C'è una sola conferma, nel riepilogo.
 
 ## Valore in euro
