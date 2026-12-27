@@ -256,6 +256,14 @@ function matchTransfer(transfers, p) {
   return matches[0] ?? null;
 }
 
+/**
+ * Another node cannot tell what happened to this payment. A proposal names its
+ * node by public key, or by address when the node had not given one.
+ */
+function assertSentFrom(ctx, p) {
+  if (p.wallet !== ctx.identity && p.wallet !== ctx.nodeUrl) throw new Error("this payment belongs to a different RGB node; connect that node to check it");
+}
+
 /** @param {{ mcpImpl?: any, fetchImpl?: typeof fetch }} [impls] @returns {import("../engine.mjs").RailAdapter} */
 export function createRgbRail({ mcpImpl, fetchImpl = fetch } = {}) {
   return {
@@ -302,7 +310,7 @@ export function createRgbRail({ mcpImpl, fetchImpl = fetch } = {}) {
       const nodeInfo = await mcp.getNodeInfo();
       const identity = String(nodeInfo?.pubkey || nodeUrl || `rgb-${network}`);
       const nodeRequest = mcpImpl?.nodeRequest || (nodeUrl ? rlnRequest(nodeUrl, fetchImpl) : null);
-      return { network, mcp, identity, nodeRequest };
+      return { network, mcp, identity, nodeUrl, nodeRequest };
     },
 
     intent(input) {
@@ -500,6 +508,7 @@ export function createRgbRail({ mcpImpl, fetchImpl = fetch } = {}) {
     },
 
     async reconcile(ctx, p) {
+      assertSentFrom(ctx, p);
       await ctx.mcp.refreshTransfers({ skip_sync: false }).catch(() => {});
       const tr = matchTransfer(await readTransfers(ctx, p.assetId), p);
       if (!tr) throw new Error("the node has no RGB transfer for this proposal yet");

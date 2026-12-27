@@ -329,6 +329,30 @@ test("a proposal saved by 1.3.0 is not settled by a transfer made before it was 
   assert.equal((await reconcile()).txid, "02".repeat(32));
 });
 
+test("an RGB payment is reconciled only by the node that sent it", async t => {
+  const x = setup(t);
+  const silent = createRgbRail({ mcpImpl: { ...x.mcp, sendAsset: async () => { throw new Error("proxy timeout"); } } });
+  const p = await prepareProposal(x.rail, {}, { assetId: USDT, invoice: INVOICE, amount: "1" }, { root: x.root });
+  await assert.rejects(executeProposal({ rgb: silent }, {}, p.id, { root: x.root, approve: () => true }), /outcome unknown/);
+  const otherNode = createRgbRail({ mcpImpl: { ...x.mcp, getNodeInfo: async () => ({ pubkey: "03" + "bb".repeat(32) }) } });
+  x.setTransfers([{ idx: 1, kind: "Send", status: "Failed", amount_raw: 1_000_000, txid: "01".repeat(32), recipient_id: p.to }]);
+  await assert.rejects(reconcileProposal({ rgb: otherNode }, {}, p.id, { root: x.root }), /different RGB node/);
+  const [saved] = financeStatus({ root: x.root }).proposals;
+  assert.deepEqual([saved.status, saved.txid], ["unknown", undefined]);
+  x.setTransfers([{ idx: 1, kind: "Send", status: "Settled", amount_raw: 1_000_000, txid: "02".repeat(32), recipient_id: p.to }]);
+  assert.equal((await reconcileProposal({ rgb: x.rail }, {}, p.id, { root: x.root })).txid, "02".repeat(32));
+});
+
+test("a payment saved under the address of the node can still be reconciled there", async t => {
+  const x = setup(t), config = { mcp: { kaleido: { env: { RLN_NODE_URL: "http://127.0.0.1:3999" } } } };
+  const unnamed = createRgbRail({ mcpImpl: { ...x.mcp, getNodeInfo: async () => null } });
+  const p = await prepareProposal(unnamed, config, { assetId: USDT, invoice: INVOICE, amount: "1" }, { root: x.root });
+  assert.equal(p.wallet, "http://127.0.0.1:3999");
+  await executeProposal({ rgb: unnamed }, config, p.id, { root: x.root, approve: () => true });
+  x.setTransferStatus("Settled");
+  assert.equal((await reconcileProposal({ rgb: x.rail }, config, p.id, { root: x.root })).status, "confirmed");
+});
+
 test("an RGB send stops when the node sent to the same request after the review", async t => {
   const x = setup(t);
   const p = await prepareProposal(x.rail, {}, { assetId: USDT, invoice: INVOICE, amount: "1" }, { root: x.root });
