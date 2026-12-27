@@ -389,7 +389,7 @@ test("callTool MCP client, probeRlnNetwork, registry and financeAgentTools work 
 
   assert.equal(isRgbTarget(INVOICE), true);
   assert.equal(isRgbTarget("tb1qxyz"), false);
-  assert.deepEqual(Object.keys(createRails()), ["bitcoin", "lightning", "cashu", "rgb"]);
+  assert.deepEqual(Object.keys(createRails()), ["bitcoin", "lightning", "cashu", "rgb", "rgb-bitcoin"]);
   const tools = financeAgentTools({ mcp: { kaleido: { command: "x" } } }, x.root, { ...createRails(), rgb: x.rail });
   const prepTool = tools.find(tool => tool.name === "finance_prepare_rgb");
   assert.ok(prepTool);

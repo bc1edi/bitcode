@@ -11,6 +11,7 @@ import { findRgbTool, missingToolMessage, normalizeRgbNetwork } from '../../src/
 import { classify } from './networks.mjs';
 import { proposalFields } from '../../src/finance/review.mjs';
 import { rlnRequest } from '../../src/rgb/node-api.mjs';
+import { createReceiveRequest } from '../../src/rgb/receive.mjs';
 import { fail } from './primitives.mjs';
 import { FIX, discoverNodes, fixCommand, kaleidoBinary, probeNode, proxyEndpoint, sameNode } from './rgb-nodes.mjs';
 import os from 'node:os';
@@ -28,6 +29,7 @@ async function wdkAccount(nodeUrl) {
 // @kaleidorg/wdk-wallet-rln 1.0.0-beta.5 still sends { asset_id } to
 // /listtransfers; rgb-lightning-node 0.10 expects an asset filter.
 const listTransfers = (account, assetId) => account._rln.listTransfers({ asset_filter: { type: 'Id', value: assetId } });
+const PROXY_V1 = proxyEndpoint('0.11');
 const num = v => typeof v === 'bigint' ? Number(v) : v;
 
 // What the user reads when the configured node cannot serve the app yet.
@@ -61,6 +63,13 @@ export function createRgb({ config, fetchImpl = fetch, mcpToolsImpl = mcpTools, 
     const network = normalizeRgbNetwork(info.network);
     return { nodeUrl, reported: info.network, network, environment: classify(network), height: info.height };
   }
+
+  const nodeRequest = (route, body) => rlnRequest(spec().server.env.RLN_NODE_URL, fetchImpl)(route, body);
+
+  // The caller has already verified the node and its network.
+  const receive = ({ assetId, amount, network }) => createReceiveRequest(nodeRequest, {
+    assetId, amount, network, transportEndpoint: spec().server.env.RGB_PROXY_ENDPOINT || PROXY_V1,
+  });
 
   function withProxyEndpoint(server) {
     const endpoint = proxyEndpoint(known().find(n => n.configured)?.version);
@@ -107,7 +116,7 @@ export function createRgb({ config, fetchImpl = fetch, mcpToolsImpl = mcpTools, 
         return /display\s+units/i.test(String(t?.parameters?.properties?.amount?.description || ''));
       },
       getNetworkInfo: () => verify(),
-      nodeRequest: (route, body) => rlnRequest(spec().server.env.RLN_NODE_URL, fetchImpl)(route, body),
+      nodeRequest,
       getNodeInfo: () => callRaw('get_node_info', {}, false),
       listAssets: () => callRaw('list_assets', {}, true),
       getBalances: () => callRaw('get_balances', { skip_sync: true }, true),
@@ -203,5 +212,5 @@ export function createRgb({ config, fetchImpl = fetch, mcpToolsImpl = mcpTools, 
     return { command };
   }
 
-  return { verify, prepare, tool, railMcp, overview, nodes, fix };
+  return { verify, prepare, tool, railMcp, receive, overview, nodes, fix };
 }

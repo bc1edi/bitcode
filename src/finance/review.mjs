@@ -55,8 +55,30 @@ export function proposalFields(p) {
           : p.feeRate ? [["Network fee", `${p.feeRate} sat/vB, paid in BTC`]] : []),
         ["Recipient", p.to],
         ["Transport endpoints", Array.isArray(p.transportEndpoints) && p.transportEndpoints.length ? p.transportEndpoints.join(", ") : "(node default)"]]
+    : rail === "rgb-bitcoin"
+      ? [["Node", p.wallet], ["Recipient", p.to], ["Amount", `${p.amountSats} sats`], ["Network fee", `up to ${p.feeLimitSats} sats (${p.feeRate} sat/vB)`]]
       : [["Wallet", p.wallet], ["Recipient", p.to], ["Amount", `${p.amountSats} sats`], ["Fee", `${p.feeSats} sats (${p.feeRate} sat/vB)`]];
   return [["Rail", `${rail} · ${p.network}`], ...fields, ["Policy version", String(p.policyVersion)], ["Expires", p.expiresAt], ["Proposal ID", p.id]];
+}
+
+/**
+ * What the Wallet page shows before a send, in base units and milliseconds.
+ * BTC and RGB sends from the RGB node only.
+ * @param {any} p
+ */
+export function sendReview(p) {
+  const isBitcoin = p.rail === "rgb-bitcoin";
+  const maxTotalSats = p.amountSats + p.feeLimitSats;
+  return {
+    amount: String(isBitcoin ? p.amountSats : p.baseUnits),
+    assetId: isBitcoin ? "btc" : p.assetId,
+    to: p.to,
+    deliverySats: String(isBitcoin ? 0 : p.amountSats),
+    maxFeeSats: String(p.feeLimitSats),
+    maxTotalSats: String(maxTotalSats),
+    assetLeft: String(isBitcoin ? p.balanceSats - maxTotalSats : BigInt(p.spendableBaseUnits) - BigInt(p.baseUnits)),
+    expiresAt: Date.parse(p.expiresAt),
+  };
 }
 
 export const executeHint = id => `Nothing was sent. A person reviews and pays it with \`bitcode finance execute ${id}\` in a terminal.`;

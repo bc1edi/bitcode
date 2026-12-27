@@ -1,0 +1,106 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import path from 'node:path';
+import { setup, config } from './helpers.mjs';
+import { financeStatus, setFinancePolicy } from '../../src/finance/engine.mjs';
+import { openFinanceStore } from '../../src/finance/store.mjs';
+
+const USDT = 'rgb:lX~ToKsO-Iup7dJ5-UM794sA-9WD21ge-VHYzBGb-E9PA_h0';
+const TO = 'tb1qw508d6qejxtdg4y5r3zarvary0c5xw7kxpjzsx';
+const UI = 'ui:1';
+const nodeConfig = { ...config, mcp: { kaleido: { command: '/bin/false', env: { RLN_NODE_URL: 'http://127.0.0.1:3001' } } } };
+
+function walletDesktop(t, { network = 'SignetCustom' } = {}) {
+  const node = { sends: 0, invoices: [], transactions: [], answer: async () => {} };
+  const routes = {
+    '/networkinfo': () => ({ network, height: 10 }),
+    '/address': () => ({ address: TO }),
+    '/decodergbinvoice': () => ({ encryption: 'Required' }),
+    '/btcbalance': () => ({ vanilla: { spendable: 100_000 }, colored: { spendable: 0 } }),
+    '/listunspents': () => ({ unspents: [{ utxo: { btc_amount: 100_000, colorable: false, exists: true }, rgb_allocations: [], pending_blinded: 0 }] }),
+    '/listtransactions': () => ({ transactions: node.transactions }),
+    '/rgbinvoice': body => { node.invoices.push(body); return { invoice: 'rgb:~/~/~/sbc:wvout:abc', expiration_timestamp: body.expiration_timestamp }; },
+    '/sendbtc': async ({ amount }) => {
+      node.sends++;
+      const txid = 'ab'.repeat(32);
+      node.transactions.push({ transaction_type: 'SendBtc', txid, sent: 100_000, received: 100_000 - amount - 428, fee: 428, confirmation_time: null });
+      await node.answer();
+      return { txid };
+    },
+  };
+  const rgbFetch = async (url, { body } = {}) => ({ ok: true, json: async () => routes[new URL(url).pathname](body ? JSON.parse(body) : undefined) });
+  const tools = [{ name: 'mcp_kaleido_rln_get_node_info', mcpServer: 'kaleido', run: async () => JSON.stringify({ pubkey: '02' + 'aa'.repeat(32) }) },
+    ...['list_assets', 'send_asset', 'list_transfers'].map(name => ({ name: `mcp_kaleido_rln_${name}`, mcpServer: 'kaleido', run: async () => '[]' }))];
+  const desktop = setup({ config: nodeConfig, rgbFetch, rgbMcpTools: async () => ({ tools, servers: [{ name: 'kaleido', ok: true }] }) });
+  const previous = process.env.BITCODE_HOME;
+  process.env.BITCODE_HOME = path.join(desktop.home, 'bitcode-home');
+  t.after(() => {
+    desktop.c.shutdown();
+    if (previous === undefined) delete process.env.BITCODE_HOME; else process.env.BITCODE_HOME = previous;
+  });
+  const root = path.join(desktop.home, 'desktop');
+  setFinancePolicy({ maxPaymentSats: 50_000, dailyLimitSats: 90_000, maxFeeSats: 1_000, minReserveSats: 0 }, { root });
+  const invoke = (method, params) => desktop.c.invoke(method, params, UI);
+  return { ...desktop, node, root, invoke, prepare: () => invoke('wallet.prepareSend', { assetId: 'btc', to: TO, amount: '20000' }), status: () => financeStatus({ root }).proposals[0].status };
+}
+
+test('wallet methods answer only the person at the Desktop', async t => {
+  const { c, invoke, prepare, node } = walletDesktop(t);
+  for (const origin of [undefined, 'worker', 'attach', 'remote'])
+    for (const method of ['wallet.receive', 'wallet.prepareSend', 'wallet.send', 'wallet.refreshSend'])
+      await assert.rejects(c.invoke(method, {}, origin), { code: 'FORBIDDEN_ORIGIN' }, `${method} from ${origin}`);
+  const p = await prepare();
+  await assert.rejects(invoke('wallet.send', { proposalId: p.id, confirmedId: 'other' }), { code: 'APPROVAL_DIGEST_MISMATCH' });
+  assert.equal(node.sends, 0);
+});
+
+test('wallet.receive gives an address or an invoice and refuses malformed amounts', async t => {
+  const { invoke, node } = walletDesktop(t);
+  assert.equal((await invoke('wallet.receive', { assetId: 'btc', amount: null })).text, TO);
+  const request = await invoke('wallet.receive', { assetId: USDT, amount: '1500000' });
+  assert.deepEqual([request.kind, request.payerAddsSats, request.amount], ['invoice', true, '1500000']);
+  assert.deepEqual(node.invoices[0].transport_endpoints, ['rpcs://proxy.iriswallet.com/1.0/json-rpc']);
+  for (const params of [{ assetId: 'btc', amount: '0' }, { assetId: 'btc', amount: '1.5' }, { assetId: 'btc', amount: 5 }, { assetId: 'usdt', amount: null }, {}])
+    await assert.rejects(invoke('wallet.receive', params), { code: 'INVALID_PARAMS' });
+});
+
+test('a BTC send is reviewed, sent once and settled from either refresh method', async t => {
+  const { invoke, prepare, node } = walletDesktop(t);
+  const p = await prepare();
+  assert.deepEqual(p.review, { amount: '20000', assetId: 'btc', to: TO, deliverySats: '0', maxFeeSats: '759', maxTotalSats: '20759', assetLeft: '79241', expiresAt: Date.parse(p.expiresAt) });
+  let answer;
+  node.answer = () => new Promise(resolve => { answer = resolve; });
+  const first = invoke('wallet.send', { proposalId: p.id, confirmedId: p.id });
+  while (!answer) await new Promise(resolve => setTimeout(resolve, 5));
+  await assert.rejects(invoke('wallet.send', { proposalId: p.id, confirmedId: p.id }), /already being sent/);
+  assert.equal((await invoke('wallet.refreshSend', { proposalId: p.id })).status, 'executing');
+  answer();
+  assert.equal((await first).status, 'submitted');
+  assert.equal((await invoke('wallet.refreshSend', { proposalId: p.id })).status, 'submitted');
+  node.transactions[0].confirmation_time = { height: 11, timestamp: 1 };
+  assert.equal((await invoke('finance.rgb.reconcile', { proposalId: p.id })).status, 'confirmed');
+  assert.equal(node.sends, 1);
+});
+
+test('a send interrupted by a crash is recovered without sending again', async t => {
+  const minutesAgo = minutes => new Date(Date.now() - minutes * 60_000).toISOString();
+  const interrupted = async (sendStartedAt, sent) => {
+    const x = walletDesktop(t);
+    const p = await x.prepare();
+    openFinanceStore(x.root).update(state => { Object.assign(state.proposals[0], { status: 'executing', ...(sendStartedAt ? { sendStartedAt } : {}) }); });
+    if (sent) x.node.transactions.push({ transaction_type: 'SendBtc', txid: 'cd'.repeat(32), sent: 100_000, received: 79_572, fee: 428, confirmation_time: null });
+    const outcome = await x.invoke('finance.rgb.reconcile', { proposalId: p.id }).then(r => r.status, e => e.message);
+    assert.equal(x.node.sends, 0);
+    return [outcome, x.status()];
+  };
+  assert.deepEqual(await interrupted(minutesAgo(3), true), ['submitted', 'submitted']);
+  assert.match((await interrupted(minutesAgo(3), false)).join(' | '), /lists no transaction for this payment yet \| unknown/);
+  assert.deepEqual(await interrupted(minutesAgo(1), true), ['executing', 'executing'], 'another process may still be sending');
+  assert.deepEqual(await interrupted(null, false), ['executing', 'executing'], 'the proposal has not expired yet');
+});
+
+test('a node outside the test networks never gets as far as a proposal', async t => {
+  const { invoke, prepare } = walletDesktop(t, { network: 'Bitcoin' });
+  await assert.rejects(prepare(), { code: 'ENV_READ_ONLY' });
+  await assert.rejects(invoke('wallet.receive', { assetId: 'btc', amount: null }), { code: 'ENV_READ_ONLY' });
+});
