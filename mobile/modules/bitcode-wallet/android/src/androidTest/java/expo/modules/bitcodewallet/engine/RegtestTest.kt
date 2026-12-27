@@ -42,7 +42,9 @@ class RegtestTest {
     assertFails(WalletErrorCode.AMOUNT_TOO_SMALL) { phone.prepare("100", Regtest.address()) }
     assertFails(WalletErrorCode.INSUFFICIENT_FUNDS) { phone.prepare("1000000", Regtest.address()) }
     assertFails(WalletErrorCode.WRONG_NETWORK) { phone.prepare("1000", "tb1qw508d6qejxtdg4y5r3zarvary0c5xw7kxpjzsx") }
-    assertFails(WalletErrorCode.DESTINATION_INVALID) { phone.prepare("1000", Regtest.address().dropLast(1) + "q") }
+    val address = Regtest.address()
+    val mistyped = address.dropLast(1) + if (address.last() == 'q') "p" else "q"
+    assertFails(WalletErrorCode.DESTINATION_INVALID) { phone.prepare("1000", mistyped) }
 
     val replaced = phone.prepare("5000", Regtest.address())
     val review = phone.prepare("20000", Regtest.address())
