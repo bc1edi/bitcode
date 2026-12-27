@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { resolveNetwork } from '../../src/bitcoin/network.mjs';
 import { wallet as bitcoinWallet } from '../../src/bitcoin/wallet.mjs';
-import { financeStatus } from '../../src/finance/engine.mjs';
+import { financeStatus, isClosable } from '../../src/finance/engine.mjs';
 import { proposalFields, sendReview } from '../../src/finance/review.mjs';
 import { listNodeTransfers, rlnRequest } from '../../src/rgb/node-api.mjs';
 import { createPriceReader } from './prices.mjs';
@@ -60,7 +60,7 @@ function assetMovement(asset, transfer) {
     id: `${asset.assetId}:${transfer.idx}`, assetId: asset.assetId, ticker: asset.ticker, precision: asset.precision,
     direction: incoming ? 'in' : 'out', amount: String(assetAmount(transfer, incoming)), feeSats: null,
     state: ASSET_STATES[transfer.status] || 'uncertain', at: (transfer.updated_at || transfer.created_at) * 1000,
-    txid: transfer.txid || null, proposalId: null, recipientId: transfer.recipient_id || null,
+    txid: transfer.txid || null, proposalId: null, canClose: false, recipientId: transfer.recipient_id || null,
   };
 }
 
@@ -74,14 +74,14 @@ function bitcoinMovement(transaction, at) {
     direction: incoming ? 'in' : 'out', amount: String(incoming ? net : atLeastZero(-net - (fee ?? 0n))),
     feeSats: incoming || fee === null ? null : String(fee),
     state: confirmedAt ? 'done' : 'confirming', at: confirmedAt ? confirmedAt * 1000 : at,
-    txid: transaction.txid, proposalId: null,
+    txid: transaction.txid, proposalId: null, canClose: false,
   };
 }
 
 const proposalTime = p => Date.parse(p.sendStartedAt || p.createdAt) || 0;
 const isAssetProposal = p => p.rail === 'rgb' && !!p.assetId;
 
-function unlistedMovement(proposal, assets) {
+function unlistedMovement(proposal, assets, now) {
   const state = UNLISTED_STATES[proposal.status];
   if (!state || (proposal.status === 'failed' && !proposal.sendStartedAt)) return null;
   const asset = isAssetProposal(proposal) ? assets.find(a => a.assetId === proposal.assetId) : null;
@@ -91,7 +91,7 @@ function unlistedMovement(proposal, assets) {
     ticker: isAssetProposal(proposal) ? asset?.ticker || proposal.ticker || '' : BTC.ticker,
     precision: isAssetProposal(proposal) ? proposal.precision : BTC.precision,
     direction: 'out', amount: String(units(isAssetProposal(proposal) ? proposal.baseUnits : proposal.amountSats)), feeSats: null,
-    state, at: proposalTime(proposal), txid: proposal.txid || null, proposalId: proposal.id,
+    state, at: proposalTime(proposal), txid: proposal.txid || null, proposalId: proposal.id, canClose: isClosable(proposal, now),
   };
 }
 
@@ -115,7 +115,7 @@ export function mergeMovements({ transfers, transactions, proposals, assets, at 
     const row = bitcoinMovement(transaction, proposal ? proposalTime(proposal) : at);
     return { ...row, proposalId: proposal?.id || null };
   });
-  const unlisted = [...unmatched].filter(p => !p.txid || !carried.has(p.txid)).map(p => unlistedMovement(p, assets)).filter(Boolean);
+  const unlisted = [...unmatched].filter(p => !p.txid || !carried.has(p.txid)).map(p => unlistedMovement(p, assets, at)).filter(Boolean);
   return [...assetRows, ...bitcoinRows, ...unlisted].sort((a, b) => b.at - a.at).slice(0, MAX_MOVEMENTS);
 }
 

@@ -16,7 +16,7 @@ import { resolveLiquidNetwork } from '../../src/liquid/network.mjs';
 import { resolveCashuNetwork } from '../../src/cashu/network.mjs';
 import { httpGet } from '../../src/http.mjs';
 import { financeStatus, setFinancePolicy, prepareBitcoin, executeBitcoin, reconcileBitcoin } from '../../src/finance/bitcoin.mjs';
-import { executeProposal, prepareProposal, publicProposal, reconcileProposal, recoverProposal } from '../../src/finance/engine.mjs';
+import { closeUnlistedProposal, executeProposal, prepareProposal, publicProposal, reconcileProposal, recoverProposal } from '../../src/finance/engine.mjs';
 import { createRails } from '../../src/finance/rails/index.mjs';
 import { createRgbRail, probeRlnNetwork } from '../../src/finance/rails/rgb.mjs';
 import { UNSETTLED_TWIN, createRgbBitcoinRail, findUnsettledTwin } from '../../src/finance/rails/rgb-bitcoin.mjs';
@@ -431,6 +431,15 @@ export function createFinance({ home, emit = () => {}, configImpl, saveConfigImp
     emit('finance', { type: 'proposal', proposal: res });
     return res;
   }
+  async function walletCloseSend({ proposalId, confirmedId }, origin) {
+    if (!/^(ui:\d+)$/.test(origin || '')) throw fail('FORBIDDEN_ORIGIN');
+    if (typeof proposalId !== 'string' || proposalId !== confirmedId) throw fail('APPROVAL_DIGEST_MISMATCH');
+    await requireTestRgb();
+    nodeProposal(proposalId);
+    const res = await closeUnlistedProposal(nodeRails(), config(), proposalId, { root: financeRoot() });
+    emit('finance', { type: 'proposal', proposal: res });
+    return res;
+  }
   function reviewProposal({ proposalId }) {
     const found = financeStatus({ root: financeRoot() }).proposals.find(p => p.id === proposalId);
     if (!found) throw fail('NOT_FOUND', 'Proposal not found');
@@ -487,13 +496,14 @@ export function createFinance({ home, emit = () => {}, configImpl, saveConfigImp
       'wallet.receive': p => walletReceive(p),
       'wallet.prepareSend': p => walletPrepareSend(p),
       'wallet.send': (p, origin) => executeRgb(p, origin),
-      'wallet.refreshSend': p => reconcileRgb(p)
+      'wallet.refreshSend': p => reconcileRgb(p),
+      'wallet.closeSend': (p, origin) => walletCloseSend(p, origin)
     },
     human: ['finance.configure', 'finance.cashuAllow', 'finance.bitcoin.createWallet', 'finance.bitcoin.policy', 'finance.bitcoin.prepare', 'finance.bitcoin.execute', 'finance.bitcoin.reconcile',
       'finance.lightning.prepare', 'finance.lightning.execute', 'finance.lightning.reconcile',
       'finance.cashu.prepare', 'finance.cashu.execute', 'finance.cashu.reconcile',
       'finance.rgb.prepare', 'finance.rgb.execute', 'finance.rgb.reconcile',
-      'wallet.receive', 'wallet.prepareSend', 'wallet.send', 'wallet.refreshSend'],
+      'wallet.receive', 'wallet.prepareSend', 'wallet.send', 'wallet.refreshSend', 'wallet.closeSend'],
     verified
   };
 }

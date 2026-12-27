@@ -47,7 +47,7 @@ function walletDesktop(t, { network = 'SignetCustom' } = {}) {
 test('wallet methods answer only the person at the Desktop', async t => {
   const { c, invoke, prepare, node } = walletDesktop(t);
   for (const origin of [undefined, 'worker', 'attach', 'remote'])
-    for (const method of ['wallet.receive', 'wallet.prepareSend', 'wallet.send', 'wallet.refreshSend'])
+    for (const method of ['wallet.receive', 'wallet.prepareSend', 'wallet.send', 'wallet.refreshSend', 'wallet.closeSend'])
       await assert.rejects(c.invoke(method, {}, origin), { code: 'FORBIDDEN_ORIGIN' }, `${method} from ${origin}`);
   const p = await prepare();
   await assert.rejects(invoke('wallet.send', { proposalId: p.id, confirmedId: 'other' }), { code: 'APPROVAL_DIGEST_MISMATCH' });
@@ -97,6 +97,23 @@ test('a send interrupted by a crash is recovered without sending again', async t
   assert.match((await interrupted(minutesAgo(3), false)).join(' | '), /lists no transaction for this payment yet \| unknown/);
   assert.deepEqual(await interrupted(minutesAgo(1), true), ['executing', 'executing'], 'another process may still be sending');
   assert.deepEqual(await interrupted(null, false), ['executing', 'executing'], 'the proposal has not expired yet');
+});
+
+test('a send the node never listed can be closed after an hour, a listed one is settled', async t => {
+  const close = async (minutes, change = () => {}) => {
+    const x = walletDesktop(t);
+    const p = await x.prepare();
+    openFinanceStore(x.root).update(state => { Object.assign(state.proposals[0], { status: 'unknown', sendStartedAt: new Date(Date.now() - minutes * 60_000).toISOString() }); });
+    change(x.node);
+    const answer = await x.invoke('wallet.closeSend', { proposalId: p.id, confirmedId: p.id }).then(r => r.status, e => e.message);
+    assert.equal(x.node.sends, 0);
+    return [answer, x.status()];
+  };
+  const listed = node => node.transactions.push({ transaction_type: 'SendBtc', txid: 'cd'.repeat(32), sent: 100_000, received: 79_572, fee: 428, confirmation_time: null });
+  assert.deepEqual(await close(61), ['failed', 'failed']);
+  assert.deepEqual(await close(61, listed), ['submitted', 'submitted']);
+  assert.match((await close(59)).join(' | '), /one hour after .* \| unknown/);
+  assert.match((await close(61, node => { node.transactions = null; })).join(' | '), / \| unknown$/, 'an unreadable list proves nothing');
 });
 
 test('a node outside the test networks never gets as far as a proposal', async t => {
