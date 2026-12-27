@@ -2,6 +2,35 @@
 
 ## [Unreleased]
 
+## [1.3.1] - 2026-12-27
+
+Fixes for payments in Desktop and the CLI. Payments still run on test networks
+only. The Android app does not change: its APK stays at 1.3.0.
+
+### Payments
+
+- An RGB payment is never settled with an earlier transfer to the same invoice.
+  In 1.3.0, a payment whose answer was lost could be marked as failed because an
+  earlier one had failed, so a new attempt could pay twice.
+- bitcode checks, sends and reconciles an RGB payment on the same node, also
+  when the configuration changes while Desktop is open.
+- The spending limits count the network fee of RGB payments. The review shows
+  the highest fee before you confirm, and once the payment is confirmed the
+  daily limit counts the fee paid.
+- The daily limit and the minimum reserve also apply to RGB payments that carry
+  no sats, and the reserve is shared by all payments from the same wallet.
+- A payment counts on the day it is sent.
+- bitcode tells Mutinynet apart from public Signet.
+
+### Before you update
+
+- If your maximum fee is below about 925 sats, bitcode can refuse an RGB payment.
+  The message says how much it needs.
+- If you set `allowedTools` for the RGB server, add `rln_get_node_info` and
+  `rln_get_balances`, or RGB payments stop. See the
+  [example](integrations/kaleido/README.md).
+- You may have to prepare again a payment that was waiting for your confirmation.
+
 ## [1.3.0] - 2026-12-27
 
 The Android app gets its own wallet. Payments still run on test networks only.
