@@ -11,7 +11,8 @@ only. The Android app does not change: its APK stays at 1.3.0.
 
 - An RGB payment is never settled with an earlier transfer to the same invoice.
   In 1.3.0, a payment whose answer was lost could be marked as failed because an
-  earlier one had failed, so a new attempt could pay twice.
+  earlier one had failed, and bitcode then allowed a new attempt. In our tests
+  with RGB Lightning Node 0.11.1, no second payment went through.
 - bitcode checks, sends and reconciles an RGB payment on the same node, also
   when the configuration changes while Desktop is open.
 - The spending limits count the network fee of RGB payments. The review shows
