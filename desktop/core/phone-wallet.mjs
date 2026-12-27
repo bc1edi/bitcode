@@ -11,7 +11,7 @@ import { createPhoneProposals } from './phone-wallet-proposals.mjs';
 import { fail } from './primitives.mjs';
 
 // Optional parts of the phone protocol, announced in `hello`.
-export const WALLET_FEATURES = ['wallet.read'];
+export const WALLET_FEATURES = ['wallet.read', 'wallet.propose'];
 
 const MOVEMENT_STATES = { pending: 'confirming', confirmed: 'done' };
 const NOTHING_SHARED = { at: null, assets: [], movements: [] };

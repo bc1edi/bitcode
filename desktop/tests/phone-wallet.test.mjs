@@ -58,9 +58,8 @@ test('every example of part A gets the documented answer', async t => {
 test('every value the contract refuses is refused, and nothing is saved', async t => {
   const desktop = await openDesktop(t), phone = desktop.linkPhone();
   for (const { name, schema, value } of invalid) {
-    // The schema of part B adds one field to the state.
-    const isOfPartB = schema === 'WalletStateRequest' && walletSchemas.getSchema('wallet-propose#/definitions/WalletStateRequest')(value) && name === 'part B field';
-    if (isOfPartB) continue;
+    // This Desktop has part B too, which adds the field.
+    if (name === 'part B field') { assert.equal(checkWalletState(value), value); continue; }
     const checkValue = { WalletStateRequest: checkWalletState, WalletBackupRequest: checkWalletCopy }[schema];
     assert.throws(() => checkValue(value), { code: 'INVALID_REQUEST' }, name);
   }
