@@ -52,8 +52,9 @@ class RecoveryTest {
   @Test fun anAssetIsStillSpendableAfterItsKeyIsLost() {
     val other = Counterparty().also { open += it }
     val phone = TestPhone(known = { listOf(other.asset) }).also { open += it }
-    val catalog = TokenCatalog(VaultStorage(File(phone.root, "host"), WalletHost::syncDirectory), { listOf(other.asset) })
-    val host = WalletHost(Device.context, WalletVault.get(Device.context), catalog) { phone.core }
+    val storage = VaultStorage(File(phone.root, "host"), WalletHost::syncDirectory)
+    val catalog = TokenCatalog(storage, { listOf(other.asset) })
+    val host = WalletHost(Device.context, WalletVault.get(Device.context), catalog, TokenVerifications(storage, System::currentTimeMillis)) { phone.core }
     host.style = screens.style
 
     val restoring = start { host.restore(root, Regtest.servers) }
