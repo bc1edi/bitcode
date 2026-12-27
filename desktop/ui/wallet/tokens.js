@@ -20,6 +20,8 @@ export const isUnverified = asset => kindOf(asset) === 'unknown' && !asset.verif
 export const labelOf = (asset, assets, t) => (asset?.contract && isUnverified(asset) ? `${tickerOf(asset, assets, t)} (${t('wa_unverified')})` : tickerOf(asset, assets, t));
 // Shown for as long as the token exists, whoever verified it.
 export const imitationKey = asset => ({ USDT: 'wa_notUsdt', BTC: 'wa_notBtc' }[asset?.contract?.imitates] || null);
+// "Verified" next to a borrowed name would read as proof that the name is right.
+export const verifyKey = asset => (isUnverified(asset) ? 'wa_verify' : imitationKey(asset) ? 'wa_idCompared' : 'wa_verified');
 
 export function choicesOf(balances, t) {
   const assets = [...balances.filter(asset => asset.assetId !== 'btc'), ...balances.filter(asset => asset.assetId === 'btc')];

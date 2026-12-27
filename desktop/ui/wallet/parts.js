@@ -3,7 +3,7 @@ import { badge } from '../kit/feedback.js';
 import { icon, mutinynetMark } from '../icons.js';
 import { amountText, bitcoinText, dayOf, euroText, satsText, timeText } from './format.js';
 import { sat } from '../marks.js';
-import { describeMovement, imitationKey, isUnverified, kindOf, labelOf, tickerOf, UNITS } from './tokens.js';
+import { describeMovement, imitationKey, isUnverified, kindOf, labelOf, tickerOf, UNITS, verifyKey } from './tokens.js';
 
 export function createParts({ h, t, language, showsEuro }) {
   // One pass, so a name chosen by a stranger is never read as a slot or as a replacement pattern.
@@ -43,9 +43,9 @@ export function createParts({ h, t, language, showsEuro }) {
     h('div', { class: 'wsec-h' }, lead, h('h2', { id }, title), extra), children);
   const readOnly = key => badge(h, { label: t(key) });
 
-  // The ID in the label keeps two buttons apart, and does not change when the token is verified.
-  const verifyButton = (asset, id, onVerify) => h('button', { type: 'button', class: 'btn sm wverify', id, 'aria-label': `${t('wa_verify')} ${asset.ticker} ${asset.assetId}`, onClick: () => onVerify(asset) },
-    h('span', { class: 'wsat', 'aria-hidden': 'true' }, sat('hash', { size: 20 })), h('span', { class: 'wlabel' }, t('wa_verify')));
+  // The ID in the label keeps two buttons apart.
+  const verifyButton = (asset, id, onVerify) => h('button', { type: 'button', class: 'btn sm wverify', id, 'aria-label': `${t(verifyKey(asset))} ${asset.ticker} ${asset.assetId}`, onClick: () => onVerify(asset) },
+    h('span', { class: 'wsat', 'aria-hidden': 'true' }, sat('hash', { size: 20 })), h('span', { class: 'wlabel' }, t(verifyKey(asset))));
   const imitationLine = asset => (imitationKey(asset) ? h('p', { class: 'wfake' }, glyph('warning', 16), h('span', {}, t(imitationKey(asset)))) : null);
   function tokenNotices(asset, onVerify) {
     if (!asset.contract) return [];

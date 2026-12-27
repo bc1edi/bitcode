@@ -8,7 +8,7 @@ import { checkLimits } from '../ui/wallet/limits.js';
 import { checkDraft, largestAmount, outcomeOf } from '../ui/wallet/review.js';
 import { walletTexts } from '../ui/wallet/texts.js';
 import { KNOWN_REFUSALS, refusalKey } from '../ui/wallet/refusals.js';
-import { choicesOf, describeMovement, imitationKey, kindOf, labelOf } from '../ui/wallet/tokens.js';
+import { choicesOf, describeMovement, imitationKey, kindOf, labelOf, verifyKey } from '../ui/wallet/tokens.js';
 
 const fixture = JSON.parse(readFileSync(new URL('../../tests/fixtures/wallet/overview.json', import.meta.url), 'utf8'));
 const { computer, policy, price } = fixture.ready;
@@ -74,6 +74,13 @@ test('a token that calls itself USDT keeps its ID and its warning, whoever verif
     assert.notEqual(titleKey, 'wa_out_usdt');
     assert.ok(!walletTexts.it[titleKey].includes('USDT') && !walletTexts.en[titleKey].includes('USDT'));
   }
+});
+
+test('the button of a token says whether its ID was already checked, and never vouches for a borrowed name', () => {
+  assert.equal(verifyKey(stranger('rgb:fresh-0000000000000000000000', 'TEST')), 'wa_verify');
+  assert.equal(verifyKey(stranger('rgb:known-0000000000000000000000', 'TEST', { verification: compared })), 'wa_verified');
+  assert.equal(verifyKey(usdt), 'wa_verified');
+  assert.equal(verifyKey(stranger('rgb:impostor-000000000000000000', 'USDT', { contract: { ...usdt.contract, imitates: 'USDT' }, verification: compared })), 'wa_idCompared');
 });
 
 test('two issues of the test token are told apart', () => {

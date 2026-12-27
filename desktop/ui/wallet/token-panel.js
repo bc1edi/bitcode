@@ -53,7 +53,7 @@ export function createTokenPanel({ parts, api, copyText, errorText, onChanged })
       h('section', { class: 'wstack' }, h('h3', {}, t('wa_tk_id')), h('div', { class: 'wcode mono', id: 'w-contract' }, asset.assetId),
         h('div', { class: 'wbtns' }, button(t('wa_tk_copyId'), { glyph: 'copy', id: 'w-copy-id', onClick: event => copyText(asset.assetId, event.currentTarget.querySelector('.wlabel')) })),
         h('p', { class: 'wnote' }, t('wa_tk_proof'))),
-      asset.verification?.method === 'compared' ? h('div', {}, button(t('wa_tk_forget'), { id: 'w-forget', busy: state.busy, onClick: forget })) : comparison(),
+      asset.verification?.method === 'compared' ? h('div', {}, button(t('wa_tk_forget'), { id: 'w-forget', busy: state.busy, onClick: forget })) : isUnverified(asset) ? comparison() : null,
       declared(asset));
 
     draw();
