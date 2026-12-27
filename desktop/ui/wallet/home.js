@@ -8,7 +8,7 @@ const noticeSeen = () => { try { return localStorage.getItem(NOTICE_KEY) === '1'
 const rememberNotice = () => { try { localStorage.setItem(NOTICE_KEY, '1'); } catch {} };
 
 export function createHome({ parts, W, limits, actions }) {
-  const { h, t, fill, glyph, mark, button, squareButton, when, network, testLine, page, heading, alert, section, readOnly, assetCard, movementList } = parts;
+  const { h, t, fill, glyph, mark, button, squareButton, when, clock, network, testLine, page, heading, alert, section, readOnly, assetCard, movementList } = parts;
 
   function signetNotice(oldWallet) {
     if (!oldWallet || oldWallet.confirmedSats === '0' || W.noticeSeen || noticeSeen()) return null;
@@ -28,12 +28,13 @@ export function createHome({ parts, W, limits, actions }) {
 
   function openProposal(proposal) {
     if (!proposal) return null;
-    return alert({ lead: glyph('clock'), title: t('wa_openTitle'), body: fill('wa_openBody', { time: when(new Date(proposal.expiresAt).getTime()) }), actions: [button(t('wa_openReview'), { onClick: () => actions.openReview(proposal) })] });
+    return alert({ lead: glyph('clock'), title: t('wa_openTitle'), body: fill('wa_openBody', { time: clock(proposal.review.expiresAt) }), actions: [button(t('wa_openReview'), { onClick: () => actions.openReview(proposal) })] });
   }
   function movements(computer) {
-    const all = computer.movements, shown = W.showAll ? all : all.slice(0, SHOWN_MOVEMENTS);
+    // A payment still to check is never left behind "See all".
+    const all = computer.movements, shown = W.showAll ? all : all.filter((movement, index) => index < SHOWN_MOVEMENTS || movement.state === 'uncertain');
     return [h('div', { class: 'wsec-h' }, h('h3', {}, t('wa_movements')), all.length > SHOWN_MOVEMENTS ? h('button', { type: 'button', class: 'wlink', id: 'w-all', 'aria-expanded': W.showAll ? 'true' : 'false', onClick: () => { W.showAll = !W.showAll; actions.rerender(); } }, t(W.showAll ? 'wa_seeLess' : 'wa_seeAll')) : null),
-      movementList(shown, computer.assets, actions.checkSend)];
+      movementList(shown, computer.assets, { closing: W.send.closing, onCheck: actions.checkSend, ...actions.closing })];
   }
   function ready(computer, price) {
     const isEmpty = !computer.movements.length && !computer.error && computer.assets.every(({ spendable, incoming, reserved }) => [spendable, incoming, reserved].every(value => BigInt(value) === 0n));

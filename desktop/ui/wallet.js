@@ -11,7 +11,7 @@ const NEEDS_READY_WALLET = new Set(['receive', 'send']);
 
 export function createWalletView({ h, t, api, toast, guard, errorText, copyText, language, showsEuro, openFixTerminal, isShown, rerender, openNode, openOldWallet, openProtocols, linkPhone }) {
   const W = { page: 'home', data: null, error: null, loading: false, showAll: false, noticeSeen: false, limits: { open: false, draft: null },
-    receive: { assetId: null, requests: {}, asked: {}, error: null }, send: { assetId: null, drafts: {}, review: null, outcome: null, checking: false, sending: false, failure: null } };
+    receive: { assetId: null, requests: {}, asked: {}, error: null }, send: { assetId: null, drafts: {}, review: null, outcome: null, checking: false, sending: false, failure: null, closing: null } };
   let recheckTimer = null, expiryTimer = null, reading = null;
 
   async function read(refresh) {
@@ -50,7 +50,7 @@ export function createWalletView({ h, t, api, toast, guard, errorText, copyText,
   const limits = createLimits({ parts, W, api, toast, guard, refresh, rerender });
   const receive = createReceive({ parts, W, api, toast, copyText, errorText, rerender, rerenderAt, goHome });
   const send = createSend({ parts, W, api, toast, errorText, rerender, rerenderAt, goHome, openLimits, refresh });
-  const home = createHome({ parts, W, limits, actions: { rerender, refresh, openNode, openOldWallet, openProtocols, linkPhone, openReceive: receive.open, openSend: send.open, openReview: send.openReview, checkSend: send.recheck, fix: (action, nodeUrl) => openFixTerminal(action, nodeUrl, () => load()) } });
+  const home = createHome({ parts, W, limits, actions: { rerender, refresh, openNode, openOldWallet, openProtocols, linkPhone, openReceive: receive.open, openSend: send.open, openReview: send.openReview, checkSend: send.recheck, closing: send.closing, fix: (action, nodeUrl) => openFixTerminal(action, nodeUrl, () => load()) } });
   const VIEWS = { home, receive: receive.view, ...send.views };
 
   function page() {

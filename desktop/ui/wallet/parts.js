@@ -16,6 +16,7 @@ export function createParts({ h, t, language, showsEuro }) {
     const day = dayOf(at, language()), time = timeText(at, language());
     return day === 'today' || day === 'yesterday' ? fill(`wa_at_${day}`, { time }) : fill('wa_at_date', { date: day, time });
   }
+  const clock = at => timeText(at, language());
   const capital = text => text.charAt(0).toUpperCase() + text.slice(1);
   const sats = value => satsText(value, language());
   const bitcoin = value => bitcoinText(value, language());
@@ -51,15 +52,23 @@ export function createParts({ h, t, language, showsEuro }) {
         has(asset.incoming) ? h('p', {}, fill('wa_incoming', { n: withUnit(asset.incoming, asset) })) : null));
   }
 
-  function movementRow(movement, assets, onCheck) {
-    const { kind, titleKey, amount, sign, feeSats, stateKey, canCheck } = describeMovement(movement, assets);
+  function closePanel({ proposalId }, { busy, onClose, onCancel }) {
+    return h('div', { class: 'wclose', role: 'group', tabindex: '-1', id: `w-close-panel-${proposalId}`, 'aria-label': t('wa_closeSend') }, h('p', {}, t('wa_closeBody')),
+      h('div', { class: 'wbtns' }, button(t('wa_closeConfirm'), { id: `w-close-confirm-${proposalId}`, busy, onClick: () => onClose(proposalId) }), button(t('cancel'), { variant: 'ghost', id: `w-close-cancel-${proposalId}`, disabled: busy, onClick: onCancel })));
+  }
+  // follow: what the user can do with a payment whose outcome is unknown; the phone list has none.
+  function movementRow(movement, assets, follow) {
+    const { kind, titleKey, amount, sign, feeSats, stateKey, canCheck, canClose } = describeMovement(movement, assets);
     const time = when(movement.at), detail = [stateKey ? `${t(stateKey)}, ${time}` : capital(time), feeSats ? fill('wa_feeOf', { n: sats(feeSats) }) : null].filter(Boolean).join(' · ');
-    return h('li', { class: 'wmove' }, h('span', { class: 'wtile' }, glyph(movement.direction === 'in' ? 'receive' : 'send')),
+    const isClosing = follow?.closing?.proposalId === movement.proposalId && canClose;
+    return h('li', {}, h('div', { class: 'wmove' }, h('span', { class: 'wtile' }, glyph(movement.direction === 'in' ? 'receive' : 'send')),
       h('div', { class: 'wtxt' }, h('b', {}, t(titleKey)), h('span', {}, stateKey ? glyph(['failed', 'uncertain'].includes(movement.state) ? 'warning' : 'clock', 16) : null, detail)),
       h('div', { class: 'wval' }, `${sign}${amountText(amount, movement, language())} ${UNITS[kind] || t('wa_tokenUnit')}`,
-        canCheck && onCheck ? button(t('wa_checkNow'), { variant: 'sm', id: `w-check-${movement.id}`, onClick: () => onCheck(movement.proposalId) }) : null));
+        follow && (canCheck || canClose) ? h('span', { class: 'wbtns' }, canCheck ? button(t('wa_checkNow'), { variant: 'sm', id: `w-check-${movement.id}`, onClick: () => follow.onCheck(movement.proposalId) }) : null,
+          canClose && !isClosing ? button(t('wa_closeSend'), { variant: 'sm', id: `w-close-${movement.proposalId}`, onClick: () => follow.onAskClose(movement.proposalId) }) : null) : null)),
+      isClosing ? closePanel(movement, { busy: follow.closing.busy, onClose: follow.onClose, onCancel: follow.onCancelClose }) : null);
   }
-  const movementList = (movements, assets, onCheck) => h('ul', { class: 'wbox wlist' }, movements.map(movement => movementRow(movement, assets, onCheck)));
+  const movementList = (movements, assets, follow) => h('ul', { class: 'wbox wlist' }, movements.map(movement => movementRow(movement, assets, follow)));
 
   function field({ id, label, hint, error, control, className = '' }) {
     const noteId = `${id}-note`;
@@ -75,5 +84,5 @@ export function createParts({ h, t, language, showsEuro }) {
     return h('fieldset', { class: 'wpick' }, h('legend', { class: 'sr-only' }, legend), choices.map(({ asset, label }, index) => h('label', { title: asset.assetId },
       h('input', { type: 'radio', name: 'w-asset', id: `w-asset-${index}`, value: asset.assetId, checked: asset.assetId === selectedId, onChange: () => onPick(asset.assetId) }), h('span', {}, label))));
   }
-  return { h, t, fill, glyph, mark, button, squareButton, when, capital, sats, bitcoin, unitOf, withUnit, euroLine, network, testLine, page, heading, flowHeader, alert, section, readOnly, assetCard, movementList, field, line, picker, language };
+  return { h, t, fill, glyph, mark, button, squareButton, when, clock, capital, sats, bitcoin, unitOf, withUnit, euroLine, network, testLine, page, heading, flowHeader, alert, section, readOnly, assetCard, movementList, field, line, picker, language };
 }

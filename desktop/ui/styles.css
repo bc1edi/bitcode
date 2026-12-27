@@ -1086,6 +1086,10 @@ html.mini .ksplit { display: none; }
 .wtxt .mono { font-size: 12px; overflow-wrap: anywhere; }
 .wval { display: grid; justify-items: end; gap: 6px; color: var(--ink); font-weight: 600; font-variant-numeric: tabular-nums; text-align: right; }
 
+.wclose { padding: 0 16px 16px 64px; }
+.wclose p { margin: 0 0 12px; color: var(--body); font-size: 13.5px; line-height: 1.5; }
+.wval .wbtns { justify-content: flex-end; }
+
 .walert { display: flex; align-items: flex-start; gap: 12px; padding: 14px 16px; border-radius: 14px; background: var(--accentSoft); color: var(--body); }
 .walert > .wico { margin-top: 2px; color: var(--ink); }
 .walert > div { flex: 1; min-width: 0; }

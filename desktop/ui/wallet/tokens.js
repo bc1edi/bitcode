@@ -7,7 +7,8 @@ export const kindById = (assetId, assets) => (assetId === 'btc' ? 'btc' : kindOf
 export const UNITS = { btc: 'BTC', usdt: 'USDT' };
 
 // Two issues of the same test token, or two unknown ones, are told apart by their identifier.
-export function choicesOf(assets, t) {
+export function choicesOf(balances, t) {
+  const assets = [...balances.filter(asset => asset.assetId !== 'btc'), ...balances.filter(asset => asset.assetId === 'btc')];
   const labels = assets.map(asset => UNITS[kindOf(asset)] || t('wa_unknownToken'));
   return assets.map((asset, index) => {
     const isRepeated = labels.filter(label => label === labels[index]).length > 1;
@@ -28,6 +29,6 @@ export function describeMovement(movement, assets) {
   const isFeeOnly = kind === 'btc' && isOut && BigInt(movement.amount) === 0n && movement.feeSats != null;
   return {
     kind, titleKey: isFeeOnly ? 'wa_feeOnly' : `wa_${isOut ? 'out' : 'in'}_${kind}`, amount: isFeeOnly ? movement.feeSats : movement.amount,
-    sign: isOut ? '−' : '+', feeSats: isOut && !isFeeOnly ? movement.feeSats : null, stateKey: stateKey(movement, kind), canCheck: movement.state === 'uncertain' && !!movement.proposalId
+    sign: isOut ? '−' : '+', feeSats: isOut && !isFeeOnly ? movement.feeSats : null, stateKey: stateKey(movement, kind), canCheck: movement.state === 'uncertain' && !!movement.proposalId, canClose: !!movement.canClose && !!movement.proposalId
   };
 }

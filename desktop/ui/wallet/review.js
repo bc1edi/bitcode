@@ -24,21 +24,6 @@ export function largestAmount(asset, policy) {
   return String(left > 0n ? left : 0n);
 }
 
-const asUnits = value => (value == null ? null : String(value));
-// A proposal left open by the chat may come without `review`: its own fields hold the same figures.
-export function reviewOf(proposal) {
-  if (proposal.review) {
-    const { assetId, to, expiresAt, ...figures } = proposal.review;
-    return { assetId, to, expiresAt: new Date(expiresAt).getTime(), ...Object.fromEntries(Object.entries(figures).map(([name, value]) => [name, asUnits(value)])) };
-  }
-  const isToken = proposal.rail === 'rgb', fee = proposal.feeLimitSats ?? proposal.feeSats ?? null, carried = BigInt(proposal.amountSats ?? 0);
-  return {
-    assetId: isToken ? proposal.assetId : 'btc', to: proposal.to, expiresAt: new Date(proposal.expiresAt).getTime(),
-    amount: asUnits(isToken ? proposal.baseUnits : proposal.amountSats), deliverySats: isToken ? String(carried) : '0',
-    maxFeeSats: asUnits(fee), maxTotalSats: fee == null ? null : String(carried + BigInt(fee)), assetLeft: null
-  };
-}
-
 // 'sent' and 'done' come from the engine; anything the page does not recognise is treated as uncertain, never as failed.
 export function outcomeOf(status) {
   if (status === 'confirmed') return 'done';

@@ -1,6 +1,6 @@
 // Send: a form, one review that is the only confirmation, and the outcome.
 import { amountInput } from './format.js';
-import { checkDraft, largestAmount, outcomeOf, reviewOf } from './review.js';
+import { checkDraft, largestAmount, outcomeOf } from './review.js';
 import { choicesOf, kindOf } from './tokens.js';
 import { sat } from '../marks.js';
 
@@ -8,7 +8,7 @@ const emptyDraft = () => ({ to: '', amount: '', ownsFee: false, feeRate: '', err
 const FIELD_IDS = { to: 'w-to', amount: 'w-amount', feeRate: 'w-rate' };
 
 export function createSend({ parts, W, api, toast, errorText, rerender, rerenderAt, goHome, openLimits, refresh }) {
-  const { h, t, fill, button, glyph, mark, when, sats, bitcoin, unitOf, withUnit, euroLine, page, flowHeader, field, line, picker, alert, language } = parts;
+  const { h, t, fill, button, glyph, mark, clock, sats, bitcoin, unitOf, withUnit, euroLine, page, flowHeader, field, line, picker, alert, language } = parts;
   const assets = () => (W.data?.computer.assets || []).filter(asset => asset.assetId === 'btc' || BigInt(asset.spendable) > 0n);
   const assetById = assetId => W.data.computer.assets.find(asset => asset.assetId === assetId);
   const draftOf = assetId => (W.send.drafts[assetId] ||= emptyDraft());
@@ -21,8 +21,7 @@ export function createSend({ parts, W, api, toast, errorText, rerender, rerender
     rerender();
   }
   function openReview(proposal) {
-    const review = reviewOf(proposal);
-    W.send.review = { proposalId: proposal.id, ...review, asset: assetById(review.assetId) };
+    W.send.review = { proposalId: proposal.id, ...proposal.review, asset: assetById(proposal.review.assetId) };
     W.send.assetId = W.send.review.assetId; W.send.failure = null;
     W.page = 'review'; rerender();
   }
@@ -89,8 +88,8 @@ export function createSend({ parts, W, api, toast, errorText, rerender, rerender
     const isBitcoin = asset.assetId === 'btc', { price } = W.data, total = review.maxTotalSats;
     return h('div', { class: 'wblock' }, h('h3', {}, t(isBitcoin ? 'wa_costs' : 'wa_costsToken')), h('dl', { class: 'wlines' },
       isBitcoin ? line(t('wa_amount'), fill('wa_sats', { n: sats(review.amount) })) : line(t('wa_delivery'), fill('wa_sats', { n: sats(review.deliverySats) }), { note: t('wa_deliveryBody') }),
-      line(t('wa_fee'), review.maxFeeSats == null ? t('wa_notKnown') : fill('wa_upTo', { n: sats(review.maxFeeSats) }), { note: t('wa_feeBody') }),
-      total == null ? null : line(t(isBitcoin ? 'wa_total' : 'wa_totalBtc'), fill('wa_upTo', { n: sats(total) }), { total: true, detail: [h('small', {}, fill('wa_upToBtc', { n: bitcoin(total) })), price ? h('small', {}, euroLine(total, price)) : null] })));
+      line(t('wa_fee'), fill('wa_upTo', { n: sats(review.maxFeeSats) }), { note: t('wa_feeBody') }),
+      line(t(isBitcoin ? 'wa_total' : 'wa_totalBtc'), fill('wa_upTo', { n: sats(total) }), { total: true, detail: [h('small', {}, fill('wa_upToBtc', { n: bitcoin(total) })), price ? h('small', {}, euroLine(total, price)) : null] })));
   }
   function withinLimits(review, asset) {
     const moved = asset.assetId === 'btc' ? review.amount : review.deliverySats, max = W.data.policy?.maxPaymentSats;
@@ -104,12 +103,12 @@ export function createSend({ parts, W, api, toast, errorText, rerender, rerender
     if (!sending) rerenderAt(review.expiresAt);
     return page('wallet:review', 'wflow', header(t('wa_review'), goBack), h('div', { class: 'wstack' }, h('div', { class: 'wbox' },
       h('div', { class: 'wheadline' }, h('p', {}, t('wa_aboutToSend')), h('div', { class: 'wamount' }, amountOf(review.amount, asset)), isBitcoin && W.data.price ? h('p', {}, euroLine(review.amount, W.data.price)) : null,
-        kindOf(asset) === 'unknown' ? h('p', { class: 'mono wbreak' }, `${t('wa_unknownToken')}: ${asset.assetId}`) : null, review.assetLeft == null ? null : h('p', {}, fill('wa_leftAfter', { n: withUnit(review.assetLeft, asset) }))),
+        kindOf(asset) === 'unknown' ? h('p', { class: 'mono wbreak' }, `${t('wa_unknownToken')}: ${asset.assetId}`) : null, h('p', {}, fill('wa_leftAfter', { n: withUnit(review.assetLeft, asset) }))),
       h('div', { class: 'wblock' }, h('h3', {}, t(isBitcoin ? 'wa_toAddress' : 'wa_toRequest')), h('div', { class: 'wcode mono' }, review.to), h('p', { class: 'wnote' }, t(isBitcoin ? 'wa_compareAddress' : 'wa_compareRequest'))),
       costs(review, asset), withinLimits(review, asset)),
     failure ? h('div', { role: 'alert' }, alert({ lead: glyph('warning'), title: t('wa_notSent'), body: failure })) : null,
     h('div', { class: 'wactions' }, button(t('wa_edit'), { variant: 'big', id: 'w-edit', disabled: !!sending, onClick: goBack }), button(t('wa_confirm'), { variant: 'primary big', id: 'w-confirm', busy: !!sending, disabled: isExpired, onClick: confirm })),
-    h('p', { class: 'wnote', role: isExpired ? 'alert' : false }, isExpired ? t('wa_reviewExpired') : fill('wa_noUndo', { time: when(review.expiresAt) }))));
+    h('p', { class: 'wnote', role: isExpired ? 'alert' : false }, isExpired ? t('wa_reviewExpired') : fill('wa_noUndo', { time: clock(review.expiresAt) }))));
   }
   function amountOf(units, asset) {
     const [number, ...unit] = withUnit(units, asset).split(' ');
@@ -125,6 +124,22 @@ export function createSend({ parts, W, api, toast, errorText, rerender, rerender
     rerender();
     await refresh();
   }
+  // Closing only stops counting a payment the node never listed; if the last lookup finds it, it is settled instead.
+  async function close(proposalId) {
+    if (W.send.closing?.busy) return;
+    W.send.closing = { proposalId, busy: true }; rerender();
+    try {
+      const { status } = await api('wallet.closeSend', { proposalId, confirmedId: proposalId });
+      toast(t(status === 'submitted' || status === 'confirmed' ? 'wa_closeFound' : 'wa_closeDone'));
+    } catch (error) { toast(errorText(error), true); }
+    W.send.closing = null; rerender();
+    await refresh();
+  }
+  const closing = {
+    onAskClose: proposalId => { W.send.closing = { proposalId, busy: false }; rerender(); document.getElementById(`w-close-panel-${proposalId}`)?.focus(); },
+    onCancelClose: () => { const { proposalId } = W.send.closing; W.send.closing = null; rerender(); document.getElementById(`w-close-${proposalId}`)?.focus(); },
+    onClose: close
+  };
   function sentView() {
     const { proposalId, assetId, state } = W.send.outcome, isToken = assetId !== 'btc';
     const text = { sent: isToken ? 'wa_sentToken' : 'wa_sentBtc', done: 'wa_done', failed: 'wa_failed', uncertain: 'wa_uncertain' }[state];
@@ -133,5 +148,5 @@ export function createSend({ parts, W, api, toast, errorText, rerender, rerender
       h('b', {}, t(title)), h('p', {}, t(`${text}Body`)), state === 'uncertain' ? button(t('wa_checkNow'), { variant: 'primary big', id: 'w-recheck', onClick: () => recheck(proposalId) }) : null,
       button(t('wa_backHome'), { variant: state === 'uncertain' ? 'big' : 'primary big', id: 'w-home', onClick: goHome })));
   }
-  return { open, openReview, recheck, views: { send: formView, review: reviewView, sent: sentView } };
+  return { open, openReview, recheck, closing, views: { send: formView, review: reviewView, sent: sentView } };
 }
