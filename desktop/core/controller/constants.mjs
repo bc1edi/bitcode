@@ -99,6 +99,7 @@ export const fileVersion = file => {
 };
 
 export const commandArgv = command => {
+  if (typeof command !== 'string' || /[\r\n]/.test(command.trim())) return null;
   const c = normalizeCommand(command);
   return !c || /[|&;<>()`$\\\n\r'"*?~{}[\]]/.test(c) ? null : c.split(' ');
 };
