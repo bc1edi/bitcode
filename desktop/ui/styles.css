@@ -1103,6 +1103,10 @@ html.mini .ksplit { display: none; }
 
 .page :is(.status, .kv dt, .feegrid .fl, .bbig .unit), .page table.list th { color: var(--mutedStrong); }
 
+.w :is(.up, .chip.ok) { color: color-mix(in srgb, var(--up) 75%, var(--ink)); }
+.w :is(.down, .chip.err) { color: color-mix(in srgb, var(--down) 75%, var(--ink)); }
+.w .linkbtn, .wtech summary { min-height: 24px; }
+
 .wmore { margin-top: 32px; }
 .wmore .wmark { width: 36px; height: 36px; border-radius: 11px; }
 .wnav, .wmore summary, .wconn summary { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 64px; padding: 12px 16px; border: 0; background: none; color: inherit; text-align: left; cursor: pointer; list-style: none; }
