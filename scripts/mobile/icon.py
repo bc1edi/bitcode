@@ -1,32 +1,17 @@
-"""Draws the Android launcher icon from the four felt Sats: python3 scripts/mobile/icon.py"""
+"""Draws the Android launcher icon from the felt Hash Sat: python3 scripts/mobile/icon.py"""
 from pathlib import Path
 from PIL import Image, ImageChops
 
 ROOT = Path(__file__).resolve().parents[2]
 OUT = ROOT / 'mobile' / 'assets' / 'app-icon'
 SIZE = 1024
-GRID = 520  # inside the 676 px circle that every launcher mask keeps
-GAP = 36
+SIDE = 560  # inside the 676 px circle that every launcher mask keeps
 BACKGROUND = '#F7F5EE'
 
 
-def sat(name, side):
-    image = Image.open(ROOT / 'assets' / 'sats' / name / 'masters' / 'idle-1024.png').convert('RGBA')
-    image = image.crop(image.getbbox())
-    image.thumbnail((side, side), Image.LANCZOS)
-    return image
-
-
-def grid(draw):
+def centered(image):
     canvas = Image.new('RGBA', (SIZE, SIZE))
-    side = (GRID - GAP) // 2
-    start = (SIZE - GRID) // 2
-    for index, name in enumerate(['node', 'script', 'hash', 'merkle']):
-        image = draw(sat(name, side))
-        column, row = index % 2, index // 2
-        x = start + column * (side + GAP) + (side - image.width) // 2
-        y = start + row * (side + GAP) + (side - image.height) // 2
-        canvas.alpha_composite(image, (x, y))
+    canvas.alpha_composite(image, ((SIZE - image.width) // 2, (SIZE - image.height) // 2))
     return canvas
 
 
@@ -40,11 +25,14 @@ def silhouette(image):
 
 
 OUT.mkdir(parents=True, exist_ok=True)
-foreground = grid(lambda image: image)
+sat = Image.open(ROOT / 'assets' / 'sats' / 'hash' / 'masters' / 'idle-1024.png').convert('RGBA')
+sat = sat.crop(sat.getbbox())
+sat.thumbnail((SIDE, SIDE), Image.LANCZOS)
+foreground = centered(sat)
 foreground.save(OUT / 'foreground.png')
-grid(silhouette).save(OUT / 'monochrome.png')
+centered(silhouette(sat)).save(OUT / 'monochrome.png')
 full = Image.new('RGBA', (SIZE, SIZE), BACKGROUND)
-# The plain icon has no launcher mask around it, so the Sats fill more of the square.
+# The plain icon has no launcher mask around it, so the Sat fills more of the square.
 margin = 110
 full.alpha_composite(foreground.crop((margin, margin, SIZE - margin, SIZE - margin)).resize((SIZE, SIZE), Image.LANCZOS))
 full.convert('RGB').save(OUT / 'icon.png')
