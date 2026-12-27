@@ -1,5 +1,6 @@
 import { resolveNetwork } from "../bitcoin/network.mjs";
 import { allProviders, configPath, resolveModel, saveConfig } from "../config.mjs";
+import { HOST_ACCESS, shellBoundaryStatus, shellBoundaryWarning } from "../shell-boundary.mjs";
 import { dependencyReport, localRecommendationReport, modelReport, sandboxReport } from "../diagnostics.mjs";
 import { bestLocalModel, localInventory, runtimeProvider } from "../local-inventory.mjs";
 import { describeLocalModel, isLocalProvider, localSetupHint } from "../local-models.mjs";
@@ -126,6 +127,11 @@ export function doctorLines(config, { toolCount, plugins = [], mcpServers = [], 
   const sandbox = sandboxReport();
   lines.push(`  ${sandbox.available ? t.ok("bwrap") : t.faint("bwrap unavailable")} — ${sandbox.detail}`);
   if (sandbox.hint) lines.push("  " + t.faint(sandbox.hint));
+  const exposure = shellBoundaryWarning();
+  lines.push("  " + (exposure ? t.danger(exposure) : t.ok(shellBoundaryStatus().detail)));
+  const reopened = HOST_ACCESS.filter(name => name !== "git-network" && config.shell?.hostAccess?.includes(name));
+  if (reopened.length) lines.push("  " + t.danger(`shell.hostAccess gives agent commands ${reopened.join(" and ")}: they can start programs outside the boundary`));
+  if (config.shell?.hostAccess?.includes("git-network")) lines.push("  " + t.danger("shell.hostAccess gives the network to every Git command of Desktop: hooks and filters of a project can reach local nodes"));
   lines.push(t.label("MCP servers"));
   if (!mcpServers.length) lines.push("  " + t.faint("none"));
   else for (const s of mcpServers) lines.push("  " + (s.ok ? t.ok(`${s.name} (${s.tools} tools)`) : t.danger(`${s.name} — ${s.error}`)));

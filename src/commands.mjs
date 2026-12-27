@@ -14,6 +14,7 @@ import { existsSync, readdirSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
 import { loadMarkdownDir } from "./markdown-config.mjs";
+import { listProjectDir } from "./project-files.mjs";
 
 export function commandsDir() {
   return path.join(bitcodeHome(), "commands");
@@ -23,23 +24,21 @@ function bundledCommandsDir() {
   return path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "content", "commands");
 }
 
-function loadCommandsFrom(dir) {
-  const top = loadMarkdownDir(dir);
-  const namespaced = [];
-  if (existsSync(dir)) {
-    for (const entry of readdirSync(dir, { withFileTypes: true })) {
-      if (!entry.isDirectory()) continue;
-      for (const cmd of loadMarkdownDir(path.join(dir, entry.name))) {
-        namespaced.push({ ...cmd, name: `${entry.name}:${cmd.name}` });
-      }
-    }
-  }
+function subfolders(dir, project) {
+  if (project) return listProjectDir(project, dir).filter(entry => entry.directory).map(entry => entry.name);
+  return existsSync(dir) ? readdirSync(dir, { withFileTypes: true }).filter(entry => entry.isDirectory()).map(entry => entry.name) : [];
+}
+
+function loadCommandsFrom(dir, project = null) {
+  const top = loadMarkdownDir(dir, project);
+  const namespaced = subfolders(dir, project).flatMap(folder =>
+    loadMarkdownDir(path.join(dir, folder), project).map(cmd => ({ ...cmd, name: `${folder}:${cmd.name}` })));
   return [...top, ...namespaced];
 }
 
 export function loadCommands({ cwd = process.cwd(), bundledDir = bundledCommandsDir(), userDir = commandsDir() } = {}) {
   const bundled = loadCommandsFrom(bundledDir);
-  const user = [...loadCommandsFrom(userDir), ...loadCommandsFrom(path.join(cwd, ".bitcode", "commands"))];
+  const user = [...loadCommandsFrom(userDir), ...loadCommandsFrom(path.join(cwd, ".bitcode", "commands"), cwd)];
   const byName = new Map(bundled.map((c) => [c.name, c]));
   for (const c of user) byName.set(c.name, c);
   return [...byName.values()];

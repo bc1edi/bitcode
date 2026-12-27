@@ -1,7 +1,7 @@
 import { readFileSync, readdirSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
-import { listPlans } from '../../../src/plans.mjs';
+import { listPlans, readPlan } from '../../../src/plans.mjs';
 import { atomicJSON, fail, hash, loadJSON, workspacePath } from '../primitives.mjs';
 import * as G from '../git.mjs';
 import { fileVersion, projectIdFor } from './constants.mjs';
@@ -77,8 +77,9 @@ export function createProjects(ctx) {
       const notes = { text, todos: cleanTodos(todos) }; atomicJSON(notesFile(projectId), notes); return notes;
     },
     'plans.list': ({ projectId }) => {
-      return listPlans(project(projectId).root).slice(0, 50).map(({ name, file }) => {
-        const text = readFileSync(file, 'utf8').slice(0, 200_000);
+      return listPlans(project(projectId).root).slice(0, 50).flatMap(plan => {
+        const { name, file } = plan, text = readPlan(plan)?.slice(0, 200_000);
+        if (text === undefined) return [];
         return { id: name, title: (text.match(/^#\s+(.+)$/m)?.[1] || name).slice(0, 120), at: statSync(file).mtimeMs, text: redactor.text(text) };
       });
     },
@@ -124,7 +125,7 @@ export function createProjects(ctx) {
       const root = project(projectId).root;
       const args = { fetch: ['fetch', '--prune'], pull: ['pull', '--ff-only'], push: ['push'] }[action]; if (!args) throw fail('INVALID_PARAMS', 'Unknown remote action');
       if (action !== 'fetch' && [...runs.values()].some(r => r.projectId === projectId && !r.endedAt)) throw fail('BUSY', 'Wait for the active runs in this project');
-      const output = await G.git(root, args); return { output: output.slice(0, 20_000), status: await G.status(root) };
+      const output = await G.git(root, args, { network: true }); return { output: output.slice(0, 20_000), status: await G.status(root) };
     },
     'review.walkthrough': async ({ projectId, lang = 'en' }) => {
       const root = project(projectId).root, st = await G.status(root);

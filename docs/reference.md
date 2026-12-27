@@ -266,7 +266,7 @@ In `auto-edit`, file writes inside the initial project root are approved, while
 shell commands need confirmation unless they are in a narrow read-only grammar
 (known options only, no globs, no paths outside the project) or exactly match
 `permissions.allow`. Writes under `.git` always need confirmation. `full-auto` runs shell tools in a
-Bubblewrap sandbox (project root and `/tmp` writable, network disabled); if it
+Bubblewrap sandbox (project root and `/tmp` writable, home folder hidden, network disabled); if it
 is unavailable bitcode falls back to `auto-edit`. `--read-only` always wins and
 `--yolo` remains an alias for `--permission full-auto`. Built-in financial
 tools still require confirmation, and one-shot mode never approves them.
@@ -274,13 +274,91 @@ Plugins can mark their tools `financial: true` to use the same gate. This gate
 is tool policy, not an OS sandbox: shell commands and trusted plugins can
 access the user's machine and must only perform authorized work.
 
+### What agent commands cannot reach
+
+On Linux with Bubblewrap, in every permission mode, `bash`, `exec_command` and the
+Git calls bitcode makes for a project run where these are hidden:
+
+- `BITCODE_HOME`, also through links and other mounts of the same folder.
+- The files the configuration points to: LND and tapd macaroons (with the other
+  `.macaroon` files in the same folder), `wavelength.dataDir`, `cashu.workDir`,
+  Bitcoin Core cookies. `~/.kaleido` is hidden too.
+- Processes started outside the command, the session bus, the private socket of
+  systemd, tmux and screen sessions, and the sockets of Docker, Podman, LXD and libvirt.
+
+The network, your files, `ssh`, `git` and `npm` keep working. The file tools
+refuse the same private paths. A `bitcode` command started by the agent stops with
+a message that asks you to run it in your terminal.
+
+These stop working in agent commands:
+
+| What | Why |
+| --- | --- |
+| `docker`, `docker compose`, `podman`, `lxc`, `virsh` | Access to their socket is access to every file |
+| `sudo`, `su`, `pkexec`, `crontab`, `at` | Bubblewrap turns off setuid and setgid programs |
+| `systemctl --user`, `systemd-run --user`, notifications, the system keyring (also a `gh` or Git login saved there) | They use the session bus |
+| `ps`, `kill`, `pkill` or `lsof` on processes from outside or from an earlier command | Each command has its own process list; use `exec_command` and `terminate_process` for servers |
+| Your own tmux, screen and Emacs server sessions | They run what they receive |
+| Files kept in `XDG_RUNTIME_DIR` between two commands | The folder is new for each command |
+| Chrome's own sandbox, Flatpak, Snap, rootless Podman and nested Bubblewrap, where the system limits user namespaces (Ubuntu) | A namespace cannot open another one |
+| `lncli` and `bitcoin-cli` with the credentials listed above, `kaleido` | The credentials are hidden |
+| A project inside `BITCODE_HOME`, for example a plugin | Its folder is hidden |
+
+To give agent commands Docker or the desktop session again, list them in
+`shell.hostAccess`: `["docker", "desktop-session"]`. Either one lets a command start
+programs outside the boundary, so it can reach the wallet. `bitcode doctor` says when
+they are on.
+
+Desktop runs its own Git commands inside the same boundary, because the agent's shell can
+write `.git/config` and hooks, which name programs for Git to start. Your hooks, filters
+and GPG or SSH signatures keep working. Unattended worktrees live in `BITCODE_HOME`, and
+each Git command sees only the one it works on. Two things change:
+
+- Only fetch, pull and push have the network. A hook that downloads something, a Git LFS
+  file missing on this machine or a missing object of a partial clone fails elsewhere, for
+  example in a commit or a branch switch. Add `"git-network"` to `shell.hostAccess` to give
+  the network to all of them, or run the command in your terminal.
+- A login saved in the system keyring is not found by fetch, pull and push over HTTPS. Use
+  SSH, a credential helper that keeps a file, your terminal, or `"desktop-session"`.
+
+bitcode itself opens some files of a project: plans, commands, skills, `AGENTS.md`,
+manifests such as `package.json`, `@path` mentions, attachments and checkpoints. It skips
+one that is private to bitcode or leads outside the project through a link, and prints a
+short notice. Links that stay inside the project work. `AGENTS.md` can also be a link to a
+Markdown file elsewhere, which is common for shared instructions. Other targets are refused,
+because a cloned repository could otherwise send a key or a credentials file to the model.
+
+The boundary has limits:
+
+- A local node that accepts requests without credentials can be called directly over
+  the network. An RGB Lightning Node started without authentication is one, and it can
+  send payments without bitcode. In Desktop this applies to programs that Git starts
+  during fetch, pull and push.
+- A command can change files you or your programs run later, such as `~/.bashrc`, a
+  program in `~/.local/bin` or a script that a running watcher reloads. Those run
+  outside the boundary. Hooks and settings in `.git` are among them when you use Git in
+  your own terminal or editor.
+- Other local services that run commands for whoever connects are still reachable, for
+  example an SSH server on this machine, Docker over TCP, an open debugging port or an X11 display.
+- A hard link looks like an ordinary file, so bitcode reads it. An agent command inside the
+  boundary cannot make one to a private file.
+- A `BITCODE_HOME` that is itself a symbolic link can be replaced. Use a real folder.
+- Plugins and MCP servers run outside the boundary.
+
+Where Bubblewrap cannot run (macOS, Windows, some AppArmor rules, containers, or
+bitcode running as root), commands have your full access, as before. bitcode says so on
+standard error when it starts, and in `bitcode doctor`. There, a one-shot run without
+`--permission` approves shell commands without asking; `--read-only` or
+`--permission suggest` prevents it.
+
 Commands started by `bash` and `exec_command` do not inherit credentials:
 every provider's `keyEnv` and any variable whose name contains `API_KEY`,
 `TOKEN`, `SECRET`, `PASSWORD`, `PASSPHRASE`, `CREDENTIAL`,
 `PRIVATE_KEY`, `MACAROON`, `MNEMONIC` or `SEED` is removed from their
 environment. List names a command really needs in `shell.envPassthrough`
 (for example `["NPM_TOKEN"]`); provider keys are removed even when listed.
-`SSH_AUTH_SOCK` is kept, so Git over SSH keeps working.
+`SSH_AUTH_SOCK` is kept, so Git over SSH keeps working. `DBUS_SESSION_BUS_ADDRESS` is
+removed inside the boundary described above.
 
 Tool results pass through a redaction step before the model, hooks, the
 interface or a saved session sees them. It replaces private keys (WIF,

@@ -8,6 +8,7 @@ import { callModel } from '../../src/providers.mjs';
 import { loadConfig } from '../../src/config.mjs';
 import { loadSats } from '../../src/sats.mjs';
 import { closeMcpConnections } from '../../src/mcp.mjs';
+import { onRefusedFile } from '../../src/project-files.mjs';
 import { VERSION } from '../../src/version.mjs';
 import { Redactor, Semaphore, atomicJSON, fail, loadJSON } from './primitives.mjs';
 import { attachSocketPath, startAttachServer } from './attach.mjs';
@@ -65,6 +66,7 @@ export function createController({
   const nodes = createNodes({ home, emit: dispatch });
   const dir = path.join(home, 'desktop');
   const sats = loadSats(appDir && existsSync(path.join(appDir, 'sats')) ? { directory: path.join(appDir, 'sats') } : {});
+  onRefusedFile(refusal => dispatch('refused', refusal));
   const files = {
     settings: path.join(dir, 'settings.json'), projects: path.join(dir, 'projects.json'),
     sessions: path.join(dir, 'sessions.json'), worktrees: path.join(dir, 'worktrees.json'),

@@ -6,6 +6,7 @@ import { readFile as fsReadFile, writeFile as fsWriteFile, mkdir, readdir, stat 
 import { createHash } from "node:crypto";
 import path from "node:path";
 import { resolveWorkspacePath, relativeProjectPath } from "./project.mjs";
+import { isProtected, protectedPaths } from "./shell-boundary.mjs";
 
 const MAX_RESULT_CHARS = 100_000;
 const MAX_READ_BYTES = 10 * 1024 * 1024;
@@ -51,8 +52,11 @@ export function assertFreshContent(abs, content, expectedHash, label, readHashes
   }
 }
 
-function defaultResolvePath(root, p) {
-  return resolveWorkspacePath(root, p);
+/** Resolve a path of the project, except what is private to bitcode. */
+export function defaultResolvePath(root, p) {
+  const abs = resolveWorkspacePath(root, p);
+  if (isProtected(abs)) throw new Error("path is private to bitcode");
+  return abs;
 }
 
 function relPath(root, file) {
@@ -107,7 +111,8 @@ function makeResultBuffer({ maxResults, filter, meta }) {
 // Recursively yield readable file paths under `root`, skipping vendor/VCS dirs
 // and files larger than MAX_WALK_FILE_BYTES. If `root` is itself a file, yields
 // just that file.
-async function* walkFiles(root) {
+async function* walkFiles(root, hidden = protectedPaths()) {
+  if (hidden.includes(root)) return;
   let st;
   try {
     st = await stat(root);
@@ -128,8 +133,8 @@ async function* walkFiles(root) {
   for (const e of entries) {
     const full = path.join(root, e.name);
     if (e.isDirectory()) {
-      if (!IGNORE_DIRS.has(e.name)) yield* walkFiles(full);
-    } else if (e.isFile()) {
+      if (!IGNORE_DIRS.has(e.name)) yield* walkFiles(full, hidden);
+    } else if (e.isFile() && !hidden.includes(full)) {
       try {
         const s = await stat(full);
         if (s.size <= MAX_WALK_FILE_BYTES) yield full;

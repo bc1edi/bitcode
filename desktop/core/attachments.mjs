@@ -2,8 +2,9 @@
 // allegati/ folder (never overwriting anything), so the agent can reach them with its
 // normal, approval-gated tools. Pure Node, no Electron: the callers decide where the
 // bytes come from (a native picker in the main process, or a drag/paste in the UI).
-import { copyFileSync, existsSync, lstatSync, mkdirSync, readdirSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, lstatSync, mkdirSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
+import { resolveProjectPath } from '../../src/project-files.mjs';
 
 export const FOLDER = 'allegati';
 const MiB = 1024 * 1024;
@@ -45,7 +46,8 @@ export function createAttachments(root, { limits = LIMITS } = {}) {
     if (files + 1 > limits.files) throw Object.assign(new Error('Too many files'), { code: 'TOO_MANY' });
     total += size; files++;
   };
-  const ensureBase = () => { mkdirSync(base, { recursive: true }); if (!within(realpathSync(root), realpathSync(base))) throw Object.assign(new Error('Symlink escape'), { code: 'SYMLINK_ESCAPE' }); };
+  const assertInProject = file => { try { resolveProjectPath(root, file); } catch { throw Object.assign(new Error('Symlink escape'), { code: 'SYMLINK_ESCAPE' }); } };
+  const ensureBase = () => { assertInProject(FOLDER); mkdirSync(base, { recursive: true }); };
 
   return {
     // Bytes that came from a drag/paste in the UI. `group` ties files of one dropped folder together.
@@ -60,6 +62,7 @@ export function createAttachments(root, { limits = LIMITS } = {}) {
       const file = isDir ? target : path.join(base, finalTop);
       if (!within(base, file)) throw Object.assign(new Error('Invalid path'), { code: 'INVALID_PATH' });
       const size = bytes.byteLength ?? bytes.length; reserve(size);
+      assertInProject(path.relative(root, file));
       mkdirSync(path.dirname(file), { recursive: true }); writeFileSync(file, Buffer.from(bytes), { flag: 'wx' });
       return { top: finalTop, rel: `${FOLDER}/${finalTop}${isDir ? '/' + inner.join('/') : ''}`, size };
     },
@@ -98,6 +101,7 @@ export function createAttachments(root, { limits = LIMITS } = {}) {
       const name = safeSegment(top);
       if (!created.has(name)) throw Object.assign(new Error('Not an attachment of this app'), { code: 'PATH_DENIED' });
       const target = path.join(base, name); if (!within(base, target) || target === base) throw Object.assign(new Error('Invalid path'), { code: 'INVALID_PATH' });
+      assertInProject(FOLDER);
       rmSync(target, { recursive: true, force: true }); created.delete(name);
       for (const [g, n] of groups) if (n === name) groups.delete(g);
       return true;

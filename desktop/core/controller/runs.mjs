@@ -2,7 +2,8 @@ import { appendFileSync, existsSync, mkdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { loadCommands, expandCommand } from '../../../src/commands.mjs';
-import { savePlan, latestPlan } from '../../../src/plans.mjs';
+import { savePlan, latestPlan, plansDir } from '../../../src/plans.mjs';
+import { reportRefused } from '../../../src/project-files.mjs';
 import { newSessionId } from '../../../src/session.mjs';
 import { nodeToolCall } from '../../../src/node/tools.mjs';
 import { findSat } from '../../../src/sats.mjs';
@@ -136,8 +137,9 @@ export function createRuns(ctx) {
       sessionEvent(r.sessionId, 'messages', { messages: ctx.transcript(s.messages) });
     } else if (msg.type === 'done') {
       if (r.kind === 'plan' && typeof msg.answer === 'string' && msg.answer.trim()) {
-        const file = savePlan(project(r.projectId).root, { task: r.prompt, text: msg.answer });
-        sessionEvent(r.sessionId, 'plan.saved', { runId: r.runId, file });
+        const { root } = project(r.projectId);
+        try { sessionEvent(r.sessionId, 'plan.saved', { runId: r.runId, file: savePlan(root, { task: r.prompt, text: msg.answer }) }); }
+        catch (error) { reportRefused(plansDir(root), error.message); }
       }
       setState(r, 'success'); r.worker?.stop();
     } else if (msg.type === 'failure') {
