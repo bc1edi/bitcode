@@ -4,7 +4,7 @@ This is the contract between bitcode Desktop and the Android app. The server sid
 
 The folder also has the QR text (`qr.json`), the error codes with their status (`errors.json`) and values that both sides must refuse to produce (`invalid.json`).
 
-The phone can list and read chats, create a chat, choose the Sat and the model that answer in it, send a message, stop a run and follow progress. Approvals and payments happen only on the computer. Provider keys, files, wallets and nodes never leave it.
+The phone can list and read chats, create a chat, choose the Sat and the model that answer in it, send a message, stop a run and follow progress. Approvals and payments from the computer's wallets happen only on the computer. Provider keys, files, wallets and nodes never leave it. The phone's own wallet is separate: [Phone wallet](#phone-wallet) defines what it can share.
 
 "Must" marks a requirement. Everything else describes behavior that follows from the requirements.
 
@@ -25,7 +25,7 @@ The server runs only while remote mode is set to LAN. It starts when there is a 
 | Header | Direction | Value |
 | --- | --- | --- |
 | `Bitcode-App` | Request, required | `android/1.2.0`: platform, slash, app version as three numbers |
-| `Content-Type` | Every POST, required | `application/json`, optionally with `charset=utf-8` |
+| `Content-Type` | Every POST and PUT, required | `application/json`, optionally with `charset=utf-8` |
 | `Authorization` | Request, where a token is required | `Bearer ` followed by the token |
 | `Last-Event-ID` | `GET /events`, optional | Last event id received |
 | `Bitcode-Protocols` | Every response | Supported versions separated by commas, currently `1` |
@@ -445,13 +445,134 @@ The checks run in this order: source address, `Origin`, protocol version and app
 
 ## Versions
 
-The version is in the path, in the QR code and in both signed statements. Adding an optional response field or a new event keeps version 1. Changing a statement, removing a field or changing its meaning needs a new version.
+The version is in the path, in the QR code and in both signed statements. Adding a route, an optional response field or a new event keeps version 1. Changing a statement, removing a field or changing its meaning needs a new version.
 
 - Desktop has a minimum app version. An older app gets `APP_TOO_OLD` on every route, including linking.
 - If Desktop drops version 1, it keeps answering `/api/v1` with `APP_TOO_OLD`.
 - If the app asks for a version Desktop does not know, it gets `ROUTE_NOT_FOUND` and shows "Update bitcode on the computer". `Bitcode-Protocols` says which versions it can use.
 
 An app that is too old keeps its key and data, so updating it does not require a new link.
+
+## Phone wallet
+
+Status: contract for 1.4. Desktop and app 1.3 do not implement it. It has two parts that can be released separately:
+
+| Part | Feature name | Content | Examples |
+| --- | --- | --- | --- |
+| A | `wallet.read` | Balances and movements, read only, and the encrypted copy | [wallet-read](../tests/fixtures/mobile/wallet-read) |
+| B | `wallet.propose` | Payment proposals, signed on the phone | [wallet-propose](../tests/fixtures/mobile/wallet-propose) |
+
+Each folder has its own `schema.json`, `exchanges.json`, `errors.json`, `events.json` and `invalid.json`. In `invalid.json`, `refusedBy` is `schema` when the schema refuses the value and `rule` when the receiver has to check it in code. A schema name with a prefix, such as `mobile#ErrorResponse`, is in another schema: `mobile` is the main one.
+
+Part A has no route or event that asks the phone to do anything, so it cannot start a payment. A release with part A alone must not announce `wallet.propose`, answers `ROUTE_NOT_FOUND` on the routes of part B and refuses the field `acceptsProposals`.
+
+### Finding out what Desktop supports
+
+The `hello` event gains an optional `features`, a list of names. The app ignores names it does not know and treats a missing list as empty. It must not call a wallet route before a `hello` of the current connection has named its feature. `wallet.propose` counts only together with `wallet.read`.
+
+| App | Desktop | Result |
+| --- | --- | --- |
+| 1.3 | 1.4 | The app ignores `features` and never calls the wallet routes. Desktop has no state for that phone, shows it as not shared and cannot send it a proposal. Everything else works as before |
+| 1.4 | 1.3 | `hello` has no `features`. The app makes no wallet request and says that sharing needs a newer Desktop. Chats keep working |
+| With part A | With parts A and B | The phone never sends `acceptsProposals`, so Desktop creates no proposal for it |
+| With parts A and B | With part A | The app sees only `wallet.read` and leaves out `acceptsProposals` |
+
+The minimum app version does not change. In app 1.3 `ROUTE_NOT_FOUND` stops every request to the computer. In 1.4 this answer on a `/wallet/` route, for example after Desktop was downgraded, must turn off only the wallet features until the next `hello`.
+
+### Rules for both parts
+
+- Sharing is off until the user turns it on, on the phone, on a screen that lists what leaves it. Desktop can neither turn it on nor ask for it. It starts off again after every new link.
+- Saving copies on the computer has its own switch on the phone, also off at first.
+- Requests and answers need a token and follow the checks, headers and common errors of the other routes. Desktop takes the phone's identity from the token. No body has a device id.
+- The phone never sends a receiving address, a transaction id, the recovery phrase, a key, a password, a server address or a wallet file that is not encrypted. Unknown fields are `INVALID_REQUEST`, so one added by mistake is refused.
+- Amounts are strings of decimal digits in whole base units: sats for bitcoin, the smallest unit for a token. There is no sign, decimal point or leading zero. The maximum is 2100000000000000 for bitcoin and 18446744073709551615 for a token. Neither side may convert them to a floating point number.
+- An asset is `btc` or the full RGB contract ID as rgb-lib prints it, with `rgb:` and hyphens. IDs are compared character by character. A shortened ID is never sent, not even as a label.
+- Each device decides by itself whether a token is verified. The messages have no field for it, and neither side may copy the other's answer or present it as its own. Ticker and name come from whoever issued the token: the receiver removes invisible and bidirectional characters before showing them or passing them to a model.
+- `receivedAt`, `createdAt` and `expiresAt` use the computer's clock. `at` of a movement and `madeAt` of a copy come from the phone or from the chain: they are for display and no decision may depend on them.
+
+| Route | Part | Success | Body limit | Limit per phone | Specific errors |
+| --- | --- | --- | --- | --- | --- |
+| `PUT /wallet/state` | A | 200 | 64 KiB | 30 per minute | |
+| `PUT /wallet/backup` | A | 201 or 200 | 7 MiB | 6 per minute | |
+| `GET /wallet/backup` | A | 200 | | 12 per minute | `COPY_NOT_FOUND` |
+
+These requests also count toward the 120 per minute of the phone. The files Desktop writes for them have permissions `0600` and are written atomically. If one cannot be read or written the answer is `UNAVAILABLE`, never an empty result.
+
+| Code | Status | Action |
+| --- | --- | --- |
+| `COPY_NOT_FOUND` | 404 | `reread` |
+
+### Part A: sharing balances and movements
+
+`PUT /wallet/state` replaces everything Desktop has about the wallet of that phone. With sharing on, all these fields are required:
+
+| Field | Value |
+| --- | --- |
+| `sharing` | `true` |
+| `revision` | Integer from 1. The phone saves it and increases it before every new body |
+| `walletId` | 16 random bytes, created on the phone when the wallet is created or restored. It is not derived from the keys |
+| `network` | `mutinynet` |
+| `refreshedAgoMs` | Time since the wallet last finished a refresh, or `null` if it never did |
+| `assets` | From 1 to 50, `btc` first, no duplicates. Each has `assetId`, `ticker` (32), `name` (64), `precision` (0 to 18), `spendable`, `incoming` and `reserved`, which is `0` for a token |
+| `assetsTruncated` | `true` if some tokens were left out |
+| `movements` | At most 50, newest first, no duplicates. Each has `id`, `assetId`, `direction` (`in` or `out`), `amount`, `state` (`pending`, `confirmed`, `failed` or `uncertain`) and `at` |
+| `latestCopy` | `copyId` of the last copy that this wallet stored on Desktop, and `outdated`, or `null` |
+
+The asset of every movement must be in `assets`. The phone leaves out movements of tokens it left out, and movements of kind `reserve`, which only move sats inside the wallet. It sends no fees.
+
+The wallet engine uses the transaction id as the id of some movements. The phone must not send that id. It sends the first 16 bytes of an HMAC-SHA256 of it, with a random key created when sharing is turned on and deleted when it is turned off.
+
+With sharing off the body is only `{"sharing":false,"revision":42}`. Desktop deletes the balances and movements and keeps the revision.
+
+The answer has `sharing`, `revision` and `receivedAt` of what Desktop now holds. Desktop applies a body only if its revision is higher than the stored one, and saves it before answering. A repeat, or an older body that arrives late, changes nothing and gets 200 with the stored values. A late state therefore cannot turn sharing on again. After a lost answer the app sends its current state with the current revision, and it has one state request open at a time.
+
+The app sends the state after `hello` and after a change, at most once every 10 seconds. When the user turns sharing off it stops sending at once and repeats the `false` body at each connection until Desktop confirms. Until then the screen says that the computer still has the old data.
+
+A state does not expire. Desktop shows its age, computed as `receivedAt` minus `refreshedAgoMs`, and never presents these funds as its own or adds them to its balance.
+
+In `wallet.overview` ([contract](plans/desktop-wallet-contract.md)) the state becomes `phone` as follows:
+
+| Overview | Source |
+| --- | --- |
+| `status` | `shared` with a state, `not_shared` without, `not_linked` without phones |
+| `at` | `receivedAt` minus `refreshedAgoMs`, or `null` |
+| `source`, `verification` | Decided by Desktop from the contract ID |
+| `contract`, `feeSats`, `txid`, `proposalId` | `null` |
+| `canClose` | `false` |
+| Movement `ticker`, `precision` | From the entry in `assets` |
+| Movement `state` | `pending` is `confirming`, `confirmed` is `done`, the others keep their name |
+
+### Part A: encrypted copy
+
+`PUT /wallet/backup` stores one copy:
+
+| Field | Value |
+| --- | --- |
+| `walletId` | As above |
+| `madeAt` | When the phone made the copy |
+| `sha256` | Hash of the encrypted bytes |
+| `data` | The encrypted bytes in base64url, at most 5 MiB (5,242,880 bytes) before encoding |
+
+The phone encrypts the copy before it leaves the wallet module. Desktop checks the canonical form, the size and the hash, and a mismatch is `INVALID_REQUEST`. It cannot tell whether the bytes are encrypted, so that check belongs to the app. The password never reaches Desktop, and the copy does not contain the recovery phrase.
+
+The answer has `copyId`, `receivedAt` and `duplicate`. The `copyId` is `c_` followed by the first 32 hexadecimal characters of the hash. Desktop answers only after the file is safely on disk, with 201 for a new copy. If it still has the same bytes from this phone, it answers 200 with `duplicate: true` and the first `receivedAt`. The app marks a copy as stored only after one of these answers.
+
+Desktop keeps the three most recent copies of each phone by `receivedAt`, and deletes an older one only after the new one is saved. It chooses the file names. Copies do not expire.
+
+This route has 60 seconds to receive the body instead of 10. The app checks the size before sending, because a refused body over 1 MiB can end in a closed connection without an answer. A copy that is too large stays available as a file on the phone.
+
+`GET /wallet/backup` returns `copies`, newest first, without the data. Each has `copyId`, `walletId`, `origin`, `madeAt`, `receivedAt`, `bytes`, `sha256` and `outdated`. `GET /wallet/backup?copy=<copyId>` returns `copy` and `data`. Any other query is `INVALID_REQUEST`. Both can be repeated freely.
+
+- `origin` is `this_phone`, or `other_phone` for copies that the user has released on Desktop to this phone. A reinstalled app or a new phone has a new device id and sees no copy until then. Desktop releases the copies of one removed phone at a time, so the list has at most six.
+- `outdated` is `true` when a newer copy of the same wallet exists or the phone reported changes in `latestCopy`, `false` when the last report said there were none, and `null` when Desktop does not know. Desktop saves the last report next to the copy, so the warning survives when the state is deleted.
+
+Before restoring, the app checks the hash and warns if `outdated` is not `false`. `false` is only as recent as the last report, so the wallet still compares the copy with the chain and blocks itself on a contradiction. Restoring also needs the 12 words and the password, typed on the phone.
+
+### Part A: removing the phone
+
+Revoking a phone deletes its state and its revision after step 2 of [Revocation](#revocation). Its encrypted copies stay on the computer, because a lost phone is when they are needed, until the user deletes them there. A new certificate has the same effect on every phone.
+
+On `revoked` or `DEVICE_NOT_LINKED` the app turns both switches off and deletes the revision and the key of the movement ids. It must not delete the wallet, its history or the phrase.
 
 ## Address and certificate changes
 
@@ -463,7 +584,7 @@ The certificate lasts 825 days, but the app ignores its dates. Browsers using th
 
 Pairing codes, pairing ids, challenges, signatures, tokens and message text must not appear in URLs, logs, crash reports or analytics on either side. Logs may contain the route pattern, status, error code and duration.
 
-No structured field contains a local path, command, diff, digest or amount. Chat text is different. It is what the user and the model wrote, so it can contain paths, file contents, commands, amounts or passwords that someone pasted. Desktop replaces only the provider keys it knows. A key split between two deltas can get through, and so can part of a key in a chat name created by an older version. TLS and the fingerprint protect that text on the network. After that it is as safe as the phone and the computer that show it.
+No structured field contains a local path, command, diff, digest or amount, except the amounts and copy hashes of the [phone wallet](#phone-wallet) routes. Chat text is different. It is what the user and the model wrote, so it can contain paths, file contents, commands, amounts or passwords that someone pasted. Desktop replaces only the provider keys it knows. A key split between two deltas can get through, and so can part of a key in a chat name created by an older version. TLS and the fingerprint protect that text on the network. After that it is as safe as the phone and the computer that show it.
 
 A `projectId` is derived from a hash of the project's path. It does not reveal the path, but someone who guesses a path can check the guess.
 
@@ -487,4 +608,6 @@ What it does not protect against:
 - Another process of the same user on the computer. It can read the certificate's private key and the chats, add a phone to the list or change Desktop's files. The `0600` permission stops other users only.
 - Denial of service. Any device on the network can use up connections or trigger the limits for its own address.
 - Port forwarding. The address checks refuse public sources, but a router or proxy that rewrites the source address makes a remote connection look local.
+- Shared balances. Anyone with access to the user's account on the computer can read them. Amount and time can be enough to find a transaction on a public chain, even without its id.
+- Copies on the computer. Someone who takes one can try passwords on it without limits, and Desktop can delete a copy or return an older one. The words are still needed to spend.
 - Content that influences the model. Text in a chat or a project can lead the agent to act within its mode, whether the message came from the phone or the computer.
