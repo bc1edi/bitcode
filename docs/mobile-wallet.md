@@ -32,6 +32,27 @@ To get test coins, use a Mutinynet faucet for BTC and the KaleidoSwap test
 service for USDT. KaleidoSwap sometimes issues its test USDT again under a new
 contract. The app keeps recognising the old one, but only the new one is traded.
 
+The payer often has to add a little BTC to a USDT request; it stays with you. The
+app says so under the QR code.
+
+## Check a token
+
+Anyone can issue a token and call it USDT. The app recognises the test USDT by
+its contract ID. Any other token is shown as **asset to verify**, and one with a
+name close to USDT or bitcoin always carries a warning.
+
+1. Press **Verify** next to the token.
+2. Get the contract ID from whoever created the token, on their site for example.
+3. Paste it and press **Compare**.
+
+When the two IDs are the same the phone remembers it, and you do not have to do
+it again. The check tells you that it is the token your source named. It does not
+tell you who created it or whether it is worth anything. You can receive and send
+a token without checking it.
+
+Desktop and the phone keep separate lists, so a token checked on one is still to
+be checked on the other. Deleting the wallet deletes the list.
+
 ## Send
 
 Paste or scan the destination, type the amount and choose the fee. The review

@@ -22,6 +22,7 @@ The rest is in the `engine` package.
 | `ReviewChecks.kt`, `SignedPsbt.kt`, `WitnessRecipient.kt` | Checks of a transaction before and after the signature |
 | `ChainServer.kt` | Recognises Mutinynet, looks for a transaction or for the one that spent a coin |
 | `TestAssets.kt`, `TokenCatalog.kt` | Reads the list of test tokens, keeps the contracts already seen |
+| `TokenVerifications.kt` | Keeps the tokens whose ID the user has compared |
 | `Ledger.kt`, `RgbLibLedger.kt` | What the engine asks of rgb-lib, and rgb-lib itself |
 | `WalletHost.kt`, `Turns.kt` | Joins vault, engine and screens; one operation at a time |
 | `CopyActivity.kt`, `CopyDocument.kt` | Password of the encrypted copy, and the file of the user |
@@ -41,6 +42,12 @@ Until the user has checked three words, receiving and sending fail with `PHRASE_
 ## Test tokens
 
 A token is recognised by its contract. The service that issues the test tokens can replace a contract, as it did with USDT in December 2026. `TokenCatalog.kt` keeps every contract that a downloaded list has named, with the ticker and precision seen first, so an old token can still be received and sent. `tokens` returns those of the latest list. It answers from the saved list, and uses the network only when there is none.
+
+Any other token has the source `unknown`. The user can receive and send it, and the screens call it "to verify" until its whole contract ID has been compared with a published one. `verifyToken` saves a comparison only when the two IDs are the same. The list, `verified-tokens.json`, is in the private folder of the engine and goes away with the wallet. It is not in the encrypted copy. If it cannot be read, every token is to be verified again. The rules for names and labels are in `mobile/src/wallet/tokens.ts`, and `tests/wallet-tokens.test.mjs` runs the same cases on them and on Desktop.
+
+## Requests for tokens
+
+A blinded request promises one coin of this wallet to the token, until the request is paid or expires after 24 hours. A witness request takes no coin: the payer adds the sats, and `payerAddsSats` is true. `receive` chooses a blinded request only when at least two reserves are free, so that one is left for sending. A free reserve has at least 2,000 sats, no token and no other request waiting on it. While a token payment is on its way the request is always a witness one, because the coins it uses still look free to rgb-lib.
 
 ## Restoring
 
