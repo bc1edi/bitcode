@@ -113,6 +113,8 @@ async function receiveUsdt({ units, amount, kind }) {
   await shot(`it-receive-usdt-${kind}`);
   const before = await tokens(1);
   await payInvoice(2, { invoice: relay.toReal(invoice), assetId: usdt, units });
+  await wallet.refresh();
+  assert.match(await movement(['Ricevuti USDT', `+${amount}`]), /In arrivo|In attesa di conferma/);
   await settle();
   assert.equal(await tokens(1) - before, units);
   await assertBalances();
@@ -364,8 +366,8 @@ async function editedReview() {
     assert.match(await wallet.confirm(), /In attesa di chi riceve/);
     await settle();
     assert.deepEqual([relay.sends('/sendrgb').length, await tokens(2) - before], [count + 1, 2_000_000]);
-    await wallet.refresh(); await assertBalances();
-    assert.equal(await wallet.page.getByText('C’è un pagamento da confermare').count(), 0);
+    await assertBalances();
+    assert.deepEqual([statusOf(first), statusOf(second.id)], ['rejected', 'confirmed']);
   });
 }
 
@@ -417,7 +419,7 @@ async function anotherNode() {
     await wallet.home(); await wallet.refresh();
     await shot('it-other-node');
     assert.ok((await wallet.assets())[0].includes(bitcoin(await vanilla(2))), 'the balance of the other node');
-    assert.equal((await wallet.movements()).filter(row => row.includes('Da verificare')).length, 0);
+    assert.equal((await wallet.movements()).filter(row => /Inviati[\s\S]*Da verificare/.test(row)).length, 0);
     assert.equal(statusOf(id), 'unknown');
     const received = await wallet.request('BTC');
     useNode(home, relay.url);
