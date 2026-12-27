@@ -94,7 +94,7 @@ export function reviewCard(p, caps, lang = 'en') {
         kv('Asset', p.ticker ? `${p.ticker} (${p.assetId})` : p.assetId),
         kv(it ? 'Importo' : 'Amount', `${t.bold(p.displayAmount)}${p.ticker ? ` ${p.ticker}` : ''} ${t.faint(`(${p.baseUnits} base units)`)}`),
         ...(p.amountSats ? [kv(it ? 'Consegna' : 'Delivery', `${t.bold(n(p.amountSats))} sat ${it ? "in più dell'importo" : 'on top of the amount'}`)] : []),
-        ...(p.feeRate ? [kv(it ? 'Rete' : 'Network', `${p.feeRate} sat/vB, ${it ? 'in BTC' : 'paid in BTC'}`)] : []),
+        ...(p.feeRate ? [kv(it ? 'Rete' : 'Network', `${p.feeLimitSats != null ? `${it ? 'fino a' : 'up to'} ${n(p.feeLimitSats)} sat · ` : ''}${p.feeRate} sat/vB, ${it ? 'in BTC' : 'paid in BTC'}`)] : []),
         kv(it ? 'Destinatario' : 'Recipient', p.to),
         kv('Endpoints', Array.isArray(p.transportEndpoints) && p.transportEndpoints.length ? p.transportEndpoints.join(', ') : '(node default)')]
       : [kv(it ? 'Wallet' : 'Wallet', p.wallet), kv(it ? 'Destinatario' : 'Recipient', p.to),

@@ -51,7 +51,8 @@ export function proposalFields(p) {
         ["Asset", p.ticker ? `${p.ticker} (${p.assetId})` : p.assetId],
         ["Amount", `${p.displayAmount}${p.ticker ? ` ${p.ticker}` : ""} (${p.baseUnits} base units)`],
         ...(isRgbDelivery(p) ? [["Delivery cost", `${p.amountSats} sats, on top of the amount`]] : []),
-        ...(p.feeRate ? [["Network fee", `${p.feeRate} sat/vB, paid in BTC`]] : []),
+        ...(p.feeLimitSats != null ? [["Network fee", `up to ${p.feeLimitSats} sats (${p.feeRate} sat/vB), paid in BTC`]]
+          : p.feeRate ? [["Network fee", `${p.feeRate} sat/vB, paid in BTC`]] : []),
         ["Recipient", p.to],
         ["Transport endpoints", Array.isArray(p.transportEndpoints) && p.transportEndpoints.length ? p.transportEndpoints.join(", ") : "(node default)"]]
       : [["Wallet", p.wallet], ["Recipient", p.to], ["Amount", `${p.amountSats} sats`], ["Fee", `${p.feeSats} sats (${p.feeRate} sat/vB)`]];

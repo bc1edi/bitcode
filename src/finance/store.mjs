@@ -153,22 +153,40 @@ export function proposalId(proposal) {
 }
 
 export const railOf = proposal => proposal.rail || "bitcoin";
+// Rails that spend from the same node or wallet file share one balance.
+const walletOf = proposal => proposal.wallet || `rail:${railOf(proposal)}`;
 export const reservedSats = proposal => BigInt(proposal.amountSats ?? 0) + BigInt(proposal.feeLimitSats ?? proposal.feeSats ?? 0);
 
-export function checkPolicy(policy, proposal, state, now = new Date()) {
+/** What a payment takes from the daily limit: the paid fee once it is final and known, the highest one until then. */
+const spentSats = proposal => proposal.status === "confirmed" && Number.isSafeInteger(proposal.feePaidSats) && proposal.feePaidSats >= 0
+  ? BigInt(proposal.amountSats ?? 0) + BigInt(proposal.feePaidSats) : reservedSats(proposal);
+
+// Rails record when a send starts; proposals from before that field count on
+// the day they were prepared.
+const spendingDay = proposal => (proposal.sendStartedAt || proposal.createdAt || "").slice(0, 10);
+
+/**
+ * `isDeducted` tells which sent proposals the proposal's balance no longer
+ * holds; they count in the daily limit but not a second time in the reserve.
+ * @param {any} policy
+ * @param {any} proposal
+ * @param {any} state
+ * @param {Date} [now]
+ * @param {(sent: any) => boolean} [isDeducted]
+ */
+export function checkPolicy(policy, proposal, state, now = new Date(), isDeducted = () => false) {
   validatePolicy(policy);
   if ((proposal.amountSats ?? 0) > policy.maxPaymentSats) throw new Error("payment exceeds per-payment limit");
-  if ((proposal.feeLimitSats ?? proposal.feeSats ?? 0) > policy.maxFeeSats) throw new Error("fee exceeds maximum");
+  const highestFeeSats = proposal.feeLimitSats ?? proposal.feeSats ?? 0;
+  if (highestFeeSats > policy.maxFeeSats) throw new Error(`fee exceeds maximum: up to ${highestFeeSats} sats, the limit is ${policy.maxFeeSats}`);
   const satsNeeded = reservedSats(proposal);
-  if (satsNeeded > 0n) {
-    const day = now.toISOString().slice(0, 10);
-    const spent = state.proposals.filter(p => !RELEASED_STATES.has(p.status) && (p.createdAt?.startsWith(day) || ACTIVE_STATES.has(p.status)))
-      .reduce((sum, p) => sum + reservedSats(p), 0n);
-    if (spent + satsNeeded > BigInt(policy.dailyLimitSats)) throw new Error("daily limit or existing reservations exceeded");
-    const reserved = state.proposals.filter(p => ACTIVE_STATES.has(p.status) && railOf(p) === railOf(proposal))
-      .reduce((sum, p) => sum + reservedSats(p), 0n);
-    if (BigInt(proposal.balanceSats) - reserved - satsNeeded < BigInt(policy.minReserveSats)) throw new Error("minimum reserve would be breached");
-  }
+  const day = now.toISOString().slice(0, 10);
+  const spent = state.proposals.filter(p => !RELEASED_STATES.has(p.status) && (spendingDay(p) === day || ACTIVE_STATES.has(p.status)))
+    .reduce((sum, p) => sum + spentSats(p), 0n);
+  if (spent + satsNeeded > BigInt(policy.dailyLimitSats)) throw new Error("daily limit or existing reservations exceeded");
+  const reserved = state.proposals.filter(p => ACTIVE_STATES.has(p.status) && walletOf(p) === walletOf(proposal) && !isDeducted(p))
+    .reduce((sum, p) => sum + reservedSats(p), 0n);
+  if (BigInt(proposal.balanceSats) - reserved - satsNeeded < BigInt(policy.minReserveSats)) throw new Error("minimum reserve would be breached");
 }
 
 export function assertProposal(state, id, expected = "prepared") {

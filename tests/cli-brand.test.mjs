@@ -121,8 +121,8 @@ test('diff gutter, boxes and cards keep their facts and fall back to plain text'
   for (const fact of ['cashu · testnet', 'melt', 'up to 15 sat', 'cd'.repeat(32), 'Nothing is paid until you confirm']) assert.ok(cashuMelt.includes(fact), fact);
   const rgbCard = strip(reviewCard({ rail: 'rgb', network: 'signet', wallet: '02aa', assetId: 'rgb:asset1', ticker: 'USDT', displayAmount: '12.5', baseUnits: 12500000, to: 'sbc:utxob:rec1', transportEndpoints: ['rpcs://proxy.example'], expiresAt: '2026-10-05T11:00:00Z', id: 'prop_5' }, full, 'en'));
   for (const fact of ['rgb · signet', 'USDT (rgb:asset1)', '12.5 USDT (12500000 base units)', 'sbc:utxob:rec1', 'rpcs://proxy.example', 'Nothing is sent until you confirm']) assert.ok(rgbCard.includes(fact), fact);
-  const delivery = strip(reviewCard({ rail: 'rgb', network: 'signet', wallet: '02aa', assetId: 'rgb:asset1', ticker: 'USDT', displayAmount: '10', baseUnits: 10000000, amountSats: 1000, feeRate: 3, to: 'sbc:wvout:rec1', transportEndpoints: [], expiresAt: '2026-10-05T11:00:00Z', id: 'prop_6' }, full, 'it'));
-  for (const fact of ['10 USDT', "sat in più dell'importo", '3 sat/vB', 'Perché 1000 sat in più']) assert.ok(delivery.includes(fact), fact);
+  const delivery = strip(reviewCard({ rail: 'rgb', network: 'signet', wallet: '02aa', assetId: 'rgb:asset1', ticker: 'USDT', displayAmount: '10', baseUnits: 10000000, amountSats: 1000, feeRate: 3, feeLimitSats: 924, to: 'sbc:wvout:rec1', transportEndpoints: [], expiresAt: '2026-10-05T11:00:00Z', id: 'prop_6' }, full, 'it'));
+  for (const fact of ['10 USDT', "sat in più dell'importo", 'fino a 924 sat · 3 sat/vB', 'Perché 1000 sat in più']) assert.ok(delivery.includes(fact), fact);
   assert.ok(!rgbCard.includes('Delivery'));
   assert.match(strip(financeBox({ policy: { maxPaymentSats: 50000, dailyLimitSats: 200000, maxFeeSats: 2000, minReserveSats: 100000 }, proposals: [{ id: 'prop_5', rail: 'rgb', displayAmount: '12.5', ticker: 'USDT', status: 'prepared' }] }, full, 'it')), /Massimo per pagamento\s+50\.000 sat[\s\S]*12\.5 USDT/);
   assert.match(strip(financeBox({ policy: null, proposals: [] }, full, 'en')), /No policy yet/);

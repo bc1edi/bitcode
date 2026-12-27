@@ -1,4 +1,5 @@
 // @ts-check
+import { isSameNetwork } from "../bitcoin/signet.mjs";
 import { ACTIVE_STATES, OUTCOME_FIELDS, assertProposal, checkPolicy, openFinanceStore, proposalId, railOf, validatePolicy } from "./store.mjs";
 
 const PROPOSAL_TTL_MS = 15 * 60_000;
@@ -13,9 +14,9 @@ const withoutPrivate = obj => Object.fromEntries(Object.entries(obj).filter(([ke
  * @property {string} rail
  * @property {(config: any) => any} context resolves the network and clients; `network` must be set
  * @property {(input: any) => { amountSats: number } & Record<string, any>} intent validates input before any network call
- * @property {(ctx: any, intent: any, policy: any) => Promise<Record<string, any>>} prepare returns bound fields; `expiresAt` may shorten the proposal lifetime
+ * @property {(ctx: any, intent: any, policy: any) => Promise<Record<string, any>>} prepare returns bound fields, except `expiresAt`, which may shorten the proposal lifetime, and `isDeducted`, as in `live`
  * @property {(proposal: any, proposals: any[]) => string | null} [conflicts] rejects a proposal that collides with another one
- * @property {(ctx: any, proposal: any) => Promise<{ balanceSats: number }>} live re-reads balances right before execution
+ * @property {(ctx: any, proposal: any) => Promise<{ balanceSats: number, isDeducted?: (sent: any) => boolean }>} live re-reads balances right before execution; `isDeducted` is true only for sent proposals that this balance surely no longer holds
  * @property {(proposal: any) => string | null} reference identifier to reconcile by once execution started
  * @property {(ctx: any, proposal: any, record: (patch: object, type: string) => void) => Promise<{ status: string } & Record<string, any>>} execute
  * @property {(ctx: any, proposal: any) => Promise<{ status: string } & Record<string, any>>} reconcile
@@ -76,7 +77,7 @@ export async function prepareProposal(adapter, config, input, { root = process.c
     throw new Error(isAssetRail ? "amountSats must be a nonnegative safe integer" : "amountSats must be a positive safe integer");
   }
   if (intent.amountSats > policy.maxPaymentSats) throw new Error("payment exceeds per-payment limit");
-  const { expiresAt: railExpiry, ...draft } = await adapter.prepare(ctx, intent, policy);
+  const { expiresAt: railExpiry, isDeducted, ...draft } = await adapter.prepare(ctx, intent, policy);
   const lifetimeEnd = Math.min(now.getTime() + PROPOSAL_TTL_MS, railExpiry ? new Date(railExpiry).getTime() : Infinity);
   if (lifetimeEnd <= now.getTime()) throw new Error("payment request has already expired");
   /** @type {Record<string, any>} */
@@ -91,7 +92,7 @@ export async function prepareProposal(adapter, config, input, { root = process.c
     if (current.proposals.some(p => p.id === proposal.id)) throw new Error("identical proposal already exists");
     const conflict = adapter.conflicts?.(proposal, current.proposals);
     if (conflict) throw new Error(conflict);
-    checkPolicy(current.policy, proposal, current, now);
+    checkPolicy(current.policy, proposal, current, now, isDeducted);
     current.proposals.push(proposal);
     audit("prepared", proposal.id, {
       rail: proposal.rail, network: proposal.network, amountSats: proposal.amountSats,
@@ -103,35 +104,39 @@ export async function prepareProposal(adapter, config, input, { root = process.c
 
 /**
  * Executes a prepared proposal once. `approve` receives the public proposal and
- * must come from trusted human interaction, never from the model.
+ * must come from trusted human interaction, never from the model. The clock is
+ * read again after it answers, because a person may take minutes to decide.
  * @param {Record<string, RailAdapter>} rails
  * @param {any} config
  * @param {string} id
  * @param {{ approve?: (proposal: any) => unknown, root?: string, now?: Date }} [options]
  */
-export async function executeProposal(rails, config, id, { approve, root = process.cwd(), now = new Date() } = {}) {
+export async function executeProposal(rails, config, id, { approve, root = process.cwd(), now } = {}) {
+  const currentTime = () => now ?? new Date();
   if (typeof approve !== "function") throw new Error("trusted human approval callback required");
   const store = openFinanceStore(root);
   const initial = assertProposal(store.read(), id);
   const adapter = railFor(rails, initial);
   const ctx = await adapter.context(config);
   if (initial.network !== ctx.network) throw new Error("proposal network mismatch");
-  if (new Date(initial.expiresAt) <= now) throw new Error("proposal expired");
+  if (new Date(initial.expiresAt) <= currentTime()) throw new Error("proposal expired");
   if (!await approve(publicProposal({ rail: adapter.rail, ...initial }))) return { status: "rejected_by_user", id };
   const live = await adapter.live(ctx, initial);
   const prepared = store.update((state, audit) => {
     const p = assertProposal(state, id);
-    if (p.policyVersion !== state.policyVersion || new Date(p.expiresAt) <= now) throw new Error("proposal changed, expired or policy changed");
-    checkPolicy(state.policy, { ...p, balanceSats: live.balanceSats }, { ...state, proposals: state.proposals.filter(x => x.id !== id) }, now);
+    const approvedAt = currentTime();
+    if (p.policyVersion !== state.policyVersion || new Date(p.expiresAt) <= approvedAt) throw new Error("proposal changed, expired or policy changed");
+    checkPolicy(state.policy, { ...p, balanceSats: live.balanceSats }, { ...state, proposals: state.proposals.filter(x => x.id !== id) }, approvedAt, live.isDeducted);
     p.status = "executing";
     audit("approved", id, { rail: adapter.rail, policyVersion: p.policyVersion });
     return { ...p };
   });
+  const startOf = p => ({ sendStartedAt: p.sendStartedAt || currentTime().toISOString() });
   const record = (patch, type) => store.update((state, audit) => {
     const p = assertProposal(state, id, "executing");
     const fields = outcomeFields(patch);
     const safe = withoutPrivate(fields);
-    Object.assign(p, safe);
+    Object.assign(p, startOf(p), safe);
     audit(type, id, safe);
   });
   let outcome;
@@ -152,7 +157,7 @@ export async function executeProposal(rails, config, id, { approve, root = proce
   const safe = withoutPrivate(fields);
   store.update((state, audit) => {
     const p = assertProposal(state, id, "executing");
-    Object.assign(p, safe);
+    Object.assign(p, startOf(p), safe);
     p.status = outcome.status;
     audit(outcome.status, id, safe);
   });
@@ -172,7 +177,7 @@ export async function reconcileProposal(rails, config, id, { root = process.cwd(
   const adapter = railFor(rails, p);
   if (!["submitted", "unknown", "executing"].includes(p.status) || !adapter.reference(p)) throw new Error("proposal has no transaction to reconcile");
   const ctx = await adapter.context(config);
-  if (p.network !== ctx.network) throw new Error("proposal network mismatch");
+  if (!isSameNetwork(p.network, ctx.network)) throw new Error("proposal network mismatch");
   const outcome = await adapter.reconcile(ctx, p);
   const fields = outcomeFields(outcome);
   const safe = withoutPrivate(fields);

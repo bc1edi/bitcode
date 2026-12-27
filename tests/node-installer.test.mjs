@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { createStore, options, coreConfig, NETWORKS, RELEASE, nodeError } from '../src/node/model.mjs';
+import { createStore, options, coreConfig, NETWORKS, RELEASE, SIGNET_CHALLENGE, nodeError } from '../src/node/model.mjs';
 import { installExplorer, checkout } from '../src/node/explorer.mjs';
 import { failure, execute } from '../src/node/process.mjs';
 import { MUTINYNET } from '../src/node/mutinynet.mjs';
@@ -98,6 +98,20 @@ test('custom Signet challenge must match the live node, not its configured label
   await assert.rejects(service.connect({ network: 'mutinynet', datadir: home + '/data' }, { confirmed: true }), /SIGNET_CHALLENGE_MISMATCH/);
   await assert.rejects(service.connect({ network: 'signet', datadir: home + '/data' }, { confirmed: true }), /SIGNET_CHALLENGE_MISMATCH/);
   assert.deepEqual(service.list(), []);
+});
+test('Core proves a signet with block 1 when it reports no challenge, and with both when it can', async t => {
+  const FIRST_BLOCK = { signet: '00000086d6b2636cb2a392d45edc4ec544a10024d30141c9adf4bfd9de533b53', mutinynet: '000002855893a0a9b24eaffc5efc770558a326fee4fc10c9da22fc19cd2954f9' };
+  const connect = (network, chain, firstBlock) => {
+    const home = temp(t); fs.mkdirSync(home + '/data/signet', { recursive: true }); fs.writeFileSync(home + '/data/signet/.cookie', 'user:secret');
+    const fetchImpl = async (url, init) => ({ ok: true, json: async () => ({ result: JSON.parse(init.body).method === 'getblockhash' ? firstBlock : { chain: 'signet', pruned: false, ...chain } }) });
+    return createNodeService({ home, fetchImpl }).connect({ network, datadir: home + '/data' }, { confirmed: true });
+  };
+  assert.equal((await connect('mutinynet', { blocks: 9 }, FIRST_BLOCK.mutinynet)).network, 'mutinynet');
+  assert.equal((await connect('signet', { blocks: 9 }, FIRST_BLOCK.signet)).network, 'signet');
+  assert.equal((await connect('signet', { blocks: 0, signet_challenge: SIGNET_CHALLENGE })).network, 'signet');
+  await assert.rejects(connect('signet', { blocks: 9 }, FIRST_BLOCK.mutinynet), /SIGNET_CHALLENGE_MISMATCH/);
+  await assert.rejects(connect('signet', { blocks: 9, signet_challenge: SIGNET_CHALLENGE }, FIRST_BLOCK.mutinynet), /SIGNET_CHALLENGE_MISMATCH/);
+  await assert.rejects(connect('mutinynet', { blocks: 0 }), /SIGNET_CHALLENGE_MISMATCH/);
 });
 test('Script node tools cannot mutate without an approval hook', async t => {
   const { nodeTools } = await import('../src/node/tools.mjs');
