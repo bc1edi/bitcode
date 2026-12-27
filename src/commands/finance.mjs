@@ -6,7 +6,7 @@ import { financeBox, reviewCard } from "../cli-brand.mjs";
 import { assertFinanceModel, financeAgentTools } from "../finance/agent.mjs";
 import { executeProposal, financeStatus, prepareProposal, reconcileProposal, recoverProposal, setFinancePolicy } from "../finance/engine.mjs";
 import { createRails, isBolt11, isRgbTarget } from "../finance/rails/index.mjs";
-import { proposalFields } from "../finance/review.mjs";
+import { deliveryReason, proposalFields } from "../finance/review.mjs";
 import { recoverFinanceLock } from "../finance/store.mjs";
 import { closeMcpConnections } from "../mcp.mjs";
 import { satLang } from "../sat-states.mjs";
@@ -119,6 +119,8 @@ export async function financeCommand(args, config, opts) {
           else {
             out(`\nReview ${proposal.rail} payment:`);
             for (const [label, value] of proposalFields(proposal)) out(`  ${label}: ${value}`);
+            const reason = deliveryReason(proposal);
+            if (reason) out(`  ${reason}`);
           }
           out("Paying can move funds. An uncertain result will not be retried automatically.");
           const answer = await question("Type the full proposal ID to approve: ");

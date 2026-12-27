@@ -17,6 +17,10 @@
   [upgrade steps](integrations/kaleido/README.md#moving-a-node-from-010-to-011)
   before you change the image: the official 0.11 image alone cannot spend
   assets received on 0.10.
+- bitcode can pay an RGB invoice from a wallet that holds no bitcoin yet, such as
+  a new phone wallet. The invoice amount stays the same. You add 1,000 sats to
+  deliver the asset, and the review shows them apart and says why.
+- Reconciling an RGB payment reads its state from the node again.
 - In Desktop, set the spending limits from the RGB, Lightning or Cashu tab. They
   no longer need a verified Bitcoin connection when another one is on a test
   network.

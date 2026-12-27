@@ -3,6 +3,7 @@
 import * as t from './theme.mjs';
 import { visualState } from './sat-states.mjs';
 import { TOKEN, SAT } from './design-tokens.mjs';
+import { deliveryReason } from './finance/review.mjs';
 
 const ACCENT = TOKEN.bitcoinOrange;
 export const SAT_LOOK = Object.freeze({
@@ -70,6 +71,7 @@ export function box(title, rows, caps, { accent = false } = {}) {
   return [`${edge('╭─ ')}${title} ${edge('─'.repeat(Math.max(1, inner - widthOf(title) - 2)) + '╮')}`,
     ...rows.map(r => `${edge('│')} ${pad(r)}${edge('│')}`), edge('╰' + '─'.repeat(inner + 1) + '╯')].join('\n');
 }
+const wrap = (text, width = 76) => text.match(new RegExp(`.{1,${width}}(?:\\s|$)`, 'g')).map(line => line.trimEnd());
 const kv = (k, v, w = 11) => `${t.faint(k.padEnd(w))}${v}`;
 
 // Payment review: same facts, same confirmation rule as before; only the presentation changes.
@@ -91,6 +93,8 @@ export function reviewCard(p, caps, lang = 'en') {
       ? [kv(it ? 'Nodo' : 'Node', p.wallet),
         kv('Asset', p.ticker ? `${p.ticker} (${p.assetId})` : p.assetId),
         kv(it ? 'Importo' : 'Amount', `${t.bold(p.displayAmount)}${p.ticker ? ` ${p.ticker}` : ''} ${t.faint(`(${p.baseUnits} base units)`)}`),
+        ...(p.amountSats ? [kv(it ? 'Consegna' : 'Delivery', `${t.bold(n(p.amountSats))} sat ${it ? "in più dell'importo" : 'on top of the amount'}`)] : []),
+        ...(p.feeRate ? [kv(it ? 'Rete' : 'Network', `${p.feeRate} sat/vB, ${it ? 'in BTC' : 'paid in BTC'}`)] : []),
         kv(it ? 'Destinatario' : 'Recipient', p.to),
         kv('Endpoints', Array.isArray(p.transportEndpoints) && p.transportEndpoints.length ? p.transportEndpoints.join(', ') : '(node default)')]
       : [kv(it ? 'Wallet' : 'Wallet', p.wallet), kv(it ? 'Destinatario' : 'Recipient', p.to),
@@ -102,9 +106,10 @@ export function reviewCard(p, caps, lang = 'en') {
     : p.rail === 'rgb'
       ? (it ? 'Niente viene inviato finché non confermi. Nessuna fretta: decidi tu.' : 'Nothing is sent until you confirm. No rush: you decide.')
       : (it ? 'Niente viene firmato finché non confermi. Nessuna fretta: firmi tu.' : 'Nothing is signed until you confirm. No rush: you sign.');
+  const reason = deliveryReason(p, lang);
   return box(`${t.bold(it ? 'Controlla la proposta' : 'Review the proposal')}  ${t.faint(`${p.rail || 'bitcoin'} · ${p.network}`)}`, [
     ...rows, kv(it ? 'Scade' : 'Expires', p.expiresAt), kv('id', p.id),
-    '', t.faint(note)
+    ...(reason ? ['', ...wrap(reason)] : []), '', t.faint(note)
   ], caps, { accent: true });
 }
 

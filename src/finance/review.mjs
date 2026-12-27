@@ -24,6 +24,20 @@ function cashuFields(p) {
   ];
 }
 
+const isRgbDelivery = p => p.rail === "rgb" && p.amountSats > 0;
+
+/**
+ * Why an RGB payment also carries sats, or null when it does not.
+ * @param {any} p @param {string} [lang]
+ */
+export function deliveryReason(p, lang = "en") {
+  if (!isRgbDelivery(p)) return null;
+  const asset = p.ticker || (lang === "it" ? "L'asset" : "The asset");
+  return lang === "it"
+    ? `Perché ${p.amountSats} sat in più: ${asset} viaggia su Bitcoin appoggiato a una piccola quantità di BTC. Chi riceve non ne ha una pronta, quindi la aggiungi tu e resta a chi riceve. L'importo della fattura non cambia.`
+    : `Why ${p.amountSats} extra sats: ${asset} travels on Bitcoin attached to a small amount of BTC. The receiver has none ready, so you add it and the receiver keeps it. The invoice amount does not change.`;
+}
+
 /** @param {any} p @returns {string[][]} */
 export function proposalFields(p) {
   const rail = p.rail || "bitcoin";
@@ -36,6 +50,8 @@ export function proposalFields(p) {
       ? [["Node", p.wallet],
         ["Asset", p.ticker ? `${p.ticker} (${p.assetId})` : p.assetId],
         ["Amount", `${p.displayAmount}${p.ticker ? ` ${p.ticker}` : ""} (${p.baseUnits} base units)`],
+        ...(isRgbDelivery(p) ? [["Delivery cost", `${p.amountSats} sats, on top of the amount`]] : []),
+        ...(p.feeRate ? [["Network fee", `${p.feeRate} sat/vB, paid in BTC`]] : []),
         ["Recipient", p.to],
         ["Transport endpoints", Array.isArray(p.transportEndpoints) && p.transportEndpoints.length ? p.transportEndpoints.join(", ") : "(node default)"]]
       : [["Wallet", p.wallet], ["Recipient", p.to], ["Amount", `${p.amountSats} sats`], ["Fee", `${p.feeSats} sats (${p.feeRate} sat/vB)`]];
@@ -46,5 +62,6 @@ export const executeHint = id => `Nothing was sent. A person reviews and pays it
 
 /** @param {any} p */
 export function proposalText(p) {
-  return [`Payment proposal prepared (${p.status})`, ...proposalFields(p).map(([label, value]) => `${label}: ${value}`), executeHint(p.id)].join("\n");
+  const reason = deliveryReason(p);
+  return [`Payment proposal prepared (${p.status})`, ...proposalFields(p).map(([label, value]) => `${label}: ${value}`), ...(reason ? [reason] : []), executeHint(p.id)].join("\n");
 }
