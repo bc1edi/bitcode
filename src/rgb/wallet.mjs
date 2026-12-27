@@ -142,6 +142,37 @@ function balances(btc, tokens, movements) {
 }
 
 /**
+ * How each of these contracts was verified. A node that does not answer leaves them to be verified.
+ * @param {string | null} nodeUrl @param {string[]} assetIds
+ * @param {{ compared: Map<string, number>, fetchImpl?: typeof fetch, timeoutMs?: number }} options
+ */
+export async function readVerifications(nodeUrl, assetIds, { compared, fetchImpl = fetch, timeoutMs = TIMEOUTS.node }) {
+  const request = nodeUrl ? rlnRequest(nodeUrl, fetchImpl) : null;
+  /** @type {Map<string, any>} */
+  const verifications = new Map();
+  await Promise.all(assetIds.map(async assetId => {
+    const known = verificationOf(assetId, { compared }), isSettled = known?.method === 'catalog' || !request;
+    const transfers = isSettled ? null : await withDeadline(listNodeTransfers(request, assetId), timeoutMs, 'the RGB node').catch(() => null);
+    verifications.set(assetId, verificationOf(assetId, { transfers, compared }));
+  }));
+  return verifications;
+}
+
+/**
+ * The token of a payment under review. Without an answer from the node it holds only what the payment says.
+ * @param {string | null} nodeUrl @param {{ assetId: string, ticker?: string | null, precision: number }} payment
+ * @param {{ compared: Map<string, number>, fetchImpl?: typeof fetch, timeoutMs?: number }} options
+ */
+export async function readToken(nodeUrl, { assetId, ticker, precision }, options) {
+  const { fetchImpl = fetch, timeoutMs = TIMEOUTS.node } = options;
+  const listed = nodeUrl
+    ? await withDeadline(rlnRequest(nodeUrl, fetchImpl)('/listassets', { filter_asset_schemas: [] }), timeoutMs, 'the RGB node').then(listedAssets).catch(() => [])
+    : [];
+  const { balance: _, ...token } = listed.find(asset => asset.assetId === assetId) || { ...describeToken({ asset_id: assetId, ticker, precision }), balance: null };
+  return { ...token, verification: (await readVerifications(nodeUrl, [assetId], options)).get(assetId) };
+}
+
+/**
  * Reads the node once. `readSends` is called after the node has answered, so the proposals are never older than its lists.
  * @param {string} nodeUrl
  * @param {{ compared: Map<string, number>, readSends?: () => any[], fetchImpl?: typeof fetch, now?: () => number, timeouts?: { node?: number, refresh?: number } }} options

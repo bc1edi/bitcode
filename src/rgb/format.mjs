@@ -3,6 +3,8 @@
 // USDT" instead of 100), so bitcode adds exact display values itself.
 
 import { deliverySatsFor } from "./node-api.mjs";
+import { tokenCheck, tokenUnit, tokenWarning } from "./token-text.mjs";
+import { describeToken, isRecognised } from "./tokens.mjs";
 
 const BALANCE_KEYS = ["settled", "future", "spendable", "offchain_outbound", "offchain_inbound"];
 const MAX_SAFE_UNITS = BigInt(Number.MAX_SAFE_INTEGER);
@@ -91,12 +93,12 @@ export function formatUnits(raw, precision) {
   return (negative ? "-" : "") + whole + (fraction ? "." + fraction : "");
 }
 
-function display(balance, precision, ticker) {
+function display(balance, precision, unit) {
   const out = {};
   for (const key of BALANCE_KEYS) {
     if (!(key in balance)) continue;
     const value = formatUnits(balance[key], precision);
-    if (value != null) out[key] = ticker ? `${value} ${ticker}` : value;
+    if (value != null) out[key] = unit ? `${value} ${unit}` : value;
   }
   return out;
 }
@@ -153,29 +155,42 @@ export function prepareRgbSend(args, knownAssets) {
   return { ...rest, recipient_id: invoice.recipient_id, ...(invoice.transport_endpoints.length ? { transport_endpoints: invoice.transport_endpoints } : {}) };
 }
 
+const isToken = node => typeof node.asset_id === "string" && Number.isSafeInteger(node.precision);
+
 // Remembers precision per asset so a later balance lookup by ID or ticker,
 // which the node returns without metadata, can still be converted.
-export function createRgbFormatter() {
+// `verifications` holds what is known about the tokens looked up so far, by contract ID.
+export function createRgbFormatter({ verifications = new Map() } = {}) {
   const assets = new Map();
   const learn = node => {
     if (Array.isArray(node)) return node.forEach(learn);
     if (!node || typeof node !== "object") return;
-    if (typeof node.asset_id === "string" && Number.isSafeInteger(node.precision)) {
-      const meta = { precision: node.precision, ticker: node.ticker || null };
+    if (isToken(node)) {
+      const { ticker, contract } = describeToken(node);
+      const meta = { precision: node.precision, ticker: ticker || null, unit: tokenUnit(node.asset_id), contract };
       assets.set(node.asset_id, meta);
       if (meta.ticker) assets.set(meta.ticker, meta);
     }
     Object.values(node).forEach(learn);
   };
+  // Ticker and name come from the issuer: they are cleaned, and what bitcode knows is stated next to them.
+  const tokenFacts = node => {
+    const { ticker, name, source, contract } = describeToken(node), verification = verifications.get(node.asset_id);
+    return {
+      ...(node.ticker == null ? {} : { ticker }), ...(node.name == null ? {} : { name }), source, imitates: contract.imitates,
+      ...(verification === undefined ? {} : { verification, token_check: tokenCheck({ verification, contract }) }),
+    };
+  };
   const annotate = (node, args) => {
     if (Array.isArray(node)) return node.map(item => annotate(item, args));
     if (!node || typeof node !== "object") return node;
     const copy = Object.fromEntries(Object.entries(node).map(([k, v]) => [k, annotate(v, args)]));
-    const meta = Number.isSafeInteger(node.precision) ? { precision: node.precision, ticker: node.ticker || null } : null;
-    if (meta && node.balance && typeof node.balance === "object") copy.balance_display = display(node.balance, meta.precision, meta.ticker);
+    const meta = Number.isSafeInteger(node.precision) ? { precision: node.precision, unit: isToken(node) ? tokenUnit(node.asset_id) : null } : null;
+    if (isToken(node)) Object.assign(copy, tokenFacts(node));
+    if (meta && node.balance && typeof node.balance === "object") copy.balance_display = display(node.balance, meta.precision, meta.unit);
     // A bare balance object (asset balance lookup) takes its metadata from the request.
     const lookup = !meta && !node.asset_id && args?.asset_id && assets.get(args.asset_id);
-    if (lookup && BALANCE_KEYS.some(key => key in node)) copy.balance_display = display(node, lookup.precision, lookup.ticker);
+    if (lookup && BALANCE_KEYS.some(key => key in node)) copy.balance_display = display(node, lookup.precision, lookup.unit);
     return copy;
   };
   function format(result, args) {
@@ -195,9 +210,11 @@ export function createRgbFormatter() {
 // will actually reach the node, never from model-written prose.
 export function describeRgbSend(args, asset, network = "signet") {
   const short = id => id.length > 24 ? `${id.slice(0, 16)}…${id.slice(-6)}` : id;
-  const unit = asset?.ticker || "units";
+  const isOther = asset && !isRecognised(args.asset_id);
+  const unit = !asset ? "units" : isOther ? `${tokenUnit(args.asset_id)} of ${asset.ticker || "a token with no ticker"}` : asset.ticker || "units";
+  const warning = asset?.contract ? tokenWarning(asset) : null;
   const deliverySats = deliverySatsFor(args.recipient_id || "");
-  return `Send ${args.amount} ${unit} (${short(args.asset_id || "?")}) to ${short(args.recipient_id || "?")} on ${network}`
+  return `Send ${args.amount} ${unit} (${short(args.asset_id || "?")}${warning ? `: ${warning}` : ""}) to ${short(args.recipient_id || "?")} on ${network}`
     + (deliverySats ? `, plus ${deliverySats} sats for delivery` : "")
     + (args.transport_endpoints?.length ? ` via ${args.transport_endpoints.join(", ")}` : "");
 }
