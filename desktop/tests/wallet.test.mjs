@@ -4,7 +4,7 @@ import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { config, setup } from './helpers.mjs';
-import { MUTINYNET_HEIGHT_URL, createWalletOverview } from '../core/wallet.mjs';
+import { MUTINYNET_HEIGHT_URL, createWalletOverview, mergeMovements } from '../core/wallet.mjs';
 import { PRICE_URL, createPriceReader } from '../core/prices.mjs';
 import { openFinanceStore, proposalId } from '../../src/finance/store.mjs';
 import { setFinancePolicy } from '../../src/finance/engine.mjs';
@@ -217,6 +217,20 @@ test('open sends are reconciled on refresh and shown once', async t => {
   assert.equal(computer.openProposal.to, 'sbc:wvout:next');
   assert.deepEqual([computer.openProposal.review.amount, computer.openProposal.review.assetLeft, computer.openProposal.review.maxFeeSats], ['1', '9', '900']);
   assert.deepEqual(computer.spendBlockers, ['no_policy']);
+});
+
+test('a BTC send that lost its answer is one row to check, not two payments', () => {
+  const sent = { transaction_type: 'SendBtc', txid: txid('d'), sent: 100_000, received: 72_363, fee: 637, confirmation_time: null };
+  const proposal = { id: 'p1', rail: 'rgb-bitcoin', status: 'executing', amountSats: 27_000, feeLimitSats: 968, earlierTxids: [], sendStartedAt: new Date(NOW).toISOString() };
+  const rows = (transactions, change = {}) => mergeMovements({ transfers: [], transactions, proposals: [{ ...proposal, ...change }], assets: [], at: NOW })
+    .map(({ txid: id, state, proposalId, feeSats }) => [id, state, proposalId, feeSats]);
+  assert.deepEqual(rows([sent]), [[sent.txid, 'uncertain', 'p1', '637']]);
+  assert.deepEqual(rows([sent], { status: 'submitted', txid: sent.txid }), [[sent.txid, 'confirming', 'p1', '637']]);
+  const apart = [[null, 'uncertain', 'p1', null], [sent.txid, 'confirming', null, '637']];
+  const sorted = found => found.sort((a, b) => String(a[2]) < String(b[2]) ? 1 : -1);
+  assert.deepEqual(sorted(rows([sent], { earlierTxids: [sent.txid] })), apart);
+  assert.deepEqual(sorted(rows([sent], { feeLimitSats: 600 })), apart);
+  assert.equal(rows([sent, { ...sent, txid: txid('e') }]).length, 3);
 });
 
 test('a linked phone is named but shares nothing yet, and the old wallet keeps its balance', async t => {
