@@ -20,12 +20,14 @@ import { launchDesktop } from "./desktop-launch.mjs";
 import { dependencyReport, sandboxReport } from "./diagnostics.mjs";
 import { localInventory } from "./local-inventory.mjs";
 import { closeMcpConnections } from "./mcp.mjs";
+import { bitcodeHome } from "./paths.mjs";
 import { bubblewrapAvailable, resolvePermissions } from "./permissions.mjs";
 import { closeProcesses } from "./processes.mjs";
 import { discoverProject, projectRoot, resolveProfile } from "./project.mjs";
 import { createEventBus } from "./runtime/events.mjs";
 import { setPreferredLang } from "./sat-states.mjs";
 import { startSatsServer } from "./sats/server.mjs";
+import { shellBoundaryWarning } from "./shell-boundary.mjs";
 import { listSessions } from "./session.mjs";
 import { providerLogin } from "./settings.mjs";
 import * as t from "./theme.mjs";
@@ -84,6 +86,10 @@ export async function main(argv) {
   if (opts.cwd) process.chdir(opts.cwd);
   if (opts.help) return out(cliHelp());
   if (opts.version) return out(`${t.accent(t.BOLT)}${t.BOLT ? " " : ""}bitcode ${VERSION}`);
+
+  if (process.env.BITCODE_HIDDEN_HOME === bitcodeHome()) {
+    throw Object.assign(new Error("this command was started by the agent, which has no access to bitcode's own folder; run it in your terminal"), { isRefusal: true });
+  }
 
   const config = loadConfig();
   setPreferredLang(config.lang);
@@ -152,6 +158,9 @@ export async function main(argv) {
   }
 
   if (opts.finance) return runFinanceOneShot({ target, config, opts, root });
+
+  const warning = profile === "rgb" || opts.readOnly || permissions.sandbox ? null : shellBoundaryWarning();
+  if (warning) process.stderr.write(`bitcode: ${warning}\n`);
 
   const ctx = resolveNetwork(config);
   const skills = loadSkills();

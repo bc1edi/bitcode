@@ -4,6 +4,7 @@ import { randomUUID } from "node:crypto";
 import { wait, throwIfAborted } from "./runtime.mjs";
 import { projectRoot, resolveWorkspacePath } from "./project.mjs";
 import { childEnv } from "./child-env.mjs";
+import { confineCommand } from "./shell-boundary.mjs";
 
 const sessions = new Map();
 const MAX_OUTPUT = 100_000;
@@ -16,16 +17,7 @@ function stop(entry, signal = "SIGTERM") {
   } catch { /* already exited */ }
 }
 
-function sandboxCommand(command, root, cwd) {
-  // The root bind is read-only first, then the project and /tmp are made
-  // writable. A fresh HOME avoids exposing credentials/configuration.
-  return {
-    command: "bwrap",
-    args: ["--die-with-parent", "--unshare-net", "--ro-bind", "/", "/", "--bind", root, root, "--bind", "/tmp", "/tmp", "--tmpfs", "/home", "--setenv", "HOME", "/home/bitcode", "--chdir", cwd, "/bin/bash", "-lc", command],
-  };
-}
-
-export function startProcess({ command, cwd, timeout_ms = 120_000 }, signal, { workspaceRoot = process.cwd(), sandbox = false, envPolicy = {} } = {}) {
+export function startProcess({ command, cwd, timeout_ms = 120_000 }, signal, { workspaceRoot = process.cwd(), sandbox = false, envPolicy = {}, config } = {}) {
   if (typeof command !== "string" || !command.trim()) throw new Error("command must be non-empty");
   if (!Number.isSafeInteger(timeout_ms) || timeout_ms < 1 || timeout_ms > 86_400_000) throw new Error("timeout_ms must be 1..86400000");
   throwIfAborted(signal);
@@ -33,11 +25,12 @@ export function startProcess({ command, cwd, timeout_ms = 120_000 }, signal, { w
   for (const [id, entry] of sessions) if (entry.done && sessions.size >= 100) sessions.delete(id);
   const root = projectRoot(workspaceRoot);
   const safeCwd = resolveWorkspacePath(root, cwd || ".");
-  const wrapped = sandbox ? sandboxCommand(command, root, safeCwd) : null;
   const env = childEnv(process.env, envPolicy);
-  const child = wrapped
-    ? spawn(wrapped.command, wrapped.args, { cwd: safeCwd, env, detached: process.platform !== "win32", stdio: ["pipe", "pipe", "pipe"] })
-    : spawn(command, { cwd: safeCwd, env, shell: process.platform === "win32" ? true : "/bin/bash", detached: process.platform !== "win32", stdio: ["pipe", "pipe", "pipe"] });
+  const isWindows = process.platform === "win32";
+  const confined = isWindows ? null : confineCommand({ file: "/bin/bash", args: [sandbox ? "-lc" : "-c", command], cwd: safeCwd, root, env, isolated: sandbox, config });
+  const child = confined
+    ? spawn(confined.file, confined.args, { cwd: safeCwd, env: confined.env, detached: true, stdio: ["pipe", "pipe", "pipe"] })
+    : spawn(command, { cwd: safeCwd, env, shell: true, stdio: ["pipe", "pipe", "pipe"] });
   const entry = { id: randomUUID(), child, command, cwd: safeCwd, output: "", dropped: 0, done: false, exitCode: null, signal: null };
   sessions.set(entry.id, entry);
   const append = chunk => {
