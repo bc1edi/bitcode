@@ -1,0 +1,16 @@
+Lightning BOLT11 invoice decode (read-only)
+bitcode 1.0.0 · 2026-12-21T16:51:32.078Z · source commit 8a250827f2a91bb2a487256104de0e9de43f4083
+Command: node bitcode.mjs -m ollama/gemma4:e4b --profile bitcoin --read-only --no-session -p "Decode this Signet BOLT11 invoice"
+
+⚡ bitcode  agent · ollama/gemma4:e4b  · signet  ● ready
+
+R E A S O N I N G
+  [READING]  {"invoice":"lntbs210u1p4jj47gdqqnp4qwmzd5fvft27x6euyne7wxx5x4ff5h05e3tzpturukhft…
+    ✓ bolt11 invoice (signet)
+      amount 21000 sats
+      description 
+      created 2026-12-21T16:46:00.000Z · expires in 3600s · min_final_cltv 42
+      payment_hash 8e4e6f9f8a6aaef9ab9c58b2ec7bcd57969163f7a0bf81fe2edc2a2c2c9192fd
+      …
+Amount: 21000 sats
+Expires: 3600s

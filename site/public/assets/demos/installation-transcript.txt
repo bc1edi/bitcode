@@ -1,6 +1,6 @@
 Install. Open your terminal.
 
-bitcode 0.2.0 · 2026-09-11T11:15:24.264Z
+bitcode 1.0.0 · 2026-12-21T14:50:58.815Z
 
 Clone and cd are instructional command animations. npm ci, doctor and --version output were captured from the current working-tree snapshot in a temporary directory. No remote clone is claimed. --ignore-scripts skips optional wallet builds.
 
@@ -21,23 +21,29 @@ $ cd bitcode
 $ npm ci --ignore-scripts --no-audit --no-fund
 
 
-added 25 packages in 370ms
+added 28 packages in 458ms
 
 $ node bitcode.mjs doctor
 
 B I T C O D E   D O C T O R
-  version   0.2.0
+  version   1.0.0
   node      v24.18.0
   network   signet
   config    ~/.bitcode/config.json
+  model     anthropic/claude-sonnet-4-6 (200k ctx · tools · img · reason · cache)
+  local rec ollama/qwen3:32b (32GB+ · ram · fits 42.9 GB RAM · baseline 4/4)
 P R O V I D E R S
   anthropic    ANTHROPIC_API_KEY (unset)
   openai       OPENAI_API_KEY (unset)
   openrouter   OPENROUTER_API_KEY (unset)
   groq         GROQ_API_KEY (unset)
+  kimi         MOONSHOT_API_KEY (unset)
+  kimi-code    KIMI_API_KEY (unset)
   ollama       local
+  lmstudio     local
+  qvac         QVAC_API_KEY (unset)
 T O O L S
-  61 available
+  25 available
 P L U G I N S
   none
 D E P E N D E N C I E S
@@ -46,9 +52,11 @@ D E P E N D E N C I E S
   cdk-cli unavailable — Cashu wallet; npm run build:cdk
   wavecli unavailable — Wavelength MCP; npm run build:wavelength
   waved unavailable — Wavelength daemon; npm run build:wavelength
+S A N D B O X
+  bwrap — namespaces available
 M C P   S E R V E R S
   none
 
 $ node bitcode.mjs --version
 
-⚡ bitcode 0.2.0
+⚡ bitcode 1.0.0

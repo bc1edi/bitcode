@@ -1,25 +1,21 @@
 WEBVTT
 
 1
-00:00:00.000 --> 00:00:09.308
-The receiving test node issues an invoice, here in the app’s terminal.
+00:00:02.533 --> 00:00:07.155
+Open an RGB session. bitcode checks the test node automatically.
 
 2
-00:00:09.308 --> 00:00:22.345
-Paste it into the chat and say how much to send.
+00:00:07.155 --> 00:00:15.163
+Ask for your wallet balance in plain words.
 
 3
-00:00:22.345 --> 00:00:30.970
-Nothing is signed yet: the card spells out amount, asset, recipient and network.
+00:00:15.163 --> 00:00:18.362
+Read-only tools run with no approval: BTC sats and RGB assets appear in chat.
 
 4
-00:00:30.970 --> 00:00:36.605
-Approved once. The node sends on the test network.
+00:00:18.362 --> 00:00:30.164
+Follow up: ask for the last paid invoice.
 
 5
-00:00:36.605 --> 00:00:41.638
-The receiver settles the transfer.
-
-6
-00:00:41.638 --> 00:01:01.633
-The RGB tab, read through Tether WDK: the send is in flight, 78 USDT of change still incoming.
+00:00:30.164 --> 00:00:37.467
+bitcode inspects settled transfers and returns amount, status and txid.

@@ -1,0 +1,13 @@
+Liquid USDt asset lookup (read-only, Blockstream Liquid Esplora)
+bitcode 1.0.0 · 2026-12-21T16:51:32.078Z · source commit 8a250827f2a91bb2a487256104de0e9de43f4083
+Command: node bitcode.mjs -m ollama/gemma4:e4b --profile bitcoin --read-only --no-session -p "Look up Liquid USDt asset ce091c998b83..."
+
+⚡ bitcode  agent · ollama/gemma4:e4b  · signet  ● ready
+
+R E A S O N I N G
+  [QUERYING]  {"asset_id":"ce091c998b83c78bb71a632313ba3760f1763d9cfcffae02258ffa9865a37bd2"}
+    ✓ liquid asset ce091c998b83c78bb71a632313ba3760f1763d9cfcffae02258ffa9865a37bd2
+      name Tether USD · ticker USDt
+      precision 8 · issuance tx abb4080d91849e933ee2ed65da6b436f7c385cf363fb4aa08399f1e27c58ff3d
+The asset is Tether USD (USDt), with ID `ce091c998b83c78bb71a632313ba3760f1763d9cfcffae02258ffa9865a37bd2`.
+It has a precision of 8 and was first issued in transaction `abb4080d91849e933ee2ed65da6b436f7c385cf363fb4aa08399f1e27c58ff3d`.

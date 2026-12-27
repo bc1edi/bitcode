@@ -1,1 +1,13 @@
-[]
+MCP server inspection (kaleido-mcp connected)
+bitcode 1.0.0 · 2026-12-21T16:51:32.078Z · source commit 8a250827f2a91bb2a487256104de0e9de43f4083
+Command: node bitcode.mjs mcp
+
+[
+  {
+    "name": "kaleido",
+    "ok": true,
+    "tools": 90,
+    "transport": "stdio",
+    "protocolVersion": "2025-11-25"
+  }
+]

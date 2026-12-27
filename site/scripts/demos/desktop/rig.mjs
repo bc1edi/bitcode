@@ -8,6 +8,7 @@ import { cpSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { setFinancePolicy } from '../../../../src/finance/engine.mjs';
 
 const require = createRequire(import.meta.url);
 export const repo = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../..');
@@ -24,7 +25,7 @@ const OVERLAY = `(() => {
   pointer.id = 'demo-pointer';
   Object.assign(pointer.style, { position: 'fixed', left: '0', top: '0', width: '22px', height: '22px', zIndex: 2147483647, pointerEvents: 'none',
     transform: 'translate(640px, 420px)', transition: 'transform 0ms', willChange: 'transform' });
-  pointer.innerHTML = '<svg width="22" height="22" viewBox="0 0 22 22"><path d="M3 2 L3 18 L7.5 13.8 L10.6 20.4 L13.4 19.1 L10.4 12.6 L16.6 12.4 Z" fill="#f7f7f4" stroke="#0b0e11" stroke-width="1.4" stroke-linejoin="round"/></svg>';
+  pointer.innerHTML = '<svg width="22" height="22" viewBox="0 0 22 22"><path d="M3 2 L3 18 L7.5 13.8 L10.6 20.4 L13.4 19.1 L10.4 12.6 L16.6 12.4 Z" fill="#26251e" stroke="#ffffff" stroke-width="1.5" stroke-linejoin="round"/></svg>';
   const ring = document.createElement('div');
   Object.assign(ring.style, { position: 'fixed', width: '34px', height: '34px', marginLeft: '-17px', marginTop: '-17px', borderRadius: '50%', zIndex: 2147483646,
     pointerEvents: 'none', border: '2px solid #f7931a', opacity: '0', transform: 'scale(.4)', transition: 'opacity 380ms ease, transform 380ms ease' });
@@ -36,15 +37,22 @@ const OVERLAY = `(() => {
   document.body.append(ring, pointer, badge);
 })()`;
 
-export async function launch({ name, settings = {}, config = {}, project, env = {} }) {
+export async function launch({ name, settings = {}, config = {}, financePolicy = null, project, env = {} }) {
   const { _electron } = require(process.env.SITE_PLAYWRIGHT_MODULE || 'playwright');
   const work = path.join(process.env.DESKTOP_DEMO_TMP || '/tmp', `bitcode-desktop-demo-${name}`);
   rmSync(work, { recursive: true, force: true });
   const home = path.join(work, 'home');
   mkdirSync(path.join(home, 'desktop'), { recursive: true });
-  writeFileSync(path.join(home, 'desktop', 'settings.json'), JSON.stringify({ v: 1, lang: 'en', theme: 'dark', maxActive: 3, maxLocal: 1, model: null, satModels: {}, localOnly: false,
+  writeFileSync(path.join(home, 'desktop', 'settings.json'), JSON.stringify({ v: 1, lang: 'en', theme: 'light', maxActive: 3, maxLocal: 1, model: null, satModels: {}, localOnly: false,
     notifyRuns: false, notifyApprovals: false, snippets: [], transcriptionModel: null, remoteMode: 'off', ...settings }));
   writeFileSync(path.join(home, 'config.json'), JSON.stringify(config));
+  if (financePolicy) {
+    const prevHome = process.env.BITCODE_HOME;
+    process.env.BITCODE_HOME = home;
+    try { setFinancePolicy(financePolicy, { root: path.join(home, 'desktop') }); } finally {
+      if (prevHome === undefined) delete process.env.BITCODE_HOME; else process.env.BITCODE_HOME = prevHome;
+    }
+  }
   let root = null;
   if (project) {
     root = path.join(work, project);

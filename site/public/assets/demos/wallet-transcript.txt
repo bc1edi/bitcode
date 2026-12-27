@@ -1,0 +1,42 @@
+Ask your wallet. Read the real state.
+bitcode 1.0.0 · 2026-12-21T16:05:48.000Z
+Actual bitcode CLI output with ollama/qwen4:q3_k_m, --profile rgb and --read-only against a local Signet RGB Lightning Node via kaleido-mcp. No funds moved; read-only tools only.
+
+$ node bitcode.mjs -m ollama/qwen4:q3_k_m --profile rgb --read-only --no-session -p "What is my wallet balance, and what was the last paid invoice? Reply concisely in 4-5 lines."
+
+[kaleido-mcp] stdio connected — signet: Spark(disabled) + Liquid(disabled) + RLN(http://localhost:3001) + KaleidoSwap(https://api.signet.kaleidoswap.com)
+⚡ bitcode  agent · ollama/qwen4:q3_k_m  · mainnet  ● ready
+
+R E A S O N I N G
+   THINKING   {}
+   THINKING   {}
+    ✓ {
+        "btc_onchain": {
+          "vanilla_spendable_sats": 4754,
+          "vanilla_settled_sats": 4754,
+          "colored_spendable_sats": 12536,
+      …
+    ✓ [
+        {
+          "asset_id": "rgb:hs2q5j3t-PiIJL5h-3MgP2_t-Gnb~Uqm-z1hrn62-5ljCaVk",
+          "ticker": "TEST",
+          "name": "Test Asset",
+      …
+   THINKING   {"asset_id":"rgb:hs2q5j3t-PiIJL5h-3MgP2_t-Gnb~Uqm-z1hrn62-5ljCaVk"}
+   THINKING   {"asset_id":"rgb:lX~ToKsO-Iup7dJ5-UM794sA-9WD21ge-VHYzBGb-E9PA_h0"}
+    ✓ [
+        {
+          "idx": 1,
+          "kind": "Issuance",
+          "status": "Settled",
+      …
+    ✓ [
+        {
+          "idx": 4,
+          "kind": "ReceiveBlind",
+          "status": "Settled",
+      …
+**Wallet balances:** 4,754 sats vanilla BTC (12,536 colored), Lightning: 0 sats; RGB: 10,000 TEST (rgb:hs2q5j3t-...) and 78 USDT (rgb:lX~ToKsO-...) — all spendable/settled.
+
+**Last paid invoice:** a settled send of 5 USDT (txid `e46c68468628a04ddeda55f40fb21eaf8cc97e53790834bc3c9833b17b1b5030`). Note: two 1 TEST receives are still WaitingCounterparty, and an earlier 5 USDT send failed.
+* Done · 59s · ↓ 97 tokens · 10 tok/s · 18 GB GPU

@@ -1,25 +1,21 @@
 WEBVTT
 
 1
-00:00:00.000 --> 00:00:09.308
-Il nodo di test che riceve emette una fattura, qui nel terminale dell’app.
+00:00:02.533 --> 00:00:07.155
+Apri una sessione RGB. bitcode verifica in automatico il nodo di test.
 
 2
-00:00:09.308 --> 00:00:22.345
-Incollala nella chat e di’ quanto inviare.
+00:00:07.155 --> 00:00:15.163
+Chiedi il saldo del tuo wallet in linguaggio naturale.
 
 3
-00:00:22.345 --> 00:00:30.970
-Niente è ancora firmato: la card dice importo, asset, destinatario e rete.
+00:00:15.163 --> 00:00:18.362
+Gli strumenti in sola lettura non chiedono approvazione: sats BTC e asset RGB appaiono in chat.
 
 4
-00:00:30.970 --> 00:00:36.605
-Approvato una volta. Il nodo invia sulla rete di test.
+00:00:18.362 --> 00:00:30.164
+Continua: chiedi qual è stata l’ultima fattura pagata.
 
 5
-00:00:36.605 --> 00:00:41.638
-Chi riceve assesta il trasferimento.
-
-6
-00:00:41.638 --> 00:01:01.633
-La scheda RGB, letta tramite Tether WDK: l’invio è in corso, 78 USDT di resto ancora in arrivo.
+00:00:30.164 --> 00:00:37.467
+bitcode controlla i trasferimenti confermati e riporta importo, stato e txid.

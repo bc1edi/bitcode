@@ -1,3 +1,7 @@
-⚡ bitcode  agent · ollama/gpt-oss:20b  · signet  ● ready
+Local inference via Ollama (gemma4:e4b)
+bitcode 1.0.0 · 2026-12-21T16:51:32.078Z · source commit 8a250827f2a91bb2a487256104de0e9de43f4083
+Command: node bitcode.mjs -m ollama/gemma4:e4b --read-only --no-session --max-steps 1 -p "In one short line, name your runtime and confirm you are running locally."
 
-4
+⚡ bitcode  agent · ollama/gemma4:e4b  · signet  ● ready
+
+Runtime: bitcode coding agent; Status: Running locally.

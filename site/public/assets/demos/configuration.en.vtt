@@ -1,7 +1,7 @@
 WEBVTT
 
-00:00:00.000 --> 00:00:06.266
-Enter your API key at the masked prompt.
+00:00:00.000 --> 00:00:12.044
+Benchmark your local model on tool calls, coding edits and proposal-only finance.
 
-00:00:06.266 --> 00:00:16.242
-Select a model. /setting shows the saved key and active model.
+00:00:12.044 --> 00:00:23.638
+Select the verified model. /setting confirms the active local session.

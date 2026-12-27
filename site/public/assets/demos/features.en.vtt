@@ -1,4 +1,4 @@
 WEBVTT
 
-00:00:00.000 --> 00:00:38.951
-Run /btc:fees. The agent reads public data and explains the result.
+00:00:00.000 --> 00:00:21.143
+Run /btc:fees. The local model reads public data and explains the result.

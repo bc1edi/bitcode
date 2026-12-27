@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#0b0e11">
+  <meta name="theme-color" content="#ffffff">
   <meta name="description" content="{{meta.description}}">
   <title>{{meta.title}}</title>
   <meta property="og:type" content="website">
@@ -35,7 +35,7 @@
   <a class="skip-link" href="#main">{{text.001}}</a>
   <svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" aria-hidden="true" style="position:absolute;overflow:hidden">
     <defs>
-      <symbol id="pixel-b" viewBox="0 0 4 5"><path fill="#F7931A" d="M0 0h1v4H0zM1 0h2v1H1zM2 1h1v1H2zM1 2h1v1H1zM3 2h1v2H3z"/><path fill="#F7F7F4" d="M0 4h2v1H0z"/></symbol>
+      <symbol id="pixel-b" viewBox="0 0 4 5"><path fill="#F7931A" d="M0 0h1v4H0zM1 0h2v1H1zM2 1h1v1H2zM1 2h1v1H1zM3 2h1v2H3z"/><path fill="#0F0F0F" d="M0 4h2v1H0z"/></symbol>
       <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14m-5-5 5 5-5 5"/></symbol>
       <symbol id="i-external" viewBox="0 0 24 24"><path d="M7 17 17 7M7 7h10v10"/></symbol>
       <symbol id="i-code" viewBox="0 0 24 24"><path d="m8 7-5 5 5 5m8-10 5 5-5 5m-3-13-2 16"/></symbol>
@@ -80,6 +80,9 @@
 
   <main id="main">
     <section class="hero" aria-labelledby="hero-title">
+      <div class="hero-bg" data-loop-video data-src="/assets/site/hero-bg" data-prefer="mp4" aria-hidden="true">
+        <img class="loop-poster" src="/assets/site/hero-bg.webp" width="1600" height="900" alt="" decoding="async">
+      </div>
       <div class="container hero-grid">
         <div class="hero-copy">
           <a class="release" href="#capabilities"><span class="release-tag">{{text.016}}</span><span class="release-copy">{{text.017}}</span><span aria-hidden="true">↓</span></a>
@@ -90,12 +93,6 @@
             <a class="button button-secondary button-large" href="https://github.com/bc1edi/bitcode">{{text.023}} <svg class="icon" aria-hidden="true"><use href="#i-external"/></svg></a>
           </div>
           <p class="hero-note"><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg>{{text.024}} <span aria-hidden="true">·</span> {{text.025}}</p>
-        </div>
-        <div class="hero-stage" data-hero-stage>
-        <figure class="hero-app" data-loop-video data-src="/assets/demos/desktop/hero">
-          <img class="loop-poster" src="/assets/demos/desktop/hero.webp" srcset="/assets/demos/desktop/hero-720.webp 720w, /assets/demos/desktop/hero.webp 1440w" sizes="(max-width: 800px) calc(100vw - 48px), 56vw" width="1440" height="810" alt="{{hero.appAlt}}" fetchpriority="high" decoding="async">
-        </figure>
-        {{heroSat}}
         </div>
       </div>
     </section>
@@ -169,11 +166,34 @@
 <!-- RECORDED DEMOS START -->
     <section class="section recorded-demos" id="demos" aria-labelledby="demos-title">
       <div class="container">
-        <div class="section-heading" data-reveal><div><p class="eyebrow">{{text.144}}</p><h2 class="section-title" id="demos-title">{{text.145}}<br>{{text.146}}</h2></div><p class="section-description">{{text.147}}</p></div>
-        <article class="demo-story" data-reveal data-views aria-labelledby="heading-first-run-desktop"><div class="demo-story-media">{{viewSwitch}}<div class="view" data-view="desktop">{{player.first-run}}</div><div class="view" data-view="cli"><p class="view-tag">{{ui.viewCli}}</p><div class="recording-player" data-tilt><video id="recording-installation" controls playsinline preload="none" loading="lazy" poster="/assets/demos/installation-poster.webp" width="1920" height="1080" aria-label="{{text.148}}"><source src="/assets/demos/installation-16x9.mp4" type="video/mp4"><track kind="captions" src="/assets/demos/installation.en.vtt" srclang="en" label="English" {{enDefault}}><track kind="captions" src="/assets/demos/installation.it.vtt" srclang="it" label="Italiano" {{itDefault}}><p><a href="/assets/demos/installation-16x9.mp4">{{text.149}}</a>.</p></video><p class="video-message" role="status" aria-live="polite"></p></div><div class="recording-meta"><span>{{text.150}}</span><span>2026-09-11</span></div></div></div><div class="demo-story-copy"><div class="view" data-view="desktop"><p class="view-tag">{{ui.viewDesktop}}</p><p class="eyebrow">{{desk.first-run.eyebrow}}</p><h3 id="heading-first-run-desktop">{{desk.first-run.title}}</h3><p>{{desk.first-run.body}}</p><div class="recording-model">{{desk.first-run.meta}}</div><a class="text-link" href="/assets/demos/desktop/first-run-transcript.txt">{{text.155}}</a></div><div class="view" data-view="cli"><p class="eyebrow">{{text.151}}</p><h3 id="heading-installation">{{text.152}}</h3><p>{{text.153}}</p><div class="recording-model">{{text.154}}</div><a class="text-link" href="/assets/demos/installation-transcript.txt">{{text.155}}</a></div></div></article>
-<article class="demo-story" data-reveal data-views aria-labelledby="heading-configuration-desktop"><div class="demo-story-media">{{viewSwitch}}<div class="view" data-view="desktop">{{player.configuration}}</div><div class="view" data-view="cli"><p class="view-tag">{{ui.viewCli}}</p><div class="recording-player" data-tilt><video id="recording-configuration" controls playsinline preload="none" loading="lazy" poster="/assets/demos/configuration-poster.webp" width="1920" height="1080" aria-label="{{text.156}}"><source src="/assets/demos/configuration-16x9.mp4" type="video/mp4"><track kind="captions" src="/assets/demos/configuration.en.vtt" srclang="en" label="English" {{enDefault}}><track kind="captions" src="/assets/demos/configuration.it.vtt" srclang="it" label="Italiano" {{itDefault}}><p><a href="/assets/demos/configuration-16x9.mp4">{{text.149}}</a>.</p></video><p class="video-message" role="status" aria-live="polite"></p></div><div class="recording-meta"><span>{{text.157}}</span><span>2026-09-11</span></div></div></div><div class="demo-story-copy"><div class="view" data-view="desktop"><p class="view-tag">{{ui.viewDesktop}}</p><p class="eyebrow">{{desk.configuration.eyebrow}}</p><h3 id="heading-configuration-desktop">{{desk.configuration.title}}</h3><p>{{desk.configuration.body}}</p><div class="recording-model">{{desk.configuration.meta}}</div><a class="text-link" href="/assets/demos/desktop/configuration-transcript.txt">{{text.155}}</a></div><div class="view" data-view="cli"><p class="eyebrow">{{text.158}}</p><h3 id="heading-configuration">{{text.159}}</h3><p>{{text.160}}</p><div class="recording-model">{{text.161}}</div><a class="text-link" href="/assets/demos/configuration-transcript.txt">{{text.155}}</a></div></div></article>
-<article class="demo-story" data-reveal data-views aria-labelledby="heading-features-desktop"><div class="demo-story-media">{{viewSwitch}}<div class="view" data-view="desktop">{{player.features}}</div><div class="view" data-view="cli"><p class="view-tag">{{ui.viewCli}}</p><div class="recording-player" data-tilt><video id="recording-features" controls playsinline preload="none" loading="lazy" poster="/assets/demos/features-poster.webp" width="1920" height="1080" aria-label="{{text.162}}"><source src="/assets/demos/features-16x9.mp4" type="video/mp4"><track kind="captions" src="/assets/demos/features.en.vtt" srclang="en" label="English" {{enDefault}}><track kind="captions" src="/assets/demos/features.it.vtt" srclang="it" label="Italiano" {{itDefault}}><p><a href="/assets/demos/features-16x9.mp4">{{text.149}}</a>.</p></video><p class="video-message" role="status" aria-live="polite"></p></div><div class="recording-meta"><span>{{text.163}}</span><span>2026-09-11</span></div></div></div><div class="demo-story-copy"><div class="view" data-view="desktop"><p class="view-tag">{{ui.viewDesktop}}</p><p class="eyebrow">{{desk.features.eyebrow}}</p><h3 id="heading-features-desktop">{{desk.features.title}}</h3><p>{{desk.features.body}}</p><div class="recording-model">{{desk.features.meta}}</div><a class="text-link" href="/assets/demos/desktop/features-transcript.txt">{{text.155}}</a></div><div class="view" data-view="cli"><p class="eyebrow">{{text.164}}</p><h3 id="heading-features">{{text.165}}</h3><p>{{text.166}}</p><div class="recording-model">{{text.167}}</div><a class="text-link" href="/assets/demos/features-transcript.txt">{{text.155}}</a></div></div></article>
-<!--if:player.rgb--><article class="demo-story demo-story--rgb" data-reveal aria-labelledby="heading-rgb"><div class="demo-story-media">{{player.rgb}}</div><div class="demo-story-copy"><p class="eyebrow">{{desk.rgb.eyebrow}}</p><h3 id="heading-rgb">{{desk.rgb.title}}</h3><p>{{desk.rgb.body}}</p><div class="recording-model">{{desk.rgb.meta}}</div><a class="text-link" href="/assets/demos/desktop/rgb-transcript.txt">{{text.155}}</a></div></article><!--endif-->
+        <div class="section-heading recorded-demos-head" data-reveal><div><p class="eyebrow">{{text.144}}</p><h2 class="section-title" id="demos-title">{{text.145}}<br>{{text.146}}</h2></div><p class="section-description">{{text.147}}</p></div>
+      </div>
+      <div class="fan-deck" data-fan-deck>
+        <div class="fan-deck-stage" data-fan-stage role="region" aria-roledescription="carousel" aria-label="{{ui.deckLabel}}" tabindex="0">
+          <div class="fan-wing fan-wing--left" data-fan-wing="left" aria-hidden="true"></div>
+          <div class="fan-wing fan-wing--right" data-fan-wing="right" aria-hidden="true"></div>
+          <div class="fan-deck-track" data-fan-track>
+            <article class="demo-story fan-card" data-fan-card="0" data-fan-active="true" data-views aria-labelledby="heading-first-run-desktop"><div class="fan-card-shell"><div class="demo-story-media"><div class="fan-card-bar">{{viewSwitch}}</div><div class="view" data-view="desktop">{{player.first-run}}</div><div class="view" data-view="cli"><p class="view-tag">{{ui.viewCli}}</p><div class="recording-player" data-tilt><video id="recording-installation" controls playsinline preload="none" loading="lazy" poster="/assets/demos/installation-poster.webp" width="1920" height="1080" aria-label="{{text.148}}"><source src="/assets/demos/installation-16x9.mp4" type="video/mp4"><track kind="captions" src="/assets/demos/installation.en.vtt" srclang="en" label="English" {{enDefault}}><track kind="captions" src="/assets/demos/installation.it.vtt" srclang="it" label="Italiano" {{itDefault}}><p><a href="/assets/demos/installation-16x9.mp4">{{text.149}}</a>.</p></video><p class="video-message" role="status" aria-live="polite"></p></div><div class="recording-meta"><span>{{text.150}}</span><span>2026-12-21</span></div></div><div class="fan-card-veil" data-fan-veil aria-hidden="true"></div></div><div class="demo-story-copy"><div class="view" data-view="desktop"><p class="view-tag">{{ui.viewDesktop}}</p><p class="eyebrow">{{desk.first-run.eyebrow}}</p><h3 id="heading-first-run-desktop">{{desk.first-run.title}}</h3><p>{{desk.first-run.body}}</p><div class="fan-card-foot"><div class="recording-model">{{desk.first-run.meta}}</div><a class="text-link" href="/assets/demos/desktop/first-run-transcript.txt">{{text.155}}</a></div></div><div class="view" data-view="cli"><p class="eyebrow">{{text.151}}</p><h3 id="heading-installation">{{text.152}}</h3><p>{{text.153}}</p><div class="fan-card-foot"><div class="recording-model">{{text.154}}</div><a class="text-link" href="/assets/demos/installation-transcript.txt">{{text.155}}</a></div></div></div></div><div class="fan-card-rim" data-fan-rim aria-hidden="true"></div></article>
+            <article class="demo-story fan-card" data-fan-card="1" data-views aria-labelledby="heading-configuration-desktop"><div class="fan-card-shell"><div class="demo-story-media"><div class="fan-card-bar">{{viewSwitch}}</div><div class="view" data-view="desktop">{{player.configuration}}</div><div class="view" data-view="cli"><p class="view-tag">{{ui.viewCli}}</p><div class="recording-player" data-tilt><video id="recording-configuration" controls playsinline preload="none" loading="lazy" poster="/assets/demos/configuration-poster.webp" width="1920" height="1080" aria-label="{{text.156}}"><source src="/assets/demos/configuration-16x9.mp4" type="video/mp4"><track kind="captions" src="/assets/demos/configuration.en.vtt" srclang="en" label="English" {{enDefault}}><track kind="captions" src="/assets/demos/configuration.it.vtt" srclang="it" label="Italiano" {{itDefault}}><p><a href="/assets/demos/configuration-16x9.mp4">{{text.149}}</a>.</p></video><p class="video-message" role="status" aria-live="polite"></p></div><div class="recording-meta"><span>{{text.157}}</span><span>2026-12-21</span></div></div><div class="fan-card-veil" data-fan-veil aria-hidden="true"></div></div><div class="demo-story-copy"><div class="view" data-view="desktop"><p class="view-tag">{{ui.viewDesktop}}</p><p class="eyebrow">{{desk.configuration.eyebrow}}</p><h3 id="heading-configuration-desktop">{{desk.configuration.title}}</h3><p>{{desk.configuration.body}}</p><div class="fan-card-foot"><div class="recording-model">{{desk.configuration.meta}}</div><a class="text-link" href="/assets/demos/desktop/configuration-transcript.txt">{{text.155}}</a></div></div><div class="view" data-view="cli"><p class="eyebrow">{{text.158}}</p><h3 id="heading-configuration">{{text.159}}</h3><p>{{text.160}}</p><div class="fan-card-foot"><div class="recording-model">{{text.161}}</div><a class="text-link" href="/assets/demos/configuration-transcript.txt">{{text.155}}</a></div></div></div></div><div class="fan-card-rim" data-fan-rim aria-hidden="true"></div></article>
+            <article class="demo-story fan-card" data-fan-card="2" data-views aria-labelledby="heading-features-desktop"><div class="fan-card-shell"><div class="demo-story-media"><div class="fan-card-bar">{{viewSwitch}}</div><div class="view" data-view="desktop">{{player.features}}</div><div class="view" data-view="cli"><p class="view-tag">{{ui.viewCli}}</p><div class="recording-player" data-tilt><video id="recording-features" controls playsinline preload="none" loading="lazy" poster="/assets/demos/features-poster.webp" width="1920" height="1080" aria-label="{{text.162}}"><source src="/assets/demos/features-16x9.mp4" type="video/mp4"><track kind="captions" src="/assets/demos/features.en.vtt" srclang="en" label="English" {{enDefault}}><track kind="captions" src="/assets/demos/features.it.vtt" srclang="it" label="Italiano" {{itDefault}}><p><a href="/assets/demos/features-16x9.mp4">{{text.149}}</a>.</p></video><p class="video-message" role="status" aria-live="polite"></p></div><div class="recording-meta"><span>{{text.163}}</span><span>2026-12-21</span></div></div><div class="fan-card-veil" data-fan-veil aria-hidden="true"></div></div><div class="demo-story-copy"><div class="view" data-view="desktop"><p class="view-tag">{{ui.viewDesktop}}</p><p class="eyebrow">{{desk.features.eyebrow}}</p><h3 id="heading-features-desktop">{{desk.features.title}}</h3><p>{{desk.features.body}}</p><div class="fan-card-foot"><div class="recording-model">{{desk.features.meta}}</div><a class="text-link" href="/assets/demos/desktop/features-transcript.txt">{{text.155}}</a></div></div><div class="view" data-view="cli"><p class="eyebrow">{{text.164}}</p><h3 id="heading-features">{{text.165}}</h3><p>{{text.166}}</p><div class="fan-card-foot"><div class="recording-model">{{text.167}}</div><a class="text-link" href="/assets/demos/features-transcript.txt">{{text.155}}</a></div></div></div></div><div class="fan-card-rim" data-fan-rim aria-hidden="true"></div></article>
+            <!--if:player.rgb--><article class="demo-story demo-story--rgb fan-card" data-fan-card="3" aria-labelledby="heading-rgb"><div class="fan-card-shell"><div class="demo-story-media">{{player.rgb}}<div class="fan-card-veil" data-fan-veil aria-hidden="true"></div></div><div class="demo-story-copy"><p class="eyebrow">{{desk.rgb.eyebrow}}</p><h3 id="heading-rgb">{{desk.rgb.title}}</h3><p>{{desk.rgb.body}}</p><div class="fan-card-foot"><div class="recording-model">{{desk.rgb.meta}}</div><a class="text-link" href="/assets/demos/desktop/rgb-transcript.txt">{{text.155}}</a></div></div></div><div class="fan-card-rim" data-fan-rim aria-hidden="true"></div></article><!--endif-->
+          </div>
+        </div>
+        <div class="container fan-deck-controls" data-fan-controls hidden>
+          <div class="fan-deck-bar">
+            <button type="button" class="fan-nav-btn fan-nav-btn--prev" data-fan-prev aria-label="{{ui.deckPrev}}"><svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg></button>
+            <div class="fan-dots" role="group" aria-label="{{text.144}}">
+              <button type="button" data-fan-dot="0" aria-pressed="true">{{desk.first-run.eyebrow}}</button>
+              <button type="button" data-fan-dot="1" aria-pressed="false">{{desk.configuration.eyebrow}}</button>
+              <button type="button" data-fan-dot="2" aria-pressed="false">{{desk.features.eyebrow}}</button>
+              <!--if:player.rgb--><button type="button" data-fan-dot="3" aria-pressed="false">{{desk.rgb.eyebrow}}</button><!--endif-->
+            </div>
+            <button type="button" class="fan-nav-btn fan-nav-btn--next" data-fan-next aria-label="{{ui.deckNext}}"><svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg></button>
+          </div>
+          <p class="fan-hint" aria-hidden="true">{{ui.deckHint}}</p>
+        </div>
+      </div>
+      <div class="container">
         <p class="recording-disclosure">{{text.168}}</p>
       </div>
     </section>
@@ -184,58 +204,81 @@
         <div><p class="eyebrow">{{text.048}}</p><h2 class="section-title" id="capabilities-title">{{text.049}}<br>{{text.050}}</h2></div>
         <p class="section-description">{{text.051}}</p>
       </div>
-      <div class="story-rail">
-        <div class="story-cards">
-        <article class="cap story-card" id="cap-bitcoin" data-story="bitcoin">
-          <div class="cap-top"><span class="cap-icon" style="background:var(--relayed)"><svg class="icon" aria-hidden="true"><use href="#i-bitcoin"/></svg></span><span class="cap-index">{{text.052}}</span></div>
-          <h3>{{text.053}}</h3><p>{{text.054}}</p><code>{{text.055}} &nbsp; {{text.056}} &nbsp; {{text.057}}</code>
-
-          {{session.bitcoin}}
-        </article>
-        <article class="cap story-card" id="cap-lightning" data-story="lightning">
-          <div class="cap-top"><span class="cap-icon" style="background:var(--mempool)"><svg class="icon" aria-hidden="true"><use href="#i-bolt"/></svg></span><span class="cap-index">{{text.058}}</span></div>
-          <h3>{{text.059}}</h3><p>{{text.060}}</p><code>{{text.061}} &nbsp; {{text.062}} &nbsp; {{text.063}}</code>
-
-          {{session.lightning}}
-        </article>
-        <article class="cap story-card" id="cap-liquid" data-story="liquid">
-          <div class="cap-top"><span class="cap-icon" style="background:var(--confirming)"><svg class="icon" aria-hidden="true"><use href="#i-layers"/></svg></span><span class="cap-index">{{text.064}}</span></div>
-          <h3>{{text.065}}</h3><p>{{text.066}}</p><code>{{text.067}} &nbsp; {{text.068}}</code>
-
-          {{session.liquid}}
-        </article>
-        <article class="cap story-card" id="cap-rgb" data-story="rgb">
-          <div class="cap-top"><span class="cap-icon" style="background:var(--relayed)"><svg class="icon" aria-hidden="true"><use href="#i-coins"/></svg></span><span class="cap-index">{{text.069}}</span></div>
-          <h3>{{text.070}}</h3><p>{{text.071}}</p><code>{{text.072}} &nbsp; {{text.073}}</code>
-
-          {{session.rgb}}
-        </article>
-        <article class="cap story-card" id="cap-cashu" data-story="cashu">
-          <div class="cap-top"><span class="cap-icon" style="background:var(--pending)"><svg class="icon" aria-hidden="true"><use href="#i-cash"/></svg></span><span class="cap-index">{{text.074}}</span></div>
-          <h3>{{text.075}}</h3><p>{{text.076}}</p><code>{{text.077}} &nbsp; {{text.078}}</code>
-
-          {{session.cashu}}
-        </article>
-        <article class="cap story-card" id="cap-local" data-story="local">
-          <div class="cap-top"><span class="cap-icon" style="background:var(--mempool)"><svg class="icon" aria-hidden="true"><use href="#i-chip"/></svg></span><span class="cap-index">{{text.079}}</span></div>
-          <h3>{{text.080}}</h3><p>{{text.081}}</p><code>{{text.082}} &nbsp; {{text.083}}</code>
-
-          {{session.local}}
-        </article>
-        <article class="cap story-card" id="cap-code" data-story="code">
-          <div class="cap-top"><span class="cap-icon" style="background:var(--pending)"><svg class="icon" aria-hidden="true"><use href="#i-code"/></svg></span><span class="cap-index">{{text.084}}</span></div>
-          <h3>{{text.085}}</h3><p>{{text.086}}</p><code>{{text.087}} &nbsp; {{text.088}} &nbsp; {{text.089}}</code>
-
-          {{session.code}}
-        </article>
-        <article class="cap story-card" id="cap-extensions" data-story="extensions">
-          <div class="cap-top"><span class="cap-icon"><svg class="icon" aria-hidden="true"><use href="#i-plug"/></svg></span><span class="cap-index">{{text.090}}</span></div>
-          <h3>{{text.091}}</h3><p>{{text.092}}</p><code>{{text.093}} &nbsp; {{text.094}} &nbsp; {{text.095}}</code>
-
-          {{session.extensions}}
-        </article>
+      <div class="cap-deck" data-cap-deck>
+        <div class="cap-deck-controls" data-cap-controls hidden>
+          <div class="cap-pills" role="group" aria-label="{{text.048}}">
+            <button type="button" data-cap-pill="bitcoin" aria-pressed="true">{{text.052}}</button>
+            <button type="button" data-cap-pill="lightning" aria-pressed="false">{{text.058}}</button>
+            <button type="button" data-cap-pill="liquid" aria-pressed="false">{{text.064}}</button>
+            <button type="button" data-cap-pill="rgb" aria-pressed="false">{{text.069}}</button>
+            <button type="button" data-cap-pill="cashu" aria-pressed="false">{{text.074}}</button>
+            <button type="button" data-cap-pill="local" aria-pressed="false">{{text.079}}</button>
+            <button type="button" data-cap-pill="code" aria-pressed="false">{{text.084}}</button>
+            <button type="button" data-cap-pill="extensions" aria-pressed="false">{{text.090}}</button>
+          </div>
+          <div class="cap-nav">
+            <button type="button" class="fan-nav-btn fan-nav-btn--prev" data-cap-prev aria-label="{{ui.capPrev}}"><svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg></button>
+            <button type="button" class="fan-nav-btn fan-nav-btn--next" data-cap-next aria-label="{{ui.capNext}}"><svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg></button>
+          </div>
         </div>
-        <aside class="story-sticky" aria-label="{{ui.storyPreview}}">{{storySessions}}</aside>
+        <div class="cap-slider" data-cap-slider role="region" aria-roledescription="carousel" aria-label="{{text.048}}" tabindex="0">
+          <article class="cap story-card is-active" id="cap-bitcoin" data-story="bitcoin">
+            <div class="cap-body">
+              <div class="cap-top"><span class="cap-icon" style="background:var(--relayed)"><svg class="icon" aria-hidden="true"><use href="#i-bitcoin"/></svg></span><span class="cap-index">{{text.052}}</span></div>
+              <h3>{{text.053}}</h3><p>{{text.054}}</p><code>{{text.055}} &nbsp; {{text.056}} &nbsp; {{text.057}}</code>
+            </div>
+            <div class="cap-media">{{session.bitcoin}}</div>
+          </article>
+          <article class="cap story-card" id="cap-lightning" data-story="lightning">
+            <div class="cap-body">
+              <div class="cap-top"><span class="cap-icon" style="background:var(--mempool)"><svg class="icon" aria-hidden="true"><use href="#i-bolt"/></svg></span><span class="cap-index">{{text.058}}</span></div>
+              <h3>{{text.059}}</h3><p>{{text.060}}</p><code>{{text.061}} &nbsp; {{text.062}} &nbsp; {{text.063}}</code>
+            </div>
+            <div class="cap-media">{{session.lightning}}</div>
+          </article>
+          <article class="cap story-card" id="cap-liquid" data-story="liquid">
+            <div class="cap-body">
+              <div class="cap-top"><span class="cap-icon" style="background:var(--confirming)"><svg class="icon" aria-hidden="true"><use href="#i-layers"/></svg></span><span class="cap-index">{{text.064}}</span></div>
+              <h3>{{text.065}}</h3><p>{{text.066}}</p><code>{{text.067}} &nbsp; {{text.068}}</code>
+            </div>
+            <div class="cap-media">{{session.liquid}}</div>
+          </article>
+          <article class="cap story-card" id="cap-rgb" data-story="rgb">
+            <div class="cap-body">
+              <div class="cap-top"><span class="cap-icon" style="background:var(--relayed)"><svg class="icon" aria-hidden="true"><use href="#i-coins"/></svg></span><span class="cap-index">{{text.069}}</span></div>
+              <h3>{{text.070}}</h3><p>{{text.071}}</p><code>{{text.072}} &nbsp; {{text.073}}</code>
+            </div>
+            <div class="cap-media">{{session.rgb}}</div>
+          </article>
+          <article class="cap story-card" id="cap-cashu" data-story="cashu">
+            <div class="cap-body">
+              <div class="cap-top"><span class="cap-icon" style="background:var(--pending)"><svg class="icon" aria-hidden="true"><use href="#i-cash"/></svg></span><span class="cap-index">{{text.074}}</span></div>
+              <h3>{{text.075}}</h3><p>{{text.076}}</p><code>{{text.077}} &nbsp; {{text.078}}</code>
+            </div>
+            <div class="cap-media">{{session.cashu}}</div>
+          </article>
+          <article class="cap story-card" id="cap-local" data-story="local">
+            <div class="cap-body">
+              <div class="cap-top"><span class="cap-icon" style="background:var(--mempool)"><svg class="icon" aria-hidden="true"><use href="#i-chip"/></svg></span><span class="cap-index">{{text.079}}</span></div>
+              <h3>{{text.080}}</h3><p>{{text.081}}</p><code>{{text.082}} &nbsp; {{text.083}}</code>
+            </div>
+            <div class="cap-media">{{session.local}}</div>
+          </article>
+          <article class="cap story-card" id="cap-code" data-story="code">
+            <div class="cap-body">
+              <div class="cap-top"><span class="cap-icon" style="background:var(--pending)"><svg class="icon" aria-hidden="true"><use href="#i-code"/></svg></span><span class="cap-index">{{text.084}}</span></div>
+              <h3>{{text.085}}</h3><p>{{text.086}}</p><code>{{text.087}} &nbsp; {{text.088}} &nbsp; {{text.089}}</code>
+            </div>
+            <div class="cap-media">{{session.code}}</div>
+          </article>
+          <article class="cap story-card" id="cap-extensions" data-story="extensions">
+            <div class="cap-body">
+              <div class="cap-top"><span class="cap-icon"><svg class="icon" aria-hidden="true"><use href="#i-plug"/></svg></span><span class="cap-index">{{text.090}}</span></div>
+              <h3>{{text.091}}</h3><p>{{text.092}}</p><code>{{text.093}} &nbsp; {{text.094}} &nbsp; {{text.095}}</code>
+            </div>
+            <div class="cap-media">{{session.extensions}}</div>
+          </article>
+        </div>
       </div>
       <div class="cap-note"><p>{{text.096}}</p><a class="text-link" href="https://github.com/bc1edi/bitcode#tools">{{text.097}} <span aria-hidden="true">↗</span></a></div>
     </section>
@@ -319,6 +362,45 @@
         <article class="mode-card"><div class="mode-head"><svg class="icon" aria-hidden="true"><use href="#i-code"/></svg><h3>{{text.218}}</h3></div><div class="snippet"><pre id="cmd-json">{{text.219}}</pre><button class="copy-button" type="button" data-copy="cmd-json" aria-label="{{text.220}}" hidden><svg class="icon" aria-hidden="true"><use href="#i-copy"/></svg></button></div><p>{{text.221}}</p></article>
         <article class="mode-card"><div class="mode-head"><svg class="icon" aria-hidden="true"><use href="#i-monitor"/></svg><h3>{{text.201}}</h3></div><div class="snippet"><pre id="cmd-local">{{text.222}}</pre><button class="copy-button" type="button" data-copy="cmd-local" aria-label="{{text.223}}" hidden><svg class="icon" aria-hidden="true"><use href="#i-copy"/></svg></button></div><p>{{text.224}}</p></article>
         <article class="mode-card"><div class="mode-head"><svg class="icon" aria-hidden="true"><use href="#i-chip"/></svg><h3>{{text.203}}</h3></div><div class="snippet"><pre id="cmd-qvac">{{text.225}}</pre><button class="copy-button" type="button" data-copy="cmd-qvac" aria-label="{{text.226}}" hidden><svg class="icon" aria-hidden="true"><use href="#i-copy"/></svg></button></div><p>{{text.227}} <code>{{text.083}}</code>{{text.228}}</p></article>
+      </div>
+    </section>
+
+    <section class="section local-models" id="local-models" aria-labelledby="local-models-title">
+      <div class="container">
+        <div class="section-heading" data-reveal>
+          <div><p class="eyebrow">{{local.eyebrow}}</p><h2 class="section-title" id="local-models-title">{{local.title}}<br>{{local.title2}}</h2></div>
+          <p class="section-description">{{local.lead}}</p>
+        </div>
+        <div class="local-grid" data-reveal>
+          <article class="local-card local-card--pass">
+            <div class="local-card-head">
+              <h3><code>ollama/qwen4:q3_k_m</code></h3>
+              <span class="local-badge local-badge--pass">{{local.m1.badge}}</span>
+            </div>
+            <p class="local-specs">{{local.m1.specs}}</p>
+            <p class="local-body">{{local.m1.body}}</p>
+            <p class="local-tasks">{{local.m1.tasks}}</p>
+            <div class="snippet"><pre id="cmd-local-qwen4">{{local.m1.cmd}}</pre><button class="copy-button" type="button" data-copy="cmd-local-qwen4" aria-label="{{local.m1.copy}}" hidden><svg class="icon" aria-hidden="true"><use href="#i-copy"/></svg></button></div>
+          </article>
+          <article class="local-card">
+            <div class="local-card-head">
+              <h3><code>ollama/gemma4:e4b</code></h3>
+              <span class="local-badge">{{local.m2.badge}}</span>
+            </div>
+            <p class="local-specs">{{local.m2.specs}}</p>
+            <p class="local-body">{{local.m2.body}}</p>
+            <p class="local-tasks">{{local.m2.tasks}}</p>
+            <div class="snippet"><pre id="cmd-local-gemma4">{{local.m2.cmd}}</pre><button class="copy-button" type="button" data-copy="cmd-local-gemma4" aria-label="{{local.m2.copy}}" hidden><svg class="icon" aria-hidden="true"><use href="#i-copy"/></svg></button></div>
+          </article>
+        </div>
+        <div class="local-eval-bar" data-reveal>
+          <div>
+            <h3>{{local.eval.title}}</h3>
+            <p>{{local.eval.body}}</p>
+            <a class="text-link" href="https://github.com/bc1edi/bitcode/blob/main/docs/local-model-evals.md">{{local.eval.link}} <span aria-hidden="true">↗</span></a>
+          </div>
+          <div class="snippet"><pre id="cmd-local-eval">{{local.eval.cmd}}</pre><button class="copy-button" type="button" data-copy="cmd-local-eval" aria-label="{{local.eval.copy}}" hidden><svg class="icon" aria-hidden="true"><use href="#i-copy"/></svg></button></div>
+        </div>
       </div>
     </section>
 

@@ -1,14 +1,11 @@
-bitcode Desktop — Send an RGB asset. Confirm it yourself.
-Recorded 2026-10-24T13:22:07.316Z · qvac/bitcode-rgb-4b · source commit fcb91e877efa7e5b22e4f9579aeabc011c6bf6a3
+bitcode Desktop — Ask your wallet. Read the real state.
+Recorded 2026-12-21T16:06:46.181Z · ollama/qwen4:q3_k_m · source commit 8a250827f2a91bb2a487256104de0e9de43f4083
 
-Real bitcode Desktop build in an RGB session against two local RGB Lightning Nodes on a test network (the sender through kaleido-mcp, the receiver through the kaleido CLI in the app’s terminal). Real local model through QVAC; the payment is a real test-network transfer. Input is scripted with Playwright; the pointer is an overlay. Model thinking time and chain waits play back faster where the badge is shown.
-Segments marked on screen play back faster (8×, 4×).
+Real bitcode Desktop build in light mode in an RGB session against a local Signet RGB Lightning Node through kaleido-mcp and real local model ollama/qwen4:q3_k_m through Ollama. Read-only queries require no approval. Input is scripted with Playwright; the pointer is an overlay. Model thinking time plays back faster where the badge is shown.
+Segments marked on screen play back faster (8×).
 
-[00:00] The receiving test node issues an invoice, here in the app’s terminal.
-[00:09] Paste it into the chat and say how much to send.
-[00:22] Nothing is signed yet: the card spells out amount, asset, recipient and network.
-[00:30] Approved once. The node sends on the test network.
-[00:36] The receiver settles the transfer.
-[00:41] The RGB tab, read through Tether WDK: the send is in flight, 78 USDT of change still incoming.
-
-The last caption was rewritten after review to describe what the RGB tab shows at the end of the take (send in flight, change incoming); the recording itself is unchanged.
+[00:02] Open an RGB session. bitcode checks the test node automatically.
+[00:07] Ask for your wallet balance in plain words.
+[00:15] Read-only tools run with no approval: BTC sats and RGB assets appear in chat.
+[00:18] Follow up: ask for the last paid invoice.
+[00:30] bitcode inspects settled transfers and returns amount, status and txid.

@@ -1,16 +1,16 @@
 WEBVTT
 
-00:00:00.000 --> 00:00:05.215
+00:00:00.000 --> 00:00:04.765
 Get the source. Node.js 22+, Git and Bash are required.
 
-00:00:05.215 --> 00:00:08.315
+00:00:04.765 --> 00:00:07.865
 Enter the project directory.
 
-00:00:08.315 --> 00:00:13.569
+00:00:07.865 --> 00:00:13.211
 Install the core agent. Optional wallet builds are skipped.
 
-00:00:13.569 --> 00:00:22.162
-Check providers, tools and optional dependencies.
+00:00:13.211 --> 00:00:23.486
+Check providers, sandbox, tools and local model fit.
 
-00:00:22.162 --> 00:00:29.696
-bitcode is installed. Next, choose your provider.
+00:00:23.486 --> 00:00:31.061
+bitcode is installed. Next, verify your local model.

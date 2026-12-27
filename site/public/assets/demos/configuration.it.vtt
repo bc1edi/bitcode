@@ -1,7 +1,7 @@
 WEBVTT
 
-00:00:00.000 --> 00:00:06.266
-Inserisci la API key nel prompt mascherato.
+00:00:00.000 --> 00:00:12.044
+Verifica il modello locale su tool call, modifiche al codice e finanza proposal-only.
 
-00:00:06.266 --> 00:00:16.242
-Seleziona un modello. /setting mostra la chiave salvata e il modello attivo.
+00:00:12.044 --> 00:00:23.638
+Seleziona il modello verificato. /setting conferma la sessione locale attiva.
