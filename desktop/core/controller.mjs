@@ -15,6 +15,7 @@ import { checkForUpdate, verifyReleaseArtifact } from './updater.mjs';
 import { createNodes } from './nodes.mjs';
 import { createFinance } from './finance.mjs';
 import { createRgb } from './rgb.mjs';
+import { createWalletOverview } from './wallet.mjs';
 import {
   ATTACH_METHODS, BUILTIN_COMMANDS, BURN_WORD, DEFAULT_SETTINGS, HUMAN, HUMAN_METHODS,
   MODES, PROFILES, REMOTE_METHODS, fileVersion, projectIdFor,
@@ -32,7 +33,7 @@ export { MODES, BURN_WORD, PROFILES, BUILTIN_COMMANDS, projectIdFor, fileVersion
 export function createController({
   home, appDir, agents = [], emit = () => {}, sandbox = { available: false }, spawnWorker,
   callModelImpl = callModel, config: configOverride, inventoryHome, financeFetch, githubFetch = fetch,
-  transcribeFetch = fetch, modelsFetch = fetch, rgbFetch, rgbMcpTools, rgbWdkAccount, rgbHome, rgbKaleido,
+  transcribeFetch = fetch, modelsFetch = fetch, walletFetch = fetch, rgbFetch, rgbMcpTools, rgbWdkAccount, rgbHome, rgbKaleido,
   releasePublicKeyPem, secrets = { get: () => undefined }, now = Date.now,
 } = {}) {
   const listeners = new Set(), chatListeners = new Set();
@@ -94,6 +95,8 @@ export function createController({
   const rgb = createRgb({ config, fetchImpl: rgbFetch, mcpToolsImpl: rgbMcpTools, wdkAccountImpl: rgbWdkAccount, kaleidoHome: rgbHome, kaleidoBin: rgbKaleido, financeRoot: path.join(home, 'desktop'), emit: dispatch });
   const finance = createFinance({ home, emit: dispatch, configImpl: configOverride ? () => configOverride : undefined, saveConfigImpl: configOverride ? () => {} : undefined, fetchImpl: financeFetch, rgb });
 
+  const walletOverview = createWalletOverview({ home, config, rgb, finance, settings, fetchImpl: rgbFetch, publicFetch: walletFetch, now });
+
   const ctx = {
     home, appDir, dir, files, agents, emit: dispatch, sandbox, spawnWorker, callModelImpl, configOverride, inventoryHome,
     githubFetch, transcribeFetch, modelsFetch, secrets, now, sats, nodes, rgb, finance,
@@ -124,6 +127,7 @@ export function createController({
     'rgb.overview': () => rgb.overview(),
     'rgb.nodes': () => rgb.nodes(),
     'rgb.fix': params => rgb.fix(params),
+    'wallet.overview': params => walletOverview(params),
     'app.status': () => ({
       sandbox, settings, defaultModel: ctx.describeModel(ctx.defaultSpec()),
       runs: [...runs.values()].map(ctx.publicRun), pending: ctx.approvals.list(), projects: [...projects.values()],
