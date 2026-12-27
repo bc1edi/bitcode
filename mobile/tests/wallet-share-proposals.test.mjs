@@ -1,0 +1,407 @@
+// The payments the agent proposes, against the real code of Desktop: signed once, whatever breaks on the way.
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { load } from '../../desktop/tests/phone-wallet-desktop.mjs';
+import { FAILURE_CODES, parseProposal } from '../src/wallet/share/proposalRecords.ts';
+import { ADDRESS, OTHER_ADDRESS, openShare, usdt } from './wallet-share-desktop.mjs';
+
+const isOutcome = (state) => (method, path, body) => method === 'POST' && body.state === state;
+
+async function accepting(t, options) {
+  const world = await openShare(t, options);
+  await world.shareEverything();
+  return world;
+}
+const signatures = (world) => world.wallet.calls.filter(({ name }) => name === 'confirmSend').length;
+const proposal = (world) => world.state().proposal;
+async function reviewed(world, args) {
+  const proposalId = await world.propose(args);
+  await world.share.actions.prepareProposal();
+  assert.equal(proposal(world).step, 'review');
+  return proposalId;
+}
+async function confirm(world) {
+  await world.share.actions.confirmProposal();
+  await world.settle();
+}
+
+test('the examples of the contract are read, and what it refuses is not', () => {
+  const [example] = load('wallet-propose/exchanges.json').find(({ name }) => name === 'open proposal').response.body.proposals;
+  const parsed = parseProposal(example);
+  assert.equal(parsed.ok, true);
+  assert.equal(parsed.proposal.expiresInMs, example.expiresInMs);
+  // Fields the phone does not know are ignored and never reach the wallet.
+  const ignored = ['fee chosen by the agent', 'ticker chosen by Desktop', 'verification decided by Desktop', 'confirmation decided by Desktop', 'same id with another amount'];
+  for (const { name, schema, value } of load('wallet-propose/invalid.json')) {
+    if (schema !== 'Proposal') continue;
+    const result = parseProposal(value);
+    assert.equal(result.ok, ignored.includes(name), name);
+    if (result.ok) assert.deepEqual(Object.keys(result.proposal.payment).sort(), ['amount', 'assetId', 'chatId', 'destination', 'reason']);
+    else assert.ok(FAILURE_CODES.includes(result.code) && result.proposalId === value.proposalId, name);
+  }
+  assert.deepEqual([...FAILURE_CODES], load('wallet-propose/schema.json').definitions.OutcomeRequest.oneOf[1].properties.code.enum);
+});
+
+test('a proposal is shown, prepared by the wallet, allowed by the computer and signed once', async (t) => {
+  const world = await accepting(t);
+  const proposalId = await world.propose();
+  const { step, chatName, reason, amount, destination, asset, isNewRecipient, repeatsPayment } = proposal(world);
+  assert.deepEqual([step, chatName, reason, amount, destination, asset.id, isNewRecipient, repeatsPayment],
+    ['open', 'Pay the test invoice', 'Test invoice 12', '25000', ADDRESS, 'btc', true, false]);
+  await world.share.actions.prepareProposal('fast');
+  assert.equal(proposal(world).review.feeSats, '600');
+  let onDesktop = null;
+  const { confirmSend } = world.wallet.engine;
+  world.wallet.engine.confirmSend = async (id) => {
+    onDesktop = await world.onDesktop(proposalId);
+    assert.equal(world.wallet.records().proposals[0].phase, 'handed');
+    return confirmSend(id);
+  };
+  await Promise.all([world.share.actions.confirmProposal(), world.share.actions.confirmProposal()]);
+  await world.settle();
+  assert.equal(onDesktop, 'signing');
+  assert.equal(signatures(world), 1);
+  assert.deepEqual([proposal(world).step, proposal(world).outcome.state], ['closed', 'sent']);
+  assert.equal(await world.onDesktop(proposalId), 'sent');
+  assert.equal(world.controller.getState().send.step, 'idle');
+  await confirm(world);
+  assert.equal(signatures(world), 1);
+  world.share.actions.dismissProposal();
+  assert.equal(proposal(world), null);
+});
+
+test('without a 200 on signing nothing is signed, and the same report can be repeated', async (t) => {
+  const world = await accepting(t);
+  const proposalId = await reviewed(world);
+  world.losesRequest = isOutcome('signing');
+  await confirm(world);
+  assert.deepEqual([signatures(world), proposal(world).failure, proposal(world).step], [0, 'UNREACHABLE', 'review']);
+  world.losesRequest = () => false;
+  world.losesAnswer = isOutcome('signing');
+  await confirm(world);
+  assert.equal(signatures(world), 0);
+  assert.equal(await world.onDesktop(proposalId), 'signing');
+  world.losesAnswer = () => false;
+  await confirm(world);
+  assert.equal(signatures(world), 1);
+  assert.equal(await world.onDesktop(proposalId), 'sent');
+});
+
+test('a proposal withdrawn on the computer is not signed', async (t) => {
+  const world = await accepting(t);
+  const proposalId = await reviewed(world);
+  await world.desktop.ui('wallet.withdrawPhoneProposal', { proposalId });
+  // The event has not arrived: only the answer to signing says it.
+  await world.share.actions.confirmProposal();
+  assert.equal(signatures(world), 0);
+  assert.deepEqual([proposal(world).step, proposal(world).outcome], ['closed', null]);
+  const second = await reviewed(world);
+  await world.desktop.ui('wallet.withdrawPhoneProposal', { proposalId: second });
+  await world.settle();
+  assert.deepEqual([proposal(world).step, proposal(world).outcome], ['closed', null]);
+});
+
+test('a note that cannot be saved stops the signature at every step', async (t) => {
+  const world = await accepting(t);
+  const proposalId = await reviewed(world);
+  world.wallet.failNext('writeRecords', 'STORAGE_FAILED');
+  await confirm(world);
+  assert.deepEqual([signatures(world), proposal(world).failure, await world.onDesktop(proposalId)], [0, 'STORAGE_FAILED', 'open']);
+  const { report } = { report: world.h.computer.answer };
+  world.h.computer.answer = async (method, path, body) => {
+    const answer = await report(method, path, body);
+    if (body?.state === 'signing') world.wallet.failNext('writeRecords', 'STORAGE_FAILED');
+    return answer;
+  };
+  await confirm(world);
+  assert.deepEqual([signatures(world), proposal(world).failure, proposal(world).step], [0, 'STORAGE_FAILED', 'review']);
+  assert.equal(world.wallet.records().payments.length, 0);
+  world.h.computer.answer = report;
+  await confirm(world);
+  assert.equal(signatures(world), 1);
+});
+
+test('a cancelled fingerprint is a refusal, and a code of the wallet is a failure', async (t) => {
+  const world = await accepting(t);
+  for (const [code, expected] of [['AUTH_CANCELLED', 'rejected'], ['SERVER_UNREACHABLE', 'failed SERVER_UNREACHABLE'], ['WALLET_BUSY', 'failed WALLET_UNAVAILABLE'], ['REVIEW_MISMATCH', 'failed OTHER']]) {
+    const proposalId = await reviewed(world);
+    world.wallet.failNext('confirmSend', code);
+    await confirm(world);
+    assert.equal(await world.onDesktop(proposalId), expected, code);
+    assert.equal(proposal(world).failure, code);
+    assert.equal(world.wallet.records().payments.length, 0);
+    assert.equal(world.controller.getState().send.step, 'idle');
+  }
+});
+
+test('the app closes at every step: the payment leaves once or not at all, and the computer learns how it ended', async (t) => {
+  await t.test('before Confirm', async (s) => {
+    const world = await accepting(s);
+    const proposalId = await reviewed(world);
+    await world.boot();
+    assert.deepEqual([proposal(world).proposalId, proposal(world).step], [proposalId, 'open']);
+    await world.share.actions.prepareProposal();
+    await confirm(world);
+    assert.equal(signatures(world), 1);
+  });
+  await t.test('while asking the computer', async (s) => {
+    const world = await accepting(s);
+    const proposalId = await reviewed(world);
+    world.losesAnswer = isOutcome('signing');
+    await confirm(world);
+    world.losesAnswer = () => false;
+    await world.boot();
+    assert.equal(signatures(world), 0);
+    assert.equal(await world.onDesktop(proposalId), 'failed INTERRUPTED');
+  });
+  await t.test('after the wallet has it, with the send written', async (s) => {
+    const world = await accepting(s);
+    const proposalId = await reviewed(world);
+    world.losesRequest = isOutcome('sent');
+    const release = world.wallet.hold('history');
+    void world.share.actions.confirmProposal();
+    await world.settle();
+    assert.equal(world.wallet.records().proposals[0].phase, 'handed');
+    release();
+    world.losesRequest = () => false;
+    await world.boot();
+    assert.equal(signatures(world), 1);
+    assert.equal(await world.onDesktop(proposalId), 'sent');
+  });
+  await t.test('after the wallet has it, before anything is written', async (s) => {
+    const world = await accepting(s);
+    const proposalId = await reviewed(world);
+    world.wallet.hold('confirmSend');
+    void world.share.actions.confirmProposal();
+    await world.settle();
+    assert.equal(world.wallet.records().proposals[0].phase, 'handed');
+    await world.boot();
+    assert.equal(await world.onDesktop(proposalId), 'uncertain');
+    // Only a refresh long after that still shows nothing proves that it never left.
+    await world.wallet.engine.refresh();
+    await world.settle();
+    assert.equal(await world.onDesktop(proposalId), 'uncertain');
+    await world.advance(6 * 60_000);
+    await world.wallet.engine.refresh();
+    await world.settle();
+    assert.equal(await world.onDesktop(proposalId), 'failed INTERRUPTED');
+  });
+  await t.test('with the result saved and not delivered', async (s) => {
+    const world = await accepting(s);
+    const proposalId = await reviewed(world);
+    world.losesRequest = isOutcome('sent');
+    await confirm(world);
+    assert.equal(await world.onDesktop(proposalId), 'signing');
+    world.losesRequest = () => false;
+    await world.boot();
+    assert.equal(await world.onDesktop(proposalId), 'sent');
+    assert.equal(signatures(world), 1);
+    const reports = world.sent('POST', '/wallet/proposals').length;
+    await world.boot();
+    assert.equal(world.sent('POST', '/wallet/proposals').length, reports);
+  });
+});
+
+test('a payment in doubt is told, and its end corrects it', async (t) => {
+  const world = await accepting(t);
+  for (const [state, expected] of [['pending', 'sent'], ['failed', 'failed OTHER']]) {
+    const proposalId = await reviewed(world);
+    world.wallet.nextOutcome('uncertain');
+    await confirm(world);
+    assert.equal(await world.onDesktop(proposalId), 'uncertain');
+    world.wallet.setMovements((movements) => movements.map((movement) => (movement.state === 'uncertain' ? { ...movement, state } : movement)));
+    await world.settle();
+    assert.equal(await world.onDesktop(proposalId), expected);
+  }
+});
+
+test('the same id with another payment is refused, before and after the signature', async (t) => {
+  const world = await accepting(t);
+  const proposalId = await reviewed(world);
+  const { answer } = world.h.computer;
+  const changing = (change) => async (method, path, body) => {
+    const result = await answer(method, path, body);
+    if (path !== '/wallet/proposals') return result;
+    const [listed] = JSON.parse(result.body).proposals;
+    return { ...result, body: JSON.stringify({ proposals: [{ ...changing.item, ...listed, ...change }] }) };
+  };
+  changing.item = { proposalId, chatId: 'chat-9', chatName: 'x', assetId: 'btc', amount: '25000', destination: ADDRESS, reason: 'Test invoice 12', state: 'open', createdAt: 1, expiresAt: 2, expiresInMs: 1000 };
+  world.h.computer.answer = changing({ amount: '90000' });
+  world.h.event('wallet.proposal', { proposalId, state: 'open' });
+  await world.settle();
+  assert.equal(await world.onDesktop(proposalId), 'failed PROPOSAL_CHANGED');
+  assert.deepEqual([proposal(world).step, proposal(world).amount], ['closed', '25000']);
+  await confirm(world);
+  assert.equal(signatures(world), 0);
+
+  world.h.computer.answer = answer;
+  const paid = await reviewed(world);
+  await confirm(world);
+  changing.item.proposalId = paid;
+  world.h.computer.answer = changing({ destination: OTHER_ADDRESS });
+  world.h.event('wallet.proposal', { proposalId: paid, state: 'open' });
+  await world.settle();
+  await world.share.actions.prepareProposal();
+  await confirm(world);
+  assert.equal(signatures(world), 1);
+  assert.equal(await world.onDesktop(paid), 'sent');
+});
+
+test('a chat that changes its name does not change the proposal', async (t) => {
+  const world = await accepting(t);
+  const proposalId = await world.propose();
+  const { answer } = world.h.computer;
+  world.h.computer.answer = async (method, path, body) => {
+    const result = await answer(method, path, body);
+    return path === '/wallet/proposals' ? { ...result, body: result.body.replace('Pay the test invoice', 'Renamed') } : result;
+  };
+  world.h.event('wallet.proposal', { proposalId, state: 'open' });
+  await world.settle();
+  assert.deepEqual([proposal(world).step, proposal(world).chatName], ['open', 'Renamed']);
+});
+
+test('time runs out on the phone, also when its date is moved', async (t) => {
+  const world = await accepting(t);
+  const first = await reviewed(world);
+  world.h.phone.clockShift -= 3_600_000;
+  await world.advance(10 * 60_000);
+  assert.deepEqual([proposal(world).step, proposal(world).outcome.state], ['closed', 'expired']);
+  await confirm(world);
+  assert.equal(signatures(world), 0);
+  assert.equal(await world.onDesktop(first), 'expired');
+});
+
+test('a refusal is reported, with the reason when the wallet could not prepare it', async (t) => {
+  const world = await accepting(t);
+  const refused = await world.propose();
+  await world.share.actions.rejectProposal();
+  await world.settle();
+  assert.equal(await world.onDesktop(refused), 'rejected');
+
+  const tooMuch = await world.propose({ amount: '90000000' });
+  await world.share.actions.prepareProposal();
+  assert.deepEqual([proposal(world).step, proposal(world).failure], ['open', 'INSUFFICIENT_FUNDS']);
+  await world.share.actions.rejectProposal();
+  await world.settle();
+  assert.equal(await world.onDesktop(tooMuch), 'failed INSUFFICIENT_FUNDS');
+
+  const unknown = await world.propose({ amount: '10' });
+  await world.share.actions.prepareProposal();
+  await world.settle();
+  assert.equal(await world.onDesktop(unknown), 'failed AMOUNT_TOO_SMALL');
+  assert.equal(proposal(world).step, 'closed');
+});
+
+test('the same payment within a day is pointed out, whoever made the first', async (t) => {
+  const world = await accepting(t);
+  await world.controller.prepare({ assetId: 'btc', destination: ADDRESS.toUpperCase(), amount: '25000', feeRate: 'normal' });
+  await world.controller.confirm();
+  await world.settle();
+  await world.propose();
+  assert.deepEqual([proposal(world).repeatsPayment, proposal(world).isNewRecipient], [true, false]);
+  await world.share.actions.rejectProposal();
+  await world.settle();
+  await world.propose({ amount: '25001' });
+  assert.deepEqual([proposal(world).repeatsPayment, proposal(world).isNewRecipient], [false, false]);
+  await world.share.actions.rejectProposal();
+  await world.advance(24 * 3_600_000);
+  assert.equal(world.share.actions.repeatsPayment({ assetId: 'btc', destination: ADDRESS, amount: '25000' }), false);
+});
+
+test('a typed payment that did not leave is not remembered', async (t) => {
+  const world = await accepting(t);
+  await world.controller.prepare({ assetId: 'btc', destination: ADDRESS, amount: '25000', feeRate: 'normal' });
+  world.wallet.failNext('confirmSend', 'SERVER_UNREACHABLE');
+  await world.controller.confirm();
+  await world.settle();
+  await world.propose();
+  assert.deepEqual([proposal(world).repeatsPayment, proposal(world).isNewRecipient], [false, true]);
+});
+
+test('the send screen cannot confirm a proposal, and a payment typed meanwhile takes its review', async (t) => {
+  const world = await accepting(t);
+  const proposalId = await reviewed(world);
+  await world.controller.confirm();
+  world.controller.discard();
+  assert.equal(signatures(world), 0);
+  assert.equal(proposal(world).step, 'review');
+  await world.controller.prepare({ assetId: 'btc', destination: OTHER_ADDRESS, amount: '1000', feeRate: 'normal' });
+  assert.equal(proposal(world).step, 'open');
+  await confirm(world);
+  assert.equal(signatures(world), 0);
+  assert.equal(await world.onDesktop(proposalId), 'open');
+});
+
+test('turning proposals off withdraws what is open', async (t) => {
+  const world = await accepting(t);
+  const proposalId = await world.propose();
+  assert.equal((await world.share.actions.setProposals(false)).ok, true);
+  await world.advance(10_000);
+  assert.equal(await world.onDesktop(proposalId), 'withdrawn');
+  assert.deepEqual([proposal(world).step, world.state().sharing.on], ['closed', true]);
+  assert.throws(() => world.desktop.c.phoneWallet.agentCall('phone_payment_propose', { asset_id: 'btc', amount: '1000', destination: ADDRESS, reason: 'x' }, { chatId: 'c', chatName: 'c' }));
+});
+
+test('turning proposals off while the computer answers stops the signature', async (t) => {
+  const world = await accepting(t);
+  const proposalId = await reviewed(world);
+  const { answer } = world.h.computer;
+  world.h.computer.answer = async (method, path, body) => {
+    const result = await answer(method, path, body);
+    if (body?.state === 'signing') await world.share.actions.setProposals(false);
+    return result;
+  };
+  await confirm(world);
+  assert.equal(signatures(world), 0);
+  assert.equal(await world.onDesktop(proposalId), 'rejected');
+});
+
+test('after a revocation the paid proposals stay with the wallet and the others go', async (t) => {
+  const world = await accepting(t);
+  await reviewed(world);
+  world.losesRequest = isOutcome('sent');
+  await confirm(world);
+  const open = await reviewed(world).catch(() => null);
+  assert.equal(open, null);
+  world.h.event('closing', { reason: 'revoked' });
+  await world.settle();
+  const { proposals, payments } = world.wallet.records();
+  assert.deepEqual(proposals.map(({ phase, outcome, isOrphan }) => [phase, outcome.state, isOrphan]), [['closed', 'sent', true]]);
+  assert.equal(payments.length, 1);
+  assert.equal((await world.wallet.engine.history()).value.length, 1);
+});
+
+test('a revocation while the proposal is open deletes it, and one while asking stops the signature', async (t) => {
+  const world = await accepting(t);
+  await reviewed(world);
+  world.losesRequest = isOutcome('signing');
+  await confirm(world);
+  world.h.event('closing', { reason: 'revoked' });
+  await world.settle();
+  await confirm(world);
+  assert.equal(signatures(world), 0);
+  assert.equal(proposal(world), null);
+  assert.deepEqual(world.wallet.records().proposals, []);
+});
+
+test('a phone without its notes never signs a proposal the computer has in signing', async (t) => {
+  const world = await accepting(t);
+  const proposalId = await reviewed(world);
+  world.losesAnswer = isOutcome('signing');
+  await confirm(world);
+  world.losesAnswer = () => false;
+  await world.wallet.engine.writeRecords('cut');
+  await world.boot();
+  assert.equal(await world.onDesktop(proposalId), 'uncertain');
+  assert.equal(proposal(world), null);
+  assert.equal(signatures(world), 0);
+});
+
+test('a token is proposed by its full contract, and the phone says what it knows of it', async (t) => {
+  const world = await accepting(t, { usdt: '5000000' });
+  const invoice = 'rgb:~/~/~/sb:utxob:2okFKi2-8Ex84DQNt-jzCHrU3HA-vozG9aDut-WEHWZGPnr-xoqAPdh?expiry=1798391400&endpoints=rpc://example.invalid/json-rpc';
+  const proposalId = await reviewed(world, { assetId: usdt, amount: '1000000', destination: invoice });
+  assert.deepEqual([proposal(world).asset.ticker, proposal(world).isNewRecipient], ['USDT', true]);
+  await confirm(world);
+  assert.equal(await world.onDesktop(proposalId), 'sent');
+});
