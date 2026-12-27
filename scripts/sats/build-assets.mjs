@@ -1,8 +1,10 @@
 // Development-only asset build. Install sharp locally or set SATS_SHARP_MODULE.
+// The felt is drawn in Chromium: Playwright (SITE_PLAYWRIGHT_MODULE, SITE_CHROMIUM), as for the site checks.
 // Runtime consumes committed outputs and never runs this script.
 import { SAT, THEME } from "../../src/design-tokens.mjs";
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
+import { statSync } from "node:fs";
 import fs from "node:fs/promises";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
@@ -10,6 +12,7 @@ const require = createRequire(import.meta.url);
 const sharp = require(process.env.SATS_SHARP_MODULE || "sharp");
 const root = fileURLToPath(new URL("../../", import.meta.url));
 const base = path.join(root, "assets/sats");
+const gallery = path.join(root, "brand/sats-3d-feltro");
 const poses = ["idle", "focus", "working", "ask", "happy", "concerned"];
 const agents = [
   { id: "node", name: "Node", role: "Infrastruttura Bitcoin", color: SAT.node },
@@ -62,6 +65,25 @@ async function normalize(input) {
     .png()
     .toBuffer();
 }
+const { chromium } = require(process.env.SITE_PLAYWRIGHT_MODULE || "playwright");
+const browser = await chromium.launch({
+  executablePath: process.env.SITE_CHROMIUM,
+  args: ["--no-sandbox"],
+});
+const feltPage = await browser.newPage();
+await feltPage.addScriptTag({
+  path: fileURLToPath(new URL("felt-image.js", import.meta.url)),
+});
+// Twice the size of the master, so that single fibres show in the gallery PNGs.
+async function layFelt(master) {
+  const png = await feltPage.evaluate(
+    async (url) =>
+      (await window.feltImage(url)).toDataURL("image/png").split(",")[1],
+    `data:image/png;base64,${master.toString("base64")}`,
+  );
+  return Buffer.from(png, "base64");
+}
+await fs.mkdir(gallery, { recursive: true });
 const sizes = [];
 for (const agent of agents) {
   const dir = path.join(base, agent.id);
@@ -87,7 +109,12 @@ for (const agent of agents) {
             })
             .png()
             .toBuffer();
-    const master = await normalize(input);
+    const felted = await layFelt(await normalize(input));
+    await fs.writeFile(
+      path.join(gallery, `mascotte-${agent.id}-${pose}.png`),
+      felted,
+    );
+    const master = await sharp(felted).resize(1024, 1024).png().toBuffer();
     await fs.writeFile(path.join(dir, "masters", `${pose}-1024.png`), master);
     const webp = await sharp(master)
       .resize(256, 256)
@@ -131,31 +158,34 @@ for (const agent of agents) {
       .toFile(path.join(frames, `${String(i).padStart(3, "0")}.png`));
   }
   const gif = path.join(frames, "working.gif");
-  const result = spawnSync(
-    "ffmpeg",
-    [
-      "-hide_banner",
-      "-loglevel",
-      "error",
-      "-y",
-      "-framerate",
-      "16",
-      "-i",
-      path.join(frames, "%03d.png"),
-      "-filter_complex",
-      "[0:v]split[a][b];[a]palettegen=max_colors=64:reserve_transparent=1[p];[b][p]paletteuse=dither=bayer:bayer_scale=5",
-      "-loop",
-      "0",
-      "-gifflags",
-      "0",
-      gif,
-    ],
-    { encoding: "utf8" },
-  );
-  if (result.status !== 0)
-    throw new Error(result.stderr || "ffmpeg is required to export GIFs");
-  if ((await fs.stat(gif)).size > 2 * 1024 * 1024)
-    throw new Error(`GIF budget exceeded: ${agent.id}`);
+  // Felt compresses worse than a smooth surface: use fewer colours when a GIF is over budget.
+  const withinBudget = [64, 48].some((colors) => {
+    const result = spawnSync(
+      "ffmpeg",
+      [
+        "-hide_banner",
+        "-loglevel",
+        "error",
+        "-y",
+        "-framerate",
+        "16",
+        "-i",
+        path.join(frames, "%03d.png"),
+        "-filter_complex",
+        `[0:v]split[a][b];[a]palettegen=max_colors=${colors}:reserve_transparent=1[p];[b][p]paletteuse=dither=bayer:bayer_scale=5`,
+        "-loop",
+        "0",
+        "-gifflags",
+        "0",
+        gif,
+      ],
+      { encoding: "utf8" },
+    );
+    if (result.status !== 0)
+      throw new Error(result.stderr || "ffmpeg is required to export GIFs");
+    return statSync(gif).size <= 2 * 1024 * 1024;
+  });
+  if (!withinBudget) throw new Error(`GIF budget exceeded: ${agent.id}`);
   await fs.copyFile(gif, path.join(dir, "working.gif"));
   // Product brand cards use actual bitcode tokens. Lettering remains separate from the mascot.
   const pose = await sharp(path.join(dir, "masters/idle-1024.png"))
@@ -175,6 +205,7 @@ for (const agent of agents) {
       .toFile(path.join(dir, `brand-${theme}.png`));
   }
 }
+await browser.close();
 const report = {
   sourceCellPixels: 512,
   masterPixels: 1024,

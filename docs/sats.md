@@ -141,7 +141,9 @@ Assets were reused from the existing Sats implementation worktree, including its
 original PNGs and identity-preserving expression atlases. Generation provenance
 and prompts are in `assets/sats/sources/prompts.json`. Non-idle 1024px masters
 are normalized/resampled from 512px atlas cells, not native 1024px renders.
-The measured idle WebP total is 165,650 bytes; all poses total 977,926 bytes.
+`npm run build:sats` lays the felt surface over every pose (`scripts/sats/felt-image.js`)
+and writes the same poses as 2048px transparent PNGs to `brand/sats-3d-feltro/`.
+The measured idle WebP total is 177,140 bytes; all poses total 1,050,256 bytes.
 PNG fallbacks and licensed local fonts have separate sizes. Production npm
 packaging excludes source atlases, masters, GIFs and brand cards.
 
@@ -154,7 +156,7 @@ npm install --no-save --package-lock=false playwright sharp
 npx playwright install chromium
 npm run test:browser
 npm run test:package
-# Rebuilding existing assets additionally requires ffmpeg:
+# Rebuilding existing assets additionally requires Chromium and ffmpeg:
 npm run build:sats
 ```
 
