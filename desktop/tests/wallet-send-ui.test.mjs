@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
+import { createParts } from '../ui/wallet/parts.js';
 import { createSend } from '../ui/wallet/send.js';
 import { walletTexts } from '../ui/wallet/texts.js';
 
@@ -23,6 +24,7 @@ function page() {
     h, t, fill, glyph: () => null, mark: () => null, clock: String, sats: String, bitcoin: String, unitOf: ({ ticker }) => ticker, withUnit: (units, { ticker }) => `${units} ${ticker}`, euroLine: () => null, language: () => 'it',
     button: (label, attributes) => h('button', attributes, label), page: (place, name, ...children) => h('main', { place }, children), flowHeader: (title, onBack) => h('button', { id: 'back', onClick: onBack }, title),
     field: ({ id, error, control }) => h('div', { error }, control({ id })), line: (label, value) => h('p', {}, label, ' ', value), picker: () => null,
+    ...Object.fromEntries(Object.entries(createParts({ h, t, language: () => 'it', showsEuro: () => false })).filter(([name]) => ['nameOf', 'tokenNotices'].includes(name))),
     alert: ({ title, body, actions }) => h('div', { role: 'alert' }, title, ' ', body, actions),
   };
   const calls = [], replies = {};
@@ -145,6 +147,18 @@ test('the review of a token says that the limits count only its bitcoin', () => 
   assert.doesNotMatch(x.text(), /Dentro i limiti di spesa/);
   x.send.openReview(proposal(btc));
   assert.match(x.text(), /Dentro i limiti di spesa\. 1000 sat su un massimo di 100000/);
+});
+
+test('the review says that a token is to be verified, and always that it is not the known USDT', () => {
+  const x = page(), impostor = { ...usdt, assetId: 'rgb:impostor-000000000000000000', source: 'unknown', contract: { ...usdt.contract, imitates: 'USDT' }, verification: null };
+  x.W.data = { ...x.W.data, computer: { ...computer, assets: [...computer.assets, impostor] } };
+  x.send.openReview(proposal(impostor));
+  assert.match(x.text(), /Non è l’USDT riconosciuto da bitcode.*USDT rgb:\S+ \(asset da verificare\).*rgb:impostor-0{18}/);
+  assert.notEqual(x.find('w-confirm').disabled, true);
+  impostor.verification = { method: 'compared', at: 1 };
+  assert.match(x.text(), /Non è l’USDT riconosciuto da bitcode/);
+  assert.doesNotMatch(x.text(), /asset da verificare/i);
+  assert.ok(x.find('w-verify-token'));
 });
 
 test('a payment whose outcome nobody knows is still shown as uncertain', async () => {

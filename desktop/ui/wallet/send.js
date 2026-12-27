@@ -7,8 +7,8 @@ import { sat } from '../marks.js';
 const emptyDraft = () => ({ to: '', amount: '', ownsFee: false, feeRate: '', errors: {}, failure: null });
 const FIELD_IDS = { to: 'w-to', amount: 'w-amount', feeRate: 'w-rate' };
 
-export function createSend({ parts, W, api, toast, errorText, rerender, rerenderAt, goHome, openLimits, refresh }) {
-  const { h, t, fill, button, glyph, mark, clock, sats, bitcoin, unitOf, withUnit, euroLine, page, flowHeader, field, line, picker, alert, language } = parts;
+export function createSend({ parts, W, api, toast, errorText, rerender, rerenderAt, goHome, openLimits, refresh, verifyToken }) {
+  const { h, t, fill, button, glyph, mark, clock, sats, bitcoin, unitOf, withUnit, euroLine, page, flowHeader, field, line, picker, alert, language, nameOf, tokenNotices } = parts;
   const assets = () => (W.data?.computer.assets || []).filter(asset => asset.assetId === 'btc' || BigInt(asset.spendable) > 0n || BigInt(asset.reserved) > 0n);
   const assetById = assetId => W.data.computer.assets.find(asset => asset.assetId === assetId);
   const draftOf = assetId => (W.send.drafts[assetId] ||= emptyDraft());
@@ -75,7 +75,7 @@ export function createSend({ parts, W, api, toast, errorText, rerender, rerender
     const input = (name, attributes, extra) => h('input', { ...attributes, type: 'text', autocomplete: 'off', readonly: busy, value: draft[name], onInput: event => { draft[name] = event.target.value; }, ...extra });
     const useAll = () => { draft.amount = amountInput(largestAmount(asset, W.data.policy), asset, language()); delete errors.amount; rerender(); document.getElementById('w-amount')?.focus(); };
     return h('form', { class: 'wstack', novalidate: true, onSubmit: check },
-      picker(t('wa_sendWhat'), choices, asset.assetId, open),
+      picker(t('wa_sendWhat'), choices, asset.assetId, open), isBitcoin ? null : tokenNotices(asset, verifyToken),
       draft.failure ? h('div', { role: 'alert' }, alert({ lead: glyph('warning'), title: t('wa_prepareFailed'), body: draft.failure })) : null,
       h('div', { class: 'wbox wpad wstack' },
         field({ id: 'w-to', label: t('wa_to'), hint: t(isBitcoin ? 'wa_toAddressHint' : 'wa_toRequestHint'), error: message('to'),
@@ -124,15 +124,18 @@ export function createSend({ parts, W, api, toast, errorText, rerender, rerender
     if (asset.assetId !== 'btc') return row('wa_tokenLimitsBold', t('wa_tokenLimits'));
     return max && BigInt(review.amount) <= BigInt(max) ? row('wa_withinBold', fill('wa_within', { n: sats(review.amount), max: sats(max) })) : null;
   }
+  function reviewedToken(asset) {
+    return h('div', { class: 'wreviewed' }, h('p', {}, h('b', { class: 'wstrong' }, h('bdi', {}, nameOf(asset, W.data.computer.assets)))), h('p', { class: 'mono wbreak' }, asset.assetId));
+  }
   function reviewView() {
-    const { review, sending, failure } = W.send, { asset } = review, isBitcoin = review.assetId === 'btc', isExpired = review.expiresAt <= Date.now();
+    const { review, sending, failure } = W.send, asset = assetById(review.assetId) || review.asset, isBitcoin = review.assetId === 'btc', isExpired = review.expiresAt <= Date.now();
     const goBack = () => { if (review.fromForm) edit(); else if (!sending) goHome(); };
     if (!asset) return page('wallet:review', 'wflow', header(t('wa_review'), goHome), alert({ lead: glyph('warning'), title: t('wa_unknownToken'), body: t('wa_errorBody') }));
     if (!sending) rerenderAt(review.expiresAt);
     return page('wallet:review', 'wflow', header(t('wa_review'), goBack), h('div', { class: 'wstack' },
-      review.origin === 'agent' ? alert({ lead: glyph('info'), title: t('wa_byAgentTitle'), body: t('wa_byAgentBody') }) : null, h('div', { class: 'wbox' },
+      review.origin === 'agent' ? alert({ lead: glyph('info'), title: t('wa_byAgentTitle'), body: t('wa_byAgentBody') }) : null, isBitcoin ? null : tokenNotices(asset, verifyToken), h('div', { class: 'wbox' },
       h('div', { class: 'wheadline' }, h('p', {}, t('wa_aboutToSend')), h('div', { class: 'wamount' }, amountOf(review.amount, asset)), isBitcoin && W.data.price ? h('p', {}, euroLine(review.amount, W.data.price)) : null,
-        kindOf(asset) === 'unknown' ? h('p', { class: 'mono wbreak' }, `${t('wa_unknownToken')}: ${asset.assetId}`) : null, h('p', {}, fill('wa_leftAfter', { n: withUnit(review.assetLeft, asset) }))),
+        isBitcoin ? null : reviewedToken(asset), h('p', {}, fill('wa_leftAfter', { n: withUnit(review.assetLeft, asset) }))),
       h('div', { class: 'wblock' }, h('h3', {}, t(isBitcoin ? 'wa_toAddress' : 'wa_toRequest')), h('div', { class: 'wcode mono' }, review.to), h('p', { class: 'wnote' }, t(isBitcoin ? 'wa_compareAddress' : 'wa_compareRequest'))),
       costs(review, asset), limits(review, asset)),
     failure ? h('div', { role: 'alert' }, alert({ lead: glyph('warning'), title: t('wa_notSentTitle'), body: failure })) : null,

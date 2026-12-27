@@ -6,6 +6,7 @@ import { createParts } from './wallet/parts.js';
 import { createReceive } from './wallet/receive.js';
 import { refusalKey } from './wallet/refusals.js';
 import { createSend } from './wallet/send.js';
+import { createTokenPanel } from './wallet/token-panel.js';
 
 const RECHECK_MS = 5000, READY_RECHECK_MS = 30_000, MAX_TIMER_MS = 2_147_483_647;
 const NEEDS_READY_WALLET = new Set(['receive', 'send']);
@@ -49,10 +50,18 @@ export function createWalletView({ h, t, api, toast, errorText, copyText, langua
     document.getElementById('w-limit-maxPaymentSats')?.focus({ preventScroll: true });
   }
   const parts = createParts({ h, t, language, showsEuro });
+  const openTokenPanel = createTokenPanel({ parts, api, copyText, errorText, onChanged: (assetId, verification) => {
+    const asset = W.data?.computer.assets.find(listed => listed.assetId === assetId);
+    if (asset) asset.verification = verification;
+    // A reading that started before the change still carries the old answer.
+    reading?.then(() => load());
+    rerender();
+  } });
+  const verifyToken = asset => openTokenPanel(asset, W.data.computer.assets);
   const limits = createLimits({ parts, W, api, toast, errorText: problemText, refresh, rerender });
-  const receive = createReceive({ parts, W, api, toast, copyText, errorText, rerender, rerenderAt, goHome });
-  const send = createSend({ parts, W, api, toast, errorText: problemText, rerender, rerenderAt, goHome, openLimits, refresh });
-  const home = createHome({ parts, W, limits, actions: { rerender, refresh, openNode, openOldWallet, openProtocols, linkPhone, openReceive: receive.open, openSend: send.open, openReview: send.openReview, checkSend: send.recheck, closing: send.closing, fix: (action, nodeUrl) => openFixTerminal(action, nodeUrl, () => load()) } });
+  const receive = createReceive({ parts, W, api, toast, copyText, errorText, rerender, rerenderAt, goHome, verifyToken });
+  const send = createSend({ parts, W, api, toast, errorText: problemText, rerender, rerenderAt, goHome, openLimits, refresh, verifyToken });
+  const home = createHome({ parts, W, limits, actions: { verifyToken, rerender, refresh, openNode, openOldWallet, openProtocols, linkPhone, openReceive: receive.open, openSend: send.open, openReview: send.openReview, checkSend: send.recheck, closing: send.closing, fix: (action, nodeUrl) => openFixTerminal(action, nodeUrl, () => load()) } });
   const VIEWS = { home, receive: receive.view, ...send.views };
 
   function page() {

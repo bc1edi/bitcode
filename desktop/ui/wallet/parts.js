@@ -2,10 +2,12 @@
 import { badge } from '../kit/feedback.js';
 import { icon, mutinynetMark } from '../icons.js';
 import { amountText, bitcoinText, dayOf, euroText, satsText, timeText } from './format.js';
-import { describeMovement, kindOf, UNITS } from './tokens.js';
+import { sat } from '../marks.js';
+import { describeMovement, imitationKey, isUnverified, kindOf, labelOf, tickerOf, UNITS } from './tokens.js';
 
 export function createParts({ h, t, language, showsEuro }) {
-  const fill = (key, values) => Object.entries(values).reduce((text, [name, value]) => text.replaceAll(`{${name}}`, value), t(key));
+  // One pass, so a name chosen by a stranger is never read as a slot or as a replacement pattern.
+  const fill = (key, values) => t(key).replace(/\{(\w+)\}/g, (slot, name) => (Object.hasOwn(values, name) ? String(values[name]) : slot));
   const glyph = (name, size = 20) => icon(name, { size, cls: 'wico' });
   const mark = name => h('span', { class: 'wmark' }, glyph(name));
   const button = (label, { variant = '', glyph: name, busy = false, disabled = false, ...attributes } = {}) => h('button', { type: 'button', ...attributes, class: `btn ${variant}`.trim(), disabled: disabled || busy, 'aria-busy': busy ? 'true' : false },
@@ -41,15 +43,27 @@ export function createParts({ h, t, language, showsEuro }) {
     h('div', { class: 'wsec-h' }, lead, h('h2', { id }, title), extra), children);
   const readOnly = key => badge(h, { label: t(key) });
 
-  function assetCard(asset, price) {
+  // The ID in the label keeps two buttons apart, and does not change when the token is verified.
+  const verifyButton = (asset, id, onVerify) => h('button', { type: 'button', class: 'btn sm wverify', id, 'aria-label': `${t('wa_verify')} ${asset.ticker} ${asset.assetId}`, onClick: () => onVerify(asset) },
+    h('span', { class: 'wsat', 'aria-hidden': 'true' }, sat('hash', { size: 20 })), h('span', { class: 'wlabel' }, t('wa_verify')));
+  const imitationLine = asset => (imitationKey(asset) ? h('p', { class: 'wfake' }, glyph('warning', 16), h('span', {}, t(imitationKey(asset)))) : null);
+  function tokenNotices(asset, onVerify) {
+    if (!asset.contract) return [];
+    const verify = verifyButton(asset, 'w-verify-token', onVerify);
+    return [imitationKey(asset) ? alert({ lead: glyph('warning'), title: t(imitationKey(asset)), body: t('wa_lookalikeBody') }) : null,
+      isUnverified(asset) ? alert({ lead: glyph('info'), title: t('wa_unverifiedTitle'), body: t('wa_unverifiedBody'), actions: [verify] }) : h('div', {}, verify)];
+  }
+
+  function assetCard(asset, price, { assets = [], onVerify } = {}) {
     const kind = kindOf(asset), isBitcoin = kind === 'btc', has = value => BigInt(value) > 0n;
     const name = isBitcoin ? h('p', {}, h('b', {}, t('wa_bitcoin')))
-      : h('p', { title: asset.assetId }, h('b', {}, t(kind === 'usdt' ? 'wa_testUsdt' : 'wa_unknownToken')), `, ${t(kind === 'usdt' ? 'wa_fromKaleido' : 'wa_unverifiedIssuer')}`);
+      : h('p', { title: asset.assetId }, h('b', {}, h('bdi', {}, kind === 'usdt' ? t('wa_testUsdt') : labelOf(asset, assets, t))), kind === 'usdt' ? `, ${t('wa_fromKaleido')}` : null);
     return h('div', { class: 'wasset' }, h('span', { class: `wcoin ${kind}`, 'aria-hidden': 'true' }, { btc: '₿', usdt: '₮' }[kind] || '?'),
-      h('div', {}, name, h('div', { class: 'wamount' }, amountText(asset.spendable, asset, language()), ' ', h('small', {}, unitOf(asset))),
+      h('div', {}, name, imitationLine(asset), h('div', { class: 'wamount' }, amountText(asset.spendable, asset, language()), ' ', h('small', {}, unitOf(asset))),
         isBitcoin ? h('p', {}, fill('wa_sats', { n: sats(asset.spendable) })) : null, isBitcoin ? h('p', {}, euroLine(asset.spendable, price)) : null,
         has(asset.reserved) ? h('p', {}, isBitcoin ? fill('wa_reserved', { n: bitcoin(asset.reserved) }) : fill('wa_reservedToken', { n: withUnit(asset.reserved, asset) })) : null,
-        has(asset.incoming) ? h('p', {}, fill('wa_incoming', { n: withUnit(asset.incoming, asset) })) : null));
+        has(asset.incoming) ? h('p', {}, fill('wa_incoming', { n: withUnit(asset.incoming, asset) })) : null,
+        asset.contract && onVerify ? verifyButton(asset, `w-verify-${asset.assetId}`, onVerify) : null));
   }
 
   function closePanel({ proposalId }, { busy, onClose, onCancel }) {
@@ -58,11 +72,11 @@ export function createParts({ h, t, language, showsEuro }) {
   }
   // follow: what the user can do with a payment whose outcome is unknown; the phone list has none.
   function movementRow(movement, assets, follow) {
-    const { kind, titleKey, amount, sign, feeSats, stateKey, canCheck, canClose } = describeMovement(movement, assets);
+    const { kind, asset, titleKey, amount, sign, feeSats, stateKey, canCheck, canClose } = describeMovement(movement, assets);
     const time = when(movement.at), detail = [stateKey ? `${t(stateKey)}, ${time}` : capital(time), feeSats ? fill('wa_feeOf', { n: sats(feeSats) }) : null].filter(Boolean).join(' · ');
     const isClosing = follow?.closing?.proposalId === movement.proposalId && canClose;
     return h('li', {}, h('div', { class: 'wmove' }, h('span', { class: 'wtile' }, glyph(movement.direction === 'in' ? 'receive' : 'send')),
-      h('div', { class: 'wtxt' }, h('b', {}, t(titleKey)), h('span', {}, stateKey ? glyph(['failed', 'uncertain'].includes(movement.state) ? 'warning' : 'clock', 16) : null, detail)),
+      h('div', { class: 'wtxt' }, h('b', {}, asset ? fill(titleKey, { n: labelOf(asset, assets, t) }) : t(titleKey)), imitationLine(asset), h('span', {}, stateKey ? glyph(['failed', 'uncertain'].includes(movement.state) ? 'warning' : 'clock', 16) : null, detail)),
       h('div', { class: 'wval' }, `${sign}${amountText(amount, movement, language())} ${UNITS[kind] || t('wa_tokenUnit')}`)),
       follow && (canCheck || canClose) && !isClosing ? h('div', { class: 'wbtns wfollow' }, canCheck ? button(t('wa_checkNow'), { variant: 'sm', id: `w-check-${movement.id}`, onClick: () => follow.onCheck(movement.proposalId) }) : null,
         canClose ? button(t('wa_closeSend'), { variant: 'sm', id: `w-close-${movement.proposalId}`, onClick: () => follow.onAskClose(movement.proposalId) }) : null) : null,
@@ -84,5 +98,6 @@ export function createParts({ h, t, language, showsEuro }) {
     return h('fieldset', { class: 'wpick' }, h('legend', { class: 'sr-only' }, legend), choices.map(({ asset, label }, index) => h('label', { title: asset.assetId },
       h('input', { type: 'radio', name: 'w-asset', id: `w-asset-${index}`, value: asset.assetId, checked: asset.assetId === selectedId, onChange: () => onPick(asset.assetId) }), h('span', {}, label))));
   }
-  return { h, t, fill, glyph, mark, button, squareButton, when, clock, capital, sats, bitcoin, unitOf, withUnit, euroLine, network, testLine, page, heading, flowHeader, alert, section, readOnly, assetCard, movementList, field, line, picker, language };
+  const nameOf = (asset, assets) => labelOf(asset, assets, t), shortNameOf = (asset, assets) => tickerOf(asset, assets, t);
+  return { nameOf, shortNameOf, tokenNotices, imitationLine, h, t, fill, glyph, mark, button, squareButton, when, clock, capital, sats, bitcoin, unitOf, withUnit, euroLine, network, testLine, page, heading, flowHeader, alert, section, readOnly, assetCard, movementList, field, line, picker, language };
 }

@@ -8,7 +8,7 @@ import { checkLimits } from '../ui/wallet/limits.js';
 import { checkDraft, largestAmount, outcomeOf } from '../ui/wallet/review.js';
 import { walletTexts } from '../ui/wallet/texts.js';
 import { KNOWN_REFUSALS, refusalKey } from '../ui/wallet/refusals.js';
-import { choicesOf, describeMovement, kindOf } from '../ui/wallet/tokens.js';
+import { choicesOf, describeMovement, imitationKey, kindOf, labelOf } from '../ui/wallet/tokens.js';
 
 const fixture = JSON.parse(readFileSync(new URL('../../tests/fixtures/wallet/overview.json', import.meta.url), 'utf8'));
 const { computer, policy, price } = fixture.ready;
@@ -42,15 +42,36 @@ test('days are named relative to local midnight', () => {
   assert.equal(dayOf(new Date(2026, 11, 20, 9).getTime(), 'it', now), '20 dicembre');
 });
 
-test('a token outside the catalogue is never called USDT, whatever its ticker says', () => {
-  const impostor = { ...usdt, assetId: 'rgb:impostor-000000000000000000', source: 'unknown', ticker: 'USDT' };
-  const t = key => walletTexts.it[key];
+const italian = key => walletTexts.it[key];
+const stranger = (assetId, ticker, extra = {}) => ({ ...usdt, assetId, ticker, source: 'unknown', contract: { ...usdt.contract, imitates: null }, verification: null, ...extra });
+const compared = { method: 'compared', at: 1 };
+
+test('a token shows its ticker, and that it is still to be verified', () => {
+  const fresh = stranger('rgb:first-00000000', 'TEST');
+  assert.equal(labelOf(fresh, [btc, usdt, fresh], italian), 'TEST (asset da verificare)');
+  assert.equal(labelOf({ ...fresh, verification: compared }, [btc, usdt, fresh], italian), 'TEST');
+  assert.equal(labelOf({ ...fresh, ticker: '' }, [btc], italian), 'Token senza sigla (asset da verificare)');
+});
+
+test('the same ticker on two contracts is told apart by the ID, also after a comparison', () => {
+  const one = stranger('rgb:first-00000001', 'TEST', { verification: compared }), two = stranger('rgb:other-00000002', 'test');
+  const labels = [one, two].map(asset => labelOf(asset, [one, two], italian));
+  assert.match(labels[0], /^TEST rgb:\S+0001$/);
+  assert.match(labels[1], /^test rgb:\S+0002 \(asset da verificare\)$/);
+});
+
+test('a token that calls itself USDT keeps its ID and its warning, whoever verified it', () => {
+  const impostor = stranger('rgb:impostor-000000000000000000', 'USDT', { contract: { ...usdt.contract, imitates: 'USDT' }, verification: compared });
+  const t = italian;
   assert.equal(kindOf(impostor), 'unknown');
-  assert.ok(choicesOf([btc, usdt, impostor], t).every(({ asset, label }) => asset !== impostor || !label.includes('USDT')));
+  assert.match(labelOf(impostor, [impostor], t), /^USDT rgb:\S+$/);
+  assert.equal(t(imitationKey(impostor)), 'Non è l’USDT riconosciuto da bitcode');
+  assert.equal(imitationKey(usdt), null);
   const movement = { ...computer.movements[1], assetId: impostor.assetId, ticker: 'USDT' };
   for (const assets of [[btc, usdt, impostor], [btc, usdt]]) {
     const { kind, titleKey } = describeMovement(movement, assets);
     assert.equal(kind, 'unknown');
+    assert.notEqual(titleKey, 'wa_out_usdt');
     assert.ok(!walletTexts.it[titleKey].includes('USDT') && !walletTexts.en[titleKey].includes('USDT'));
   }
 });
@@ -63,7 +84,7 @@ test('two issues of the test token are told apart', () => {
 
 test('a bitcoin transaction with no amount is shown as its fee', () => {
   const row = { ...computer.movements[2], direction: 'out', amount: '0', feeSats: '312', state: 'done' };
-  assert.deepEqual(describeMovement(row, computer.assets), { kind: 'btc', titleKey: 'wa_feeOnly', amount: '312', sign: '−', feeSats: null, stateKey: null, canCheck: false, canClose: false });
+  assert.deepEqual(describeMovement(row, computer.assets), { kind: 'btc', asset: null, titleKey: 'wa_feeOnly', amount: '312', sign: '−', feeSats: null, stateKey: null, canCheck: false, canClose: false });
   assert.equal(describeMovement({ ...row, amount: '500' }, computer.assets).titleKey, 'wa_out_btc');
 });
 
@@ -154,6 +175,10 @@ test('both languages have the same texts, with the same values to fill', () => {
   const slots = text => [...text.matchAll(/\{(\w+)\}/g)].map(match => match[1]).sort();
   for (const [key, text] of Object.entries(walletTexts.it)) assert.deepEqual(slots(text), slots(walletTexts.en[key]), key);
   assert.ok(Object.values(walletTexts).flatMap(Object.values).every(text => !text.includes('—')));
+});
+
+test('the token check promises nothing about who issued the token', () => {
+  for (const text of Object.values(walletTexts).flatMap(Object.values)) assert.doesNotMatch(text, /autentic|veritier|sicur|authentic|genuine|trustworth|\bsafe|secure/i);
 });
 
 test('the wallet asks for one confirmation, on the page', () => {

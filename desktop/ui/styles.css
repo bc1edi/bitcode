@@ -919,6 +919,8 @@ dialog:not([open]), dialog:not([open])::backdrop { pointer-events: none; }
 .kpanel::backdrop { background: color-mix(in srgb, var(--canvas) 72%, transparent); }
 .kpanel-head { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; gap: 12px; padding: 16px 0; background: var(--surface); }
 .kpanel-head h2 { flex: 1; min-width: 0; margin: 0; color: var(--ink); font-size: 18px; line-height: 1.35; overflow-wrap: anywhere; outline: none; }
+.wtoken h3 { margin: 0; color: var(--mutedStrong); font-size: 13px; font-weight: 600; }
+.wtoken .walert.wproven { background: var(--card); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--sat-hash) 55%, var(--hairlineStrong)); }
 .kconfirm-title { margin: 0; color: var(--ink); font-size: 16px; font-weight: 600; line-height: 1.4; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
 .kconfirm-body { margin: 8px 0 0; color: var(--mutedStrong); font-size: 13px; line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
 .kconfirm-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 20px; }
@@ -1071,6 +1073,15 @@ html.mini .ksplit { display: none; }
 .wmain .wasset:nth-child(2) { border-top: 0; }
 .wmain .wasset:nth-child(even) { border-left: 1px solid var(--hairline); }
 .wcoin { display: grid; place-items: center; flex: none; width: 40px; height: 40px; border-radius: 50%; border: 1px solid var(--hairlineStrong); background: var(--elevated); color: var(--ink); font-size: 20px; font-weight: 600; }
+.wfake { display: flex; align-items: flex-start; gap: 4px; }
+.wfake .wico { margin-top: 2px; }
+.w .wfake, .w .wtxt .wfake, .fin .wfake { margin: 2px 0 0; color: var(--ink); font-size: 13px; font-weight: 600; }
+.w .btn.wverify:not(.primary) { justify-self: start; margin-top: 8px; gap: 6px; border-color: color-mix(in srgb, var(--sat-hash) 55%, var(--hairlineStrong)); }
+.w .btn.wverify:not(.primary):hover { border-color: var(--sat-hash); }
+.w .walert .btn.wverify:not(.primary), .w .wstack > div > .btn.wverify:not(.primary) { margin-top: 0; }
+.wsat, .wsat .sat { display: block; }
+.wreviewed { display: grid; gap: 4px; justify-items: start; margin: 4px 0; }
+.wreviewed .mono { font-size: 12px; }
 .wcoin.btc { background: var(--accent); border-color: var(--accent); color: var(--onAccent); }
 .wasset p { margin: 0; color: var(--mutedStrong); font-size: 13px; font-variant-numeric: tabular-nums; }
 .wasset p b { color: var(--ink); font-weight: 600; }
@@ -1134,7 +1145,7 @@ html.mini .ksplit { display: none; }
 .wpick { display: inline-flex; flex-wrap: wrap; justify-self: start; gap: 4px; padding: 4px; margin: 0; border: 1px solid var(--hairlineStrong); border-radius: 12px; background: var(--card); }
 .wpick label { position: relative; }
 .wpick input { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: pointer; }
-.wpick span { display: grid; place-items: center; min-width: 96px; height: 36px; padding: 0 16px; border-radius: 9px; color: var(--mutedStrong); font-weight: 600; }
+.wpick span { display: grid; place-items: center; min-width: 96px; min-height: 36px; padding: 4px 16px; overflow-wrap: anywhere; border-radius: 9px; color: var(--mutedStrong); font-weight: 600; }
 .wpick input:checked + span { background: var(--elevated); color: var(--ink); box-shadow: inset 0 0 0 1px var(--mutedStrong); }
 .wpick input:focus-visible + span { outline: 2px solid var(--info); outline-offset: 2px; }
 .wqrgrid { display: grid; grid-template-columns: 300px minmax(0, 1fr); gap: 24px; padding: 24px; align-items: start; }

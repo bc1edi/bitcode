@@ -42,7 +42,7 @@ export function createHome({ parts, W, limits, actions }) {
     const buttons = isEmpty ? h('div', { class: 'wpair wone' }, button(t('wa_receiveFirst'), { variant: 'primary big', glyph: 'receive', id: 'w-receive', disabled: !computer.canReceive, onClick: () => actions.openReceive('btc') }))
       : h('div', { class: 'wpair' }, button(t('wa_receive'), { variant: 'primary big', glyph: 'receive', id: 'w-receive', disabled: !computer.canReceive, onClick: () => actions.openReceive() }),
         button(t('wa_send'), { variant: 'big', glyph: 'send', id: 'w-send', onClick: () => actions.openSend() }));
-    return [partial, openProposal(computer.openProposal), h('div', { class: 'wbox wassets' }, computer.assets.map(asset => assetCard(asset, price))), buttons,
+    return [partial, openProposal(computer.openProposal), h('div', { class: 'wbox wassets' }, computer.assets.map(asset => assetCard(asset, price, { assets: computer.assets, onVerify: actions.verifyToken }))), buttons,
       isEmpty ? h('div', { class: 'wbox wempty' }, sat('hash', { size: 88 }), h('b', {}, t('wa_emptyTitle')), h('p', {}, t('wa_emptyBody')))
         : computer.movements.length ? movements(computer) : computer.error ? null : h('p', { class: 'wnote' }, t('wa_noMovements'))];
   }
@@ -51,7 +51,7 @@ export function createHome({ parts, W, limits, actions }) {
   function phoneSection({ phone, price }) {
     const isShared = phone.status === 'shared';
     const invitation = (title, body, action) => h('div', { class: 'wbox wpad wstack' }, h('div', {}, h('b', { class: 'wstrong' }, title), h('p', { class: 'wnote' }, body)), action ? h('div', {}, action) : null);
-    const content = isShared ? [h('div', { class: 'wbox wphone' }, h('div', { class: 'wassets' }, phone.assets.map(asset => assetCard(asset, price))),
+    const content = isShared ? [h('div', { class: 'wbox wphone' }, h('div', { class: 'wassets' }, phone.assets.map(asset => assetCard(asset, price, { assets: phone.assets }))),
       h('div', { class: 'wkeys' }, mark('key'), h('span', {}, h('b', {}, t('wa_keysBold')), ' ', t('wa_keysBody')))),
     phone.movements.length ? [h('div', { class: 'wsec-h' }, h('h3', {}, t('wa_phoneMovements'))), movementList(phone.movements.slice(0, SHOWN_MOVEMENTS), phone.assets)] : null,
     phone.at ? h('p', { class: 'wnote' }, fill('wa_updated', { when: when(phone.at) })) : null]
