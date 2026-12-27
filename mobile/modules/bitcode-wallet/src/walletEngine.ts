@@ -1,6 +1,6 @@
 import type {
   AssetInfo, BackupState, FeeRate, Movement, AssetBalance, ReceiveTarget, ReserveReview, SendOutcome, SendRequest, SendReview, WalletEngine, WalletResult,
-  WalletServers, WalletStatus, WalletSubscription, Amount,
+  WalletServers, WalletStatus, WalletSubscription, Amount, TokenVerification,
 } from '../../../src/wallet/types.ts';
 
 export type NativeWalletEvents = {
@@ -15,6 +15,9 @@ export interface NativeWallet {
   balances(): Promise<WalletResult<AssetBalance[]>>;
   history(): Promise<WalletResult<Movement[]>>;
   tokens(): Promise<WalletResult<AssetInfo[]>>;
+  verifiedTokens(): Promise<WalletResult<TokenVerification[]>>;
+  verifyToken(assetId: string, publishedId: string): Promise<WalletResult<TokenVerification[]>>;
+  unverifyToken(assetId: string): Promise<WalletResult<TokenVerification[]>>;
   create(servers: WalletServers): Promise<WalletResult<WalletStatus>>;
   restore(servers: WalletServers): Promise<WalletResult<WalletStatus>>;
   importBackup(servers: WalletServers): Promise<WalletResult<WalletStatus>>;
@@ -44,6 +47,9 @@ export function createWalletEngine(native: NativeWallet): NativeWalletEngine {
     balances: () => native.balances(),
     history: () => native.history(),
     tokens: () => native.tokens(),
+    verifiedTokens: () => native.verifiedTokens(),
+    verifyToken: (assetId, publishedId) => native.verifyToken(assetId, publishedId),
+    unverifyToken: (assetId) => native.unverifyToken(assetId),
     create: (servers) => native.create(servers),
     restore: (servers) => native.restore(servers),
     importBackup: (servers) => native.importBackup(servers),

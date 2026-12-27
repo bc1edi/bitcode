@@ -13,4 +13,6 @@ export const FIRST_TOKEN: AssetInfo = {
   name: 'Tether USD',
   precision: 6,
   source: 'kaleidoswap-test',
+  issued: null,
+  createdAt: null,
 };

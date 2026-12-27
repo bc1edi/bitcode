@@ -17,6 +17,7 @@ import { Hint } from '../../ui/wallet/Paragraph';
 import { reviewTotals } from '../../ui/wallet/reviewTotals.ts';
 import { SecurityMark } from '../../ui/wallet/SecurityMark';
 import { useAnnounced } from '../../ui/wallet/useAnnounced';
+import { TokenFact, TokenIdFact, TokenNotices } from '../../ui/wallet/TokenCheck';
 import { useMoney } from '../../ui/wallet/useMoney';
 import { useWalletText } from '../../ui/wallet/useWalletText';
 import { useWallet } from '../../ui/wallet/WalletProvider';
@@ -69,9 +70,11 @@ export default function Review({ review, isConfirming, onConfirm, onCancel, onRe
         ) : null}
       </View>
       {isExpired ? <Alert icon="clock" title={t('review_expired')} body={t('review_expiredBody')} /> : null}
+      {isBitcoin ? null : <TokenNotices asset={asset} />}
       <Group>
         <CodeFact label={t(isBitcoin ? 'review_address' : 'review_invoice')} code={isBitcoin ? groupAddress(destination) : destination} spoken={destination} />
-        {isBitcoin ? null : <Fact label={t('origin')} value={money.issuer(asset)} />}
+        {isBitcoin ? null : <TokenFact asset={asset} />}
+        {isBitcoin ? null : <TokenIdFact asset={asset} />}
         <Fact label={t('fee')} value={money.amount(feeSats, BITCOIN)} detail={money.euroShort(feeSats, BITCOIN)} />
         {carrierSats === '0' ? null : <Fact label={t('review_carrier')} value={money.amount(carrierSats, BITCOIN)} detail={money.euroShort(carrierSats, BITCOIN)} />}
         <Fact strong label={t(isBitcoin ? 'review_total' : 'review_totalBitcoin')} value={money.amount(satsOut, BITCOIN)} detail={money.euroShort(satsOut, BITCOIN)} />

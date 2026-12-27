@@ -15,8 +15,10 @@ type SegmentProps<Value extends string> = {
 
 export function Segment<Value extends string>({ label, options, selected, disabled = false, onSelect }: SegmentProps<Value>) {
   const theme = useTheme();
+  // Three names, or one as long as "TICKER (asset to verify)", do not fit side by side.
+  const isStacked = options.length > 2 || options.some((option) => option.label.length > MAX_LABEL);
   return (
-    <View accessibilityRole="radiogroup" accessibilityLabel={label} style={[styles.track, { backgroundColor: theme.fill }]}>
+    <View accessibilityRole="radiogroup" accessibilityLabel={label} style={[styles.track, !isStacked && styles.row, { backgroundColor: theme.fill }]}>
       {options.map((option) => {
         const isSelected = option.value === selected;
         return (
@@ -27,7 +29,7 @@ export function Segment<Value extends string>({ label, options, selected, disabl
             accessibilityState={{ checked: isSelected, disabled }}
             disabled={disabled}
             onPress={() => onSelect(option.value)}
-            style={[styles.option, isSelected && { backgroundColor: theme.raised, borderColor: theme.lineStrong }]}
+            style={[styles.option, !isStacked && styles.half, isSelected && { backgroundColor: theme.raised, borderColor: theme.lineStrong }]}
           >
             {isSelected ? <WalletIcon name="check" size={18} /> : null}
             <Text variant={isSelected ? 'strong' : 'body'} tone={isSelected ? 'text' : 'secondary'} style={styles.label}>
@@ -40,8 +42,12 @@ export function Segment<Value extends string>({ label, options, selected, disabl
   );
 }
 
+const MAX_LABEL = 14;
+
 const styles = StyleSheet.create({
-  track: { flexDirection: 'row', marginHorizontal: space.base, padding: space.xxs, borderRadius: radii.xl },
-  option: { flex: 1, minHeight: TOUCH, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: space.xs, borderWidth: 1, borderColor: 'transparent', borderRadius: radii.lg, paddingHorizontal: space.xs },
+  row: { flexDirection: 'row' },
+  half: { flex: 1 },
+  track: { marginHorizontal: space.base, padding: space.xxs, borderRadius: radii.xl },
+  option: { minHeight: TOUCH, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: space.xs, borderWidth: 1, borderColor: 'transparent', borderRadius: radii.lg, paddingHorizontal: space.xs },
   label: { flexShrink: 1 },
 });

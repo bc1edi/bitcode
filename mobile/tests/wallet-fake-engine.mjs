@@ -28,6 +28,7 @@ export function createFakeEngine({ phase = 'none', sats = '0', usdt = '0', hasRe
   let counter = 0;
   let funds = { btc: BigInt(sats), usdt: BigInt(usdt) };
   let movements = [];
+  let verified = [];
   let state = {
     phase, network: 'mutinynet', servers: phase === 'none' ? null : servers, refreshedAt: null,
     backup: { madeAt: null, outdated: BigInt(usdt) > 0n }, assetsMissing,
@@ -65,7 +66,7 @@ export function createFakeEngine({ phase = 'none', sats = '0', usdt = '0', hasRe
     if (!/^[1-9]\d*$/.test(amount)) return failure('AMOUNT_INVALID');
     if (!destination.trim()) return failure('DESTINATION_INVALID');
     const asset = Object.values(assets).find(({ id }) => id === assetId);
-    if (!asset || asset.source === 'unknown') return failure('ASSET_UNKNOWN');
+    if (!asset) return failure('ASSET_UNKNOWN');
     const isBitcoin = assetId === 'btc';
     const value = BigInt(amount), fee = FEE_SATS[feeRate];
     if (isBitcoin && value < DUST_SATS) return failure('AMOUNT_TOO_SMALL');
@@ -141,6 +142,16 @@ export function createFakeEngine({ phase = 'none', sats = '0', usdt = '0', hasRe
     balances: method('balances', true, () => ok(balances())),
     history: method('history', true, () => ok(structuredClone(movements))),
     tokens: method('tokens', false, () => ok([assets.usdt])),
+    verifiedTokens: method('verifiedTokens', false, () => ok(structuredClone(verified))),
+    verifyToken: method('verifyToken', false, (assetId, publishedId) => {
+      if (publishedId !== assetId) return failure('ASSET_MISMATCH');
+      verified = [...verified.filter((known) => known.assetId !== assetId), { assetId, at: now() }];
+      return ok(structuredClone(verified));
+    }),
+    unverifyToken: method('unverifyToken', false, (assetId) => {
+      verified = verified.filter((known) => known.assetId !== assetId);
+      return ok(structuredClone(verified));
+    }),
     create: method('create', false, open),
     restore: method('restore', false, open),
     showPhrase: method('showPhrase', true, () => { setState({ phase: 'ready' }); return ok(structuredClone(state)); }),
@@ -148,6 +159,7 @@ export function createFakeEngine({ phase = 'none', sats = '0', usdt = '0', hasRe
     erase: method('erase', false, () => {
       reviews.clear();
       movements = [];
+      verified = [];
       funds = { btc: 0n, usdt: 0n };
       setState({ phase: 'none', servers: null, refreshedAt: null, backup: { madeAt: null, outdated: false } });
       return ok(null);
@@ -159,8 +171,8 @@ export function createFakeEngine({ phase = 'none', sats = '0', usdt = '0', hasRe
       return ok(structuredClone(state));
     }),
     receive: method('receive', true, (request) => ok(request.assetId === 'btc'
-      ? { assetId: 'btc', text: 'tb1qw508d6qejxtdg4y5r3zarvary0c5xw7kxpjzsx', expiresAt: null }
-      : { assetId: request.assetId, text: `fake-rgb-invoice-${request.amount ?? 'any'}`, expiresAt: now() + 3_600_000 })),
+      ? { assetId: 'btc', text: 'tb1qw508d6qejxtdg4y5r3zarvary0c5xw7kxpjzsx', expiresAt: null, payerAddsSats: false }
+      : { assetId: request.assetId, text: `fake-rgb-invoice-${request.amount ?? 'any'}`, expiresAt: now() + 3_600_000, payerAddsSats: true })),
     prepareSend: method('prepareSend', true, prepare),
     retryUncertain: method('retryUncertain', true, retryUncertain),
     prepareReserve: method('prepareReserve', true, prepareReserve),

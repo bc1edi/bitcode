@@ -2,7 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import type { WalletController, WalletViewState } from '../../wallet/controller.ts';
 import type { WalletPreferences } from '../../wallet/preferences.ts';
 import type { PriceQuote } from '../../wallet/prices.ts';
-import type { AssetInfo, WalletEngine, WalletServers } from '../../wallet/types.ts';
+import type { AssetInfo, TokenVerification, WalletEngine, WalletServers } from '../../wallet/types.ts';
 import { createWalletActions, type WalletActions } from './walletActions.ts';
 
 export type WalletSetup = {
@@ -15,6 +15,9 @@ type Wallet = WalletSetup & {
   state: WalletViewState;
   controller: WalletController;
   actions: WalletActions;
+  /** The tokens whose ID the user has compared on this phone. */
+  verifiedTokens: TokenVerification[];
+  setVerifiedTokens(tokens: TokenVerification[]): void;
   price: PriceQuote | null;
   preferences: WalletPreferences;
   changePreferences(change: Partial<WalletPreferences>): void;
@@ -52,6 +55,7 @@ export function WalletProvider({ engine, controller, publicServers, testToken: f
   const state = useSyncExternalStore(controller.subscribe, controller.getState);
   const [price, setPrice] = useState<PriceQuote | null>(null);
   const [testToken, setTestToken] = useState(firstToken);
+  const [verifiedTokens, setVerifiedTokens] = useState<TokenVerification[]>([]);
   const [chosenServers, chooseServers] = useState(publicServers);
   const { showEuro } = preferences;
   const hasWallet = state.status?.phase === 'ready' || state.status?.phase === 'unconfirmed';
@@ -64,7 +68,11 @@ export function WalletProvider({ engine, controller, publicServers, testToken: f
   }, [controller]);
 
   useEffect(() => {
-    if (!hasWallet) return;
+    // Deleting the wallet has deleted them too.
+    if (!hasWallet) return setVerifiedTokens([]);
+    void actions.verifiedTokens().then((verified) => {
+      if (verified.ok) setVerifiedTokens(verified.value);
+    });
     void actions.tokens().then((tokens) => {
       if (tokens.ok && tokens.value[0]) setTestToken(tokens.value[0]);
     });
@@ -92,6 +100,8 @@ export function WalletProvider({ engine, controller, publicServers, testToken: f
       state,
       controller,
       actions,
+      verifiedTokens,
+      setVerifiedTokens,
       price,
       preferences,
       publicServers,
@@ -104,7 +114,7 @@ export function WalletProvider({ engine, controller, publicServers, testToken: f
       },
       reopen: () => void controller.reopen(),
     }),
-    [state, controller, actions, price, preferences, publicServers, testToken, chosenServers, updatePrice],
+    [state, controller, actions, verifiedTokens, price, preferences, publicServers, testToken, chosenServers, updatePrice],
   );
   return <WalletContext value={value}>{children}</WalletContext>;
 }

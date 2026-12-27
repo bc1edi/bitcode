@@ -14,10 +14,12 @@ import { Fact, Group } from '../../ui/wallet/Facts';
 import { FAILURE_TEXTS } from '../../ui/wallet/failures.ts';
 import { LARGE_TEXT } from '../../ui/wallet/layout.ts';
 import { groupAddress } from '../../ui/wallet/money.ts';
+import { offeredTokens } from '../../ui/wallet/ownedTokens.ts';
 import { Hint } from '../../ui/wallet/Paragraph';
 import { QrCode } from '../../ui/wallet/QrCode';
 import { Segment } from '../../ui/wallet/Segment';
-import { useMoney } from '../../ui/wallet/useMoney';
+import { TokenFact, TokenIdFact, TokenNotices } from '../../ui/wallet/TokenCheck';
+import { useTokens } from '../../ui/wallet/useTokens';
 import { useWalletText } from '../../ui/wallet/useWalletText';
 import { useWallet } from '../../ui/wallet/WalletProvider';
 import { WalletScreen } from '../../ui/wallet/WalletScreen';
@@ -35,16 +37,17 @@ export default function Receive({ onBack }: ReceiveProps) {
   const t = useWalletText();
   const theme = useTheme();
   const locale = useLocale();
-  const money = useMoney();
+  const names = useTokens();
   const isLarge = useWindowDimensions().fontScale >= LARGE_TEXT;
   const { state, actions, testToken } = useWallet();
-  const tokens = state.status?.assetsMissing ? [] : [{ value: testToken.id, label: testToken.ticker }];
+  const tokens = state.status?.assetsMissing ? [] : offeredTokens(state.balances, testToken);
   const [assetId, setAssetId] = useState<AssetId>('btc');
   // Kept for each asset: going back and forth must not use up a new address every time.
   const [requests, setRequests] = useState<Partial<Record<AssetId, Request>>>({});
   const asked = useRef(new Set<AssetId>());
   const now = useNow(EXPIRY_CHECK_MS);
   const isBitcoin = assetId === 'btc';
+  const token = tokens.find(({ id }) => id === assetId);
 
   const ask = async (id: AssetId) => {
     if (asked.current.has(id)) return;
@@ -89,11 +92,12 @@ export default function Receive({ onBack }: ReceiveProps) {
         label={t('receive_what')}
         options={[
           { value: 'btc' as AssetId, label: 'BTC' },
-          ...tokens,
+          ...tokens.map((asset) => ({ value: asset.id, label: names.label(asset) })),
         ]}
         selected={assetId}
         onSelect={setAssetId}
       />
+      {token ? <TokenNotices asset={token} /> : null}
       {failure ? (
         <Problem text={t(FAILURE_TEXTS[failure])} style={styles.side} />
       ) : isExpired ? (
@@ -118,11 +122,12 @@ export default function Receive({ onBack }: ReceiveProps) {
       {isBitcoin || !target || isExpired ? null : (
         <Group>
           <Fact label={t('amount')} value={t('receive_anyAmount')} />
-          <Fact label={t('origin')} value={money.issuer(testToken)} />
+          {token ? <TokenFact asset={token} /> : null}
+          {token ? <TokenIdFact asset={token} /> : null}
           {target.expiresAt === null ? null : <Fact label={t('receive_expires')} value={longMoment(target.expiresAt, now, locale)} />}
         </Group>
       )}
-      {target && !isExpired ? <Hint>{t(isBitcoin ? 'receive_bitcoinHint' : 'receive_tokenHint')}</Hint> : null}
+      {target && !isExpired ? <Hint>{isBitcoin ? t('receive_bitcoinHint') : [t('receive_tokenHint'), t('tellToken'), target.payerAddsSats ? t('payerAdds') : null].filter(Boolean).join(' ')}</Hint> : null}
     </WalletScreen>
   );
 }

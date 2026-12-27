@@ -21,7 +21,9 @@ import { correctSeparator, shownPrecision } from '../../ui/wallet/money.ts';
 import { offeredTokens } from '../../ui/wallet/ownedTokens.ts';
 import { Segment } from '../../ui/wallet/Segment';
 import { amountProblem, destinationProblem, readAmount, type SendDraft } from '../../ui/wallet/sendDraft.ts';
+import { TokenNotices } from '../../ui/wallet/TokenCheck';
 import { useMoney } from '../../ui/wallet/useMoney';
+import { useTokens } from '../../ui/wallet/useTokens';
 import { useWalletText } from '../../ui/wallet/useWalletText';
 import { WalletIcon } from '../../ui/wallet/WalletIcon';
 import { useWallet } from '../../ui/wallet/WalletProvider';
@@ -52,6 +54,7 @@ export default function SendForm({ draft, isPreparing, onChange, onDestination, 
   const theme = useTheme();
   const locale = useLocale();
   const money = useMoney();
+  const tokens = useTokens();
   const { state, preferences, testToken } = useWallet();
   const { unit } = preferences;
   const [shown, setShown] = useState({ destination: false, amount: false });
@@ -93,13 +96,14 @@ export default function SendForm({ draft, isPreparing, onChange, onDestination, 
       <Segment
         label={t('send_what')}
         disabled={isPreparing}
-        options={assets.map(({ id, ticker }) => ({ value: id, label: ticker }))}
+        options={assets.map((known) => ({ value: known.id, label: tokens.label(known) }))}
         selected={asset.id}
         onSelect={(id) => {
           const next = assets.find((known) => known.id === id);
           if (next && id !== asset.id) onChange({ asset: next, amount: '' });
         }}
       />
+      {isBitcoin ? null : <TokenNotices asset={asset} />}
       <Field
         label={t('send_to')}
         hint={t(isBitcoin ? 'send_toAddress' : 'send_toInvoice')}

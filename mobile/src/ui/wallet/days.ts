@@ -14,7 +14,14 @@ export function longDate(time: number, now: number, locale: Locale): string {
 
 export const longMoment = (time: number, now: number, locale: Locale): string => `${longDate(time, now, locale)}, ${clock(time, locale)}`;
 
-export type Day<Item> = { key: string; day: 'today' | 'yesterday' | 'earlier'; at: number; data: Item[] };
+type DayName = 'today' | 'yesterday' | 'earlier';
+
+export function dayOf(time: number, now: number): DayName {
+  const age = Math.round((startOfDay(now) - startOfDay(time)) / DAY_MS);
+  return age <= 0 ? 'today' : age === 1 ? 'yesterday' : 'earlier';
+}
+
+export type Day<Item> = { key: string; day: DayName; at: number; data: Item[] };
 
 /** Newest first, whatever the order in which they arrive. */
 export function groupByDay<Item extends { at: number }>(items: Item[], now: number): Day<Item>[] {
@@ -26,8 +33,7 @@ export function groupByDay<Item extends { at: number }>(items: Item[], now: numb
       last.data.push(item);
       continue;
     }
-    const age = Math.round((startOfDay(now) - startOfDay(item.at)) / DAY_MS);
-    days.push({ key, day: age <= 0 ? 'today' : age === 1 ? 'yesterday' : 'earlier', at: item.at, data: [item] });
+    days.push({ key, day: dayOf(item.at, now), at: item.at, data: [item] });
   }
   return days;
 }

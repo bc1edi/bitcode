@@ -18,8 +18,10 @@ import { LARGE_TEXT } from '../../ui/wallet/layout.ts';
 import { MovementRow } from '../../ui/wallet/MovementRow';
 import { shownBalances } from '../../ui/wallet/ownedTokens.ts';
 import { TestLine } from '../../ui/wallet/TestNetwork';
+import { VerifyButton } from '../../ui/wallet/TokenCheck';
 import { useMoney } from '../../ui/wallet/useMoney';
 import { useRequest } from '../../ui/wallet/useRequest';
+import { useTokens } from '../../ui/wallet/useTokens';
 import { useWalletText } from '../../ui/wallet/useWalletText';
 import { useWallet } from '../../ui/wallet/WalletProvider';
 import { WalletScreen } from '../../ui/wallet/WalletScreen';
@@ -138,38 +140,44 @@ function AssetRow({ balance }: { balance: AssetBalance }) {
   const t = useWalletText();
   const theme = useTheme();
   const money = useMoney();
+  const tokens = useTokens();
   const { asset, spendable, incoming, reserved } = balance;
   const isBitcoin = asset.id === 'btc';
   const isTest = asset.source === 'kaleidoswap-test';
-  const name = isBitcoin ? asset.name : isTest ? t('token_test', { ticker: asset.ticker }) : t('token_unknownName');
-  const origin = isBitcoin ? null : money.origin(asset);
+  const name = isBitcoin ? asset.name : isTest ? t('token_test', { ticker: tokens.ticker(asset) }) : tokens.label(asset);
+  const origin = isTest ? t('origin_kaleidoswap') : null;
+  const imitation = tokens.imitation(asset);
   const euro = money.euro(spendable, asset);
   const extra = [
     incoming === '0' ? null : t('balance_incoming', { amount: money.amount(incoming, asset) }),
     reserved === '0' ? null : t('balance_reserved', { amount: money.amount(reserved, asset) }),
   ].filter((line) => line !== null);
   return (
-    <View accessible accessibilityLabel={[name, origin, money.amount(spendable, asset), euro, ...extra].filter(Boolean).join('. ')} style={styles.asset}>
-      <View style={[styles.coin, { backgroundColor: isBitcoin ? theme.accent : theme.fill, borderColor: isBitcoin ? theme.accent : theme.lineStrong }]}>
+    <View style={styles.asset}>
+      <View importantForAccessibility="no-hide-descendants" style={[styles.coin, { backgroundColor: isBitcoin ? theme.accent : theme.fill, borderColor: isBitcoin ? theme.accent : theme.lineStrong }]}>
         <Text variant="strong" tone={isBitcoin ? 'onAccent' : 'text'} allowFontScaling={false} style={styles.symbol}>
           {isBitcoin ? '₿' : isTest ? '₮' : '?'}
         </Text>
       </View>
       <View style={styles.assetTexts}>
-        <Text variant="small" tone="secondary">
-          <Text variant="small" style={styles.title}>
-            {name}
-          </Text>
-          {origin ? `, ${origin}` : null}
-        </Text>
-        <BigAmount value={spendable} asset={asset} />
-        {[euro, ...extra].map((line) =>
-          line ? (
-            <Text key={line} variant="small" tone="secondary" style={styles.number}>
-              {line}
+        <View accessible accessibilityLabel={[name, origin, imitation, money.amount(spendable, asset), euro, ...extra].filter(Boolean).join('. ')}>
+          <Text variant="small" tone="secondary">
+            <Text variant="small" style={styles.title}>
+              {name}
             </Text>
-          ) : null,
-        )}
+            {origin ? `, ${origin}` : null}
+          </Text>
+          {imitation ? <Text variant="small">{imitation}</Text> : null}
+          <BigAmount value={spendable} asset={asset} />
+          {[euro, ...extra].map((line) =>
+            line ? (
+              <Text key={line} variant="small" tone="secondary" style={styles.number}>
+                {line}
+              </Text>
+            ) : null,
+          )}
+        </View>
+        {isBitcoin ? null : <VerifyButton asset={asset} />}
       </View>
     </View>
   );
@@ -188,7 +196,7 @@ const styles = StyleSheet.create({
   empty: { alignItems: 'center', gap: space.xs, paddingHorizontal: space.xl, paddingTop: space.sm },
   centered: { textAlign: 'center' },
   asset: { flexDirection: 'row', gap: space.sm, padding: space.base },
-  assetTexts: { flex: 1 },
+  assetTexts: { flex: 1, gap: space.xs },
   coin: { width: COIN, height: COIN, borderRadius: COIN / 2, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   symbol: { fontSize: 20, lineHeight: 26 },
   number: { fontVariant: ['tabular-nums'] },

@@ -53,8 +53,19 @@ export type AssetInfo = {
   ticker: string;
   name: string;
   precision: number;
-  /** Who vouches for the id. `unknown` assets are shown but never called USDT. */
+  /** Who vouches for the id. Nobody does for `unknown` assets: the user can compare their id, see `verifyToken`. */
   source: 'bitcoin' | 'kaleidoswap-test' | 'unknown';
+  /** Units issued at creation, declared by the issuer. Null until the wallet holds the contract. */
+  issued: Amount | null;
+  /** Declared by the issuer, in epoch milliseconds. */
+  createdAt: number | null;
+};
+
+/** The user has compared the whole contract id of the token on this phone. */
+export type TokenVerification = {
+  assetId: AssetId;
+  /** Epoch milliseconds. */
+  at: number;
 };
 
 export type AssetBalance = {
@@ -75,6 +86,8 @@ export type ReceiveTarget = {
   text: string;
   /** Epoch milliseconds, null when it does not expire. */
   expiresAt: number | null;
+  /** The payer adds the sats that carry the token. Otherwise the token goes on a reserve of this wallet. */
+  payerAddsSats: boolean;
 };
 
 export type SendRequest = {
@@ -194,6 +207,11 @@ export interface WalletEngine {
   history(): Promise<WalletResult<Movement[]>>;
   /** Tokens that can be received before owning any, USDT first. Test issuers replace their contracts, so the id is never fixed. */
   tokens(): Promise<WalletResult<AssetInfo[]>>;
+  /** Saved on the phone and deleted with the wallet. Nothing from Desktop or from the agent can add one. */
+  verifiedTokens(): Promise<WalletResult<TokenVerification[]>>;
+  /** Saves the token only when `publishedId` is its whole contract id, or fails with `ASSET_MISMATCH`. Resolves with the new list. */
+  verifyToken(assetId: AssetId, publishedId: string): Promise<WalletResult<TokenVerification[]>>;
+  unverifyToken(assetId: AssetId): Promise<WalletResult<TokenVerification[]>>;
 
   /** Creates the wallet, shows the phrase and checks three words, all on native screens. */
   create(servers: WalletServers): Promise<WalletResult<WalletStatus>>;

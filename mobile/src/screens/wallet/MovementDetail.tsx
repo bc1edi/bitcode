@@ -13,6 +13,7 @@ import { CodeFact, Fact, Group } from '../../ui/wallet/Facts';
 import { FAILURE_TEXTS } from '../../ui/wallet/failures.ts';
 import { amountMoved } from '../../ui/wallet/movements.ts';
 import { Hint, Lead } from '../../ui/wallet/Paragraph';
+import { TokenFact, TokenIdFact, TokenNotices } from '../../ui/wallet/TokenCheck';
 import { useMoney } from '../../ui/wallet/useMoney';
 import { useRequest } from '../../ui/wallet/useRequest';
 import { useWalletText } from '../../ui/wallet/useWalletText';
@@ -79,9 +80,11 @@ export default function MovementDetail({ id, onBack }: MovementDetailProps) {
       </View>
       {isUncertain && direction === 'out' ? <Alert icon="warning" title={t('uncertain_never')} body={t('uncertain_neverBody')} /> : null}
       {isUncertain && state.error ? <Alert icon="warning" title={t('uncertain_checkFailed')} body={t(FAILURE_TEXTS[state.error])} /> : null}
+      {asset.id === 'btc' ? null : <TokenNotices asset={asset} />}
       <Group>
         <Fact label={t('movement_date')} value={longMoment(at, Date.now(), locale)} />
-        {asset.id === 'btc' ? null : <Fact label={t('origin')} value={money.issuer(asset)} />}
+        {asset.id === 'btc' ? null : <TokenFact asset={asset} />}
+        {asset.id === 'btc' ? null : <TokenIdFact asset={asset} />}
         {feeSats === null || isReserve ? null : <FeeFact feeSats={feeSats} />}
         {txid === null ? null : <CodeFact label={t('movement_transaction')} code={txid} trailing={<CopyButton label={t('movement_copy')} text={txid} />} />}
         <Fact label={t('network')} value={t('network_name')} />

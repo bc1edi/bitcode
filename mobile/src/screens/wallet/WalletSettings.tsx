@@ -5,16 +5,15 @@ import { Button } from '../../ui/Button';
 import { Card } from '../../ui/Card';
 import { CardRow } from '../../ui/CardRow';
 import { Choice } from '../../ui/Choice';
-import { CopyButton } from '../../ui/CopyButton';
 import { Confirm, Dialog } from '../../ui/Dialog';
 import { Icon } from '../../ui/Icon';
 import { Problem } from '../../ui/Problem';
-import { Text } from '../../ui/Text';
 import { useTheme } from '../../ui/theme';
 import { space } from '../../ui/tokens.ts';
 import { longDate } from '../../ui/wallet/days.ts';
 import { SecurityMark } from '../../ui/wallet/SecurityMark';
 import { MutinynetMark } from '../../ui/wallet/TestNetwork';
+import { TokenPanel } from '../../ui/wallet/TokenPanel';
 import { useRequest } from '../../ui/wallet/useRequest';
 import { useWalletText } from '../../ui/wallet/useWalletText';
 import { WalletIcon, type WalletIconName } from '../../ui/wallet/WalletIcon';
@@ -110,16 +109,7 @@ export default function WalletSettings({ onBack, onBackup, onServer, onApp, onEr
           </View>
         </Dialog>
       ) : null}
-      {dialog === 'token' ? (
-        <Dialog title={t('token_test', { ticker: testToken.ticker })} body={t('set_tokenBody')} onClose={close} actions={<Button variant="text" label={t('close')} onPress={close} />}>
-          <View style={styles.contract}>
-            <Text variant="code" style={styles.contractId}>
-              {testToken.id}
-            </Text>
-            <CopyButton label={t('set_tokenCopy')} text={testToken.id} />
-          </View>
-        </Dialog>
-      ) : null}
+      {dialog === 'token' ? <TokenPanel asset={testToken} onClose={close} /> : null}
       {dialog === 'erase' ? (
         <Confirm title={t('erase_title')} body={t('erase_body')} confirmLabel={t('erase_confirm')} danger busy={erase.isBusy} onConfirm={() => void erase.run(actions.erase, onErased)} onClose={close}>
           <Problem text={erase.problem} />
@@ -133,6 +123,4 @@ const styles = StyleSheet.create({
   /** Each card brings its own space above. */
   cards: { marginTop: -space.base },
   problem: { paddingHorizontal: space.base + space.xxs, paddingTop: space.xs },
-  contract: { flexDirection: 'row', alignItems: 'center', gap: space.xs },
-  contractId: { flex: 1 },
 });
