@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { parseUnits, formatUnits, parseRgbInvoiceDetails } from "../src/rgb/format.mjs";
 import { rlnRequest } from "../src/rgb/node-api.mjs";
+import { maxSendFeeSats } from "../src/rgb/send-fee.mjs";
 import { rgbTools } from "../src/rgb/tools.mjs";
 import { executeProposal, financeStatus, prepareProposal, reconcileProposal, setFinancePolicy } from "../src/finance/engine.mjs";
 import { createRgbRail, normalizeRgbNetwork, probeRlnNetwork } from "../src/finance/rails/rgb.mjs";
@@ -21,6 +22,14 @@ const INVOICE = `rgb:~/~/~/sbc:utxob:_pnvbOef-ljmgfSr-i0bQvnR-qyC1g6i-IU1Lr9O-DK
 const INVOICE_2 = `rgb:~/~/~/sbc:utxob:_secondRecipientId-abcdef012345?expiry=${FUTURE_EXPIRY}&endpoints=rpcs://proxy.iriswallet.com/0.2/json-rpc`;
 const MAINNET_INVOICE = "rgb:~/~/~/bc:utxob:_pnvbOef-ljmgfSr-i0bQvnR-qyC1g6i-IU1Lr9O-DKfmoTF-Cm5ty?endpoints=rpcs://proxy.iriswallet.com/0.2/json-rpc";
 const WVOUT_INVOICE = "rgb:~/~/~/sbc:wvout:abc123?endpoints=rpcs://proxy.iriswallet.com/0.2/json-rpc";
+const unspent = (btcSats, units = 0, assetId = USDT) => ({
+  utxo: { outpoint: `${"ee".repeat(32)}:${btcSats}`, btc_amount: btcSats, colorable: true, exists: true },
+  rgb_allocations: units ? [{ asset_id: assetId, assignment: { type: "Fungible", value: units }, settled: true }] : [],
+  pending_blinded: 0,
+});
+const nodeWith = (unspents, transfers = () => []) => async route => route === "/listunspents" ? { unspents }
+  : route === "/listtransfers" ? { transfers: (await transfers()).map(transfer => ({ ...transfer, requested_assignment: { type: "Fungible", value: transfer.amount_raw } })) }
+    : {};
 const TESTNET_INVOICE = "rgb:~/~/~/tb:utxob:abc123?endpoints=rpcs://proxy.iriswallet.com/0.2/json-rpc";
 
 function setup(t, { network = "SignetCustom", spendable = 93_000_000, precision = 6, displaySchema = false } = {}) {
@@ -49,7 +58,8 @@ function setup(t, { network = "SignetCustom", spendable = 93_000_000, precision 
     listAssets: async () => ([
       { asset_id: USDT, ticker: "USDT", name: "Tether USD", precision: assetPrecision, balance: { settled: liveSpendable, future: liveSpendable, spendable: liveSpendable } },
     ]),
-    getBalances: async () => ({ btc_onchain: { vanilla_spendable_sats: 12_000 } }),
+    getBalances: async () => ({ btc_onchain: { vanilla_spendable_sats: 120_000 } }),
+    nodeRequest: (...request) => nodeWith([unspent(32_000, liveSpendable)], () => mcp.listTransfers({ asset_id: USDT }))(...request),
     sendAsset: async args => {
       calls.send.push(args);
       return {
@@ -152,6 +162,7 @@ test("RGB proposal validates before node calls and binds exact base units across
     ["Node", "02" + "aa".repeat(32)],
     ["Asset", `USDT (${USDT})`],
     ["Amount", "12.5 USDT (12500000 base units)"],
+    ["Network fee", "up to 795 sats (3 sat/vB), paid in BTC"],
     ["Recipient", "sbc:utxob:_pnvbOef-ljmgfSr-i0bQvnR-qyC1g6i-IU1Lr9O-DKfmoTF-Cm5ty"],
     ["Transport endpoints", "rpcs://proxy.iriswallet.com/0.2/json-rpc"],
     ["Policy version", "1"],
@@ -174,6 +185,7 @@ test("RGB proposal validates before node calls and binds exact base units across
     asset_id: USDT,
     recipient_id: proposal.to,
     amount: 12_500_000,
+    fee_rate: 3,
     transport_endpoints: ["rpcs://proxy.iriswallet.com/0.2/json-rpc"],
   }]);
 
@@ -280,6 +292,7 @@ test("kaleido-mcp display-unit schema mode converts losslessly and verifies amou
     asset_id: USDT,
     recipient_id: p.to,
     amount: 2.5,
+    fee_rate: 3,
     transport_endpoints: ["rpcs://proxy.iriswallet.com/0.2/json-rpc"],
   });
 
@@ -299,6 +312,10 @@ test("rgbTools converts send_asset to proposal-only without calling node send_as
       run: async () => JSON.stringify([{ asset_id: USDT, ticker: "USDT", precision: 6, balance: { settled: 93_000_000, future: 93_000_000, spendable: 93_000_000 } }]),
     },
     {
+      name: "mcp_kaleido_rln_get_balances", mcpServer: "kaleido", mutating: false,
+      run: async () => JSON.stringify({ btc_onchain: { vanilla_spendable_sats: 120_000 } }),
+    },
+    {
       name: "mcp_kaleido_rln_send_asset", mcpServer: "kaleido", mutating: true, financial: true,
       parameters: { type: "object", properties: { asset_id: { type: "string" }, amount: { type: "number" }, recipient_id: { type: "string" } } },
       run: async args => { directCalls.push(args); return JSON.stringify({ sent: true }); },
@@ -308,7 +325,9 @@ test("rgbTools converts send_asset to proposal-only without calling node send_as
       run: async () => JSON.stringify({ issued: true }),
     },
   ];
-  const wrapped = rgbTools(rawTools, {}, { root: x.root, getNetworkInfo: async () => ({ network: "SignetCustom" }) });
+  const node = nodeWith([unspent(32_000, 93_000_000)]);
+  const fetchImpl = async (url, { body }) => ({ ok: true, json: () => node(new URL(url).pathname, JSON.parse(body)) });
+  const wrapped = rgbTools(rawTools, { mcp: { kaleido: { env: { RLN_NODE_URL: "http://127.0.0.1:3001" } } } }, { root: x.root, fetchImpl, getNetworkInfo: async () => ({ network: "SignetCustom" }) });
   const send = wrapped.find(tool => tool.name === "mcp_kaleido_rln_send_asset");
   const issue = wrapped.find(tool => tool.name === "mcp_kaleido_rln_issue_asset");
 
@@ -341,10 +360,12 @@ test("callTool MCP client, probeRlnNetwork, registry and financeAgentTools work 
   const callToolRail = createRgbRail({
     mcpImpl: {
       getNetworkInfo: async () => ({ network: "Signet" }),
-      listTools: async () => [{ name: "rln_list_assets" }, { name: "rln_send_asset" }, { name: "rln_list_transfers" }],
+      nodeRequest: nodeWith([unspent(32_000, 5_000_000)], () => [{ kind: "Send", status: "Settled", txid: "ef".repeat(32), amount_raw: 1_500_000 }]),
+      listTools: async () => [{ name: "rln_get_balances" }, { name: "rln_list_assets" }, { name: "rln_send_asset" }, { name: "rln_list_transfers" }],
       callTool: async (name, args) => {
         clientCalls.push([name, args]);
         if (name === "rln_list_assets") return { content: [{ type: "text", text: JSON.stringify({ nia: [{ asset_id: USDT, ticker: "USDT", precision: 6, balance: { spendable: 5_000_000 } }] }) }] };
+        if (name === "rln_get_balances") return { content: [{ type: "text", text: JSON.stringify({ btc_onchain: { vanilla_spendable_sats: 120_000 } }) }] };
         if (name === "rln_send_asset") return { content: [{ type: "text", text: JSON.stringify({ sent: true, txid: "ef".repeat(32) }) }] };
         if (name === "rln_list_transfers") return { content: [{ type: "text", text: JSON.stringify({ transfers: [{ kind: "Send", status: "Settled", txid: "ef".repeat(32) }] }) }] };
         return { content: [{ type: "text", text: JSON.stringify({}) }] };
@@ -375,12 +396,13 @@ test("callTool MCP client, probeRlnNetwork, registry and financeAgentTools work 
 
   // Tool-list adapter through prepare -> execute -> reconcile (including get_network_info tool)
   const listRail = createRgbRail({
-    mcpImpl: [
+    mcpImpl: Object.assign([
+      { name: "mcp_kaleido_rln_get_balances", run: async () => JSON.stringify({ btc_onchain: { vanilla_spendable_sats: 120_000 } }) },
       { name: "mcp_kaleido_rln_get_network_info", run: async () => JSON.stringify({ network: "SignetCustom" }) },
       { name: "mcp_kaleido_rln_list_assets", run: async () => JSON.stringify([{ asset_id: USDT, ticker: "USDT", precision: 6, balance: { spendable: 5_000_000 } }]) },
       { name: "mcp_kaleido_rln_send_asset", parameters: { properties: { amount: { description: "Amount in display units" } } }, run: async a => JSON.stringify({ sent: true, txid: "12".repeat(32), amount_raw: Math.round(a.amount * 1e6) }) },
       { name: "mcp_kaleido_rln_list_transfers", run: async () => JSON.stringify([{ kind: "Send", status: "Settled", txid: "12".repeat(32), amount_raw: 1_000_000 }]) },
-    ],
+    ], { nodeRequest: nodeWith([unspent(32_000, 5_000_000)], () => [{ kind: "Send", status: "Settled", txid: "12".repeat(32), amount_raw: 1_000_000 }]) }),
   });
   const lp = await prepareProposal(listRail, {}, { assetId: USDT, invoice: INVOICE_2, amount: "1" }, { root: x.root });
   await executeProposal({ rgb: listRail }, {}, lp.id, { root: x.root, approve: () => true });
@@ -393,9 +415,10 @@ test("callTool MCP client, probeRlnNetwork, registry and financeAgentTools work 
 const SEALED_EXPIRY = Math.floor(Date.now() / 1000) + 7_200;
 const SEALED_INVOICE = `rgb:~/~/~/sbc:utxob:_sealedRecipient-abcdef012345?expiry=${SEALED_EXPIRY}&pk=${"4a".repeat(32)}&endpoints=rpcs://proxy.iriswallet.com/1.0/json-rpc`;
 
-function sealedNode(x, decoded = {}) {
+function sealedNode(x, decoded = {}, unspents = [unspent(32_000, 93_000_000)]) {
   const requests = [];
   const nodeRequest = async (route, body) => {
+    if (route === "/listunspents") return { unspents };
     requests.push([route, body]);
     if (route === "/sendrgb") return { txid: "cd".repeat(32) };
     if (route === "/listtransfers") return { transfers: requests.filter(([sent]) => sent === "/sendrgb").flatMap(([, { recipient_map }]) => recipient_map[USDT].map(to => ({ kind: "Send", status: "Settled", txid: "cd".repeat(32), recipient_id: to.recipient_id, requested_assignment: to.assignment }))) };
@@ -437,10 +460,10 @@ test("a receiver without a bitcoin output gets 1000 sats next to the exact amoun
   await assert.rejects(prepare(), /minimum reserve/);
   setFinancePolicy({ maxPaymentSats: 999, dailyLimitSats: 30_000, maxFeeSats: 1_000, minReserveSats: 2_000 }, { root: x.root });
   await assert.rejects(prepare(), /per-payment limit/);
-  setFinancePolicy({ maxPaymentSats: 1_000, dailyLimitSats: 1_500, maxFeeSats: 1_000, minReserveSats: 2_000 }, { root: x.root });
+  setFinancePolicy({ maxPaymentSats: 1_000, dailyLimitSats: 2_000, maxFeeSats: 1_000, minReserveSats: 1_000 }, { root: x.root });
   const p = await prepare();
   assert.deepEqual([p.displayAmount, p.baseUnits, p.amountSats, p.balanceSats], ["10", 10_000_000, 1_000, 3_000]);
-  assert.match(proposalText(p), /Amount: 10 USDT.*\nDelivery cost: 1000 sats, on top of the amount\nNetwork fee: 3 sat\/vB[\s\S]*Why 1000 extra sats: USDT travels/);
+  assert.match(proposalText(p), /Amount: 10 USDT.*\nDelivery cost: 1000 sats, on top of the amount\nNetwork fee: up to 924 sats \(3 sat\/vB\), paid in BTC[\s\S]*Why 1000 extra sats: USDT travels/);
   assert.match(deliveryReason(p, "it"), /L'importo della fattura non cambia/);
   await executeProposal({ rgb: rail }, {}, p.id, { root: x.root, approve: () => true });
   const [recipient] = requests.at(-1)[1].recipient_map[USDT];
@@ -449,6 +472,51 @@ test("a receiver without a bitcoin output gets 1000 sats next to the exact amoun
   assert.equal((await reconcileProposal({ rgb: rail }, {}, p.id, { root: x.root })).status, "confirmed");
   const old = sealedNode(x, { encryption: undefined });
   await assert.rejects(prepareProposal(old.rail, {}, { assetId: USDT, invoice: WVOUT_INVOICE, amount: "1" }, { root: x.root }), /0\.11 or later/);
+});
+
+test("the RGB network fee counts as the highest the node could pay", async t => {
+  const wvout = SEALED_INVOICE.replace(":utxob:", ":wvout:");
+  const x = setup(t), { rail } = sealedNode(x);
+  const prepare = invoice => prepareProposal(rail, {}, { assetId: USDT, invoice, amount: "1" }, { root: x.root });
+
+  setFinancePolicy({ maxPaymentSats: 1_000, dailyLimitSats: 2_000, maxFeeSats: 100, minReserveSats: 0 }, { root: x.root });
+  await assert.rejects(prepare(SEALED_INVOICE), /fee exceeds maximum: up to 795 sats, the limit is 100/);
+
+  setFinancePolicy({ maxPaymentSats: 1_000, dailyLimitSats: 2_000, maxFeeSats: 1_000, minReserveSats: 0 }, { root: x.root });
+  const first = await prepare(wvout);
+  assert.deepEqual([first.amountSats, first.feeLimitSats, first.feeSats], [1_000, 924, undefined]);
+  await assert.rejects(prepare(SEALED_INVOICE), /daily limit/);
+
+  setFinancePolicy({ maxPaymentSats: 1_000, dailyLimitSats: 9_000, maxFeeSats: 1_000, minReserveSats: 119_100 }, { root: x.root });
+  assert.equal((await prepare(SEALED_INVOICE)).feeLimitSats, 795);
+  await assert.rejects(prepare(SEALED_INVOICE.replace("_sealed", "_other")), /minimum reserve/);
+});
+
+test("the highest RGB fee covers what a 0.11.1 node paid and grows with the inputs it may add", () => {
+  const send = (unspents, more = {}) => maxSendFeeSats({ unspents, assetId: USDT, baseUnits: 10, deliverySats: 0, feeRate: 3, ...more });
+  const paidForBlinded = 464, paidForWitness = 593;
+  assert.ok(send([unspent(32_000, 10)]) >= paidForBlinded);
+  assert.ok(send([unspent(32_000, 10)], { deliverySats: 1_000 }) >= paidForWitness);
+  assert.equal(send([unspent(32_000, 10)]), 795);
+
+  const input = 58 * 3;
+  assert.equal(send([unspent(32_000, 4), unspent(32_000, 4), unspent(32_000, 4), unspent(32_000, 90)]), 795 + 2 * input, "three small allocations can be spent before the large one");
+  assert.equal(send([unspent(32_000, 90), unspent(32_000), unspent(32_000)]), 795, "empty outputs stay out when the asset output pays the fee");
+  assert.equal(send([unspent(330, 90), unspent(330), unspent(330), unspent(32_000)], { deliverySats: 1_000 }), 924 + 3 * input);
+  assert.equal(send([unspent(32_000, 90), { ...unspent(500_000), utxo: { ...unspent(500_000).utxo, colorable: false } }]), 795, "vanilla outputs are never spent by an RGB send");
+  assert.throws(() => send([unspent(32_000, 90, XAUT)]), /no bitcoin output that holds/);
+  assert.throws(() => send([{ utxo: {}, rgb_allocations: [] }]), /without its bitcoin amount/);
+});
+
+test("a send stops when the node could now pay more than the approved maximum", async t => {
+  const x = setup(t), unspents = [unspent(32_000, 93_000_000)], { rail, requests } = sealedNode(x, {}, unspents);
+  const p = await prepareProposal(rail, {}, { assetId: USDT, invoice: SEALED_INVOICE, amount: "10" }, { root: x.root });
+  unspents.unshift(unspent(32_000, 1), unspent(32_000, 1));
+  await assert.rejects(executeProposal({ rgb: rail }, {}, p.id, { root: x.root, approve: () => true }), /may now exceed the approved maximum/);
+  assert.equal(requests.some(([route]) => route === "/sendrgb"), false);
+  assert.equal(financeStatus({ root: x.root }).proposals[0].status, "prepared");
+  const { rail: silent } = sealedNode(x, {}, null);
+  await assert.rejects(prepareProposal(silent, {}, { assetId: USDT, invoice: SEALED_INVOICE.replace("_sealed", "_other"), amount: "1" }, { root: x.root }), /did not list its bitcoin outputs/);
 });
 
 test("a 0.11 node refuses bare recipients, old invoices and invoices about to expire before any send", async t => {

@@ -227,7 +227,7 @@ export function createFinanceView({ h, fill, api, toast, guard, t, icon, rerende
         p.amountSats ? h('p', {}, deliveryReason(p, document.documentElement.lang)) : null,
         h('p', { class: 'status' }, t('fin_rgbReviewNote')),
         h('div', { class: 'row' }, h('button', { class: 'btn primary', onClick: guard(async () => {
-          if (!await confirmAction({ title: `${t('fin_confirmSend')} ${p.displayAmount} ${p.ticker || p.assetId}?`, body: `${p.baseUnits} base units${p.amountSats ? ` + ${sats(p.amountSats)} sat` : ''} → ${short(p.to)}`, confirmLabel: t('fin_confirmSendBtn') })) return;
+          if (!await confirmAction({ title: `${t('fin_confirmSend')} ${p.displayAmount} ${p.ticker || p.assetId}?`, body: `${p.baseUnits} base units${p.amountSats ? ` + ${sats(p.amountSats)} sat` : ''} → ${short(p.to)}${p.feeLimitSats != null ? ` · ${t('fin_feeLimit')} ≤ ${sats(p.feeLimitSats)}` : ''}`, confirmLabel: t('fin_confirmSendBtn') })) return;
           const r = await api('finance.rgb.execute', { proposalId: p.id, confirmedId: p.id }); V.proposal = null; toast(`${t('fin_st_' + r.status)}${r.txid ? ` · ${r.txid}` : ''}`); await load('rgb');
         }) }, t('fin_confirmSendBtn')), h('button', { class: 'btn', onClick: () => { V.proposal = null; rerender(); } }, t('cancel'))));
     }

@@ -31,15 +31,17 @@ function fakeNode(network) {
   const tools = [
     tool('rln_get_node_info', false, { pubkey: '02' + 'aa'.repeat(32) }),
     tool('rln_list_assets', false, [{ asset_id: USDT, ticker: 'USDT', precision: 6, balance: { settled: 93000000, future: 93000000, spendable: 93000000 } }]),
+    tool('rln_get_balances', false, { btc_onchain: { vanilla_spendable_sats: 21_000, colored_spendable_sats: 14_000 } }),
     tool('rln_send_asset', true, args => ({ sent: true, txid: 'abc', amount_raw: args.amount })),
     tool('rln_create_rgb_invoice', true, { invoice: INVOICE, recipient_id: 'sbc:utxob:new' }),
     tool('rln_refresh_transfers', false, { refreshed: true }),
     tool('rln_list_transfers', false, []),
   ];
+  const unspents = [{ utxo: { outpoint: `${'ee'.repeat(32)}:0`, btc_amount: 14_000, colorable: true, exists: true }, rgb_allocations: [{ asset_id: USDT, assignment: { type: 'Fungible', value: 93000000 }, settled: true }], pending_blinded: 0 }];
   return {
     calls,
     setTransferStatus: s => { transferStatus = s; },
-    rgbFetch: async url => ({ ok: true, json: async () => String(url).endsWith('/listtransfers') ? { transfers: nodeTransfers() } : { network, height: 3493975 } }),
+    rgbFetch: async url => ({ ok: true, json: async () => String(url).endsWith('/listtransfers') ? { transfers: nodeTransfers() } : String(url).endsWith('/listunspents') ? { unspents } : { network, height: 3493975 } }),
     rgbMcpTools: async () => ({ tools, servers: [{ name: 'kaleido', ok: true }] }),
   };
 }
@@ -77,6 +79,7 @@ test('rgb session: worker gets only node tools, send_asset is proposal-only, oth
     assert.deepEqual(start.rgbTools.map(t => [t.name, t.financial]), [
       ['mcp_kaleido_rln_get_node_info', false],
       ['mcp_kaleido_rln_list_assets', false],
+      ['mcp_kaleido_rln_get_balances', false],
       ['mcp_kaleido_rln_send_asset', false],
       ['mcp_kaleido_rln_create_rgb_invoice', true],
       ['mcp_kaleido_rln_refresh_transfers', false],
@@ -114,6 +117,7 @@ test('rgb session: worker gets only node tools, send_asset is proposal-only, oth
       asset_id: USDT,
       recipient_id: 'sbc:utxob:_pnvbOef-ljmgfSr-i0bQvnR-qyC1g6i-IU1Lr9O-DKfmoTF-Cm5ty',
       amount: 2_500_000,
+      fee_rate: 3,
       transport_endpoints: ['rpcs://proxy.iriswallet.com/0.2/json-rpc'],
     }]);
 
@@ -137,6 +141,7 @@ test('desktop finance.rgb prepares, reviews with canonical fields, executes once
     assert.equal(p.rail, 'rgb');
     assert.equal(p.baseUnits, 1_250_000);
     assert.deepEqual(p.fields, proposalFields(p));
+    assert.deepEqual(p.fields.find(([label]) => label === 'Network fee'), ['Network fee', 'up to 795 sats (3 sat/vB), paid in BTC']);
     const reviewed = await c.invoke('finance.rgb.review', { proposalId: p.id });
     assert.deepEqual(reviewed.fields, proposalFields(p));
     const exec = await c.invoke('finance.rgb.execute', { proposalId: p.id, confirmedId: p.id }, 'ui:1');

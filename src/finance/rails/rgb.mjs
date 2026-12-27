@@ -1,7 +1,8 @@
 // @ts-check
 import { mcpConnect, mcpResult } from "../../mcp.mjs";
 import { formatUnits, parseRgbInvoiceDetails, parseUnits } from "../../rgb/format.mjs";
-import { FEE_RATE, deliverySatsFor, listNodeTransfers, readRecipientKeys, rlnRequest, sendRgbBody } from "../../rgb/node-api.mjs";
+import { FEE_RATE, deliverySatsFor, listNodeTransfers, listNodeUnspents, readRecipientKeys, rlnRequest, sendRgbBody } from "../../rgb/node-api.mjs";
+import { maxSendFeeSats } from "../../rgb/send-fee.mjs";
 import { ACTIVE_STATES, railOf } from "../store.mjs";
 import { notExecuted } from "../engine.mjs";
 
@@ -202,6 +203,12 @@ function spendableSats(balances) {
   return Number.isSafeInteger(total) && total >= 0 ? total : 0;
 }
 
+async function readFeeLimitSats(ctx, { assetId, baseUnits, amountSats }) {
+  if (!ctx.nodeRequest) throw new Error("the maximum network fee cannot be worked out without the RGB node API; set RLN_NODE_URL");
+  const unspents = await listNodeUnspents(ctx.nodeRequest);
+  return maxSendFeeSats({ unspents, assetId, baseUnits, deliverySats: amountSats, feeRate: FEE_RATE });
+}
+
 function matchTransfer(transfers, proposal) {
   if (proposal.txid) {
     const byTx = transfers.find(tr => tr.txid === proposal.txid);
@@ -372,6 +379,8 @@ export function createRgbRail({ mcpImpl, fetchImpl = fetch } = {}) {
       }
       if (recipientKeys) sendRgbBody({ recipientKeys, transportEndpoints: intent.transportEndpoints });
 
+      const baseUnits = Number(units);
+      const feeLimitSats = await readFeeLimitSats(ctx, { assetId: asset.asset_id, baseUnits, amountSats: intent.amountSats });
       const balances = await ctx.mcp.getBalances().catch(() => null);
 
       return {
@@ -380,14 +389,15 @@ export function createRgbRail({ mcpImpl, fetchImpl = fetch } = {}) {
         ticker: asset.ticker || asset.name || null,
         precision,
         displayAmount,
-        baseUnits: Number(units),
+        baseUnits,
         spendableBaseUnits: spendable.toString(),
         amountSats: intent.amountSats,
-        feeSats: 0,
+        feeRate: FEE_RATE,
+        feeLimitSats,
         balanceSats: spendableSats(balances),
         to: intent.recipientId,
         transportEndpoints: intent.transportEndpoints,
-        ...(recipientKeys ? { recipientKeys, feeRate: FEE_RATE } : {}),
+        ...(recipientKeys ? { recipientKeys } : {}),
         ...(intent.expiresAt ? { expiresAt: intent.expiresAt } : {}),
       };
     },
@@ -412,6 +422,7 @@ export function createRgbRail({ mcpImpl, fetchImpl = fetch } = {}) {
       if (asset.precision !== p.precision) throw new Error(`asset precision changed for ${p.assetId}`);
       const spendable = BigInt(asset.balance?.spendable ?? 0);
       if (spendable < BigInt(p.baseUnits)) throw new Error("insufficient live spendable RGB balance");
+      if (!(await readFeeLimitSats(ctx, p) <= p.feeLimitSats)) throw new Error("the network fee may now exceed the approved maximum; prepare the payment again");
       const balances = await ctx.mcp.getBalances().catch(() => null);
       return { balanceSats: balances ? spendableSats(balances) : p.balanceSats };
     },
@@ -436,6 +447,7 @@ export function createRgbRail({ mcpImpl, fetchImpl = fetch } = {}) {
         asset_id: p.assetId,
         recipient_id: p.to,
         amount: amountArg,
+        fee_rate: p.feeRate,
         ...(p.transportEndpoints?.length ? { transport_endpoints: p.transportEndpoints } : {}),
       });
       if (result?.amount_raw != null && BigInt(result.amount_raw) !== BigInt(p.baseUnits)) {

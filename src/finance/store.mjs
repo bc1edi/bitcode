@@ -158,7 +158,8 @@ export const reservedSats = proposal => BigInt(proposal.amountSats ?? 0) + BigIn
 export function checkPolicy(policy, proposal, state, now = new Date()) {
   validatePolicy(policy);
   if ((proposal.amountSats ?? 0) > policy.maxPaymentSats) throw new Error("payment exceeds per-payment limit");
-  if ((proposal.feeLimitSats ?? proposal.feeSats ?? 0) > policy.maxFeeSats) throw new Error("fee exceeds maximum");
+  const highestFeeSats = proposal.feeLimitSats ?? proposal.feeSats ?? 0;
+  if (highestFeeSats > policy.maxFeeSats) throw new Error(`fee exceeds maximum: up to ${highestFeeSats} sats, the limit is ${policy.maxFeeSats}`);
   const satsNeeded = reservedSats(proposal);
   if (satsNeeded > 0n) {
     const day = now.toISOString().slice(0, 10);
