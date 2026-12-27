@@ -18,6 +18,7 @@ import { BITCOIN } from '../../ui/wallet/bitcoin.ts';
 import { FAILURE_TEXTS } from '../../ui/wallet/failures.ts';
 import { Field } from '../../ui/wallet/Field';
 import { correctSeparator, shownPrecision } from '../../ui/wallet/money.ts';
+import { offeredTokens } from '../../ui/wallet/ownedTokens.ts';
 import { Segment } from '../../ui/wallet/Segment';
 import { amountProblem, destinationProblem, readAmount, type SendDraft } from '../../ui/wallet/sendDraft.ts';
 import { useMoney } from '../../ui/wallet/useMoney';
@@ -64,8 +65,7 @@ export default function SendForm({ draft, isPreparing, onChange, onDestination, 
   const destinationText =
     wrongDestination === null ? null : wrongDestination === 'IS_INVOICE' ? t('send_isInvoice') : wrongDestination === 'IS_ADDRESS' ? t('send_isAddress') : t(FAILURE_TEXTS[wrongDestination]);
   const parsedAmount = readAmount(draft, unit, locale);
-  const tokens = state.balances.map((balance) => balance.asset).filter(({ id, source }) => id !== 'btc' && id !== testToken.id && source !== 'unknown');
-  const assets = state.status?.assetsMissing ? [BITCOIN] : [BITCOIN, testToken, ...tokens];
+  const assets = state.status?.assetsMissing ? [BITCOIN] : [BITCOIN, ...offeredTokens(state.balances, testToken)];
   const needsReserve = !isBitcoin && state.sendError === 'INSUFFICIENT_SATS';
   const reserve = openReserve(state);
   // The amount of a token is checked above, so what is missing here is bitcoin.

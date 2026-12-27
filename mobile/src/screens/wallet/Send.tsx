@@ -3,6 +3,7 @@ import { BackHandler } from 'react-native';
 import { useLocale } from '../../i18n';
 import { withDestination, type SendDraft } from '../../ui/wallet/sendDraft.ts';
 import { BITCOIN } from '../../ui/wallet/bitcoin.ts';
+import { offeredTokens } from '../../ui/wallet/ownedTokens.ts';
 import { useWallet } from '../../ui/wallet/WalletProvider';
 import type { SendRequest } from '../../wallet/types.ts';
 import Reserve from './Reserve';
@@ -58,7 +59,7 @@ export default function Send({ onBack, onMovement }: SendProps) {
     if (state.sendError) controller.dismiss();
   };
   const changeDestination = (text: string) =>
-    change(withDestination(draft, text, { bitcoin: BITCOIN, token: testToken, unit: preferences.unit, language: locale }));
+    change(withDestination(draft, text, { bitcoin: BITCOIN, token: offeredTokens(state.balances, testToken)[0] ?? testToken, unit: preferences.unit, language: locale }));
   const prepare = (next: SendRequest) => {
     request.current = next;
     void controller.prepare(next);

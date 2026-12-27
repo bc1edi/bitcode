@@ -7,6 +7,7 @@ import { groupByDay } from '../src/ui/wallet/days.ts';
 import { FAILURE_TEXTS } from '../src/ui/wallet/failures.ts';
 import { amountNumber, correctSeparator, euroValue, groupAddress } from '../src/ui/wallet/money.ts';
 import { missingFromBackup, movementState } from '../src/ui/wallet/movements.ts';
+import { offeredTokens, shownBalances } from '../src/ui/wallet/ownedTokens.ts';
 import { serverProblems } from '../src/ui/wallet/serverForm.ts';
 import { walletTranslator } from '../src/ui/wallet/text.ts';
 import { createWalletActions } from '../src/ui/wallet/walletActions.ts';
@@ -68,6 +69,20 @@ test('a grouped address keeps every character', () => {
   const address = 'tb1qw508d6qejxtdg4y5r3zarvary0c5xw7kxpjzsx';
   assert.equal(groupAddress(address).replaceAll(' ', ''), address);
   assert.match(groupAddress(address), /^tb1q w508 d6qe/);
+});
+
+test('an earlier issue of the test USDT takes the place of the current one', () => {
+  const balanceOf = (asset, spendable = '0', incoming = '0') => ({ asset, spendable, incoming, reserved: '0' });
+  const earlier = { ...assets.usdt, id: 'rgb:earlier' };
+  const impostor = { ...assets.usdt, id: 'rgb:impostor', source: 'unknown' };
+  const shownIds = (...balances) => shownBalances(balances, assets.usdt).map(({ asset }) => asset.id);
+  const bitcoin = balanceOf(assets.btc);
+
+  assert.deepEqual(shownIds(bitcoin), ['btc', assets.usdt.id]);
+  assert.deepEqual(shownIds(bitcoin, balanceOf(earlier, '0', '1290000')), ['btc', earlier.id]);
+  assert.deepEqual(shownIds(bitcoin, balanceOf(impostor, '5')), ['btc', impostor.id, assets.usdt.id]);
+  assert.deepEqual(offeredTokens([bitcoin, balanceOf(earlier, '1290000')], assets.usdt), [earlier]);
+  assert.deepEqual(offeredTokens([bitcoin, balanceOf(earlier), balanceOf(assets.usdt)], assets.usdt), [assets.usdt, earlier]);
 });
 
 test('movements are grouped by day, newest first', () => {

@@ -16,6 +16,7 @@ import { Group } from '../../ui/wallet/Facts';
 import { FAILURE_TEXTS } from '../../ui/wallet/failures.ts';
 import { LARGE_TEXT } from '../../ui/wallet/layout.ts';
 import { MovementRow } from '../../ui/wallet/MovementRow';
+import { shownBalances } from '../../ui/wallet/ownedTokens.ts';
 import { TestLine } from '../../ui/wallet/TestNetwork';
 import { useMoney } from '../../ui/wallet/useMoney';
 import { useRequest } from '../../ui/wallet/useRequest';
@@ -50,8 +51,7 @@ export default function Balance({ onReceive, onSend, onMovements, onMovement, on
 
   const isReady = status.phase === 'ready';
   const isKnown = balances.length > 0;
-  const hasToken = balances.some(({ asset }) => asset.id === testToken.id);
-  const shown = !isKnown || hasToken ? balances : [...balances, { asset: testToken, spendable: '0', incoming: '0', reserved: '0' }];
+  const shown = shownBalances(balances, testToken);
   const reminder = backupReminder({ phase: status.phase, backup: status.backup, balances, dismissedAt: preferences.backupDismissedAt, now: Date.now() });
   const pull = async () => {
     setPulled(true);
