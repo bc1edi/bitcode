@@ -33,6 +33,25 @@ test("permissions use a strict read-only shell grammar and exact allow entries",
   assert.equal(mayAutoApprove({ tool: { name: "bash" }, args: { command: "npm test && whoami" }, permissions: p }), false);
 });
 
+test("read-only commands cannot run programs, write files or leave the project", () => {
+  const readOnly = ["pwd", "ls -la src", "ls -1", "head -20 README.md", "head -n 20 README.md", "grep -rn -A3 name src", "rg -n --hidden name src/a.mjs",
+    "git diff --stat main..feature", "git log --oneline -5", "git show HEAD:src/a.mjs", "git branch -a", "git branch --show-current", "git ls-files src", "git diff -- src/a.mjs"];
+  for (const command of readOnly) assert.equal(isReadOnlyCommand(command), true, command);
+  const refused = ["rg --pre bash zzz note.txt", "rg --pre=bash zzz note.txt", "rg --search-zip x", "rg x *", "git diff --no-index --output=victim.txt a b",
+    "git diff --ext-diff", "git log --output=x", "git branch -D main", "git branch new", "git -c core.pager=x log", "cat /etc/passwd", "cat ~/.ssh/id_ed25519",
+    "cat ../secret", "cat src/../../secret", "grep --file=/etc/passwd x", "pwd\nrm -rf src", "ls\rwhoami", "tail -f log", "constructor", "git constructor", "git"];
+  for (const command of refused) assert.equal(isReadOnlyCommand(command), false, command);
+});
+
+test("automatic approval does not cover Git metadata or multi-line commands", () => {
+  const permissions = resolvePermissions({ config: { permissions: { allow: ["npm test"] } } });
+  for (const file of [".git/config", "sub/.GIT/hooks/pre-commit"]) {
+    assert.equal(mayAutoApprove({ tool: { name: "write_file" }, args: { path: file }, permissions }), false, file);
+  }
+  assert.equal(mayAutoApprove({ tool: { name: "write_file" }, args: { path: ".gitignore" }, permissions }), true);
+  assert.equal(mayAutoApprove({ tool: { name: "bash" }, args: { command: "npm\ntest" }, permissions }), false);
+});
+
 test("workspace paths reject traversal and symlink escapes", () => {
   const root = mkdtempSync(path.join(os.tmpdir(), "bc-release-path-"));
   mkdirSync(path.join(root, "dir")); symlinkSync(os.tmpdir(), path.join(root, "dir", "out"));

@@ -264,7 +264,8 @@ Liquid, CoinJoin and Wavelength capabilities.
 `permissions.mode` accepts `suggest`, `auto-edit` (default), or `full-auto`.
 In `auto-edit`, file writes inside the initial project root are approved, while
 shell commands need confirmation unless they are in a narrow read-only grammar
-or exactly match `permissions.allow`. `full-auto` runs shell tools in a
+(known options only, no globs, no paths outside the project) or exactly match
+`permissions.allow`. Writes under `.git` always need confirmation. `full-auto` runs shell tools in a
 Bubblewrap sandbox (project root and `/tmp` writable, network disabled); if it
 is unavailable bitcode falls back to `auto-edit`. `--read-only` always wins and
 `--yolo` remains an alias for `--permission full-auto`. Built-in financial
