@@ -1,0 +1,60 @@
+# Contratto della pagina Wallet di Desktop
+
+Vale per W3, W4, W5 e W6 di [buildphases-desktop-wallet.md](buildphases-desktop-wallet.md). Esempi in `tests/fixtures/wallet/overview.json`. Lo cambia solo il coordinatore.
+
+Gli importi sono stringhe intere in unità base: sat per BTC, milionesimi per USDT. Gli orari sono millisecondi. Gli `assetId` sono `btc` o l'identificativo RGB completo.
+
+## Lettura
+
+`wallet.overview` riceve `{ refresh?: boolean }` e risponde sempre, anche se una fonte manca:
+
+```ts
+type WalletOverview = {
+  at: number;
+  computer: {
+    status: 'ready' | 'locked' | 'uninitialized' | 'busy' | 'stopped' | 'not_configured' | 'not_test' | 'error';
+    network: 'mutinynet' | 'signetcustom' | string | null;
+    nodeUrl: string | null;
+    fix: string | null;            // azione di rgb.fix che sblocca lo stato
+    error: string | null;
+    assets: Balance[];             // btc sempre primo; vuoto se status non è ready
+    movements: Movement[];         // dal più recente, al massimo 50
+    canReceive: boolean;
+    canSpend: boolean;
+    spendBlockers: string[];       // stessi codici di fin_block_*
+    openProposal: object | null;   // proposta "prepared" ancora valida
+  };
+  phone: { status: 'not_linked' | 'not_shared' | 'shared'; name: string | null; at: number | null; assets: Balance[]; movements: Movement[] };
+  policy: { maxPaymentSats: number; dailyLimitSats: number; maxFeeSats: number; minReserveSats: number } | null;
+  oldWallet: { network: string; confirmedSats: string | null } | null;
+  price: { eurCentsPerBitcoin: string; at: number; stale: boolean } | null;
+};
+type Balance = { assetId: string; ticker: string; name: string; precision: number; source: 'bitcoin' | 'kaleidoswap-test' | 'unknown'; spendable: string; incoming: string; reserved: string };
+type Movement = { id: string; assetId: string; ticker: string; precision: number; direction: 'in' | 'out'; amount: string; feeSats: string | null; state: 'waiting' | 'confirming' | 'done' | 'failed' | 'uncertain'; at: number; txid: string | null; proposalId: string | null };
+```
+
+- `spendable` di BTC è la parte vanilla del nodo, `reserved` quella colored. L'interfaccia non le somma.
+- I movimenti BTC che trasportano un asset non compaiono due volte: resta la riga dell'asset, con la commissione.
+- Una richiesta di ricezione non ancora pagata non è un movimento.
+- `network` è `mutinynet` solo se il nodo dichiara `SignetCustom` e la sua altezza coincide con quella di Mutinynet, con uno scarto di 20 blocchi. Altrimenti resta `signetcustom`. Il confronto non invia dati del wallet. L'ammissione degli invii dipende dalla classificazione `test`, come oggi.
+- `source: 'unknown'` vale per ogni token fuori dal catalogo: non si chiama mai USDT nell'interfaccia.
+
+## Ricevere
+
+`wallet.receive` riceve `{ assetId, amount: string | null }` e restituisce `{ assetId, kind: 'address' | 'invoice', text, amount, expiresAt }`.
+
+Una richiesta USDT usa un UTXO del nodo quando almeno un altro resta libero. Altrimenti chi paga aggiunge i sat di consegna. La risposta lo dice con `payerAddsSats: boolean`.
+
+## Inviare
+
+1. `wallet.prepareSend` riceve `{ assetId, to, amount, feeRate?: number }` e restituisce la proposta del motore comune, con in più `review`: `{ amount, assetId, to, deliverySats, maxFeeSats, maxTotalSats, assetLeft, expiresAt }`.
+2. `wallet.send` riceve `{ proposalId, confirmedId }`. È un metodo umano, come `finance.rgb.execute`: l'agente non può chiamarlo.
+3. `wallet.refreshSend` riceve `{ proposalId }` e riconcilia. `wallet.overview` con `refresh` lo fa da sola per gli invii aperti.
+
+BTC passa da un rail nuovo, `rgb-bitcoin`, sullo stesso `wallet` del rail `rgb`. La commissione esatta si conosce solo dopo: il riepilogo mostra il massimo. Una risposta persa di `/sendbtc` porta allo stato `unknown` e non si ripete mai da sola.
+
+C'è una sola conferma, nel riepilogo.
+
+## Valore in euro
+
+L'impostazione `showEuro` di Desktop è attiva all'inizio, come sul telefono. Il prezzo viene da `https://mempool.space/api/v1/prices`, letto dal processo principale solo se è attiva e la pagina è aperta, al massimo ogni 5 minuti. Spenta, non parte nessuna richiesta. Vale per i BTC, mai per i token. L'interfaccia scrive "circa" e "indicativo".

@@ -1,6 +1,6 @@
 # BuildPhases: wallet in bitcode Desktop
 
-Aggiornato al 27/12/2026. Base: `release/1.3.0`. Branch: `feat/desktop-wallet`. Stato: da iniziare.
+Aggiornato al 27/12/2026. Base: `release/1.3.0`. Branch: `feat/desktop-wallet`. Stato: W0, W1 e W2 fatti; mockup approvati il 27/12/2026 con una sola conferma di invio e il valore in euro.
 
 Questo piano prepara la parte Desktop della 1.4. La parte del telefono (proposta e firma) resta in [buildphases-wallet.md](buildphases-wallet.md), fasi E1-E7. Ruoli e regole dei subagent sono gli stessi di quel documento.
 
@@ -65,7 +65,7 @@ Ondate:
 3. W5 dopo l'ok ai mockup. E2 insieme, perché tocca altri file.
 4. W6, poi W7 e W8.
 
-`desktop/ui/i18n.js`, `desktop/core/finance.mjs` e `desktop/ui/styles.css` li modifica solo il coordinatore, su richiesta di chi ne ha bisogno.
+`desktop/ui/i18n.js` e `desktop/ui/styles.css` li modifica solo W5, `desktop/core/finance.mjs` solo W3, `desktop/core/controller.mjs` solo W4.
 
 Modelli: Opus per W0, W3, W5 e W7, Sonnet per W4 e W8, Haiku per la documentazione.
 
