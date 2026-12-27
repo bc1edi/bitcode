@@ -1,7 +1,7 @@
 // @ts-check
 import { mcpConnect, mcpResult } from "../../mcp.mjs";
 import { formatUnits, parseRgbInvoiceDetails, parseUnits } from "../../rgb/format.mjs";
-import { listNodeTransfers, readRecipientKeys, rlnRequest, sendRgbBody } from "../../rgb/node-api.mjs";
+import { FEE_RATE, deliverySatsFor, listNodeTransfers, readRecipientKeys, rlnRequest, sendRgbBody } from "../../rgb/node-api.mjs";
 import { ACTIVE_STATES, railOf } from "../store.mjs";
 import { notExecuted } from "../engine.mjs";
 
@@ -195,6 +195,13 @@ function resolveTransportEndpoints(value) {
   });
 }
 
+/** The node pays delivery and network fees from its colored outputs as well. */
+function spendableSats(balances) {
+  const { vanilla_spendable_sats: vanilla = 0, colored_spendable_sats: colored = 0 } = balances?.btc_onchain ?? {};
+  const total = Number(vanilla) + Number(colored);
+  return Number.isSafeInteger(total) && total >= 0 ? total : 0;
+}
+
 function matchTransfer(transfers, proposal) {
   if (proposal.txid) {
     const byTx = transfers.find(tr => tr.txid === proposal.txid);
@@ -273,7 +280,6 @@ export function createRgbRail({ mcpImpl, fetchImpl = fetch } = {}) {
         if (invoiceArg && recipientArg && RECIPIENT_RE.test(recipientArg) && recipientArg !== parsed.recipient_id) {
           throw new Error("recipientId does not match the RGB invoice");
         }
-        if (parsed.kind === "wvout") throw new Error("witness (wvout) invoices are not supported; ask the receiver for a blinded (utxob) invoice");
         if (parsed.prefix === "bc") throw new Error("mainnet RGB invoices (bc:) are not allowed; use a test network invoice");
         if (parsed.contract_id && parsed.contract_id !== assetId) throw new Error(`RGB invoice is for asset ${parsed.contract_id}, not ${assetId}`);
         recipientId = parsed.recipient_id;
@@ -284,15 +290,14 @@ export function createRgbRail({ mcpImpl, fetchImpl = fetch } = {}) {
         transportEndpoints = parsed.transport_endpoints.length ? parsed.transport_endpoints : explicitEndpoints;
       } else if (recipientArg) {
         const match = recipientArg.match(RECIPIENT_RE);
-        if (!match) throw new Error("pass a full RGB invoice (rgb:...) or blinded utxob recipientId");
-        const [, prefix, kind] = match;
-        if (kind === "wvout") throw new Error("witness (wvout) recipients are not supported; ask the receiver for a blinded (utxob) invoice");
+        if (!match) throw new Error("pass a full RGB invoice (rgb:...) or its recipientId");
+        const [, prefix] = match;
         if (prefix === "bc") throw new Error("mainnet RGB recipients (bc:) are not allowed; use a test network recipient");
         recipientId = recipientArg;
         recipientPrefix = prefix;
         transportEndpoints = resolveTransportEndpoints(input.transportEndpoints ?? input.transport_endpoints);
       } else {
-        throw new Error("RGB invoice or blinded recipientId (utxob) is required");
+        throw new Error("RGB invoice or recipientId is required");
       }
 
       let precision = null;
@@ -323,7 +328,7 @@ export function createRgbRail({ mcpImpl, fetchImpl = fetch } = {}) {
         baseAmount: rawBaseAmount,
         precision,
         expiresAt,
-        amountSats: 0,
+        amountSats: deliverySatsFor(recipientId),
       };
     },
 
@@ -362,10 +367,12 @@ export function createRgbRail({ mcpImpl, fetchImpl = fetch } = {}) {
       }
 
       const recipientKeys = ctx.nodeRequest ? await readRecipientKeys(ctx.nodeRequest, intent) : null;
+      if (intent.amountSats && !recipientKeys) {
+        throw new Error("this invoice needs a sender on rgb-lightning-node 0.11 or later; upgrade the node or ask the receiver for a blinded (utxob) invoice");
+      }
       if (recipientKeys) sendRgbBody({ recipientKeys, transportEndpoints: intent.transportEndpoints });
 
       const balances = await ctx.mcp.getBalances().catch(() => null);
-      const balanceSats = Number(balances?.btc_onchain?.vanilla_spendable_sats ?? 0);
 
       return {
         wallet: ctx.identity,
@@ -375,12 +382,12 @@ export function createRgbRail({ mcpImpl, fetchImpl = fetch } = {}) {
         displayAmount,
         baseUnits: Number(units),
         spendableBaseUnits: spendable.toString(),
-        amountSats: 0,
+        amountSats: intent.amountSats,
         feeSats: 0,
-        balanceSats: Number.isSafeInteger(balanceSats) && balanceSats >= 0 ? balanceSats : 0,
+        balanceSats: spendableSats(balances),
         to: intent.recipientId,
         transportEndpoints: intent.transportEndpoints,
-        ...(recipientKeys ? { recipientKeys } : {}),
+        ...(recipientKeys ? { recipientKeys, feeRate: FEE_RATE } : {}),
         ...(intent.expiresAt ? { expiresAt: intent.expiresAt } : {}),
       };
     },
@@ -406,8 +413,7 @@ export function createRgbRail({ mcpImpl, fetchImpl = fetch } = {}) {
       const spendable = BigInt(asset.balance?.spendable ?? 0);
       if (spendable < BigInt(p.baseUnits)) throw new Error("insufficient live spendable RGB balance");
       const balances = await ctx.mcp.getBalances().catch(() => null);
-      const balanceSats = Number(balances?.btc_onchain?.vanilla_spendable_sats ?? p.balanceSats ?? 0);
-      return { balanceSats: Number.isSafeInteger(balanceSats) && balanceSats >= 0 ? balanceSats : 0 };
+      return { balanceSats: balances ? spendableSats(balances) : p.balanceSats };
     },
 
     reference: p => p.txid || (p.sendStartedAt ? p.to : null),
