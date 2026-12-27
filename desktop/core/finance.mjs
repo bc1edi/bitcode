@@ -21,6 +21,8 @@ import { createRails } from '../../src/finance/rails/index.mjs';
 import { createRgbRail, probeRlnNetwork } from '../../src/finance/rails/rgb.mjs';
 import { proposalFields } from '../../src/finance/review.mjs';
 import { rgbServer } from '../../src/rgb/tools.mjs';
+import { isSameNetwork, signetByFirstBlock } from '../../src/bitcoin/signet.mjs';
+import { classify } from './networks.mjs';
 import { fail, loadJSON, atomicJSON } from './primitives.mjs';
 
 export const GENESIS = {
@@ -36,9 +38,7 @@ export const GENESIS = {
     'a771da8e52ee6ad581ed1e9a99825e5b3b7992225534eaa2ae23244fe26ab1c1': 'liquidtestnet'
   }
 };
-const TEST = new Set(['testnet', 'testnet4', 'signet', 'regtest', 'liquidtestnet', 'liquidregtest', 'elementsregtest', 'simnet']);
-const PROD = new Set(['mainnet', 'liquidv1', 'bitcoin']);
-export const classify = network => TEST.has(network) ? 'test' : PROD.has(network) ? 'production' : 'unknown';
+export { classify };
 export const PROTOCOLS = ['bitcoin', 'lightning', 'cashu', 'liquid', 'taproot'];
 const pool = async (items, n, fn) => { const out = new Array(items.length); let i = 0; await Promise.all(Array.from({ length: Math.min(n, items.length) }, async () => { while (i < items.length) { const k = i++; out[k] = await fn(items[k], k); } })); return out; };
 const isLocalHttp = url => { try { const u = new URL(url); return u.protocol === 'http:' && ['127.0.0.1', '[::1]', 'localhost'].includes(u.hostname); } catch { return false; } };
@@ -57,13 +57,19 @@ export function createFinance({ home, emit = () => {}, configImpl, saveConfigImp
     const ctx = resolveNetwork(cfg);
     const evidence = [{ source: 'config', value: `bitcoin.network = ${ctx.name}` }, { source: 'endpoint', value: ctx.esploraUrl }];
     const genesis = String(await get(`${ctx.esploraUrl}/block-height/0`, false)).trim();
-    const network = GENESIS.bitcoin[genesis] || 'unknown';
-    evidence.push({ source: 'genesis', value: `${genesis.slice(0, 16)}… → ${network}` });
+    const chain = GENESIS.bitcoin[genesis] || 'unknown';
+    evidence.push({ source: 'genesis', value: `${genesis.slice(0, 16)}… → ${chain}` });
+    let network = chain;
+    if (chain === 'signet') {
+      const firstBlock = String(await get(`${ctx.esploraUrl}/block-height/1`, false)).trim();
+      network = signetByFirstBlock(firstBlock);
+      evidence.push({ source: 'block 1', value: `${firstBlock.slice(0, 16)}… → ${network}` });
+    }
     const tip = Number(await get(`${ctx.esploraUrl}/blocks/tip/height`, false));
     evidence.push({ source: 'tip', value: String(tip) });
     // Testnet3 and testnet4 share address params; a configured name that the
     // backend contradicts is "unknown", never trusted.
-    const consistent = network === ctx.name;
+    const consistent = isSameNetwork(ctx.name, network);
     if (!consistent) evidence.push({ source: 'mismatch', value: `configured ${ctx.name}, backend ${network}` });
     return { network, environment: consistent ? classify(network) : 'unknown', evidence, tip, localBackend: isLocalHttp(ctx.esploraUrl) && !!cfg.bitcoin?.esploraUrl };
   }

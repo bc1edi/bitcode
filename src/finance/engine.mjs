@@ -1,4 +1,5 @@
 // @ts-check
+import { isSameNetwork } from "../bitcoin/signet.mjs";
 import { ACTIVE_STATES, OUTCOME_FIELDS, assertProposal, checkPolicy, openFinanceStore, proposalId, railOf, validatePolicy } from "./store.mjs";
 
 const PROPOSAL_TTL_MS = 15 * 60_000;
@@ -176,7 +177,7 @@ export async function reconcileProposal(rails, config, id, { root = process.cwd(
   const adapter = railFor(rails, p);
   if (!["submitted", "unknown", "executing"].includes(p.status) || !adapter.reference(p)) throw new Error("proposal has no transaction to reconcile");
   const ctx = await adapter.context(config);
-  if (p.network !== ctx.network) throw new Error("proposal network mismatch");
+  if (!isSameNetwork(p.network, ctx.network)) throw new Error("proposal network mismatch");
   const outcome = await adapter.reconcile(ctx, p);
   const fields = outcomeFields(outcome);
   const safe = withoutPrivate(fields);

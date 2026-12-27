@@ -12,7 +12,7 @@ import { createRgbRail, normalizeRgbNetwork, probeRlnNetwork } from "../src/fina
 import { createRails, isRgbTarget } from "../src/finance/rails/index.mjs";
 import { deliveryReason, proposalFields, proposalText } from "../src/finance/review.mjs";
 import { financeAgentTools } from "../src/finance/agent.mjs";
-import { checkPolicy, openFinanceStore } from "../src/finance/store.mjs";
+import { checkPolicy, openFinanceStore, proposalId } from "../src/finance/store.mjs";
 import { toolEffect } from "../src/tool-effects.mjs";
 
 const USDT = "rgb:lX~ToKsO-Iup7dJ5-UM794sA-9WD21ge-VHYzBGb-E9PA_h0";
@@ -145,7 +145,7 @@ test("RGB proposal validates before node calls and binds exact base units across
   const x = setup(t);
   const proposal = await prepareProposal(x.rail, {}, { assetId: USDT, invoice: INVOICE, amount: "12.5" }, { root: x.root });
   assert.equal(proposal.rail, "rgb");
-  assert.equal(proposal.network, "signet");
+  assert.equal(proposal.network, "signetcustom");
   assert.equal(proposal.wallet, "02" + "aa".repeat(32));
   assert.equal(proposal.assetId, USDT);
   assert.equal(proposal.ticker, "USDT");
@@ -158,7 +158,7 @@ test("RGB proposal validates before node calls and binds exact base units across
 
   // Canonical review fields and text
   assert.deepEqual(proposalFields(proposal), [
-    ["Rail", "rgb · signet"],
+    ["Rail", "rgb · signetcustom"],
     ["Node", "02" + "aa".repeat(32)],
     ["Asset", `USDT (${USDT})`],
     ["Amount", "12.5 USDT (12500000 base units)"],
@@ -347,11 +347,12 @@ test("rgbTools converts send_asset to proposal-only without calling node send_as
 
 test("callTool MCP client, probeRlnNetwork, registry and financeAgentTools work end-to-end", async t => {
   const x = setup(t);
-  assert.equal(normalizeRgbNetwork("SignetCustom"), "signet");
+  assert.equal(normalizeRgbNetwork("SignetCustom"), "signetcustom");
+  assert.equal(normalizeRgbNetwork("Signet"), "signet");
   assert.equal(normalizeRgbNetwork("Bitcoin"), "mainnet");
   assert.equal(normalizeRgbNetwork("weird"), "unknown");
 
-  assert.equal((await probeRlnNetwork("http://127.0.0.1:3001", async () => ({ ok: true, json: async () => ({ network: "SignetCustom", height: 42 }) }))).network, "signet");
+  assert.equal((await probeRlnNetwork("http://127.0.0.1:3001", async () => ({ ok: true, json: async () => ({ network: "SignetCustom", height: 42 }) }))).network, "signetcustom");
   await assert.rejects(probeRlnNetwork("http://127.0.0.1:3001", async () => ({ ok: false, status: 403, json: async () => ({ error: "Node is locked" }) })), /not ready: Node is locked/);
   await assert.rejects(probeRlnNetwork("http://127.0.0.1:3001", async () => { throw new Error("ECONNREFUSED"); }), /unreachable/);
 
@@ -410,6 +411,22 @@ test("callTool MCP client, probeRlnNetwork, registry and financeAgentTools work 
 
   assert.equal(parseRgbInvoiceDetails("not an invoice"), null);
   assert.throws(() => parseRgbInvoiceDetails("rgb:~/~/~/sbc:utxob:abc?expiry=bad"), /invalid expiry/);
+});
+
+test("settings and proposals saved as signet still work on a custom signet node", async t => {
+  const x = setup(t);
+  const contextFor = (configured, reported) => createRgbRail({ fetchImpl: async () => ({ ok: true, json: async () => ({ network: reported, height: 1 }) }) })
+    .context({ mcp: { kaleido: { command: "/bin/false", env: { RLN_NODE_URL: "http://127.0.0.1:3001", KALEIDO_NETWORK: configured } } } });
+  await assert.rejects(contextFor("signetcustom", "Signet"), /contradicting KALEIDO_NETWORK/);
+  await assert.rejects(contextFor("signet", "Testnet4"), /contradicting KALEIDO_NETWORK/);
+  await assert.rejects(contextFor("signet", "SignetCustom"), err => !/contradicting/.test(err.message));
+
+  const p = await prepareProposal(x.rail, {}, { assetId: USDT, invoice: INVOICE, amount: "1" }, { root: x.root });
+  await executeProposal({ rgb: x.rail }, {}, p.id, { root: x.root, approve: () => true });
+  let savedId;
+  openFinanceStore(x.root).update(state => { const [saved] = state.proposals; saved.network = "signet"; saved.id = savedId = proposalId(saved); });
+  x.setTransferStatus("Settled");
+  assert.equal((await reconcileProposal({ rgb: x.rail }, {}, savedId, { root: x.root })).status, "confirmed");
 });
 
 const SEALED_EXPIRY = Math.floor(Date.now() / 1000) + 7_200;

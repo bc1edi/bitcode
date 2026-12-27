@@ -12,6 +12,7 @@ import { installExplorer } from './explorer.mjs';
 import { validateRead, compactRead } from './read-rpc.mjs';
 import { electrumRequest } from './electrum.mjs';
 import { addressActivity, parseAddress } from './address.mjs';
+import { signetByFirstBlock } from '../bitcoin/signet.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const resources = fs.existsSync(path.join(here, 'node-resources')) ? path.join(here, 'node-resources') : here;
@@ -20,6 +21,15 @@ const q = s => `'${String(s).replaceAll("'", "'\\''")}'`;
 export async function rpc(instance, method, params = [], fetchImpl = fetch) {
   if (!['getblockchaininfo', 'getindexinfo', 'getnetworkinfo', 'getblockhash'].includes(method)) throw nodeError('RPC_METHOD_DENIED');
   return coreRequest(instance, method, params, fetchImpl);
+}
+const SIGNET_CHALLENGES = { signet: SIGNET_CHALLENGE, mutinynet: CHALLENGE };
+// Core reports signet_challenge only since version 28; block 1 answers for any version once it is synced.
+async function provesSignet(instance, chain, fetchImpl) {
+  const expected = SIGNET_CHALLENGES[instance.network];
+  if (!expected) return true;
+  if (chain.signet_challenge != null && chain.signet_challenge !== expected) return false;
+  if (chain.blocks >= 1) return signetByFirstBlock(await rpc(instance, 'getblockhash', [1], fetchImpl)) === instance.network;
+  return chain.signet_challenge === expected;
 }
 export async function coreRequest(instance, method, params, fetchImpl) {
   let cookie;
@@ -158,7 +168,7 @@ export function createNodeService({ home, run = execute, fetchImpl = fetch, admi
     try {
       const chain = await rpc(i, 'getblockchaininfo', [], fetchImpl);
       const reported = NETWORKS[i.network].chain;
-      if (chain.chain !== reported || (i.network === 'mutinynet' && chain.signet_challenge !== CHALLENGE) || (i.network === 'signet' && chain.signet_challenge !== SIGNET_CHALLENGE)) throw nodeError('NETWORK_MISMATCH');
+      if (chain.chain !== reported || !await provesSignet(i, chain, fetchImpl)) throw nodeError('NETWORK_MISMATCH');
       output.core = { chain: chain.chain, blocks: chain.blocks, headers: chain.headers, progress: chain.verificationprogress, initialblockdownload: chain.initialblockdownload, pruned: chain.pruned, warnings: chain.warnings, ready: !chain.initialblockdownload && chain.blocks === chain.headers };
       output.indexes = await rpc(i, 'getindexinfo', [], fetchImpl);
       output.peers = { name: i.network, ...(await rpc(i, 'getnetworkinfo', [], fetchImpl)) };
@@ -180,7 +190,7 @@ export function createNodeService({ home, run = execute, fetchImpl = fetch, admi
       const chain = await rpc(i, 'getblockchaininfo', [], fetchImpl);
       if (chain.chain !== NETWORKS[i.network].chain || (i.explorer && chain.pruned)) throw nodeError('NODE_PROFILE_MISMATCH');
       i.profile = chain.pruned ? 'pruned' : 'full';
-      if ((i.network === 'mutinynet' && chain.signet_challenge !== CHALLENGE) || (i.network === 'signet' && chain.signet_challenge !== SIGNET_CHALLENGE)) throw nodeError('SIGNET_CHALLENGE_MISMATCH');
+      if (!await provesSignet(i, chain, fetchImpl)) throw nodeError('SIGNET_CHALLENGE_MISMATCH');
       if (adopt) {
         const allowed = ['bitcoind', 'electrs', 'mempool-backend'];
         const services = input.services || ['bitcoind'];
@@ -226,7 +236,7 @@ export function createNodeService({ home, run = execute, fetchImpl = fetch, admi
     const i = store.read(id);
     if (i.network === 'mutinynet') throw nodeError('MUTINYNET_WALLET_ADAPTER_UNAVAILABLE');
     const live = await rpc(i, 'getblockchaininfo', [], fetchImpl);
-    if (live.chain !== NETWORKS[i.network].chain || (i.network === 'signet' && live.signet_challenge !== SIGNET_CHALLENGE)) throw nodeError('NETWORK_MISMATCH');
+    if (live.chain !== NETWORKS[i.network].chain || !await provesSignet(i, live, fetchImpl)) throw nodeError('NETWORK_MISMATCH');
     return { network: i.network, rpc: { url: `http://127.0.0.1:${i.rpcPort}`, cookieFile: cookiePath(i) }, ...(i.explorer ? { esploraUrl: `http://127.0.0.1:${i.ports.web}/api` } : {}) };
   }
   async function recover(id, { confirmed = false } = {}) {

@@ -3,6 +3,7 @@ import { mcpConnect, mcpResult } from "../../mcp.mjs";
 import { formatUnits, parseRgbInvoiceDetails, parseUnits } from "../../rgb/format.mjs";
 import { FEE_RATE, deliverySatsFor, listNodeTransfers, listNodeUnspents, readRecipientKeys, rlnRequest, sendRgbBody } from "../../rgb/node-api.mjs";
 import { maxSendFeeSats } from "../../rgb/send-fee.mjs";
+import { isSameNetwork } from "../../bitcoin/signet.mjs";
 import { ACTIVE_STATES, railOf } from "../store.mjs";
 import { notExecuted } from "../engine.mjs";
 
@@ -11,20 +12,21 @@ const RLN_NETWORKS = {
   Testnet: "testnet",
   Testnet4: "testnet4",
   Signet: "signet",
-  SignetCustom: "signet",
+  SignetCustom: "signetcustom",
   Regtest: "regtest",
   bitcoin: "mainnet",
   mainnet: "mainnet",
   testnet: "testnet",
   testnet4: "testnet4",
   signet: "signet",
-  signetcustom: "signet",
+  signetcustom: "signetcustom",
   regtest: "regtest",
 };
-const TEST_NETWORKS = new Set(["testnet", "testnet4", "signet", "regtest"]);
+const TEST_NETWORKS = new Set(["testnet", "testnet4", "signet", "signetcustom", "regtest"]);
 /** @type {Record<string, Set<string>>} */
 const INVOICE_PREFIXES = {
   signet: new Set(["sbc"]),
+  signetcustom: new Set(["sbc"]),
   testnet: new Set(["tb"]),
   testnet4: new Set(["tb", "tb4"]),
   regtest: new Set(["bcrt"]),
@@ -260,7 +262,7 @@ export function createRgbRail({ mcpImpl, fetchImpl = fetch } = {}) {
       if (!TEST_NETWORKS.has(network)) throw new Error("financial execution is limited to RGB nodes on test networks");
       if (!mcpImpl && server?.env?.KALEIDO_NETWORK) {
         const configuredNet = normalizeRgbNetwork(server.env.KALEIDO_NETWORK);
-        if (configuredNet !== "unknown" && configuredNet !== network) {
+        if (configuredNet !== "unknown" && !isSameNetwork(configuredNet, network)) {
           throw new Error(`RGB node reports ${network}, contradicting KALEIDO_NETWORK=${server.env.KALEIDO_NETWORK}`);
         }
       }

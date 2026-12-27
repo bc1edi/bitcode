@@ -61,6 +61,15 @@ test('rgb profile is refused when the node reports mainnet', async () => {
   } finally { c.shutdown(); }
 });
 
+test('rgb profile is refused when the node reports a network nobody recognises', async () => {
+  const { c, root } = setup({ config: rgbConfig, ...fakeNode('Mutinynet2') });
+  try {
+    const { s } = await sessionIn(c, root);
+    await assert.rejects(c.invoke('chat.submit', { sessionId: s.sessionId, text: '/profile rgb' }, 'ui:1'), { code: 'POLICY_DENIED' });
+    await assert.rejects(c.invoke('finance.rgb.prepare', { assetId: USDT, invoice: INVOICE, amount: '1' }, 'ui:1'), { code: 'ENV_UNVERIFIED' });
+  } finally { c.shutdown(); }
+});
+
 test('rgb session: worker gets only node tools, send_asset is proposal-only, other mutating tools ask payment approval', async t => {
   const node = fakeNode('SignetCustom');
   const { c, home, root, events, workers } = setup({ config: rgbConfig, ...node });
@@ -69,7 +78,7 @@ test('rgb session: worker gets only node tools, send_asset is proposal-only, oth
   try {
     const { s } = await sessionIn(c, root);
     const switched = await c.invoke('chat.submit', { sessionId: s.sessionId, text: '/profile rgb' }, 'ui:1');
-    assert.equal(switched.result.profile, 'rgb'); assert.equal(switched.result.network, 'signet');
+    assert.equal(switched.result.profile, 'rgb'); assert.equal(switched.result.network, 'signetcustom');
     await assert.rejects(c.invoke('session.update', { sessionId: s.sessionId, satId: 'hash', model: null }, 'device'), { code: 'SAT_NOT_ALLOWED' });
     await c.invoke('session.update', { sessionId: s.sessionId, satId: '', model: 'ollama/test' }, 'device');
     await c.invoke('chat.submit', { sessionId: s.sessionId, text: 'invia 2 USDT' }, 'ui:1');
@@ -187,7 +196,7 @@ test('rgb.overview reads the node through a WDK account and converts balances ex
   setFinancePolicy({ maxPaymentSats: 20_000, dailyLimitSats: 30_000, maxFeeSats: 1_000, minReserveSats: 0 }, { root: path.join(home, 'desktop') });
   try {
     const o = await c.invoke('rgb.overview', {});
-    assert.equal(o.env.environment, 'test'); assert.equal(o.env.network, 'signet');
+    assert.equal(o.env.environment, 'test'); assert.equal(o.env.network, 'signetcustom');
     assert.equal(o.canSpend, true);
     assert.deepEqual(o.via, { core: '@tetherto/wdk', wallet: '@kaleidorg/wdk-wallet-rln', account: 'RlnAccount' });
     assert.deepEqual(o.btc, { vanillaSats: 21064, coloredSats: 14000, pendingSats: 0 });
@@ -224,7 +233,7 @@ test('a locked node explains itself and offers the unlock command for every node
     assert.equal(o.env.status, 'locked'); assert.equal(o.env.fix, 'unlock'); assert.equal(o.env.nodeUrl, 'http://127.0.0.1:3001');
     assert.match(o.env.error, /locked: it needs its password/);
     assert.deepEqual(o.nodes.map(n => [n.name, n.configured, n.status, n.fix, n.network]),
-      [['default', true, 'locked', 'unlock', null], ['receiver', false, 'connected', null, 'signet']]);
+      [['default', true, 'locked', 'unlock', null], ['receiver', false, 'connected', null, 'signetcustom']]);
     assert.deepEqual(await c.invoke('rgb.fix', { action: 'unlock', nodeUrl: 'http://localhost:3002' }),
       { command: '/home/u/.local/local/bin/kaleido --node-url http://localhost:3002 node unlock' });
     await assert.rejects(c.invoke('rgb.fix', { action: 'unlock', nodeUrl: 'http://localhost:9999' }), { code: 'INVALID_PARAMS' });
