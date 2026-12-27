@@ -70,7 +70,7 @@ La connessione MCP si riapre quando cambia la configurazione del nodo. Prima di 
 
 I limiti di spesa contano solo i BTC: per un token la consegna e la commissione, mai la quantità. Il riepilogo di un token lo dice.
 
-5. `wallet.cancelSend` riceve `{ proposalId }`. È un metodo umano. Porta a `rejected` solo una proposta `prepared`, che smette di riservare l'importo; se è già `rejected` non cambia nulla, negli altri stati risponde con un errore. "Modifica" lo chiama. Aprire o lasciare il riepilogo di una proposta aperta, anche dell'agente, non la annulla.
+5. `wallet.cancelSend` riceve `{ proposalId }`. È un metodo umano. Porta a `rejected` solo una proposta `prepared`, che smette di riservare l'importo; se è già `rejected` non cambia nulla, negli altri stati risponde con un errore. "Modifica" lo chiama. Aprire o lasciare il riepilogo di una proposta aperta, anche dell'agente, non la annulla. Preparare un nuovo riepilogo annulla solo l'ultimo preparato nella stessa finestra, se non è stato confermato.
 
 C'è una sola conferma, nel riepilogo.
 

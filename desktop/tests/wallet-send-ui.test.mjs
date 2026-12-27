@@ -86,6 +86,39 @@ test('"Edit" gives up the prepared payment and keeps what was typed; only lookin
   assert.deepEqual([other.W.page, other.calls.at(-1)], ['home', ['toast', 'proposal is submitted']]);
 });
 
+test('a new review replaces the one this window left, and no other', async () => {
+  const x = page(), check = async () => {
+    x.send.open('btc');
+    x.text();
+    Object.assign(x.W.send.drafts.btc, { to: 'tb1qexample', amount: '0,0001' });
+    await x.find('w-check').parent.onSubmit({ preventDefault() {} });
+  };
+  const ids = ['first', 'second', 'third', 'fourth'];
+  x.replies['wallet.prepareSend'] = () => proposal(btc, { id: ids.shift() });
+  x.replies['wallet.cancelSend'] = () => ({ status: 'rejected' });
+  x.replies['wallet.send'] = () => ({ status: 'submitted' });
+  const cancelled = () => x.calls.filter(([method]) => method === 'wallet.cancelSend').map(([, { proposalId }]) => proposalId);
+  await check();
+  x.W.page = 'home';
+  x.send.openReview(proposal(btc, { id: 'agent', origin: 'agent' }));
+  await x.click('back');
+  assert.deepEqual(cancelled(), [], 'leaving a review keeps it');
+  await check();
+  assert.deepEqual(cancelled(), ['first']);
+  assert.deepEqual(x.calls.slice(-2).map(([method]) => method), ['wallet.cancelSend', 'wallet.prepareSend'], 'the amount is free before the new check');
+  x.replies['wallet.cancelSend'] = refusal('INTERNAL', 'proposal is submitted');
+  await check();
+  assert.equal(x.W.send.review.proposalId, 'third', 'a review confirmed elsewhere does not stop the new one');
+  await x.click('w-confirm');
+  await check();
+  assert.deepEqual(cancelled(), ['first', 'second'], 'a sent payment is not given up');
+  x.send.openReview(proposal(btc, { id: 'agent', origin: 'agent' }));
+  await x.click('w-confirm');
+  ids.push('fifth');
+  await check();
+  assert.deepEqual(cancelled(), ['first', 'second', 'fourth'], 'the payment of the agent does not hide the review left here');
+});
+
 test('an amount different from the one in the request is corrected in the form', async () => {
   const x = page();
   x.replies['wallet.prepareSend'] = () => { throw Object.assign(new Error('the request asks for exactly 5 USDT, not 20'), { code: 'REQUEST_AMOUNT', details: { amount: '5000000' } }); };

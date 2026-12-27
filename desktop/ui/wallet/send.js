@@ -37,6 +37,15 @@ export function createSend({ parts, W, api, toast, errorText, rerender, rerender
     if (W.page === 'review') open(review.assetId);
   }
 
+  // A review left open still counts in the limits. Only the one made in this window goes: the agent and other windows keep theirs.
+  async function giveUpLeftReview() {
+    const proposalId = W.send.ownReviewId, { computer } = W.data;
+    if (!proposalId) return;
+    W.send.ownReviewId = null;
+    await api('wallet.cancelSend', { proposalId }).catch(() => {});
+    if (computer.openProposal?.id === proposalId) computer.openProposal = null;
+  }
+
   async function check(event) {
     event.preventDefault();
     if (W.send.checking) return;
@@ -48,8 +57,9 @@ export function createSend({ parts, W, api, toast, errorText, rerender, rerender
     if (invalid) { rerender(); document.getElementById(FIELD_IDS[invalid])?.focus(); return; }
     W.send.checking = true; rerender();
     try {
+      await giveUpLeftReview();
       const proposal = await api('wallet.prepareSend', { assetId, to, amount: units, ...(feeRate ? { feeRate: Number(feeRate) } : {}) });
-      W.send.checking = false;
+      W.send.checking = false; W.send.ownReviewId = proposal.id;
       if (W.page === 'send' && W.send.assetId === assetId) openReview(proposal, { fromForm: true });
     } catch (error) {
       W.send.checking = false;
@@ -98,6 +108,7 @@ export function createSend({ parts, W, api, toast, errorText, rerender, rerender
     const state = outcomeOf(status);
     if (state === 'notSent') W.send.failure = failure || t('wa_notSentBody');
     else { W.send.outcome = { proposalId: review.proposalId, assetId: review.assetId, state }; W.send.drafts[review.assetId] = emptyDraft(); W.send.review = null; if (W.page === 'review') W.page = 'sent'; }
+    if (state !== 'notSent' && W.send.ownReviewId === review.proposalId) W.send.ownReviewId = null;
     rerender();
     refresh();
   }

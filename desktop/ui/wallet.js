@@ -13,7 +13,7 @@ const NEEDS_READY_WALLET = new Set(['receive', 'send']);
 export function createWalletView({ h, t, api, toast, errorText, copyText, language, showsEuro, openFixTerminal, isShown, rerender, openNode, openOldWallet, openProtocols, linkPhone }) {
   const problemText = error => { const key = refusalKey(error?.message); return key ? t(key) : errorText(error); };
   const W = { page: 'home', data: null, error: null, loading: false, showAll: false, noticeSeen: false, limits: { open: false, draft: null },
-    receive: { assetId: null, requests: {}, asked: {}, error: null }, send: { assetId: null, drafts: {}, review: null, outcome: null, checking: false, sending: false, failure: null, closing: null } };
+    receive: { assetId: null, requests: {}, asked: {}, error: null }, send: { assetId: null, drafts: {}, review: null, ownReviewId: null, outcome: null, checking: false, sending: false, failure: null, closing: null } };
   let recheckTimer = null, expiryTimer = null, reading = null;
 
   async function read(refresh) {
