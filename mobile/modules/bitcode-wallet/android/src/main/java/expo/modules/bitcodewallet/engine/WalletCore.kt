@@ -557,13 +557,11 @@ internal class WalletCore(
     return MessageDigest.getInstance("SHA-256").digest(parts.joinToString("\n").toByteArray()).joinToString("") { "%02x".format(it) }
   }
 
-  private fun infoOf(asset: LedgerAsset): AssetInfo {
-    val isKnown = catalog.find(asset.id)?.precision == asset.precision
-    return AssetInfo(
-      asset.id, asset.ticker, asset.name, asset.precision, if (isKnown) AssetInfo.KALEIDOSWAP_TEST else AssetInfo.UNKNOWN,
-      asset.issued, (asset.createdAt * 1000).takeIf { asset.createdAt in 1..MAX_DATE_S }
-    )
-  }
+  private fun infoOf(asset: LedgerAsset) = AssetInfo(
+    asset.id, asset.ticker, asset.name, asset.precision,
+    if (catalog.isRecognised(asset.id)) AssetInfo.KALEIDOSWAP_TEST else AssetInfo.UNKNOWN,
+    asset.issued, (asset.createdAt * 1000).takeIf { asset.createdAt in 1..MAX_DATE_S }
+  )
 
   private fun updateView(ledger: Ledger): WalletView {
     val state = requireUsableState()

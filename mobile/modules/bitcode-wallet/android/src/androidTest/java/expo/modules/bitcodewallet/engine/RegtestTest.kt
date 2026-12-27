@@ -223,7 +223,7 @@ class RegtestTest {
     File(phone.root, "catalog").deleteRecursively()
     phone.refresh()
     val review = phone.prepare("1000000", other.blindedInvoice(1_000_000uL), other.asset.id)
-    assertEquals(other.asset.copy(source = AssetInfo.UNKNOWN), review.asset)
+    assertEquals(other.asset, review.asset)
     assertTrue(phone.confirm(review.id).isSent)
     settle(phone, other)
     assertEquals(8_000_000uL, phone.tokens(other.asset)?.spendable)

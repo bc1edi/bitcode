@@ -10,6 +10,9 @@ import org.json.JSONObject
  * Every contract that a valid list has ever named, and which of them the latest list trades. The service can issue
  * a token again under a new contract, so a contract stays known, with the data of its first appearance.
  *
+ * Only the contracts written here are recognised. A list comes from the network, so it can name a token but never
+ * vouch for it.
+ *
  * It holds public data only and outlives the wallet: a copy restored later may carry an old token.
  */
 internal class TokenCatalog(
@@ -19,12 +22,17 @@ internal class TokenCatalog(
 
   fun find(id: String): AssetInfo? = knownOf(read()).find { it.id == id }
 
+  fun isRecognised(id: String) = BUILT_IN.any { it.id == id }
+
   /** Fails like the download, and then changes nothing. */
   fun refresh() {
     merge(download())
   }
 
-  /** What can be received before owning it, USDT first. The network is asked only when no list was ever saved. */
+  /**
+   * What can be received before owning it. The first is always a recognised USDT, whatever the list says. The network
+   * is asked only when no list was ever saved.
+   */
   fun receivable(): List<AssetInfo> {
     val saved = read() ?: try {
       merge(downloadNow())
@@ -33,7 +41,8 @@ internal class TokenCatalog(
     }
     val known = knownOf(saved)
     val active = saved?.active.orEmpty().mapNotNull { id -> known.find { it.id == id } }
-    return active.ifEmpty { listOf(CURRENT_USDT) }.sortedBy { it.ticker != CURRENT_USDT.ticker }
+    val (recognised, others) = active.partition { isRecognised(it.id) }
+    return recognised.ifEmpty { listOf(CURRENT_USDT) } + others
   }
 
   @Synchronized
@@ -45,7 +54,7 @@ internal class TokenCatalog(
     return merged
   }
 
-  private fun knownOf(saved: Saved?) = (BUILT_IN + saved?.known.orEmpty()).distinctBy { it.id }
+  private fun knownOf(saved: Saved?) = (BUILT_IN + saved?.known.orEmpty().map { it.copy(source = AssetInfo.UNKNOWN) }).distinctBy { it.id }
 
   /** A file that cannot be understood counts as missing: the next list writes it again. */
   private fun read(): Saved? = storage.read(FILE)?.let { bytes ->
@@ -56,7 +65,7 @@ internal class TokenCatalog(
       Saved(
         List(known.length()) {
           val asset = known.getJSONObject(it)
-          AssetInfo(asset.getString("id"), asset.getString("ticker"), asset.getString("name"), asset.getInt("precision"), AssetInfo.KALEIDOSWAP_TEST)
+          AssetInfo(asset.getString("id"), asset.getString("ticker"), asset.getString("name"), asset.getInt("precision"), AssetInfo.UNKNOWN)
         },
         List(active.length(), active::getString)
       )
@@ -67,6 +76,7 @@ internal class TokenCatalog(
 
   companion object {
     private const val FILE = "tokens.json"
+    // The same contracts as Desktop and the terminal (src/rgb/tokens.mjs).
     private val CURRENT_USDT = usdt("rgb:rHl0WnFw-o_q5Ms6-iBo5mbV-v4V_Wmg-_UY93Ya-fQLQ7Vo")
     private val BUILT_IN = listOf(
       CURRENT_USDT,

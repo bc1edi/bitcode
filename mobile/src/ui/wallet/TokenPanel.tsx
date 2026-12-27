@@ -76,7 +76,7 @@ export function TokenPanel({ asset, onClose }: TokenPanelProps) {
         ) : verification.method === 'compared' ? (
           <Alert security icon="shield" title={t('tk_compared')} body={t('tk_comparedBody', { when: when(verification.at) })} />
         ) : (
-          <Alert security icon="shield" title={t('tk_catalog')} body={t(cleanTicker(asset.ticker) === 'USDT' ? 'tk_catalogBody' : 'tk_listedBody')} />
+          <Alert security icon="shield" title={t('tk_catalog')} body={t('tk_catalogBody')} />
         )}
         {comparison === 'same' ? (
           <Text variant="strong" style={styles.side}>

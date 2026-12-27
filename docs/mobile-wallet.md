@@ -30,7 +30,8 @@ invoice that expires. Both can be copied, shared or scanned.
 
 To get test coins, use a Mutinynet faucet for BTC and the KaleidoSwap test
 service for USDT. KaleidoSwap sometimes issues its test USDT again under a new
-contract. The app keeps recognising the old one, but only the new one is traded.
+contract. The app recognises the contracts it was built with. One issued later is
+shown as an asset to verify until you update the app.
 
 The payer often has to add a little BTC to a USDT request; it stays with you. The
 app says so under the QR code.

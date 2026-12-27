@@ -1,5 +1,5 @@
 /**
- * What the wallet may say about an RGB token, with the rules of Desktop (desktop/core/tokens.mjs).
+ * What the wallet may say about an RGB token, with the rules of Desktop (src/rgb/tokens.mjs).
  * The contract ID is the hash of the token's genesis, so it identifies the contract. Ticker and name are chosen by
  * whoever issued the token and never prove anything.
  */

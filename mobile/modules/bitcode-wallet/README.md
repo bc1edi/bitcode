@@ -42,7 +42,7 @@ Until the user has checked three words, receiving and sending fail with `PHRASE_
 
 ## Test tokens
 
-A token is recognised by its contract. The service that issues the test tokens can replace a contract, as it did with USDT in December 2026. `TokenCatalog.kt` keeps every contract that a downloaded list has named, with the ticker and precision seen first, so an old token can still be received and sent. `tokens` returns those of the latest list. It answers from the saved list, and uses the network only when there is none.
+A token is recognised by its contract, and only the two USDT contracts written in `TokenCatalog.kt` are. They are the same as in `src/rgb/tokens.mjs`, and a test compares the two files. The service that issues the test tokens can replace a contract, as it did with USDT in December 2026: a new one is to be verified until an update of the app adds it. `TokenCatalog.kt` also keeps every contract that a downloaded list has named, so that the token can be received before owning it. The list never makes a token recognised. `tokens` returns a recognised USDT first, then the others of the latest list. It answers from the saved list, and uses the network only when there is none.
 
 Any other token has the source `unknown`. The user can receive and send it, and the screens call it "to verify" until its whole contract ID has been compared with a published one. `verifyToken` saves a comparison only when the two IDs are the same. The list, `verified-tokens.json`, is in the private folder of the engine and goes away with the wallet. It is not in the encrypted copy. If it cannot be read, every token is to be verified again. The rules for names and labels are in `mobile/src/wallet/tokens.ts`, and `tests/wallet-tokens.test.mjs` runs the same cases on them and on Desktop.
 
@@ -116,7 +116,7 @@ The key does not use `setUnlockedDeviceRequired`. From Android 11 every use alre
 - The engine believes the Esplora server when it says that a coin was spent by another transaction. A dishonest server could make a payment look failed, and the user could then pay again.
 - An asset send still in doubt 23 hours after its expiry can stay `uncertain` for good, with its coins locked, when the proxy no longer knows it. By then the proxy may have forgotten a transfer that it did deliver.
 - While an asset send is in doubt, other expired asset transfers stay open too.
-- A new phone knows the two USDT contracts written in the code and those of today's list. Other tokens that left the list are `unknown` there.
+- A new phone knows the two USDT contracts written in the code and those of today's list. Tokens that left the list cannot be requested there before owning them.
 
 ## Tests
 

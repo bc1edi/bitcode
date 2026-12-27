@@ -74,7 +74,8 @@ export function WalletProvider({ engine, controller, publicServers, testToken: f
       if (verified.ok) setVerifiedTokens(verified.value);
     });
     void actions.tokens().then((tokens) => {
-      if (tokens.ok && tokens.value[0]) setTestToken(tokens.value[0]);
+      const recognised = tokens.ok && tokens.value.find(({ source }) => source === 'kaleidoswap-test');
+      if (recognised) setTestToken(recognised);
     });
   }, [actions, hasWallet]);
 

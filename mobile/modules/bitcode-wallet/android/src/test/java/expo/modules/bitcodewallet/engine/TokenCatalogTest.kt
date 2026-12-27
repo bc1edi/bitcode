@@ -3,6 +3,7 @@ package expo.modules.bitcodewallet.engine
 import expo.modules.bitcodewallet.WalletErrorCode
 import expo.modules.bitcodewallet.vault.VaultStorage
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -13,7 +14,7 @@ private const val OLD_USDT = "rgb:lX~ToKsO-Iup7dJ5-UM794sA-9WD21ge-VHYzBGb-E9PA_
 
 class TokenCatalogTest {
   @get:Rule val folder = TemporaryFolder()
-  private val gold = AssetInfo(NAMESAKE, "XAUT", "Tether Gold", 9, AssetInfo.KALEIDOSWAP_TEST)
+  private val gold = AssetInfo(NAMESAKE, "XAUT", "Tether Gold", 9, AssetInfo.UNKNOWN)
   private var list: List<AssetInfo>? = null
   private var downloads = 0
   private val catalog get() = TokenCatalog(VaultStorage(folder.root) {}, {
@@ -56,6 +57,15 @@ class TokenCatalogTest {
     assertEquals(gold, catalog.find(NAMESAKE))
     assertEquals(tokenInfo, catalog.find(TOKEN))
     assertEquals(listOf(tokenInfo, gold), catalog.receivable())
+  }
+
+  @Test fun `a list cannot vouch for a token or take the place of the recognised USDT`() {
+    val impostor = tokenInfo.copy(id = NAMESAKE)
+    list = listOf(impostor)
+    assertEquals(listOf(tokenInfo, impostor.copy(source = AssetInfo.UNKNOWN)), catalog.receivable())
+    assertEquals(AssetInfo.UNKNOWN, catalog.find(NAMESAKE)?.source)
+    assertFalse(catalog.isRecognised(NAMESAKE))
+    assertTrue(listOf(TOKEN, OLD_USDT).all(catalog::isRecognised))
   }
 
   @Test fun `a damaged file is written again`() {

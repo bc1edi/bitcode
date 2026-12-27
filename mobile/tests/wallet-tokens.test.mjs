@@ -1,14 +1,16 @@
 // The phone and Desktop must say the same about a token: every case runs on both.
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { cleanLabel as desktopLabel, cleanTicker as desktopTicker, describeToken, imitatedName as desktopImitation } from '../../desktop/core/tokens.mjs';
 import { shortId as desktopShortId } from '../../desktop/ui/wallet/format.js';
 import { walletTexts } from '../../desktop/ui/wallet/texts.js';
 import * as desktop from '../../desktop/ui/wallet/tokens.js';
+import { cleanLabel as desktopLabel, cleanTicker as desktopTicker, describeToken, imitatedName as desktopImitation, isRecognised } from '../../src/rgb/tokens.mjs';
 import { walletEn } from '../src/i18n/wallet.en.ts';
 import { walletIt } from '../src/i18n/wallet.it.ts';
 import { walletTranslator } from '../src/ui/wallet/text.ts';
 import { cleanLabel, cleanTicker, compareIds, imitatedName, imitationKey, labelOf, shortId, tickerOf, verificationOf, verifyKey } from '../src/wallet/tokens.ts';
+import { FIRST_TOKEN } from '../src/wallet/setup.ts';
 import { assets, createFakeEngine } from './wallet-fake-engine.mjs';
 
 const USDT = 'rgb:lX~ToKsO-Iup7dJ5-UM794sA-9WD21ge-VHYzBGb-E9PA_h0';
@@ -58,6 +60,15 @@ test('a token is verified by the engine or by the user, for its own ID only', ()
   assert.equal(verificationOf(token(TWIN, 'TEST'), compared), null);
 });
 
+test('the phone recognises the same contracts as Desktop and the terminal', () => {
+  const contractsIn = (path) => readFileSync(new URL(path, import.meta.url), 'utf8').match(/rgb:[A-Za-z0-9_~]{8}(?:-[A-Za-z0-9_~]{7}){5}/g);
+  const onPhone = contractsIn('../modules/bitcode-wallet/android/src/main/java/expo/modules/bitcodewallet/engine/TokenCatalog.kt');
+  assert.equal(onPhone.length, 2);
+  assert.deepEqual(onPhone, contractsIn('../../src/rgb/tokens.mjs'));
+  assert.ok(onPhone.every(isRecognised));
+  assert.equal(FIRST_TOKEN.id, onPhone[0]);
+});
+
 test('labels, warnings and buttons are the ones of Desktop', () => {
   const usdt = token(USDT, 'USDT', 'Tether USD', 'kaleidoswap-test');
   const fresh = token(TEST, 'TEST');
@@ -82,8 +93,8 @@ test('labels, warnings and buttons are the ones of Desktop', () => {
 });
 
 test('the phrases are the ones of Desktop', () => {
-  // On the phone rgb-lib computes the ID, not a node, and the list of KaleidoSwap can hold more than USDT.
-  const onlyHere = ['tk_proof', 'tk_listedBody'];
+  // On the phone rgb-lib computes the ID, not a node.
+  const onlyHere = ['tk_proof'];
   const shared = Object.keys(walletIt).filter((key) => key.startsWith('tk_') || `wa_${key}` in walletTexts.it).filter((key) => !onlyHere.includes(key));
   const samePhrase = shared.filter((key) => key.startsWith('tk_') || ['unverified', 'verify', 'verified', 'idCompared', 'unverifiedTitle', 'unverifiedBody', 'notUsdt', 'notBtc', 'lookalikeBody', 'noTicker', 'tokenUnit', 'tokenToPay', 'tellToken', 'payerAdds'].includes(key));
   assert.equal(samePhrase.length, 37);

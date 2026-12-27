@@ -112,7 +112,7 @@ class AssetTest {
     assertFalse(runBlocking { phone.core.receive(BITCOIN, null) }.payerAddsSats)
   }
 
-  @Test fun `a token issued again under a new contract stays known, sendable and receivable`() {
+  @Test fun `a token that only the list names is still to be verified, but sendable and receivable`() {
     val phone = Phone().apply {
       listed = listOf(tokenInfo.copy(id = NAMESAKE))
       library.tokenId = NAMESAKE
@@ -125,7 +125,7 @@ class AssetTest {
     phone.listed = listOf(tokenInfo)
     phone.refresh()
     phone.restart()
-    assertEquals(AssetInfo.KALEIDOSWAP_TEST, phone.view().balances[1].asset.source)
+    assertEquals(AssetInfo.UNKNOWN, phone.view().balances[1].asset.source)
     assertTrue(phone.confirm(phone.prepare("1", NAMESAKE, "rgb:invoice").id).isSent)
     phone.library.tokens = 0uL
     assertEquals(NAMESAKE, runBlocking { phone.core.receive(NAMESAKE, "1") }.assetId)

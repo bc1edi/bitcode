@@ -108,7 +108,6 @@ export const walletIt = {
   tk_title: 'Verifica del token',
   tk_catalog: 'Riconosciuto da bitcode',
   tk_catalogBody: 'È l’USDT di prova di KaleidoSwap e non ha valore. bitcode ne riconosce l’ID a ogni lettura.',
-  tk_listedBody: 'È nell’elenco dei token di prova di KaleidoSwap e non ha valore. bitcode ne riconosce l’ID a ogni lettura.',
   tk_compared: 'Verificato con l’ID',
   tk_comparedBody: 'Confronto fatto {when}: l’ID è lo stesso che hai incollato.',
   tk_none: 'Asset da verificare',

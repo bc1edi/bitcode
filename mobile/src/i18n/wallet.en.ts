@@ -110,7 +110,6 @@ export const walletEn: Record<WalletTextKey, string> = {
   tk_title: 'Token check',
   tk_catalog: 'Recognised by bitcode',
   tk_catalogBody: 'This is the test USDT from KaleidoSwap and it has no value. bitcode recognises its ID at every reading.',
-  tk_listedBody: 'This is on the list of test tokens from KaleidoSwap and it has no value. bitcode recognises its ID at every reading.',
   tk_compared: 'Verified by its ID',
   tk_comparedBody: 'Compared {when}: the ID is the same as the one you pasted.',
   tk_none: 'Asset to verify',

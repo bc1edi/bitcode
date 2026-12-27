@@ -119,7 +119,7 @@ internal class Counterparty : AutoCloseable {
     wallet.createUtxos(online, false, 6u, 5_000u, 2uL, false)
     Regtest.mine()
     val issued = wallet.issueAssetNia("TUSD", "Test dollar", 6u, listOf(1_000_000_000uL))
-    asset = AssetInfo(issued.assetId, "TUSD", "Test dollar", 6, AssetInfo.KALEIDOSWAP_TEST, 1_000_000_000uL, issued.timestamp * 1000)
+    asset = AssetInfo(issued.assetId, "TUSD", "Test dollar", 6, AssetInfo.UNKNOWN, 1_000_000_000uL, issued.timestamp * 1000)
   }
 
   fun pay(invoice: String, amount: ULong) {
