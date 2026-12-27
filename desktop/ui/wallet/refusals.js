@@ -8,6 +8,7 @@ const REFUSALS = [
   ['the RGB node has too few sats in the outputs reserved for assets', 'wa_noAssetSats'],
   ['asset spendable balance is already reserved by another proposal', 'wa_noAssetFree'],
   ['this RGB recipient invoice already has an open or settled proposal', 'wa_noReuse'],
+  ['this request has already been used for a payment', 'wa_noReuse'],
   ['a payment of the same amount has an unknown outcome', 'wa_noTwin'],
   ['the RGB invoice expires too soon', 'wa_noTime'],
   ['payment request has already expired', 'wa_noTime'],

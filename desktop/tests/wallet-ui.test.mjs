@@ -98,6 +98,9 @@ test('an outcome the page does not know is uncertain, never failed', () => {
 test('a refusal of the engine is told in the language of the user', () => {
   assert.equal(refusalKey('fee exceeds maximum: up to 795 sats, the limit is 100'), 'wa_noFee');
   assert.equal(refusalKey('insufficient spendable BTC (have 10 sats, need up to 20 with the network fee)'), 'wa_noBtc');
+  const usedRequest = refusalKey('this request has already been used for a payment; ask the receiver for a new one');
+  assert.match(walletTexts.it[usedRequest], /richiesta è già stata usata/);
+  assert.match(walletTexts.en[usedRequest], /request has already been used/);
   assert.equal(refusalKey('something the page does not know'), null);
   assert.equal(refusalKey(undefined), null);
   const engine = ['finance/engine.mjs', 'finance/store.mjs', 'finance/rails/rgb.mjs', 'finance/rails/rgb-bitcoin.mjs', 'rgb/node-api.mjs', 'rgb/send-fee.mjs', 'rgb/test-address.mjs'].map(name => `../../src/${name}`)

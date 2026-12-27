@@ -56,7 +56,7 @@ Una richiesta USDT usa un UTXO del nodo quando almeno un altro resta libero. Alt
 
 BTC passa da un rail nuovo, `rgb-bitcoin`, sullo stesso `wallet` del rail `rgb`. La commissione esatta si conosce solo dopo: il riepilogo mostra il massimo. Una risposta persa di `/sendbtc` porta allo stato `unknown` e non si ripete mai da sola.
 
-Ogni proposta registra i trasferimenti che il nodo elenca già: `earlierTxids` per i BTC dello stesso importo, `earlierTransfers` per i token allo stesso destinatario. Senza txid la riconciliazione li esclude e, se quelli nuovi sono più di uno, l'esito resta `unknown`. Le proposte della 1.3.0 non hanno il dato: lì vale la data, e un trasferimento creato prima dell'invio non conta.
+Una richiesta di token a cui il nodo ha già provato a pagare, anche senza riuscirci, è rifiutata prima di creare la proposta: il proxy di chi riceve accetta un solo trasferimento per richiesta. La proposta lo registra con `earlierTransfers` vuoto. Per i BTC `earlierTxids` elenca gli invii dello stesso importo che il nodo conosce già, e senza txid la riconciliazione li esclude. Se i trasferimenti nuovi sono più di uno, l'esito resta `unknown`. Le proposte della 1.3.0 non hanno il dato: lì vale la data, e un trasferimento creato prima dell'invio non conta.
 
    Un invio chiuso dall'utente resta riconciliabile: `wallet.overview` lo cerca a ogni lettura e, se il nodo lo elenca, torna `submitted` o `confirmed`, conta di nuovo nei limiti e occupa una sola riga nei movimenti.
 
