@@ -1,0 +1,122 @@
+// The parts of the Wallet page that decide what a person reads, checked without a browser.
+import assert from 'node:assert/strict';
+import { readFileSync, readdirSync } from 'node:fs';
+import test from 'node:test';
+import { confirmedBalanceHistory, viewName } from '../ui/finance.js';
+import { amountInput, amountText, dayOf, euroText, parseAmount, satsText } from '../ui/wallet/format.js';
+import { checkLimits } from '../ui/wallet/limits.js';
+import { checkDraft, largestAmount, outcomeOf } from '../ui/wallet/review.js';
+import { walletTexts } from '../ui/wallet/texts.js';
+import { choicesOf, describeMovement, kindOf } from '../ui/wallet/tokens.js';
+
+const fixture = JSON.parse(readFileSync(new URL('../../tests/fixtures/wallet/overview.json', import.meta.url), 'utf8'));
+const { computer, policy, price } = fixture.ready;
+const [btc, usdt] = computer.assets;
+const uiSource = name => readFileSync(new URL(`../ui/${name}`, import.meta.url), 'utf8');
+
+test('amounts are written in the language of the user and never rounded', () => {
+  assert.equal(amountText(btc.spendable, btc, 'it'), '0,00184200');
+  assert.equal(amountText(usdt.spendable, usdt, 'en'), '21.00');
+  assert.equal(amountText('1234567890001', usdt, 'it'), '1.234.567,890001');
+  assert.equal(amountText('9007199254740993', btc, 'en'), '90,071,992.54740993');
+  assert.equal(satsText('184200', 'it'), '184.200');
+});
+
+test('typed amounts refuse thousands separators and extra decimals', () => {
+  assert.equal(parseAmount('5,5', 6, 'it'), '5500000');
+  assert.equal(parseAmount(' 0.0005 ', 8, 'en'), '50000');
+  for (const text of ['1.000', '1,2,3', '', ',', '0', '-1', '1e3', '0,1234567']) assert.equal(parseAmount(text, 6, 'it'), null, text);
+  assert.equal(parseAmount(amountInput('1234567890001', usdt, 'it'), 6, 'it'), '1234567890001');
+});
+
+test('the euro value is computed on whole cents', () => {
+  assert.equal(euroText(btc.spendable, price.eurCentsPerBitcoin, 'it'), '156,57 €');
+  assert.equal(euroText('0', price.eurCentsPerBitcoin, 'en'), '€0.00');
+});
+
+test('days are named relative to local midnight', () => {
+  const now = new Date(2026, 11, 27, 0, 30).getTime();
+  assert.equal(dayOf(now - 60_000, 'it', now), 'today');
+  assert.equal(dayOf(now - 3_600_000, 'it', now), 'yesterday');
+  assert.equal(dayOf(new Date(2026, 11, 20, 9).getTime(), 'it', now), '20 dicembre');
+});
+
+test('a token outside the catalogue is never called USDT, whatever its ticker says', () => {
+  const impostor = { ...usdt, assetId: 'rgb:impostor-000000000000000000', source: 'unknown', ticker: 'USDT' };
+  const t = key => walletTexts.it[key];
+  assert.equal(kindOf(impostor), 'unknown');
+  assert.ok(choicesOf([btc, usdt, impostor], t).every(({ asset, label }) => asset !== impostor || !label.includes('USDT')));
+  const movement = { ...computer.movements[1], assetId: impostor.assetId, ticker: 'USDT' };
+  for (const assets of [[btc, usdt, impostor], [btc, usdt]]) {
+    const { kind, titleKey } = describeMovement(movement, assets);
+    assert.equal(kind, 'unknown');
+    assert.ok(!walletTexts.it[titleKey].includes('USDT') && !walletTexts.en[titleKey].includes('USDT'));
+  }
+});
+
+test('two issues of the test token are told apart', () => {
+  const labels = choicesOf([btc, usdt, { ...usdt, assetId: 'rgb:another-issue-0000000000000' }], key => walletTexts.en[key]).map(choice => choice.label);
+  assert.equal(new Set(labels).size, 3);
+  assert.equal(labels.at(-1), 'BTC');
+});
+
+test('a bitcoin transaction with no amount is shown as its fee', () => {
+  const row = { ...computer.movements[2], direction: 'out', amount: '0', feeSats: '312', state: 'done' };
+  assert.deepEqual(describeMovement(row, computer.assets), { kind: 'btc', titleKey: 'wa_feeOnly', amount: '312', sign: '−', feeSats: null, stateKey: null, canCheck: false, canClose: false });
+  assert.equal(describeMovement({ ...row, amount: '500' }, computer.assets).titleKey, 'wa_out_btc');
+});
+
+test('an uncertain payment can be checked, and closed only when the engine allows it', () => {
+  const uncertain = { ...computer.movements[1], state: 'uncertain', proposalId: 'p1' };
+  assert.deepEqual([describeMovement(uncertain, computer.assets)].map(({ canCheck, canClose }) => [canCheck, canClose]), [[true, false]]);
+  assert.equal(describeMovement({ ...uncertain, canClose: true }, computer.assets).canClose, true);
+  assert.equal(describeMovement({ ...uncertain, canClose: true, proposalId: null }, computer.assets).canClose, false);
+});
+
+test('the send form stops the mistakes it can see', () => {
+  const ok = { to: 'rgb:request', amount: '5' };
+  assert.deepEqual(checkDraft(ok, usdt, 'it', policy), { units: '5000000', errors: {} });
+  assert.equal(checkDraft({ ...ok, to: 'tb1qexample' }, usdt, 'it', policy).errors.to, 'wa_errNotRequest');
+  assert.equal(checkDraft({ to: 'rgb:request', amount: '0,0001' }, btc, 'it', policy).errors.to, 'wa_errIsRequest');
+  assert.equal(checkDraft({ ...ok, amount: '21,01' }, usdt, 'it', policy).errors.amount, 'wa_errFunds');
+  assert.equal(checkDraft({ to: 'tb1qexample', amount: '0,0015' }, btc, 'it', policy).errors.amount, 'wa_errLimit');
+  assert.equal(checkDraft({ ...ok, feeRate: '1,5' }, usdt, 'it', policy).errors.feeRate, 'wa_errFeeRate');
+});
+
+test('"use all" leaves room for the highest fee and the reserve', () => {
+  assert.equal(largestAmount(usdt, policy), usdt.spendable);
+  assert.equal(largestAmount(btc, { ...policy, minReserveSats: 10_000 }), String(184_200 - 2000 - 10_000));
+  assert.equal(largestAmount({ ...btc, spendable: '100' }, policy), '0');
+});
+
+test('an outcome the page does not know is uncertain, never failed', () => {
+  assert.deepEqual(['submitted', 'confirmed', 'failed', 'rejected', 'unknown', 'executing', undefined].map(outcomeOf), ['sent', 'done', 'failed', 'failed', 'uncertain', 'uncertain', 'uncertain']);
+});
+
+test('limits accept whole numbers only, and zero only for the reserve', () => {
+  assert.deepEqual(checkLimits({ maxPaymentSats: '100000', dailyLimitSats: '200000', maxFeeSats: '2000', minReserveSats: '0' }), {});
+  assert.deepEqual(checkLimits({ maxPaymentSats: '0', dailyLimitSats: '200.000', maxFeeSats: '', minReserveSats: '1' }), { maxPaymentSats: 'wa_errPositive', dailyLimitSats: 'wa_errWhole', maxFeeSats: 'wa_errWhole' });
+});
+
+test('the old view name opens the Wallet', () => {
+  assert.equal(viewName('bitcoin'), 'wallet');
+  assert.equal(viewName('node'), 'node');
+  assert.equal(typeof confirmedBalanceHistory, 'function');
+});
+
+test('both languages have the same texts, with the same values to fill', () => {
+  assert.deepEqual(Object.keys(walletTexts.it).sort(), Object.keys(walletTexts.en).sort());
+  const slots = text => [...text.matchAll(/\{(\w+)\}/g)].map(match => match[1]).sort();
+  for (const [key, text] of Object.entries(walletTexts.it)) assert.deepEqual(slots(text), slots(walletTexts.en[key]), key);
+  assert.ok(Object.values(walletTexts).flatMap(Object.values).every(text => !text.includes('—')));
+});
+
+test('the wallet asks for one confirmation, on the page', () => {
+  for (const name of ['wallet.js', ...readdirSync(new URL('../ui/wallet/', import.meta.url)).map(file => `wallet/${file}`)]) assert.ok(!/confirmDialog|confirmAction/.test(uiSource(name)), name);
+  assert.ok(!/invoke|finance\.(rgb|bitcoin)\.(prepare|execute)/.test(uiSource('wallet/send.js')));
+});
+
+test('no module of the bitcoin pages grows past 300 lines', () => {
+  const files = ['finance.js', 'wallet.js', ...['wallet', 'protocols'].flatMap(dir => readdirSync(new URL(`../ui/${dir}/`, import.meta.url)).map(file => `${dir}/${file}`))];
+  for (const name of files) assert.ok(uiSource(name).split('\n').length <= 300, name);
+});

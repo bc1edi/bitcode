@@ -3,13 +3,13 @@ import { t } from './i18n.js';
 import { logo, sat } from './marks.js';
 import { icon } from './icons.js';
 import { word } from '../../src/work-meter.mjs';
-import { wb, nodeView } from './app.js';
+import { wb } from './app.js';
 import { loadSessions, openSession } from './data.js';
 import { $, activeRun, ago, api, confirmAction, fill, fmt, guard, h, toast } from './dom.js';
 import { closeDialog, removeAfterClose } from './kit/overlays.js';
 import { openDiff } from './editor.js';
 import { openMenu } from './menu.js';
-import { goHome, openFolder, renderShell, renderTopbar } from './shell.js';
+import { goHome, openFolder, openView, renderShell, renderTopbar } from './shell.js';
 import { S } from './state.js';
 
 // ---------- deleting chats: one, a selection, or all of them behind a typed word ----------
@@ -82,7 +82,7 @@ export function renderSidebar() {
   const el = $('sidebar'); if (!el) return;
   let moreOpen = false; try { moreOpen = localStorage.getItem(MORE_KEY) === '1'; } catch {}
   const q = S.search.trim().toLowerCase();
-  const action = (ic, label, onClick, { on = false, badge = null, kbd = null } = {}) => h('button', { class: `sact${on ? ' on' : ''}`, onClick },
+  const action = (ic, label, onClick, { on = false, badge = null, kbd = null } = {}) => h('button', { class: `sact${on ? ' on' : ''}`, 'aria-current': on ? 'page' : false, onClick },
     icon(ic), h('span', { class: 'label' }, label), badge ? h('span', { class: 'badge num' }, badge) : kbd ? h('kbd', {}, kbd) : null);
   const threadRow = s => {
     const run = activeRun(s.sessionId), waiting = S.pending.some(a => a.sessionId === s.sessionId), on = s.sessionId === S.sessionId && S.view === 'chat';
@@ -151,8 +151,8 @@ export function renderSidebar() {
     h('div', { class: 'sactions' },
       action('compose', t('newChat'), guard(() => S.projectId ? goHome(S.projectId) : openFolder()), { kbd: 'Ctrl N' }),
       searchBox || action('search', t('search'), openSearch, { kbd: 'Ctrl K' }),
-      action('bitcoin', document.documentElement.lang === 'en' ? 'Node' : 'Nodo', () => { nodeView.invalidate(); S.view = 'node'; renderShell(); }, { on: S.view === 'node' }),
-      action('bitcoin', t('bitcoin'), () => { S.view = 'bitcoin'; renderShell(); }, { on: S.view === 'bitcoin' }),
+      action('wallet', t('wa_title'), () => openView('wallet'), { on: S.view === 'wallet' }),
+      action('server', t('nd_title'), () => openView('node'), { on: S.view === 'node' }),
       action('activity', t('activity'), () => { S.view = 'activity'; renderShell(); }, { on: S.view === 'activity', badge: S.pending.length || null }),
       // Less frequent pages stay one click away under "More" (and in the Ctrl+P palette), so the sidebar leads with chats.
       action(moreOpen ? 'chevronDown' : 'chevronRight', t('moreL'), toggleMore, { on: !moreOpen && MORE_VIEWS.includes(S.view) }),
