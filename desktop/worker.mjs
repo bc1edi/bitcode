@@ -7,6 +7,7 @@ import { runAgent, systemPrompt } from '../src/agent.mjs';
 import { createEventBus } from '../src/runtime/events.mjs';
 import { runSubagent } from '../src/subagents.mjs';
 import { nodeToolSchemas } from '../src/node/tools.mjs';
+import { phoneWalletToolSchemas } from '../src/phone-wallet/tools.mjs';
 import { loadSkills, readSkillResource } from '../src/context.mjs';
 import { runSat } from '../src/sat-runtime.mjs';
 import { createFileTools, applyEdits } from '../src/file-tools.mjs';
@@ -73,6 +74,7 @@ async function run(input) {
   const bundledSkills = loadSkills(root);
   tools.push(
     ...nodeToolSchemas.map(t => ({ ...t, run: args => rpc('node.call', { name: t.name, args }) })),
+    ...phoneWalletToolSchemas.filter(t => input.phoneTools?.includes(t.name)).map(t => ({ ...t, run: args => rpc('phone.call', { name: t.name, args }) })),
     { name: 'list_skills', mutating: false, description: 'List bundled skills.', parameters: schema({}), run: () => bundledSkills.map(({ name, description }) => ({ name, description })) },
     { name: 'read_skill', mutating: false, description: 'Read an available skill.', parameters: { type: 'object', properties: { name: string, resource: string }, required: ['name'], additionalProperties: false }, run: ({ name, resource }) => { const skill = bundledSkills.find(s => s.name === name); if (!skill) throw new Error('Unknown skill'); return readSkillResource(skill, resource); } },
   );
