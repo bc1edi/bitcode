@@ -162,6 +162,10 @@ The package (amd64) also installs the CLI as `/usr/bin/bitcode`, unless another
 and blocks system suspension only while an agent run is active. See
 [desktop/](desktop/) and the [plan](docs/archive/desktop-plan.md).
 
+## Personal full node
+
+`bitcode node install` opens the Bitcoin Core wizard without requiring an AI provider. Desktop's **Node** page uses the same installer, with optional local mempool explorer, connection/adoption of existing nodes, and Merkle-assisted diagnosis. Ubuntu x64 host checks cover Signet provisioning, Mainnet adoption and lifecycle, experimental Mutinynet builds, and service startup after reboot. See [node setup](docs/fullnode.md) and the [release verification record](docs/releases/0.3.0.md) for synchronization and platform gates.
+
 ## Sats
 
 Four specialist subagents, each with a fixed role and a tool allowlist enforced
@@ -202,7 +206,7 @@ See [docs/sats.md](docs/sats.md).
 | `ui/sats/`, `assets/sats/` | The `/sats` web view and the Sats images it serves |
 | `desktop/` | Electron desktop app |
 | `integrations/`, `deps/` | QVAC and Kaleido integrations; Cashu `cdk` submodule |
-| `brand/` | Design system: tokens, logo, Sats profiles ([brand/README.md](brand/README.md)) |
+| `brand/` | Design system: W3C DTCG tokens (`tokens/*.tokens.json`), `dist/` outputs (Web, Android, CLI, 3D), `DESIGN.md`, logo, `3d/feltro/`, Sats profiles ([brand/README.md](brand/README.md)) |
 | `site/` | Website: `src/` template and i18n, `public/` what Vercel serves, `scripts/` build and checks |
 | `docs/` | Reference and Sats docs; `docs/archive/` holds completed plans |
 | `scripts/`, `tests/` | Build helpers (Cashu, Wavelength, lint, Sats assets) and the test suite |
@@ -222,7 +226,3 @@ and [development](docs/reference.md#development). Changes per version:
 ## License
 
 [MIT](LICENSE)
-
-### Personal full node
-
-`bitcode node install` opens the Bitcoin Core wizard without requiring an AI provider. Desktop's **Node** page uses the same installer, with optional local mempool explorer, connection/adoption of existing nodes, and Merkle-assisted diagnosis. Ubuntu x64 host checks cover Signet provisioning, Mainnet adoption and lifecycle, experimental Mutinynet builds, and service startup after reboot. See [node setup](docs/fullnode.md) and the [release verification record](docs/releases/0.3.0.md) for synchronization and platform gates.

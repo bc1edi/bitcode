@@ -14,7 +14,7 @@
 [Sito](https://bitcode-agent.vercel.app/it/) · [Riferimento completo (EN)](docs/reference.md) · [English](README.md)
 
 
-> **IMPORTANTE: Solo fondi di test / spesa su mainnet disattivata in attesa di revisione di sicurezza esterna.** Tutte le operazioni finanziarie funzionano esclusivamente su reti di test.
+> **IMPORTANTE: Solo fondi di test / spesa su mainnet disattivata in attesa di revisione di sicurezza esterna.** Tutte le operazioni finanziarie funzionano esclusivamente su reti di test (signet, testnet, testnet4, Mutinynet, regtest).
 
 bitcode è un agente di programmazione per il terminale che sa lavorare anche con
 Bitcoin, Lightning e asset RGB. Funziona con modelli cloud o interamente locali e
@@ -66,6 +66,8 @@ sessione con `/model` e `/models`.
 | `openai` | cloud (Responses API) | `OPENAI_API_KEY` |
 | `openrouter` | cloud | `OPENROUTER_API_KEY` |
 | `groq` | cloud | `GROQ_API_KEY` |
+| `kimi` | Kimi Platform (cloud) | `MOONSHOT_API_KEY` |
+| `kimi-code` | Kimi Code membership (cloud) | `KIMI_API_KEY` |
 | `ollama` | locale | nessuna |
 | `lmstudio` | locale | nessuna |
 | `qvac` | locale | nessuna |
@@ -162,6 +164,10 @@ quel percorso non appartenga già a un altro `bitcode`. L'app resta nella barra
 di sistema, può avviarsi al login e blocca la sospensione solo mentre un agente
 è al lavoro. Vedi [desktop/](desktop/) e il [piano](docs/archive/desktop-plan.md).
 
+## Full node personale
+
+`bitcode node install` apre il wizard Bitcoin Core anche senza un modello AI. La pagina **Nodo** del Desktop usa lo stesso installatore, con explorer mempool locale opzionale, collegamento/adozione di nodi esistenti e diagnosi assistita da Merkle. I collaudi Ubuntu x64 coprono provisioning Signet, adozione e lifecycle Mainnet, build sperimentali Mutinynet e avvio automatico dopo il riavvio del sistema. Vedi [installazione](docs/fullnode.md) e [registro dei collaudi](docs/releases/0.3.0.md) per lo stato di sincronizzazione e verifica delle piattaforme.
+
 ## Sats
 
 Quattro subagenti specializzati, ognuno con un ruolo fisso e un elenco di
@@ -202,7 +208,7 @@ Vedi [docs/sats.md](docs/sats.md).
 | `ui/sats/`, `assets/sats/` | La vista web `/sats` e le immagini dei Sats che serve |
 | `desktop/` | App desktop Electron |
 | `integrations/`, `deps/` | Integrazioni QVAC e Kaleido; submodule Cashu `cdk` |
-| `brand/` | Design system: token, logo, profili dei Sats ([brand/README.md](brand/README.md)) |
+| `brand/` | Design system: token W3C DTCG (`tokens/*.tokens.json`), output `dist/` (Web, Android, CLI, 3D), `DESIGN.md`, logo, `3d/feltro/`, profili dei Sats ([brand/README.md](brand/README.md)) |
 | `site/` | Sito: `src/` template e i18n, `public/` ciò che pubblica Vercel, `scripts/` build e controlli |
 | `docs/` | Riferimento e documenti sui Sats; `docs/archive/` contiene i piani completati |
 | `scripts/`, `tests/` | Script di build (Cashu, Wavelength, lint, asset dei Sats) e test |
@@ -222,7 +228,3 @@ e [development](docs/reference.md#development). Modifiche per versione:
 ## Licenza
 
 [MIT](LICENSE)
-
-### Full node personale
-
-`bitcode node install` apre il wizard Bitcoin Core anche senza un modello AI. La pagina **Nodo** del Desktop usa lo stesso installatore, con explorer mempool locale opzionale, collegamento/adozione di nodi esistenti e diagnosi assistita da Merkle. I collaudi Ubuntu x64 coprono provisioning Signet, adozione e lifecycle Mainnet, build sperimentali Mutinynet e avvio automatico dopo il riavvio del sistema. Vedi [installazione](docs/fullnode.md) e [registro dei collaudi](docs/releases/0.3.0.md) per lo stato di sincronizzazione e verifica delle piattaforme.
