@@ -1,7 +1,7 @@
 import { readFileSync, readdirSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
-import { listPlans } from '../../../src/plans.mjs';
+import { listPlans, readPlan } from '../../../src/plans.mjs';
 import { atomicJSON, fail, hash, loadJSON, workspacePath } from '../primitives.mjs';
 import * as G from '../git.mjs';
 import { fileVersion, projectIdFor } from './constants.mjs';
@@ -77,8 +77,9 @@ export function createProjects(ctx) {
       const notes = { text, todos: cleanTodos(todos) }; atomicJSON(notesFile(projectId), notes); return notes;
     },
     'plans.list': ({ projectId }) => {
-      return listPlans(project(projectId).root).slice(0, 50).map(({ name, file }) => {
-        const text = readFileSync(file, 'utf8').slice(0, 200_000);
+      return listPlans(project(projectId).root).slice(0, 50).flatMap(plan => {
+        const { name, file } = plan, text = readPlan(plan)?.slice(0, 200_000);
+        if (text === undefined) return [];
         return { id: name, title: (text.match(/^#\s+(.+)$/m)?.[1] || name).slice(0, 120), at: statSync(file).mtimeMs, text: redactor.text(text) };
       });
     },
