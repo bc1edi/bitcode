@@ -4,7 +4,8 @@
   <string name="bitcode_wallet_phrase_title">Recovery phrase</string>
   <string name="bitcode_wallet_quiz_title">Check the phrase</string>
   <string name="bitcode_wallet_restore_title">Restore</string>
-  <string name="bitcode_wallet_test_network">Test network</string>
+  <string name="bitcode_wallet_network" translatable="false">Mutinynet</string>
+  <string name="bitcode_wallet_test_network">Mutinynet. Test network</string>
   <string name="bitcode_wallet_back">Back</string>
   <string name="bitcode_wallet_warning_heading">Get pen and paper</string>
   <string name="bitcode_wallet_warning_lead">You are about to see 12 words. Write them down in order and keep them away from the phone.</string>

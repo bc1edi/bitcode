@@ -13,6 +13,7 @@ import { Text } from '../../ui/Text';
 import { useTheme } from '../../ui/theme';
 import { space } from '../../ui/tokens.ts';
 import { longDate } from '../../ui/wallet/days.ts';
+import { MutinynetMark } from '../../ui/wallet/TestNetwork';
 import { useRequest } from '../../ui/wallet/useRequest';
 import { useWalletText } from '../../ui/wallet/useWalletText';
 import { WalletIcon, type WalletIconName } from '../../ui/wallet/WalletIcon';
@@ -60,7 +61,7 @@ export default function WalletSettings({ onBack, onBackup, onServer, onApp, onEr
         <Problem text={phrase.problem} style={styles.problem} />
         <Card title={t('network')}>
           <CardRow icon={icon('server')} label={t('server')} detail={servers?.kind === 'own' ? servers.esploraUrl : t('server_public')} trailing={more} onPress={onServer} />
-          <CardRow icon={icon('testNetwork')} label="Mutinynet" detail={`${t('test_network')}. ${t('test_noValue')}`} />
+          <CardRow icon={<MutinynetMark size={22} />} label="Mutinynet" detail={`${t('test_network')}. ${t('test_noValue')}`} />
           <CardRow icon={icon('shield')} label={t('token_test', { ticker: testToken.ticker })} detail={t('set_token')} trailing={more} onPress={() => setDialog('token')} />
         </Card>
         <Card title={t('set_look')}>

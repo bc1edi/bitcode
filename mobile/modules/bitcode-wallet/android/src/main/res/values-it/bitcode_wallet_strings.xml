@@ -4,7 +4,7 @@
   <string name="bitcode_wallet_phrase_title">Frase di recupero</string>
   <string name="bitcode_wallet_quiz_title">Verifica la frase</string>
   <string name="bitcode_wallet_restore_title">Ripristina</string>
-  <string name="bitcode_wallet_test_network">Rete di prova</string>
+  <string name="bitcode_wallet_test_network">Mutinynet. Rete di prova</string>
   <string name="bitcode_wallet_back">Indietro</string>
   <string name="bitcode_wallet_warning_heading">Prepara carta e penna</string>
   <string name="bitcode_wallet_warning_lead">Stai per vedere 12 parole. Scrivile in ordine e conservale lontano dal telefono.</string>

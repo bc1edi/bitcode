@@ -1,4 +1,5 @@
 import { StyleSheet, View } from 'react-native';
+import { BundledImage } from '../BundledImage';
 import { font } from '../fonts';
 import { Text } from '../Text';
 import { useTheme } from '../theme';
@@ -6,15 +7,20 @@ import { space } from '../tokens.ts';
 import { useWalletText } from './useWalletText';
 import { WalletIcon } from './WalletIcon';
 
+/** In the colors of its own logo, on both themes. */
+export function MutinynetMark({ size = 20 }: { size?: number }) {
+  return <BundledImage source={require('./icons/mutinynet.svg')} style={{ width: size, height: size }} contentFit="contain" accessible={false} />;
+}
+
 export function TestBadge() {
   const t = useWalletText();
   const theme = useTheme();
   return (
     <View style={styles.place}>
-      <View style={[styles.badge, { borderColor: theme.lineStrong }]}>
-        <WalletIcon name="testNetwork" size={16} />
+      <View accessible accessibilityLabel={`Mutinynet. ${t('test_network')}`} style={[styles.badge, { borderColor: theme.lineStrong }]}>
+        <MutinynetMark />
         <Text variant="small" style={styles.strong}>
-          {t('test_network')}
+          Mutinynet
         </Text>
       </View>
     </View>
