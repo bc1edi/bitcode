@@ -38,7 +38,8 @@ controllare il file scaricato.
 ## App Android
 
 L'app Android legge le chat di bitcode Desktop e permette di scrivere dal
-telefono, sulla rete di casa. Ogni release dalla 1.2.0 include l'APK. Vedi
+telefono, sulla rete di casa. Ogni release dalla 1.2.0 include l'APK. Dalla
+1.3.0 ha anche un [wallet](docs/mobile-wallet.md) per bitcoin e USDT di prova. Vedi
 [bitcode per Android](docs/mobile.md) (in inglese).
 
 ## Usalo nel terminale
