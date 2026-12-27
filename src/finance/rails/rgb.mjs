@@ -1,7 +1,7 @@
 // @ts-check
 import { mcpConnect, mcpResult } from "../../mcp.mjs";
 import { formatUnits, parseRgbInvoiceDetails, parseUnits } from "../../rgb/format.mjs";
-import { FEE_RATE, deliverySatsFor, listNodeTransfers, listNodeUnspents, readRecipientKeys, rlnRequest, sendRgbBody } from "../../rgb/node-api.mjs";
+import { FEE_RATE, deliverySatsFor, listNodeOutgoing, listNodeTransfers, listNodeUnspents, readRecipientKeys, rlnRequest, sendRgbBody } from "../../rgb/node-api.mjs";
 import { maxSendFeeSats } from "../../rgb/send-fee.mjs";
 import { isSameNetwork } from "../../bitcoin/signet.mjs";
 import { ACTIVE_STATES, railOf } from "../store.mjs";
@@ -207,6 +207,13 @@ async function readSpendableSats(ctx) {
   return total;
 }
 
+/** Reads the balance last, so it is never older than the list of sent transactions. */
+async function readBalance(ctx) {
+  const outgoing = ctx.nodeRequest ? await listNodeOutgoing(ctx.nodeRequest).catch(() => []) : [];
+  const deducted = new Set(outgoing.map(({ txid }) => txid));
+  return { balanceSats: await readSpendableSats(ctx), isDeducted: sent => deducted.has(sent.txid) };
+}
+
 async function readFeeLimitSats(ctx, { assetId, baseUnits, amountSats }) {
   if (!ctx.nodeRequest) throw new Error("the maximum network fee cannot be worked out without the RGB node API; set RLN_NODE_URL");
   const unspents = await listNodeUnspents(ctx.nodeRequest);
@@ -385,7 +392,6 @@ export function createRgbRail({ mcpImpl, fetchImpl = fetch } = {}) {
 
       const baseUnits = Number(units);
       const feeLimitSats = await readFeeLimitSats(ctx, { assetId: asset.asset_id, baseUnits, amountSats: intent.amountSats });
-      const balanceSats = await readSpendableSats(ctx);
 
       return {
         wallet: ctx.identity,
@@ -398,7 +404,7 @@ export function createRgbRail({ mcpImpl, fetchImpl = fetch } = {}) {
         amountSats: intent.amountSats,
         feeRate: FEE_RATE,
         feeLimitSats,
-        balanceSats,
+        ...await readBalance(ctx),
         to: intent.recipientId,
         transportEndpoints: intent.transportEndpoints,
         ...(recipientKeys ? { recipientKeys } : {}),
@@ -427,7 +433,7 @@ export function createRgbRail({ mcpImpl, fetchImpl = fetch } = {}) {
       const spendable = BigInt(asset.balance?.spendable ?? 0);
       if (spendable < BigInt(p.baseUnits)) throw new Error("insufficient live spendable RGB balance");
       if (!(await readFeeLimitSats(ctx, p) <= p.feeLimitSats)) throw new Error("the network fee may now exceed the approved maximum; prepare the payment again");
-      return { balanceSats: await readSpendableSats(ctx) };
+      return readBalance(ctx);
     },
 
     reference: p => p.txid || (p.sendStartedAt ? p.to : null),

@@ -49,6 +49,23 @@ test("proposal is reviewed, consumed once, and reconciled without exposing PSBT"
   assert.equal((await reconcileBitcoin(x.config, proposal.id, x)).status, "confirmed");
 });
 
+test("a sent bitcoin payment leaves the reserve once the balance no longer counts its inputs", async t => {
+  const x = setup(t);
+  let sats = 100_000, outpoints = [`${createHash("sha256").update("tb1first").digest("hex")}:0`];
+  x.walletImpl.balance = async () => ({ sats, outpoints });
+  setFinancePolicy({ ...x.policy, minReserveSats: 75_000 }, { root: x.root });
+  const prepare = to => prepareBitcoin(x.config, { ...x, to, amountSats: 10_000, feeRate: 2 });
+  await executeBitcoin(x.config, (await prepare("tb1first")).id, { ...x, approve: () => true });
+
+  sats = 89_500;
+  await assert.rejects(prepare("tb1second"), /minimum reserve/, "the inputs are still in the balance");
+  outpoints = undefined;
+  await assert.rejects(prepare("tb1second"), /minimum reserve/, "the wallet did not name the outputs it counted");
+  outpoints = [`${"b".repeat(64)}:1`];
+  const second = await prepare("tb1second");
+  assert.equal((await executeBitcoin(x.config, second.id, { ...x, approve: () => true })).status, "submitted");
+});
+
 test("reading finance status does not create or modify the finance directory", t => {
   const base = mkdtempSync(path.join(tmpdir(), "bitcode-finance-read-"));
   const old = process.env.BITCODE_HOME;

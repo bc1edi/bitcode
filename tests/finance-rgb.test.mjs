@@ -432,10 +432,11 @@ test("settings and proposals saved as signet still work on a custom signet node"
 const SEALED_EXPIRY = Math.floor(Date.now() / 1000) + 7_200;
 const SEALED_INVOICE = `rgb:~/~/~/sbc:utxob:_sealedRecipient-abcdef012345?expiry=${SEALED_EXPIRY}&pk=${"4a".repeat(32)}&endpoints=rpcs://proxy.iriswallet.com/1.0/json-rpc`;
 
-function sealedNode(x, decoded = {}, unspents = [unspent(32_000, 93_000_000)]) {
+function sealedNode(x, decoded = {}, unspents = [unspent(32_000, 93_000_000)], transactions = []) {
   const requests = [];
   const nodeRequest = async (route, body) => {
     if (route === "/listunspents") return { unspents };
+    if (route === "/listtransactions") return { transactions };
     requests.push([route, body]);
     if (route === "/sendrgb") return { txid: "cd".repeat(32) };
     if (route === "/listtransfers") return { transfers: requests.filter(([sent]) => sent === "/sendrgb").flatMap(([, { recipient_map }]) => recipient_map[USDT].map(to => ({ kind: "Send", status: "Settled", txid: "cd".repeat(32), recipient_id: to.recipient_id, requested_assignment: to.assignment }))) };
@@ -532,6 +533,34 @@ test("a blinded RGB send of 0 sats keeps the daily limit and the minimum reserve
   balance(null);
   await assert.rejects(executeProposal({ rgb: rail }, {}, p.id, { root: x.root, approve: () => true }), /did not report its BTC balance/);
   assert.equal(requests.some(([route]) => route === "/sendrgb"), false);
+});
+
+test("a sent RGB payment leaves the reserve only once the node lists it as spent", async t => {
+  const x = setup(t), transactions = [], txid = "cd".repeat(32);
+  let sats = 10_000;
+  x.mcp.getBalances = async () => ({ btc_onchain: { vanilla_spendable_sats: sats } });
+  const { rail } = sealedNode(x, {}, undefined, transactions);
+  const { rail: unreadable } = sealedNode(x, {}, undefined, null);
+  const prepare = (name, from = rail) => prepareProposal(from, {}, { assetId: USDT, invoice: SEALED_INVOICE.replace("_sealed", name), amount: "1" }, { root: x.root });
+  const execute = ({ id }) => executeProposal({ rgb: rail }, {}, id, { root: x.root, approve: () => true });
+  setFinancePolicy({ maxPaymentSats: 1_000, dailyLimitSats: 9_000, maxFeeSats: 1_000, minReserveSats: 8_000 }, { root: x.root });
+
+  await execute(await prepare("_first"));
+  sats -= 464;
+  await assert.rejects(prepare("_second"), /minimum reserve/, "no evidence that the balance excludes the first payment");
+  transactions.push({ transaction_type: "RgbSend", txid, sent: 0, received: 1_000, fee: 464 });
+  await assert.rejects(prepare("_second"), /minimum reserve/, "the listed transaction spent nothing of this node");
+  transactions[0] = { transaction_type: "RgbSend", txid, sent: 32_000, received: 31_536, fee: 464 };
+  await assert.rejects(prepare("_second", unreadable), /minimum reserve/, "the node could not list its transactions");
+
+  const second = await prepare("_second");
+  assert.equal(financeStatus({ root: x.root }).proposals[0].status, "submitted");
+  assert.equal(second.isDeducted, undefined);
+  await assert.rejects(prepare("_third"), /minimum reserve/, "a payment that was not sent stays reserved");
+  assert.equal((await execute(second)).status, "submitted");
+
+  setFinancePolicy({ maxPaymentSats: 1_000, dailyLimitSats: 2_000, maxFeeSats: 1_000, minReserveSats: 0 }, { root: x.root });
+  await assert.rejects(prepare("_third"), /daily limit/, "sent payments still count in the daily limit");
 });
 
 test("an RGB node that cannot state its identity is not treated as another wallet", async t => {

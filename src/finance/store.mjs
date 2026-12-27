@@ -161,7 +161,16 @@ export const reservedSats = proposal => BigInt(proposal.amountSats ?? 0) + BigIn
 // the day they were prepared.
 const spendingDay = proposal => (proposal.sendStartedAt || proposal.createdAt || "").slice(0, 10);
 
-export function checkPolicy(policy, proposal, state, now = new Date()) {
+/**
+ * `isDeducted` tells which sent proposals the proposal's balance no longer
+ * holds; they count in the daily limit but not a second time in the reserve.
+ * @param {any} policy
+ * @param {any} proposal
+ * @param {any} state
+ * @param {Date} [now]
+ * @param {(sent: any) => boolean} [isDeducted]
+ */
+export function checkPolicy(policy, proposal, state, now = new Date(), isDeducted = () => false) {
   validatePolicy(policy);
   if ((proposal.amountSats ?? 0) > policy.maxPaymentSats) throw new Error("payment exceeds per-payment limit");
   const highestFeeSats = proposal.feeLimitSats ?? proposal.feeSats ?? 0;
@@ -171,7 +180,7 @@ export function checkPolicy(policy, proposal, state, now = new Date()) {
   const spent = state.proposals.filter(p => !RELEASED_STATES.has(p.status) && (spendingDay(p) === day || ACTIVE_STATES.has(p.status)))
     .reduce((sum, p) => sum + reservedSats(p), 0n);
   if (spent + satsNeeded > BigInt(policy.dailyLimitSats)) throw new Error("daily limit or existing reservations exceeded");
-  const reserved = state.proposals.filter(p => ACTIVE_STATES.has(p.status) && walletOf(p) === walletOf(proposal))
+  const reserved = state.proposals.filter(p => ACTIVE_STATES.has(p.status) && walletOf(p) === walletOf(proposal) && !isDeducted(p))
     .reduce((sum, p) => sum + reservedSats(p), 0n);
   if (BigInt(proposal.balanceSats) - reserved - satsNeeded < BigInt(policy.minReserveSats)) throw new Error("minimum reserve would be breached");
 }

@@ -66,6 +66,17 @@ export async function listNodeUnspents(request) {
   return unspents;
 }
 
+/**
+ * Transactions that spent bitcoin of this node. The node subtracts them from its
+ * balance as soon as it lists them, before they confirm.
+ * @param {(route: string, body: any) => Promise<any>} request
+ */
+export async function listNodeOutgoing(request) {
+  const { transactions } = await request("/listtransactions", { skip_sync: false });
+  if (!Array.isArray(transactions)) throw new Error("the RGB node did not list its transactions");
+  return transactions.filter(transaction => transaction.txid && Number(transaction.sent) > 0);
+}
+
 /** @param {any} proposal @param {number} [nowSecs] */
 export function sendRgbBody(proposal, nowSecs = Math.floor(Date.now() / 1000)) {
   const { publicKey, encryption, expirationTimestamp } = proposal.recipientKeys;

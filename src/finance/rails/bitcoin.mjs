@@ -17,6 +17,16 @@ export function bitcoinNetworkContext(config) {
   return ctx;
 }
 
+/** A sent payment is out of the balance once the balance no longer counts its inputs. */
+async function readBalance(ctx) {
+  const { sats, outpoints } = await ctx.wallet.balance({ gap: 20 });
+  const counted = Array.isArray(outpoints) ? new Set(outpoints) : null;
+  return {
+    balanceSats: sats,
+    isDeducted: sent => !!(counted && sent.txid && sent.outpoints?.length && !sent.outpoints.some(outpoint => counted.has(outpoint))),
+  };
+}
+
 /** @param {{ walletImpl?: any, apiImpl?: any }} [impls] @returns {import("../engine.mjs").RailAdapter} */
 export function createBitcoinRail({ walletImpl, apiImpl } = {}) {
   return {
@@ -35,10 +45,9 @@ export function createBitcoinRail({ walletImpl, apiImpl } = {}) {
       const built = await ctx.wallet.createPsbt({ to: intent.to, amountSats: intent.amountSats, feeRate: rate });
       if (!Array.isArray(built.outpoints) || !built.outpoints.length || built.outpoints.some(x => typeof x !== "string" || !OUTPOINT.test(x)))
         throw new Error("wallet did not identify the unsigned transaction inputs");
-      const balance = await ctx.wallet.balance({ gap: 20 });
       return {
         wallet: ctx.wallet.file, to: built.to, amountSats: built.amountSats, feeSats: built.feeSats, feeRate: built.feeRate,
-        balanceSats: balance.sats, outpoints: built.outpoints, psbt: built.psbt,
+        ...await readBalance(ctx), outpoints: built.outpoints, psbt: built.psbt,
       };
     },
     conflicts(proposal, proposals) {
@@ -47,10 +56,10 @@ export function createBitcoinRail({ walletImpl, apiImpl } = {}) {
     },
     async live(ctx, p) {
       if (p.wallet !== ctx.wallet.file) throw new Error("proposal changed, expired or policy changed");
-      const balance = await ctx.wallet.balance({ gap: 20 });
+      const balance = await readBalance(ctx);
       const available = new Set((await ctx.wallet.listUtxos({ gap: 20 })).map(u => `${u.txid}:${u.vout}`));
       if (p.outpoints.some(outpoint => !available.has(outpoint))) throw new Error("proposal input was spent or is no longer available");
-      return { balanceSats: balance.sats };
+      return balance;
     },
     reference: p => p.txid || null,
     async execute(ctx, p, record) {

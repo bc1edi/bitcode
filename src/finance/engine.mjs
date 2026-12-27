@@ -14,9 +14,9 @@ const withoutPrivate = obj => Object.fromEntries(Object.entries(obj).filter(([ke
  * @property {string} rail
  * @property {(config: any) => any} context resolves the network and clients; `network` must be set
  * @property {(input: any) => { amountSats: number } & Record<string, any>} intent validates input before any network call
- * @property {(ctx: any, intent: any, policy: any) => Promise<Record<string, any>>} prepare returns bound fields; `expiresAt` may shorten the proposal lifetime
+ * @property {(ctx: any, intent: any, policy: any) => Promise<Record<string, any>>} prepare returns bound fields, except `expiresAt`, which may shorten the proposal lifetime, and `isDeducted`, as in `live`
  * @property {(proposal: any, proposals: any[]) => string | null} [conflicts] rejects a proposal that collides with another one
- * @property {(ctx: any, proposal: any) => Promise<{ balanceSats: number }>} live re-reads balances right before execution
+ * @property {(ctx: any, proposal: any) => Promise<{ balanceSats: number, isDeducted?: (sent: any) => boolean }>} live re-reads balances right before execution; `isDeducted` is true only for sent proposals that this balance surely no longer holds
  * @property {(proposal: any) => string | null} reference identifier to reconcile by once execution started
  * @property {(ctx: any, proposal: any, record: (patch: object, type: string) => void) => Promise<{ status: string } & Record<string, any>>} execute
  * @property {(ctx: any, proposal: any) => Promise<{ status: string } & Record<string, any>>} reconcile
@@ -77,7 +77,7 @@ export async function prepareProposal(adapter, config, input, { root = process.c
     throw new Error(isAssetRail ? "amountSats must be a nonnegative safe integer" : "amountSats must be a positive safe integer");
   }
   if (intent.amountSats > policy.maxPaymentSats) throw new Error("payment exceeds per-payment limit");
-  const { expiresAt: railExpiry, ...draft } = await adapter.prepare(ctx, intent, policy);
+  const { expiresAt: railExpiry, isDeducted, ...draft } = await adapter.prepare(ctx, intent, policy);
   const lifetimeEnd = Math.min(now.getTime() + PROPOSAL_TTL_MS, railExpiry ? new Date(railExpiry).getTime() : Infinity);
   if (lifetimeEnd <= now.getTime()) throw new Error("payment request has already expired");
   /** @type {Record<string, any>} */
@@ -92,7 +92,7 @@ export async function prepareProposal(adapter, config, input, { root = process.c
     if (current.proposals.some(p => p.id === proposal.id)) throw new Error("identical proposal already exists");
     const conflict = adapter.conflicts?.(proposal, current.proposals);
     if (conflict) throw new Error(conflict);
-    checkPolicy(current.policy, proposal, current, now);
+    checkPolicy(current.policy, proposal, current, now, isDeducted);
     current.proposals.push(proposal);
     audit("prepared", proposal.id, {
       rail: proposal.rail, network: proposal.network, amountSats: proposal.amountSats,
@@ -126,7 +126,7 @@ export async function executeProposal(rails, config, id, { approve, root = proce
     const p = assertProposal(state, id);
     const approvedAt = currentTime();
     if (p.policyVersion !== state.policyVersion || new Date(p.expiresAt) <= approvedAt) throw new Error("proposal changed, expired or policy changed");
-    checkPolicy(state.policy, { ...p, balanceSats: live.balanceSats }, { ...state, proposals: state.proposals.filter(x => x.id !== id) }, approvedAt);
+    checkPolicy(state.policy, { ...p, balanceSats: live.balanceSats }, { ...state, proposals: state.proposals.filter(x => x.id !== id) }, approvedAt, live.isDeducted);
     p.status = "executing";
     audit("approved", id, { rail: adapter.rail, policyVersion: p.policyVersion });
     return { ...p };
