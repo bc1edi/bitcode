@@ -713,6 +713,40 @@
     }
   },
   {
+    "name": "copy of a third wallet",
+    "request": {
+      "method": "PUT",
+      "path": "/api/v1/wallet/backup",
+      "headers": {
+        "Bitcode-App": "android/1.4.0",
+        "Authorization": "Bearer 1aFcdNNlzfgh76sVKT3nrhg_lnMEoI9Qr5h7WDsXSZ4",
+        "Content-Type": "application/json"
+      },
+      "schema": "WalletBackupRequest",
+      "body": {
+        "walletId": "O1a3Jm0xTn2cQpZbG7hR5g",
+        "madeAt": 1798304400000,
+        "sha256": "BcpokC4ypxBY82M6mpPEwwp7wcwEOjziYpjY-MijVqc",
+        "data": "ZXhhbXBsZSBieXRlcyBvZiBhbiBlbmNyeXB0ZWQgY29weSwgdHdv"
+      }
+    },
+    "response": {
+      "status": 409,
+      "headers": {
+        "Content-Type": "application/json; charset=utf-8",
+        "Cache-Control": "no-store",
+        "Bitcode-Protocols": "1"
+      },
+      "schema": "ErrorResponse",
+      "body": {
+        "error": {
+          "code": "COPY_WALLET_LIMIT",
+          "message": "Copies of two other wallets are already stored"
+        }
+      }
+    }
+  },
+  {
     "name": "list copies",
     "request": {
       "method": "GET",

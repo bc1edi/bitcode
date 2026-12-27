@@ -3,5 +3,10 @@
     "code": "COPY_NOT_FOUND",
     "status": 404,
     "action": "reread"
+  },
+  {
+    "code": "COPY_WALLET_LIMIT",
+    "status": 409,
+    "action": "tell_user"
   }
 ]

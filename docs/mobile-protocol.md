@@ -481,8 +481,8 @@ The minimum app version does not change. In app 1.3 `ROUTE_NOT_FOUND` stops ever
 
 ### Rules for both parts
 
-- Sharing is off until the user turns it on, on the phone, on a screen that lists what leaves it. Desktop can neither turn it on nor ask for it. It starts off again after every new link.
-- Saving copies on the computer has its own switch on the phone, also off at first.
+- The phone has three switches: sharing, copies and proposals. All are off at first and after every new link. Desktop can neither turn them on nor ask for them.
+- Sharing covers the Wallet page and the agent. Before turning it on, the phone lists what leaves it and says that the agent on the computer can read it, and that with a cloud model balances and movements also leave the computer.
 - Requests and answers need a token and follow the checks, headers and common errors of the other routes. Desktop takes the phone's identity from the token. No body has a device id.
 - The phone never sends a receiving address, a transaction id, the recovery phrase, a key, a password, a server address or a wallet file that is not encrypted. Unknown fields are `INVALID_REQUEST`, so one added by mistake is refused.
 - Amounts are strings of decimal digits in whole base units: sats for bitcoin, the smallest unit for a token. There is no sign, decimal point or leading zero. The maximum is 2100000000000000 for bitcoin and 18446744073709551615 for a token. Neither side may convert them to a floating point number.
@@ -493,7 +493,7 @@ The minimum app version does not change. In app 1.3 `ROUTE_NOT_FOUND` stops ever
 | Route | Part | Success | Body limit | Limit per phone | Specific errors |
 | --- | --- | --- | --- | --- | --- |
 | `PUT /wallet/state` | A | 200 | 64 KiB | 30 per minute | |
-| `PUT /wallet/backup` | A | 201 or 200 | 7 MiB | 6 per minute | |
+| `PUT /wallet/backup` | A | 201 or 200 | 7 MiB | 6 per minute | `COPY_WALLET_LIMIT` |
 | `GET /wallet/backup` | A | 200 | | 12 per minute | `COPY_NOT_FOUND` |
 
 These requests also count toward the 120 per minute of the phone. The files Desktop writes for them have permissions `0600` and are written atomically. If one cannot be read or written the answer is `UNAVAILABLE`, never an empty result.
@@ -501,6 +501,7 @@ These requests also count toward the 120 per minute of the phone. The files Desk
 | Code | Status | Action |
 | --- | --- | --- |
 | `COPY_NOT_FOUND` | 404 | `reread` |
+| `COPY_WALLET_LIMIT` | 409 | `tell_user` |
 
 ### Part A: sharing balances and movements
 
@@ -557,22 +558,28 @@ The phone encrypts the copy before it leaves the wallet module. Desktop checks t
 
 The answer has `copyId`, `receivedAt` and `duplicate`. The `copyId` is `c_` followed by the first 32 hexadecimal characters of the hash. Desktop answers only after the file is safely on disk, with 201 for a new copy. If it still has the same bytes from this phone, it answers 200 with `duplicate: true` and the first `receivedAt`. The app marks a copy as stored only after one of these answers.
 
-Desktop keeps the three most recent copies of each phone by `receivedAt`, and deletes an older one only after the new one is saved. It chooses the file names. Copies do not expire.
+Desktop keeps the three most recent copies of each wallet of a phone, by `receivedAt`, and deletes an older one only after the new one is saved. The copies of a new wallet therefore never push out those of the old one. It keeps copies of at most two wallets per phone. A copy of a third is refused with `COPY_WALLET_LIMIT` and nothing is deleted: the app says that the user has to delete the copies of one wallet on Desktop first. Desktop chooses the file names. Copies do not expire.
+
+The size limit is provisional until real copies have been measured.
 
 This route has 60 seconds to receive the body instead of 10. The app checks the size before sending, because a refused body over 1 MiB can end in a closed connection without an answer. A copy that is too large stays available as a file on the phone.
 
 `GET /wallet/backup` returns `copies`, newest first, without the data. Each has `copyId`, `walletId`, `origin`, `madeAt`, `receivedAt`, `bytes`, `sha256` and `outdated`. `GET /wallet/backup?copy=<copyId>` returns `copy` and `data`. Any other query is `INVALID_REQUEST`. Both can be repeated freely.
 
-- `origin` is `this_phone`, or `other_phone` for copies that the user has released on Desktop to this phone. A reinstalled app or a new phone has a new device id and sees no copy until then. Desktop releases the copies of one removed phone at a time, so the list has at most six.
-- `outdated` is `true` when a newer copy of the same wallet exists or the phone reported changes in `latestCopy`, `false` when the last report said there were none, and `null` when Desktop does not know. Desktop saves the last report next to the copy, so the warning survives when the state is deleted.
+- `origin` is `this_phone`, or `other_phone` for copies that the user has released on Desktop to this phone. A reinstalled app or a new phone has a new device id and sees no copy until then. Desktop releases the copies of one removed phone at a time, so the list has at most 12 copies: six of its own and six released.
+- `outdated` is `true` when the phone has stored a newer copy of the same wallet or reported changes in `latestCopy`, `false` when the last report said there were none, and `null` when Desktop does not know. Desktop saves the last report next to the copy, so the warning survives when the state is deleted.
 
 Before restoring, the app checks the hash and warns if `outdated` is not `false`. `false` is only as recent as the last report, so the wallet still compares the copy with the chain and blocks itself on a contradiction. Restoring also needs the 12 words and the password, typed on the phone.
 
+#### Automatic copies
+
+The user types the password once, when turning copies on. The phone derives the key for the copies from it and keeps only that key, protected by Android Keystore. It does not keep the password. Turning copies off deletes the key. Every copy uses a new nonce, also when the wallet has not changed. Restoring never uses the stored key: it always asks for the password and the 12 words.
+
 ### Part A: removing the phone
 
-Revoking a phone deletes its state and its revision after step 2 of [Revocation](#revocation). Its encrypted copies stay on the computer, because a lost phone is when they are needed, until the user deletes them there. A new certificate has the same effect on every phone.
+Revoking a phone deletes its state and its revision after step 2 of [Revocation](#revocation). Its encrypted copies stay on the computer, because a lost phone is when they are needed, until the user deletes them on Desktop. A phone linked later, or the same one after a reinstall, can read them only after the user has released them to it on Desktop. A new certificate has the same effect on every phone.
 
-On `revoked` or `DEVICE_NOT_LINKED` the app turns both switches off and deletes the revision and the key of the movement ids. It must not delete the wallet, its history or the phrase.
+On `revoked` or `DEVICE_NOT_LINKED` the app turns the three switches off and deletes the revision, the key of the movement ids and the key of the copies. It must not delete the wallet, its history or the phrase.
 
 ### Part B: proposals
 
@@ -591,7 +598,7 @@ The agent on the computer proposes a payment from the phone's wallet. The phone 
 
 The state with sharing on gains an optional `acceptsProposals`, which the app sends only to a Desktop with `wallet.propose`. Missing means `false`. It has its own switch on the phone, off at first, and turning sharing off turns it off too.
 
-Desktop creates a proposal only if all of these hold: the phone is linked, its last state has `acceptsProposals: true`, it has no proposal in state `open`, `signing` or `uncertain`, and the chat is not unattended. Desktop checks this and saves the proposal in one step, before announcing it.
+Desktop creates a proposal only for its [phone wallet](#the-phone-wallet-on-desktop), and only if all of these hold: the phone is linked, its last state has `acceptsProposals: true`, it has no proposal in state `open`, `signing` or `uncertain`, and the chat is not unattended. Desktop checks this and saves the proposal in one step, before announcing it.
 
 `GET /wallet/proposals` returns `proposals`, with one item or none. It lists the proposal in state `open` or `signing` that belongs to the calling phone. When there is none, or proposals are not accepted, the list is empty.
 
@@ -616,7 +623,7 @@ There is no fee field. The destination is the one address in this protocol. It i
 
 1. The phone reads the proposal and saves it by id. If the id is known with different content, it refuses it with `PROPOSAL_CHANGED`.
 2. The wallet prepares the payment as it does for one typed by the user, with its own checks and fee. The screen shows the origin chat, the full recipient, the amount, the fee, its own verification of the token and a warning if the recipient is new. Chat name and reason are plain text, marked as written by the agent.
-3. When the user presses Confirm, the phone saves the id as `signing` and reports `signing`. It continues only after a 200. Without an answer, or with an error, it does not sign and can repeat the report until the proposal expires.
+3. When the user presses Confirm, the phone saves the id as `signing` and reports `signing`. It continues only after a 200, so a payment cannot be signed while the computer is unreachable. Without an answer, or with an error, it does not sign and can repeat the report until the proposal expires.
 4. It saves that the payment has been handed to the wallet, then asks for the fingerprint or the PIN and signs once. If either save fails, it does not sign.
 5. It saves the result and reports it, repeating at every connection until Desktop answers.
 
@@ -649,22 +656,13 @@ When a state arrives with `acceptsProposals` false or sharing off, Desktop withd
 
 Revoking the phone withdraws the `open` proposal too. Revocation does not undo a payment that the user has already confirmed. The phone can no longer report it, so the chat reads "to be checked on the phone". The app deletes proposals that were never confirmed and keeps the record of the others with the wallet.
 
-### Open decisions
+### The phone wallet on Desktop
 
-The contract uses the choice in the second column until each one is confirmed.
+Several phones can share at the same time, but Desktop has one "phone wallet". The user can choose it on Desktop among the linked phones. Without a choice it is the phone that has been sharing for the longest time. The Wallet page shows that phone, the agent reads it, and new proposals go to it. The other phones are not told.
 
-| Question | Used here | Alternative |
-| --- | --- | --- |
-| Part A shares data with the agent? | Only the Wallet page reads it. A cloud model would send it off the computer | Let the agent read it, with the warning on the consent screen |
-| What does one switch turn on? | Three switches: sharing, copies, proposals | One switch for all |
-| What happens to copies when a phone is removed? | They stay until deleted on Desktop | Delete them with the phone |
-| Who can read them after a reinstall? | A phone to which the user releases them on Desktop | Every linked phone |
-| Three copies of what? | Of each phone, as in the plan. Three copies of a new wallet push out those of the old one | Three of each wallet |
-| Who types the password of an automatic copy? | Not defined. Today the user types it for every copy | Keep a key for copies on the phone, with a way to recover it |
-| How large is a copy? | At most 5 MiB. The size of real copies has not been measured | Send it in pieces |
-| Must the phone reach Desktop to sign a proposal? | Yes, to report `signing`. It prevents an expired proposal from being paid and proposed again | Sign offline and accept that risk |
-| Which phone gets a proposal when several accept them? | Not defined. A proposal belongs to one phone | The user picks a default phone on Desktop |
-| Which phone does the Wallet page show? | Not defined. `wallet.overview` has room for one | The most recently used, or a list |
+Changing the choice does not move a proposal: one already made stays with its phone and keeps its rules. A choice ends when that phone is removed. A chosen phone that stops sharing stays chosen, and the page shows it as not shared.
+
+The agent can read the shared data and propose a payment. It cannot turn anything on, choose the phone, delete or release copies, or withdraw or close a proposal. Neither can the shell it uses. Desktop accepts those commands only from its own window. An unattended chat can neither read the phone wallet nor propose.
 
 ## Address and certificate changes
 
@@ -701,6 +699,7 @@ What it does not protect against:
 - Denial of service. Any device on the network can use up connections or trigger the limits for its own address.
 - Port forwarding. The address checks refuse public sources, but a router or proxy that rewrites the source address makes a remote connection look local.
 - Shared balances. Anyone with access to the user's account on the computer can read them. Amount and time can be enough to find a transaction on a public chain, even without its id.
+- Shared data and cloud models. When the agent uses a cloud model, the balances and movements it reads go to that provider.
 - Copies on the computer. Someone who takes one can try passwords on it without limits, and Desktop can delete a copy or return an older one. The words are still needed to spend.
 - Misleading proposals. A compromised computer, or a file that influences the agent, can propose any recipient with a convincing reason. The phone can show what will be signed, and only the user can tell whether it is right.
 - Content that influences the model. Text in a chat or a project can lead the agent to act within its mode, whether the message came from the phone or the computer.

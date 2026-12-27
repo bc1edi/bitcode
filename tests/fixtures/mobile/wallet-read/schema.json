@@ -387,7 +387,7 @@
       "properties": {
         "copies": {
           "type": "array",
-          "maxItems": 6,
+          "maxItems": 12,
           "items": {
             "$ref": "#/definitions/Copy"
           }
@@ -474,6 +474,32 @@
               "properties": {
                 "code": {
                   "const": "COPY_NOT_FOUND"
+                },
+                "message": {
+                  "type": "string",
+                  "maxLength": 200
+                }
+              }
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "error"
+          ],
+          "properties": {
+            "error": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "code",
+                "message"
+              ],
+              "properties": {
+                "code": {
+                  "const": "COPY_WALLET_LIMIT"
                 },
                 "message": {
                   "type": "string",
