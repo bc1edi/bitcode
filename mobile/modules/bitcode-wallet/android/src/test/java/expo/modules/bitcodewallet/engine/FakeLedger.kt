@@ -98,7 +98,7 @@ internal class FakeLibrary : LedgerLibrary {
     override fun newAddress() = "tb1pmine"
     override fun newInvoice(assetId: String?, amount: ULong?, expiresAt: Long, proxyUrl: String) = "rgb:${assetId ?: "~"}/$amount"
     override fun funds() = BitcoinFunds(sats, colored)
-    override fun assets() = if (tokens == 0uL) emptyList() else listOf(LedgerAsset(tokenId, "USDT", "Tether USD", 6, tokens, tokens, tokens))
+    override fun assets() = if (tokens == 0uL) emptyList() else listOf(LedgerAsset(tokenId, "USDT", "Tether USD", 6, tokens, tokens, tokens, 9_000_000uL, 1_798_300_000))
     override fun coloredCoins() = coins
     override fun transactions() = transactions
     override fun transfers() = transfers

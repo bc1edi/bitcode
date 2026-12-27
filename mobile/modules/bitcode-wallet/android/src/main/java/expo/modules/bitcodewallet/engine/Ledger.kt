@@ -45,7 +45,9 @@ internal data class HeldDraft(val txid: String, val batch: Int?)
 internal data class BitcoinFunds(val spendable: ULong, val colored: ULong)
 internal data class LedgerAsset(
   val id: String, val ticker: String, val name: String, val precision: Int,
-  val spendable: ULong, val settled: ULong, val future: ULong
+  val spendable: ULong, val settled: ULong, val future: ULong,
+  /** Declared by whoever issued it. [createdAt] is in seconds. */
+  val issued: ULong, val createdAt: Long
 )
 internal data class ColoredCoin(val txid: String, val hasAssets: Boolean)
 

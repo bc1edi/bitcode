@@ -280,7 +280,6 @@ internal class WalletCore(
     requireAssets(ledger)
     val owned = ledger.assets().find { it.id == request.assetId } ?: fail(WalletErrorCode.ASSET_UNKNOWN)
     val asset = infoOf(owned)
-    if (asset.source == AssetInfo.UNKNOWN) fail(WalletErrorCode.ASSET_UNKNOWN)
     val text = request.destination.trim()
     val invoice = library.readInvoice(text)
     if (!invoice.isOurNetwork) fail(WalletErrorCode.WRONG_NETWORK, "invoice")
@@ -521,7 +520,10 @@ internal class WalletCore(
 
   private fun infoOf(asset: LedgerAsset): AssetInfo {
     val isKnown = catalog.find(asset.id)?.precision == asset.precision
-    return AssetInfo(asset.id, asset.ticker, asset.name, asset.precision, if (isKnown) AssetInfo.KALEIDOSWAP_TEST else AssetInfo.UNKNOWN)
+    return AssetInfo(
+      asset.id, asset.ticker, asset.name, asset.precision, if (isKnown) AssetInfo.KALEIDOSWAP_TEST else AssetInfo.UNKNOWN,
+      asset.issued, (asset.createdAt * 1000).takeIf { asset.createdAt in 1..MAX_DATE_S }
+    )
   }
 
   private fun updateView(ledger: Ledger): WalletView {
@@ -558,6 +560,8 @@ internal class WalletCore(
     const val REVIEW_LIFE_MS = 120_000L
     const val CARRIER_SATS = 1_000uL
     const val RESERVE_SATS = 10_000uL
+    /** The last date that JavaScript can hold. */
+    private const val MAX_DATE_S = 8_640_000_000_000L
     private const val INVOICE_LIFE_S = 24 * 3600L
     private const val TRANSFER_LIFE_S = 3600L
     /** rgb-lib asks for ten minutes between the end of a transfer and the end of its invoice. */

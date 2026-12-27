@@ -8,6 +8,7 @@ import org.rgbtools.Address
 import org.rgbtools.AssetFilter
 import org.rgbtools.AssetSchema
 import org.rgbtools.Assignment
+import org.rgbtools.Balance
 import org.rgbtools.BitcoinNetwork
 import org.rgbtools.DatabaseType
 import org.rgbtools.IndexerConfig
@@ -160,13 +161,16 @@ private class RgbLibLedger(private val wallet: Wallet) : Ledger {
 
   override fun assets(): List<LedgerAsset> = translated {
     val all = wallet.listAssets(emptyList())
-    all.nia.orEmpty().map { LedgerAsset(it.assetId, it.ticker, it.name, it.precision.toInt(), it.balance.spendable, it.balance.settled, it.balance.future) } +
-      all.cfa.orEmpty().map { LedgerAsset(it.assetId, "", it.name, it.precision.toInt(), it.balance.spendable, it.balance.settled, it.balance.future) } +
-      all.ifa.orEmpty().map { LedgerAsset(it.assetId, it.ticker.orEmpty(), it.name, it.precision.toInt(), it.balance.spendable, it.balance.settled, it.balance.future) }
+    all.nia.orEmpty().map { assetOf(it.assetId, it.ticker, it.name, it.precision, it.balance, it.issuedSupply, it.timestamp) } +
+      all.cfa.orEmpty().map { assetOf(it.assetId, "", it.name, it.precision, it.balance, it.issuedSupply, it.timestamp) } +
+      all.ifa.orEmpty().map { assetOf(it.assetId, it.ticker.orEmpty(), it.name, it.precision, it.balance, it.initialSupply, it.timestamp) }
   }
 
   override fun coloredCoins(): List<ColoredCoin> = translated {
     wallet.listUnspents(null, false, true).filter { it.utxo.colorable && it.utxo.exists }
+  private fun assetOf(id: String, ticker: String, name: String, precision: UByte, balance: Balance, issued: ULong, createdAt: Long) =
+    LedgerAsset(id, ticker, name, precision.toInt(), balance.spendable, balance.settled, balance.future, issued, createdAt)
+
       .map { ColoredCoin(it.utxo.outpoint.txid, it.rgbAllocations.isNotEmpty()) }
   }
 

@@ -10,8 +10,14 @@ internal data class WalletServers(val kind: String, val esploraUrl: String, val 
   fun toMap() = mapOf("kind" to kind, "esploraUrl" to esploraUrl, "rgbProxyUrl" to rgbProxyUrl)
 }
 
-internal data class AssetInfo(val id: String, val ticker: String, val name: String, val precision: Int, val source: String) {
-  fun toMap() = mapOf("id" to id, "ticker" to ticker, "name" to name, "precision" to precision, "source" to source)
+/** [issued] and [createdAt], in milliseconds, are declared by whoever issued the asset. They are null until the wallet holds its contract. */
+internal data class AssetInfo(
+  val id: String, val ticker: String, val name: String, val precision: Int, val source: String, val issued: ULong? = null, val createdAt: Long? = null
+) {
+  fun toMap() = mapOf(
+    "id" to id, "ticker" to ticker, "name" to name, "precision" to precision, "source" to source,
+    "issued" to issued?.toString(), "createdAt" to createdAt
+  )
 
   companion object {
     const val UNKNOWN = "unknown"

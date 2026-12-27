@@ -74,7 +74,18 @@ class AssetTest {
 
     val stranger = Phone().apply { library.tokenId = NAMESAKE; library.tokens = 5uL; refresh() }
     assertEquals(AssetInfo.UNKNOWN, stranger.view().balances[1].asset.source)
-    assertFails(WalletErrorCode.ASSET_UNKNOWN) { stranger.prepare("1", NAMESAKE, "rgb:invoice") }
+  }
+
+  @Test fun `a token still to be verified shows what its issuer declares and can be sent`() {
+    val phone = owner().apply {
+      library.tokenId = NAMESAKE
+      library.invoice = library.invoice.copy(assetId = NAMESAKE)
+      refresh()
+    }
+    val review = phone.prepare("1", NAMESAKE, "rgb:invoice")
+    assertEquals(AssetInfo(NAMESAKE, "USDT", "Tether USD", 6, AssetInfo.UNKNOWN, 9_000_000uL, 1_798_300_000_000), review.asset)
+    assertEquals("9000000", review.toMap().let { it["asset"] as Map<*, *> }["issued"])
+    assertTrue(phone.confirm(review.id).isSent)
   }
 
   @Test fun `a token issued again under a new contract stays known, sendable and receivable`() {
