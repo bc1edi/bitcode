@@ -9,7 +9,7 @@ import { proposalFields, sendReview } from '../../src/finance/review.mjs';
 import { listNodeTransfers, rlnRequest } from '../../src/rgb/node-api.mjs';
 import { createPriceReader } from './prices.mjs';
 import { fail } from './primitives.mjs';
-import { catalogRank, cleanTicker, describeToken, verificationOf } from './tokens.mjs';
+import { catalogRank, cleanTicker, describeToken, verificationOf } from '../../src/rgb/tokens.mjs';
 
 export const MUTINYNET_HEIGHT_URL = 'https://mutinynet.com/api/blocks/tip/height';
 const HEIGHT_TOLERANCE = 20;
