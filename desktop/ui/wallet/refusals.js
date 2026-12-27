@@ -13,10 +13,18 @@ const REFUSALS = [
   ['payment request has already expired', 'wa_noTime'],
   ['this is not a bitcoin address of the', 'wa_noAddress'],
   ['reconcile executing or unknown payments before changing policy', 'wa_noLimitsChange'],
+  ['the network fee may now exceed the approved maximum', 'wa_noChanged'],
+  ['the node sent another payment of the same amount after this one was prepared', 'wa_noChanged'],
+  ['the node made another transfer to this request after this payment was prepared', 'wa_noChanged'],
+  ['proposal changed, expired or policy changed', 'wa_noChanged'],
+  ['proposal was prepared for a different RGB node', 'wa_noOtherNode'],
+  ['this payment belongs to a different RGB node', 'wa_noOtherNode'],
+  ['is not running. Start it from the Node page', 'wa_stoppedTitle'],
+  ['is locked: it needs its password', 'wa_lockedTitle'],
   ['the node lists no transaction for this payment yet', 'wa_stillUncertain'],
   ['the node has no RGB transfer for this proposal yet', 'wa_stillUncertain'],
 ];
 export const KNOWN_REFUSALS = REFUSALS.map(([message]) => message);
 
 /** The text key of a refusal, or null when the original message has to be shown. */
-export const refusalKey = message => REFUSALS.find(([start]) => String(message ?? '').startsWith(start))?.[1] ?? null;
+export const refusalKey = message => REFUSALS.find(([part]) => String(message ?? '').includes(part))?.[1] ?? null;
