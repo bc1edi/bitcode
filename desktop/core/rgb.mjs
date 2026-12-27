@@ -7,7 +7,7 @@ import { mcpTools } from '../../src/mcp.mjs';
 import { rgbTools, rgbServer } from '../../src/rgb/tools.mjs';
 import { formatUnits } from '../../src/rgb/format.mjs';
 import { financeStatus } from '../../src/finance/engine.mjs';
-import { findRgbTool, normalizeRgbNetwork } from '../../src/finance/rails/rgb.mjs';
+import { findRgbTool, missingToolMessage, normalizeRgbNetwork } from '../../src/finance/rails/rgb.mjs';
 import { classify } from './networks.mjs';
 import { proposalFields } from '../../src/finance/review.mjs';
 import { rlnRequest } from '../../src/rgb/node-api.mjs';
@@ -92,7 +92,7 @@ export function createRgb({ config, fetchImpl = fetch, mcpToolsImpl = mcpTools, 
       const t = findRgbTool(await rawTools(), suffix);
       if (!t) {
         if (!required) return null;
-        throw fail('RGB_UNAVAILABLE', `RGB MCP server does not expose ${suffix}`);
+        throw fail('RGB_UNAVAILABLE', missingToolMessage(suffix, spec().name));
       }
       const res = await t.run(args, {});
       if (typeof res === 'string') {
@@ -110,7 +110,7 @@ export function createRgb({ config, fetchImpl = fetch, mcpToolsImpl = mcpTools, 
       nodeRequest: (route, body) => rlnRequest(spec().server.env.RLN_NODE_URL, fetchImpl)(route, body),
       getNodeInfo: () => callRaw('get_node_info', {}, false),
       listAssets: () => callRaw('list_assets', {}, true),
-      getBalances: () => callRaw('get_balances', { skip_sync: true }, false),
+      getBalances: () => callRaw('get_balances', { skip_sync: true }, true),
       sendAsset: args => callRaw('send_asset', args, true),
       refreshTransfers: args => callRaw('refresh_transfers', args || { skip_sync: false }, false),
       listTransfers: args => callRaw('list_transfers', args, true),

@@ -82,6 +82,10 @@ function parseToolPayload(raw, label) {
   catch { throw new Error(`RGB MCP tool ${label} returned invalid JSON`); }
 }
 
+/** @param {string} suffix @param {string} [server] */
+export const missingToolMessage = (suffix, server = "kaleido") =>
+  `RGB MCP server "${server}" does not expose rln_${suffix}; if mcp.${server}.allowedTools is set in the bitcode config, add "rln_${suffix}" to it`;
+
 /** @param {any[]} tools @param {string} suffix */
 export function findRgbTool(tools, suffix) {
   const re = new RegExp(`(?:^|_)(?:rln|wdk)_${suffix}$`);
@@ -101,7 +105,7 @@ function buildMcpAdapter(call, { getNetworkInfo = null, isDisplayUnits = () => f
     getNetworkInfo,
     getNodeInfo: () => call("get_node_info", {}, false),
     listAssets: () => call("list_assets", {}, true).then(normalizeAssets),
-    getBalances: () => call("get_balances", { skip_sync: true }, false),
+    getBalances: () => call("get_balances", { skip_sync: true }, true),
     sendAsset: args => call("send_asset", args, true),
     refreshTransfers: args => call("refresh_transfers", args || { skip_sync: false }, false),
     listTransfers: args => call("list_transfers", args, true).then(normalizeTransfers),
@@ -110,14 +114,14 @@ function buildMcpAdapter(call, { getNetworkInfo = null, isDisplayUnits = () => f
 
 const isDisplayAmountTool = tool => /display\s+units/i.test(String(tool?.parameters?.properties?.amount?.description || tool?.inputSchema?.properties?.amount?.description || ""));
 
-/** @param {any[]} tools @param {{ getNetworkInfo?: (() => Promise<any>) | null }} [options] */
-function wrapToolList(tools, { getNetworkInfo = null } = {}) {
+/** @param {any[]} tools @param {{ getNetworkInfo?: (() => Promise<any>) | null, server?: string }} [options] */
+function wrapToolList(tools, { getNetworkInfo = null, server } = {}) {
   const sendTool = findRgbTool(tools, "send_asset");
   return buildMcpAdapter(async (suffix, args = {}, required = true) => {
     const tool = findRgbTool(tools, suffix);
     if (!tool) {
       if (!required) return null;
-      throw new Error(`RGB MCP server does not expose ${suffix}`);
+      throw new Error(missingToolMessage(suffix, server));
     }
     return parseToolPayload(await tool.run(args, {}), tool.name);
   }, {
@@ -129,7 +133,7 @@ function wrapToolList(tools, { getNetworkInfo = null } = {}) {
   });
 }
 
-function wrapMcpClient(getClient, { allowedTools = null, getNetworkInfo = null, defaultDisplayUnits = false } = {}) {
+function wrapMcpClient(getClient, { allowedTools = null, getNetworkInfo = null, defaultDisplayUnits = false, server = undefined } = {}) {
   let toolsMeta = null;
   const ensure = async () => {
     const client = await getClient();
@@ -143,9 +147,9 @@ function wrapMcpClient(getClient, { allowedTools = null, getNetworkInfo = null, 
   return buildMcpAdapter(async (suffix, args = {}, required = true) => {
     const { client, list } = await ensure();
     const def = findRgbTool(list, suffix);
-    if (!def && list.length) {
+    if (!def && (allowedTools || list.length)) {
       if (!required) return null;
-      throw new Error(`RGB MCP server does not expose ${suffix}`);
+      throw new Error(missingToolMessage(suffix, server));
     }
     const name = def?.name || `rln_${suffix}`;
     return parseToolPayload(mcpResult(await client.callTool(name, args)), name);
@@ -158,9 +162,9 @@ function wrapMcpClient(getClient, { allowedTools = null, getNetworkInfo = null, 
   });
 }
 
-function wrapMcpMethods(impl) {
+function wrapMcpMethods(impl, server) {
   if (typeof impl.callTool === "function") {
-    return wrapMcpClient(() => impl, { getNetworkInfo: impl.getNetworkInfo || impl.get_network_info || null });
+    return wrapMcpClient(() => impl, { getNetworkInfo: impl.getNetworkInfo || impl.get_network_info || null, server });
   }
   const map = {
     get_node_info: impl.getNodeInfo || impl.get_node_info,
@@ -184,9 +188,9 @@ function wrapMcpMethods(impl) {
   });
 }
 
-function createConfigMcpClient(server) {
+function createConfigMcpClient(server, name) {
   let conn = null;
-  return wrapMcpClient(() => (conn ||= mcpConnect(server)), { allowedTools: server.allowedTools || null, defaultDisplayUnits: true });
+  return wrapMcpClient(() => (conn ||= mcpConnect(server)), { allowedTools: server.allowedTools || null, defaultDisplayUnits: true, server: name });
 }
 
 function resolveTransportEndpoints(value) {
@@ -249,18 +253,18 @@ export function createRgbRail({ mcpImpl, fetchImpl = fetch } = {}) {
       let mcp;
       let explicitNetwork = null;
       if (mcpImpl) {
-        if (Array.isArray(mcpImpl)) mcp = wrapToolList(mcpImpl);
+        if (Array.isArray(mcpImpl)) mcp = wrapToolList(mcpImpl, { server: name });
         else if (Array.isArray(mcpImpl.tools)) {
-          mcp = wrapToolList(mcpImpl.tools, { getNetworkInfo: mcpImpl.getNetworkInfo });
+          mcp = wrapToolList(mcpImpl.tools, { getNetworkInfo: mcpImpl.getNetworkInfo, server: name });
           if (mcpImpl.network) explicitNetwork = mcpImpl.network;
         } else {
-          mcp = wrapMcpMethods(mcpImpl);
+          mcp = wrapMcpMethods(mcpImpl, name);
           if (mcpImpl.network) explicitNetwork = mcpImpl.network;
         }
       } else {
         if (!server) throw new Error(`RGB payments need mcp.${name} configured (see integrations/kaleido/README.md)`);
         if (!nodeUrl) throw new Error(`RGB payments need mcp.${name}.env.RLN_NODE_URL set to verify the node network`);
-        mcp = createConfigMcpClient(server);
+        mcp = createConfigMcpClient(server, name);
       }
 
       let network = "unknown";

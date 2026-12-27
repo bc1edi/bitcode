@@ -139,6 +139,17 @@ test('rgb session: worker gets only node tools, send_asset is proposal-only, oth
   } finally { c.shutdown(); }
 });
 
+test('desktop finance.rgb names the balance tool that allowedTools leaves out', async t => {
+  const node = fakeNode('SignetCustom');
+  const { tools, servers } = await node.rgbMcpTools();
+  const { c, home } = setup({ config: rgbConfig, ...node, rgbMcpTools: async () => ({ servers, tools: tools.filter(({ name }) => !name.endsWith('rln_get_balances')) }) });
+  isolateFinanceHome(t, home);
+  setFinancePolicy({ maxPaymentSats: 20_000, dailyLimitSats: 30_000, maxFeeSats: 1_000, minReserveSats: 0 }, { root: path.join(home, 'desktop') });
+  try {
+    await assert.rejects(c.invoke('finance.rgb.prepare', { assetId: USDT, invoice: INVOICE_2, amount: '1' }, 'ui:1'), /mcp\.kaleido\.allowedTools is set in the bitcode config, add "rln_get_balances" to it/);
+  } finally { c.shutdown(); }
+});
+
 test('desktop finance.rgb prepares, reviews with canonical fields, executes once, and reconciles', async t => {
   const node = fakeNode('SignetCustom');
   const { c, home } = setup({ config: rgbConfig, ...node });

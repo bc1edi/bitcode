@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { mkdtempSync, mkdirSync, rmSync } from "node:fs";
+import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { parseUnits, formatUnits, parseRgbInvoiceDetails } from "../src/rgb/format.mjs";
@@ -14,6 +15,7 @@ import { deliveryReason, proposalFields, proposalText } from "../src/finance/rev
 import { financeAgentTools } from "../src/finance/agent.mjs";
 import { checkPolicy, openFinanceStore, proposalId } from "../src/finance/store.mjs";
 import { toolEffect } from "../src/tool-effects.mjs";
+import { closeMcpConnections } from "../src/mcp.mjs";
 
 const USDT = "rgb:lX~ToKsO-Iup7dJ5-UM794sA-9WD21ge-VHYzBGb-E9PA_h0";
 const XAUT = "rgb:xautAssetId-1234567890-abcdef";
@@ -583,6 +585,49 @@ test("the daily limit counts the RGB fee the node paid once the payment is settl
   await assert.rejects(prepare("_third"), /daily limit/, "an unknown fee keeps counting as the highest one");
   setFinancePolicy({ maxPaymentSats: 1_000, dailyLimitSats: 5_441, maxFeeSats: 1_000, minReserveSats: 0 }, { root: x.root });
   await prepare("_third");
+});
+
+test("a payment names the balance tool that allowedTools leaves out and never calls it", async t => {
+  const x = setup(t), called = [];
+  const answers = {
+    rln_list_assets: { nia: [{ asset_id: USDT, ticker: "USDT", precision: 6, balance: { spendable: 5_000_000 } }] },
+    rln_get_balances: { btc_onchain: { vanilla_spendable_sats: 120_000 } },
+  };
+  const server = createServer(async (req, res) => {
+    let body = "";
+    for await (const chunk of req) body += chunk;
+    if (req.method !== "POST") return res.writeHead(405).end();
+    const { id, method, params } = JSON.parse(body);
+    if (id == null) return res.writeHead(202).end();
+    if (method === "tools/call") called.push(params.name);
+    const result = method === "initialize" ? { protocolVersion: "2025-11-25", capabilities: { tools: {} }, serverInfo: { name: "rgb", version: "1" } }
+      : method === "tools/list" ? { tools: Object.keys(answers).map(name => ({ name, inputSchema: { type: "object" } })) }
+        : { content: [{ type: "text", text: JSON.stringify(answers[params.name]) }] };
+    res.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify({ jsonrpc: "2.0", id, result }));
+  });
+  await new Promise(resolve => server.listen(0, "127.0.0.1", resolve));
+  t.after(async () => { await closeMcpConnections(); server.closeAllConnections(); server.close(); });
+  const url = `http://127.0.0.1:${/** @type {any} */ (server.address()).port}/mcp`;
+  const fetchImpl = async target => {
+    const route = new URL(target).pathname;
+    return { ok: true, json: async () => route === "/networkinfo" ? { network: "SignetCustom", height: 1 } : nodeWith([unspent(32_000, 5_000_000)])(route) };
+  };
+  const prepare = allowedTools => prepareProposal(createRgbRail({ fetchImpl }), {
+    rgb: { mcpServer: "node" }, mcp: { node: { url, negotiation: "legacy", allowedTools, env: { RLN_NODE_URL: "http://127.0.0.1:9" } } },
+  }, { assetId: USDT, invoice: INVOICE, amount: "1" }, { root: x.root });
+
+  await assert.rejects(prepare(["rln_list_assets"]), /does not expose rln_get_balances; if mcp\.node\.allowedTools is set in the bitcode config, add "rln_get_balances" to it/);
+  assert.deepEqual(called, ["rln_list_assets"]);
+  await assert.rejects(prepare([]), /add "rln_list_assets" to it/);
+  assert.deepEqual(called, ["rln_list_assets"], "an empty allowedTools allows nothing");
+  assert.equal((await prepare(["rln_list_assets", "rln_get_balances"])).status, "prepared");
+
+  const listed = createRgbRail({ mcpImpl: Object.assign([
+    { name: "mcp_kaleido_rln_get_network_info", run: async () => JSON.stringify({ network: "SignetCustom" }) },
+    { name: "mcp_kaleido_rln_list_assets", run: async () => JSON.stringify(answers.rln_list_assets) },
+    { name: "mcp_kaleido_rln_send_asset", run: async () => "{}" },
+  ], { nodeRequest: nodeWith([unspent(32_000, 5_000_000)]) }) });
+  await assert.rejects(prepareProposal(listed, {}, { assetId: USDT, invoice: INVOICE_2, amount: "1" }, { root: x.root }), /add "rln_get_balances" to it/);
 });
 
 test("an RGB node that cannot state its identity is not treated as another wallet", async t => {
