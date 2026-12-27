@@ -124,7 +124,7 @@ export function createProjects(ctx) {
       const root = project(projectId).root;
       const args = { fetch: ['fetch', '--prune'], pull: ['pull', '--ff-only'], push: ['push'] }[action]; if (!args) throw fail('INVALID_PARAMS', 'Unknown remote action');
       if (action !== 'fetch' && [...runs.values()].some(r => r.projectId === projectId && !r.endedAt)) throw fail('BUSY', 'Wait for the active runs in this project');
-      const output = await G.git(root, args); return { output: output.slice(0, 20_000), status: await G.status(root) };
+      const output = await G.git(root, args, { network: true }); return { output: output.slice(0, 20_000), status: await G.status(root) };
     },
     'review.walkthrough': async ({ projectId, lang = 'en' }) => {
       const root = project(projectId).root, st = await G.status(root);
