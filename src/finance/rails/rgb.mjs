@@ -4,6 +4,7 @@ import { formatUnits, parseRgbInvoiceDetails, parseUnits } from "../../rgb/forma
 import { FEE_RATE, decodeInvoice, deliverySatsFor, listNodeOutgoing, listNodeTransfers, listNodeUnspents, neverStarted, parseFeeRate, readNodeKey, recipientKeysOf, requestedUnits, rlnRequest, sendRgbBody } from "../../rgb/node-api.mjs";
 import { maxSendFeeSats } from "../../rgb/send-fee.mjs";
 import { isSameNetwork } from "../../bitcoin/signet.mjs";
+import { REQUEST_USED } from "../refusals.mjs";
 import { ACTIVE_STATES, railOf } from "../store.mjs";
 import { NotListedError, isClosedUnlisted, isTaken, notExecuted } from "../engine.mjs";
 
@@ -256,7 +257,7 @@ const isUncertain = p => ["executing", "unknown"].includes(p.status) && !p.txid;
  */
 async function assertUnusedRequest(ctx, assets, recipientId) {
   const transfers = await Promise.all(assets.map(asset => readTransfers(ctx, asset.asset_id)));
-  if (sendsTo(transfers.flat(), recipientId).length) throw new Error("this request has already been used for a payment; ask the receiver for a new one");
+  if (sendsTo(transfers.flat(), recipientId).length) throw new Error(REQUEST_USED);
 }
 
 function matchTransfer(transfers, p, others) {
@@ -498,7 +499,7 @@ export function createRgbRail(impls = {}) {
 
     conflicts(proposal, proposals) {
       const dup = proposals.some(p => railOf(p) === "rgb" && p.to === proposal.to && !SETTLED_ELSEWHERE.has(p.status));
-      if (dup) return "this RGB recipient invoice already has an open or settled proposal";
+      if (dup) return REQUEST_USED;
       const reserved = proposals
         .filter(p => ACTIVE_STATES.has(p.status) && railOf(p) === "rgb" && p.wallet === proposal.wallet && p.assetId === proposal.assetId)
         .reduce((sum, p) => sum + BigInt(p.baseUnits), 0n);

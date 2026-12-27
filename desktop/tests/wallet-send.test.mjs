@@ -160,7 +160,7 @@ test('a prepared payment can be given up, one on its way cannot', async t => {
   const cancel = async id => (await x.invoke('wallet.cancelSend', { proposalId: id })).status;
   const usdt = amount => x.invoke('wallet.prepareSend', { assetId: USDT, to: REQUEST, amount });
   const first = await usdt('1000000');
-  await assert.rejects(usdt('2000000'), /already has an open or settled proposal/);
+  await assert.rejects(usdt('2000000'), /already been used for a payment/);
   assert.deepEqual([await cancel(first.id), await cancel(first.id)], ['rejected', 'rejected']);
   assert.equal((await usdt('2000000')).review.amount, '2000000');
   const p = await x.prepare();

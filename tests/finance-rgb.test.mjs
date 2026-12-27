@@ -247,7 +247,7 @@ test("RGB conflicts reserve asset balance across open proposals and live check c
   const x = setup(t, { spendable: 93_000_000 });
   const p1 = await prepareProposal(x.rail, {}, { assetId: USDT, invoice: INVOICE, amount: "60" }, { root: x.root });
   // Same invoice cannot be prepared twice while open
-  await assert.rejects(prepareProposal(x.rail, {}, { assetId: USDT, invoice: INVOICE, amount: "10" }, { root: x.root }), /already has an open or settled proposal/);
+  await assert.rejects(prepareProposal(x.rail, {}, { assetId: USDT, invoice: INVOICE, amount: "10" }, { root: x.root }), /already been used for a payment/);
   // Different invoice exceeding remaining 33 USDT is blocked by conflicts
   await assert.rejects(prepareProposal(x.rail, {}, { assetId: USDT, invoice: INVOICE_2, amount: "40" }, { root: x.root }), /already reserved/);
   // Exact remaining 33 USDT fits
@@ -321,7 +321,7 @@ test("an RGB send without an answer keeps its outcome unknown until one transfer
   await loseAnswer(p);
   await assert.rejects(reconcile(p), /no RGB transfer for this proposal yet/);
   assert.equal(statusOf(p), "unknown");
-  await assert.rejects(prepare(INVOICE), /already has an open or settled proposal/);
+  await assert.rejects(prepare(INVOICE), /already been used for a payment/);
   x.setTransfers([transfer(2, "Settled"), transfer(3, "Failed")]);
   await assert.rejects(reconcile(p), /several transfers/);
   assert.equal(statusOf(p), "unknown");
