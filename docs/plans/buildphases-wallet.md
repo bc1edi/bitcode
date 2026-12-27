@@ -1,6 +1,6 @@
 # BuildPhases: wallet Bitcoin e USDT nell'app Android
 
-Aggiornato al 26/12/2026. Base: `main` a `f44e34a` (bitcode 1.2.0). Branch: `feat/mobile-wallet`. Stato: versione 1.3 scritta e in prova su emulatore; 1.4 e 1.5 da iniziare.
+Aggiornato al 26/12/2026. Base: `main` a `f44e34a` (bitcode 1.2.0). Branch: `feat/mobile-wallet`. Stato: versione 1.3 pronta; 1.4 e 1.5 da iniziare.
 
 ## Obiettivo
 
