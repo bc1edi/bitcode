@@ -915,6 +915,10 @@ dialog:not([open]), dialog:not([open])::backdrop { pointer-events: none; }
 
 .kconfirm { width: min(440px, calc(100vw - 32px)); box-sizing: border-box; padding: 20px; border: 1px solid var(--hairlineStrong); border-radius: 14px; background: var(--surface); color: var(--body); }
 .kconfirm::backdrop { background: color-mix(in srgb, var(--canvas) 72%, transparent); }
+.kpanel { width: min(600px, calc(100vw - 32px)); max-height: calc(100vh - 48px); box-sizing: border-box; padding: 0 20px 20px; overflow: auto; border: 1px solid var(--hairlineStrong); border-radius: 14px; background: var(--surface); color: var(--body); }
+.kpanel::backdrop { background: color-mix(in srgb, var(--canvas) 72%, transparent); }
+.kpanel-head { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; gap: 12px; padding: 16px 0; background: var(--surface); }
+.kpanel-head h2 { flex: 1; min-width: 0; margin: 0; color: var(--ink); font-size: 18px; line-height: 1.35; overflow-wrap: anywhere; outline: none; }
 .kconfirm-title { margin: 0; color: var(--ink); font-size: 16px; font-weight: 600; line-height: 1.4; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
 .kconfirm-body { margin: 8px 0 0; color: var(--mutedStrong); font-size: 13px; line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
 .kconfirm-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 20px; }

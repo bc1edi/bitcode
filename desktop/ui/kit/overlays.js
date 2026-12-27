@@ -51,23 +51,33 @@ function restoreFocus(openerLocation) {
   opener.focus();
 }
 
+// Shows a dialog built for one use; closing it returns focus to the control that opened it.
+function showOnce(dialog, onClosed) {
+  const opener = document.activeElement && document.activeElement !== document.body ? locate(document.activeElement) : null;
+  removeAfterClose(dialog, () => { restoreFocus(opener); onClosed?.(); });
+  document.body.append(dialog);
+  dialog.showModal();
+}
+
+let panelCount = 0;
+// A titled panel that Esc and its close button dismiss. The title takes the initial focus, so it is read first.
+export function showPanel(h, { title, lead = null, closeButton, className = '' }, ...content) {
+  const titleId = `kpanel-title-${++panelCount}`;
+  const dialog = h('dialog', { class: `kpanel ${className}`.trim(), 'aria-labelledby': titleId },
+    h('header', { class: 'kpanel-head' }, lead, h('h2', { id: titleId, tabindex: '-1', autofocus: true }, title), closeButton(() => closeDialog(dialog))), content);
+  showOnce(dialog);
+  return dialog;
+}
+
 // Resolves true only for the confirm button; Esc, Cancel and closing the window resolve false.
 // The safe button takes the initial focus, and focus goes back to the control that opened the dialog.
 export function confirmDialog(h, { title, body, confirmLabel, cancelLabel, danger = false }) {
   const titleId = `kconfirm-title-${++confirmDialogCount}`, bodyId = `kconfirm-body-${confirmDialogCount}`;
-  const opener = document.activeElement && document.activeElement !== document.body ? locate(document.activeElement) : null;
   const dialog = h('dialog', { class: `kconfirm${danger ? ' danger' : ''}`, 'aria-labelledby': titleId, 'aria-describedby': body ? bodyId : false },
     h('h2', { id: titleId, class: 'kconfirm-title' }, title),
     body ? h('p', { id: bodyId, class: 'kconfirm-body' }, body) : null,
     h('div', { class: 'kconfirm-actions' },
       h('button', { type: 'button', class: 'btn', autofocus: true, onClick: () => closeDialog(dialog, 'cancel') }, cancelLabel),
       h('button', { type: 'button', class: `btn ${danger ? 'danger' : 'primary'}`, onClick: () => closeDialog(dialog, 'confirm') }, confirmLabel)));
-  return new Promise(resolve => {
-    removeAfterClose(dialog, () => {
-      restoreFocus(opener);
-      resolve(dialog.returnValue === 'confirm');
-    });
-    document.body.append(dialog);
-    dialog.showModal();
-  });
+  return new Promise(resolve => showOnce(dialog, () => resolve(dialog.returnValue === 'confirm')));
 }
