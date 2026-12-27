@@ -16,7 +16,7 @@ import { lightningTools, bolt11Tool } from "./lightning/tools.mjs";
 import { cashuTools } from "./cashu/tools.mjs";
 import { coinjoinTools } from "./coinjoin/tools.mjs";
 import { runSubagent } from "./subagents.mjs";
-import { projectRoot, resolveWorkspacePath } from "./project.mjs";
+import { projectRoot } from "./project.mjs";
 import { rgbTools } from "./rgb/tools.mjs";
 import {
   readFileTool,
@@ -27,6 +27,7 @@ import {
   globTool,
   applyEdits,
   createFileTools,
+  defaultResolvePath,
   clip,
   fileHash,
   assertFreshContent,
@@ -35,13 +36,12 @@ import {
 
 const DEFAULT_BASH_TIMEOUT = 120_000;
 
-function resolvePath(root, p) { return resolveWorkspacePath(root, p); }
 
 function bashTool(processOptions) { return {
   name: "bash",
   mutating: true,
   description:
-    "Run a shell command in the current working directory and return combined stdout/stderr. Use for builds, tests, git, grep, etc.",
+    "Run a shell command in the current working directory and return combined stdout/stderr. Use for builds, tests, git, grep, etc. On Linux with Bubblewrap the command has no access to bitcode's own folder, other processes, sudo, the Docker socket or the desktop session bus.",
   parameters: {
     type: "object",
     properties: {
@@ -138,7 +138,7 @@ function patchTool(root) { return {
     required: ["path", "diff"],
   },
   run: async ({ path: p, diff, expected_hash }) => {
-    const abs = resolvePath(root, p);
+    const abs = defaultResolvePath(root, p);
     let content;
     try {
       content = await readFile(abs, "utf8");
@@ -248,8 +248,8 @@ export function buildTools(config = {}, { modelRef, agents = [], system = "", li
   const webSearchRequested = webSearch === true || (webSearch !== false && config?.webSearch?.enabled === true);
   const webSearchEnabled = !webSearchBlocked && webSearchRequested;
   const base = [
-    ...genericTools(root, { workspaceRoot: root, sandbox, envPolicy: shellEnvPolicy(config) }),
-    ...processToolsFor({ workspaceRoot: root, sandbox, envPolicy: shellEnvPolicy(config) }),
+    ...genericTools(root, { workspaceRoot: root, sandbox, envPolicy: shellEnvPolicy(config), config }),
+    ...processToolsFor({ workspaceRoot: root, sandbox, envPolicy: shellEnvPolicy(config), config }),
     ...workspaceTools({ skills, plan, workspaceRoot: root }),
     ...(webSearchEnabled ? [webSearchTool({ fetchImpl, searchUrl: config?.webSearch?.url, timeoutMs: config?.webSearch?.timeoutMs, enabled: true })] : []),
     ...nodeTools(),

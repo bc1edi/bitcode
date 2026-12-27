@@ -1,4 +1,5 @@
 import { bitcodeHome } from "./paths.mjs";
+import { isProtected } from "./shell-boundary.mjs";
 import { existsSync, readFileSync, readdirSync, realpathSync, statSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -6,7 +7,7 @@ import { fileURLToPath } from "node:url";
 export function projectInstructions(cwd = process.cwd()) {
   const dirs = [];
   for (let dir = path.resolve(cwd); ; dir = path.dirname(dir)) { dirs.unshift(dir); if (path.dirname(dir) === dir) break; }
-  const files = dirs.map(dir => path.join(dir, "AGENTS.md")).filter(existsSync);
+  const files = dirs.map(dir => path.join(dir, "AGENTS.md")).filter(file => existsSync(file) && !isProtected(file));
   let remaining = 60_000;
   return files.map(file => {
     const text = readFileSync(file, "utf8");
