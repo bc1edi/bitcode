@@ -12,7 +12,7 @@ import { createRgbRail, normalizeRgbNetwork, probeRlnNetwork } from "../src/fina
 import { createRails, isRgbTarget } from "../src/finance/rails/index.mjs";
 import { deliveryReason, proposalFields, proposalText } from "../src/finance/review.mjs";
 import { financeAgentTools } from "../src/finance/agent.mjs";
-import { openFinanceStore } from "../src/finance/store.mjs";
+import { checkPolicy, openFinanceStore } from "../src/finance/store.mjs";
 import { toolEffect } from "../src/tool-effects.mjs";
 
 const USDT = "rgb:lX~ToKsO-Iup7dJ5-UM794sA-9WD21ge-VHYzBGb-E9PA_h0";
@@ -490,6 +490,40 @@ test("the RGB network fee counts as the highest the node could pay", async t => 
   setFinancePolicy({ maxPaymentSats: 1_000, dailyLimitSats: 9_000, maxFeeSats: 1_000, minReserveSats: 119_100 }, { root: x.root });
   assert.equal((await prepare(SEALED_INVOICE)).feeLimitSats, 795);
   await assert.rejects(prepare(SEALED_INVOICE.replace("_sealed", "_other")), /minimum reserve/);
+});
+
+test("a blinded RGB send of 0 sats keeps the daily limit and the minimum reserve", async t => {
+  const x = setup(t);
+  let reported = null;
+  x.mcp.getBalances = async () => reported;
+  const { rail, requests } = sealedNode(x);
+  const prepare = (name = "_sealed") => prepareProposal(rail, {}, { assetId: USDT, invoice: SEALED_INVOICE.replace("_sealed", name), amount: "1" }, { root: x.root });
+  const balance = sats => { reported = sats == null ? null : { btc_onchain: { vanilla_spendable_sats: sats } }; };
+  setFinancePolicy({ maxPaymentSats: 1_000, dailyLimitSats: 1_000, maxFeeSats: 1_000, minReserveSats: 5_000 }, { root: x.root });
+
+  balance(100);
+  await assert.rejects(prepare(), /minimum reserve/);
+  balance(null);
+  await assert.rejects(prepare(), /did not report its BTC balance/);
+  balance(5_795);
+  const p = await prepare();
+  assert.equal(p.amountSats, 0);
+  await assert.rejects(prepare("_other"), /daily limit/);
+
+  balance(5_794);
+  await assert.rejects(executeProposal({ rgb: rail }, {}, p.id, { root: x.root, approve: () => true }), /minimum reserve/);
+  balance(null);
+  await assert.rejects(executeProposal({ rgb: rail }, {}, p.id, { root: x.root, approve: () => true }), /did not report its BTC balance/);
+  assert.equal(requests.some(([route]) => route === "/sendrgb"), false);
+});
+
+test("the policy checks the daily limit and the reserve even when a proposal needs no sats", () => {
+  const policy = { maxPaymentSats: 1_000, dailyLimitSats: 1_000, maxFeeSats: 100, minReserveSats: 5_000 };
+  const free = { rail: "rgb", wallet: "node", amountSats: 0, feeLimitSats: 0 };
+  assert.throws(() => checkPolicy(policy, { ...free, balanceSats: 100 }, { proposals: [] }), /minimum reserve/);
+  assert.doesNotThrow(() => checkPolicy(policy, { ...free, balanceSats: 5_000 }, { proposals: [] }));
+  const spentToday = { rail: "rgb", wallet: "node", amountSats: 1_001, status: "confirmed", createdAt: new Date().toISOString() };
+  assert.throws(() => checkPolicy(policy, { ...free, balanceSats: 90_000 }, { proposals: [spentToday] }), /daily limit/);
 });
 
 test("the highest RGB fee covers what a 0.11.1 node paid and grows with the inputs it may add", () => {

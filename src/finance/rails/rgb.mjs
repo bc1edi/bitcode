@@ -197,10 +197,12 @@ function resolveTransportEndpoints(value) {
 }
 
 /** The node pays delivery and network fees from its colored outputs as well. */
-function spendableSats(balances) {
-  const { vanilla_spendable_sats: vanilla = 0, colored_spendable_sats: colored = 0 } = balances?.btc_onchain ?? {};
+async function readSpendableSats(ctx) {
+  const onchain = (await ctx.mcp.getBalances())?.btc_onchain;
+  const { vanilla_spendable_sats: vanilla = 0, colored_spendable_sats: colored = 0 } = onchain ?? {};
   const total = Number(vanilla) + Number(colored);
-  return Number.isSafeInteger(total) && total >= 0 ? total : 0;
+  if (!onchain || !Number.isSafeInteger(total) || total < 0) throw new Error("the RGB node did not report its BTC balance, so the fee and the minimum reserve cannot be checked");
+  return total;
 }
 
 async function readFeeLimitSats(ctx, { assetId, baseUnits, amountSats }) {
@@ -381,7 +383,7 @@ export function createRgbRail({ mcpImpl, fetchImpl = fetch } = {}) {
 
       const baseUnits = Number(units);
       const feeLimitSats = await readFeeLimitSats(ctx, { assetId: asset.asset_id, baseUnits, amountSats: intent.amountSats });
-      const balances = await ctx.mcp.getBalances().catch(() => null);
+      const balanceSats = await readSpendableSats(ctx);
 
       return {
         wallet: ctx.identity,
@@ -394,7 +396,7 @@ export function createRgbRail({ mcpImpl, fetchImpl = fetch } = {}) {
         amountSats: intent.amountSats,
         feeRate: FEE_RATE,
         feeLimitSats,
-        balanceSats: spendableSats(balances),
+        balanceSats,
         to: intent.recipientId,
         transportEndpoints: intent.transportEndpoints,
         ...(recipientKeys ? { recipientKeys } : {}),
@@ -423,8 +425,7 @@ export function createRgbRail({ mcpImpl, fetchImpl = fetch } = {}) {
       const spendable = BigInt(asset.balance?.spendable ?? 0);
       if (spendable < BigInt(p.baseUnits)) throw new Error("insufficient live spendable RGB balance");
       if (!(await readFeeLimitSats(ctx, p) <= p.feeLimitSats)) throw new Error("the network fee may now exceed the approved maximum; prepare the payment again");
-      const balances = await ctx.mcp.getBalances().catch(() => null);
-      return { balanceSats: balances ? spendableSats(balances) : p.balanceSats };
+      return { balanceSats: await readSpendableSats(ctx) };
     },
 
     reference: p => p.txid || (p.sendStartedAt ? p.to : null),
