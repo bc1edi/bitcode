@@ -29,7 +29,9 @@ type WalletOverview = {
   oldWallet: { network: string; confirmedSats: null } | null;
   price: { eurCentsPerBitcoin: string; at: number; stale: boolean } | null;
 };
-type Balance = { assetId: string; ticker: string; name: string; precision: number; source: 'bitcoin' | 'kaleidoswap-test' | 'unknown'; spendable: string; incoming: string; reserved: string };
+type Balance = { assetId: string; ticker: string; name: string; precision: number; source: 'bitcoin' | 'kaleidoswap-test' | 'unknown'; contract: Contract | null; verification: Verification | null; spendable: string; incoming: string; reserved: string };
+type Contract = { issued: string | null; createdAt: number | null; imitates: 'USDT' | 'BTC' | null };  // null per BTC e per i token del telefono
+type Verification = { method: 'catalog' | 'issued' | 'compared'; at: number | null };
 type Movement = { id: string; assetId: string; ticker: string; precision: number; direction: 'in' | 'out'; amount: string; feeSats: string | null; state: 'waiting' | 'confirming' | 'done' | 'failed' | 'uncertain'; at: number; txid: string | null; proposalId: string | null; canClose: boolean };
 ```
 
@@ -39,7 +41,19 @@ type Movement = { id: string; assetId: string; ticker: string; precision: number
 - Una richiesta di ricezione non ancora pagata non è un movimento.
 - `network` è `mutinynet` solo se il nodo dichiara `SignetCustom` e la sua altezza coincide con quella di Mutinynet, con uno scarto di 20 blocchi. Altrimenti resta `signetcustom`. Il confronto non invia dati del wallet. L'ammissione degli invii dipende dalla classificazione `test`, come oggi.
 - `oldWallet` dice solo che il vecchio wallet Signet esiste. Il saldo si legge dalla pagina Nodo, con `finance.overview`: aprire Wallet non invia i suoi indirizzi a nessuno.
-- `source: 'unknown'` vale per ogni token fuori dal catalogo: non si chiama mai USDT nell'interfaccia.
+- `source: 'unknown'` vale per ogni token fuori dal catalogo. L'interfaccia mostra la sua sigla e, finché `verification` è `null`, la dicitura "asset da verificare".
+
+## Verifica dei token
+
+L'ID di un contratto RGB è l'impronta dell'atto di creazione, che comprende nome, sigla, quantità, decimali e data. Il nodo la ricalcola quando importa un contratto; bitcode si affida al nodo. L'ID identifica il contratto e non dice chi lo ha creato né se vale qualcosa.
+
+- `ticker` e `name` arrivano da chi ha emesso il token: il core toglie caratteri invisibili e bidirezionali e limita la lunghezza (12 e 40). Una sigla vuota diventa "Token senza sigla" nella pagina.
+- `verification` è `null` finché il token è da verificare. `catalog`: l'ID è nel catalogo. `issued`: questo nodo ne elenca l'emissione. `compared`: una persona ha incollato un ID uguale a quello del contratto. I primi due si ricavano a ogni lettura e hanno `at: null`.
+- `contract.imitates` dice che nome o sigla somigliano a USDT, Tether, BTC o Bitcoin e che l'ID non è nel catalogo. L'avviso resta anche dopo la verifica. In quel caso, e quando due token hanno la stessa sigla, la pagina aggiunge l'inizio e la fine dell'ID.
+- "Da verificare" non blocca ricezione e invio. Il riepilogo lo mostra prima della conferma.
+- `wallet.verifyToken` riceve `{ assetId, publishedId }` e restituisce `{ result: 'same' | 'different' | 'incomplete', verification }`. Il confronto ignora spazi, prefisso `rgb:` e trattini, e distingue maiuscole e minuscole. Solo `same` viene salvato.
+- `wallet.unverifyToken` riceve `{ assetId }` e toglie il confronto salvato. Sono due metodi umani: agente, terminale e telefono non possono chiamarli.
+- I confronti stanno in `desktop/verified-tokens.json` nella cartella dei dati, con permessi 0600 e per ID completo. Se il file manca o è rovinato, i token confrontati tornano da verificare e la pagina si apre lo stesso.
 
 ## Ricevere
 
