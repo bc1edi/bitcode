@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+## [1.3.0] - 2026-12-27
+
+The Android app gets its own wallet. Payments still run on test networks only.
+
 ### Android app
 
 - A new Wallet tab holds test BTC and test USDT on the Mutinynet network, with
@@ -9,6 +13,8 @@
   [docs/mobile-wallet.md](docs/mobile-wallet.md).
 - The app opens on the wallet when no computer is linked, and the app lock covers
   the wallet too.
+- The release includes a signed APK for 64-bit ARM phones, with Android 7.0 or
+  later. The chats still need bitcode Desktop 1.2.0 or later.
 
 ### RGB
 
