@@ -68,36 +68,42 @@ export default function Settings({ onBack }: SettingsProps) {
     <Screen>
       <AppBar title={t('settings')} onBack={onBack} />
       <ScrollView contentContainerStyle={{ paddingBottom: insets.bottom + space.xl }}>
-        {link.phase === 'offline' || link.phase === 'blocked' ? <ConnectionNotice compact /> : null}
+        {state.linked && (link.phase === 'offline' || link.phase === 'blocked') ? <ConnectionNotice compact /> : null}
         <Problem text={dialog === 'sat' ? null : problem} style={styles.problem} />
-        <Card title={t('set_computer')}>
-          <CardRow icon="remote" label={t(connectionKey(link.phase))} detail={link.desktopVersion ? `bitcode Desktop ${link.desktopVersion}` : undefined} />
-          <CardRow icon="address" label={t('address')} detail={address} trailing={more} onPress={() => setDialog('address')} />
-        </Card>
-        <Card title={t('set_newChats')}>
-          <CardRow icon={<ChatFace sat={options.sat} size={26} />} label={t('sat_who')} detail={whoName(options.sat)} trailing={more} onPress={() => setDialog('sat')} />
-          <CardRow
-            icon="model"
-            label={t('model')}
-            detail={options.model === null ? t('model_asComputer') : `${modelName(options.model)}${isMissing ? `. ${t('model_notListed')}` : ''}`}
-            trailing={more}
-            onPress={() => setDialog('model')}
-          />
-        </Card>
+        {state.linked ? (
+          <>
+            <Card title={t('set_computer')}>
+              <CardRow icon="remote" label={t(connectionKey(link.phase))} detail={link.desktopVersion ? `bitcode Desktop ${link.desktopVersion}` : undefined} />
+              <CardRow icon="address" label={t('address')} detail={address} trailing={more} onPress={() => setDialog('address')} />
+            </Card>
+            <Card title={t('set_newChats')}>
+              <CardRow icon={<ChatFace sat={options.sat} size={26} />} label={t('sat_who')} detail={whoName(options.sat)} trailing={more} onPress={() => setDialog('sat')} />
+              <CardRow
+                icon="model"
+                label={t('model')}
+                detail={options.model === null ? t('model_asComputer') : `${modelName(options.model)}${isMissing ? `. ${t('model_notListed')}` : ''}`}
+                trailing={more}
+                onPress={() => setDialog('model')}
+              />
+            </Card>
+          </>
+        ) : null}
         <Card title={t('set_appearance')}>
           <CardRow icon="appearance" label={t('set_theme')} detail={t(THEMES[settings.theme])} trailing={more} onPress={() => setDialog('theme')} />
           <CardRow icon="language" label={t('set_language')} detail={languageName(settings.language)} trailing={more} onPress={() => setDialog('language')} />
         </Card>
-        <Card title={t('set_notifications')}>
-          <Toggle
-            icon="bell"
-            label={t('set_background')}
-            detail={t(isBlocked ? 'set_backgroundBlocked' : 'set_backgroundBody')}
-            value={settings.background}
-            onChange={(background) => void change({ background })}
-          />
-        </Card>
-        {isBlocked && settings.background ? (
+        {state.linked ? (
+          <Card title={t('set_notifications')}>
+            <Toggle
+              icon="bell"
+              label={t('set_background')}
+              detail={t(isBlocked ? 'set_backgroundBlocked' : 'set_backgroundBody')}
+              value={settings.background}
+              onChange={(background) => void change({ background })}
+            />
+          </Card>
+        ) : null}
+        {state.linked && isBlocked && settings.background ? (
           <Notice title={t('set_blocked')} body={t('set_blockedBody')} actions={<Button variant="text" label={t('camera_settings')} onPress={() => void Linking.openSettings()} />} />
         ) : null}
         <Card title={t('set_security')}>
@@ -113,9 +119,11 @@ export default function Settings({ onBack }: SettingsProps) {
         <Card title={t('set_about')}>
           <CardRow icon="info" label={t('set_appVersion', { version: Constants.expoConfig?.version ?? '' })} detail={t('set_fonts')} />
         </Card>
-        <Card>
-          <CardRow icon="unlink" danger label={t('set_unlink')} onPress={() => setDialog('unlink')} />
-        </Card>
+        {state.linked ? (
+          <Card>
+            <CardRow icon="unlink" danger label={t('set_unlink')} onPress={() => setDialog('unlink')} />
+          </Card>
+        ) : null}
       </ScrollView>
       {dialog === 'address' ? <AddressDialog onClose={close} /> : null}
       {dialog === 'unlink' ? <UnlinkDialog onClose={close} /> : null}

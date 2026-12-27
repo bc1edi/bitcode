@@ -2,7 +2,7 @@
 // (environment proof, balances, proposals); disabled buttons are only a
 // reflection — the finance service enforces test-only, human-confirmed spends.
 import { testSendNote } from '../../src/sat-states.mjs';
-import { proposalFields } from '../../src/finance/review.mjs';
+import { deliveryReason, proposalFields } from '../../src/finance/review.mjs';
 import { badge, emptyState } from './kit/feedback.js';
 import { sparkline } from './kit/charts.js';
 import { confirmDialog } from './kit/overlays.js';
@@ -224,9 +224,10 @@ export function createFinanceView({ h, fill, api, toast, guard, t, icon, rerende
       const p = V.proposal;
       return h('div', { class: 'card review' }, h('h3', {}, '✋ ', t('fin_review')),
         h('dl', { class: 'kv big' }, proposalFields(p).map(([k, val]) => [h('dt', {}, k), h('dd', { class: 'mono' }, val)])),
+        p.amountSats ? h('p', {}, deliveryReason(p, document.documentElement.lang)) : null,
         h('p', { class: 'status' }, t('fin_rgbReviewNote')),
         h('div', { class: 'row' }, h('button', { class: 'btn primary', onClick: guard(async () => {
-          if (!await confirmAction({ title: `${t('fin_confirmSend')} ${p.displayAmount} ${p.ticker || p.assetId}?`, body: `${p.baseUnits} base units → ${short(p.to)}`, confirmLabel: t('fin_confirmSendBtn') })) return;
+          if (!await confirmAction({ title: `${t('fin_confirmSend')} ${p.displayAmount} ${p.ticker || p.assetId}?`, body: `${p.baseUnits} base units${p.amountSats ? ` + ${sats(p.amountSats)} sat` : ''} → ${short(p.to)}`, confirmLabel: t('fin_confirmSendBtn') })) return;
           const r = await api('finance.rgb.execute', { proposalId: p.id, confirmedId: p.id }); V.proposal = null; toast(`${t('fin_st_' + r.status)}${r.txid ? ` · ${r.txid}` : ''}`); await load('rgb');
         }) }, t('fin_confirmSendBtn')), h('button', { class: 'btn', onClick: () => { V.proposal = null; rerender(); } }, t('cancel'))));
     }
@@ -237,7 +238,7 @@ export function createFinanceView({ h, fill, api, toast, guard, t, icon, rerende
         h('label', {}, t('fin_rgbAsset')), d.assets?.length
           ? h('select', { onChange: e => { f.assetId = e.target.value; } }, d.assets.map(a => h('option', { value: a.assetId, selected: f.assetId === a.assetId }, `${a.ticker || a.name} (${short(a.assetId)})`)))
           : h('input', { type: 'text', class: 'mono', value: f.assetId, placeholder: 'rgb:…', onInput: e => { f.assetId = e.target.value.trim(); } }),
-        h('label', {}, t('fin_rgbInvoice')), h('input', { type: 'text', class: 'mono', value: f.invoice, placeholder: 'rgb:~/~/~/sbc:utxob:…', onInput: e => { f.invoice = e.target.value.trim(); } }),
+        h('label', {}, t('fin_rgbInvoice')), h('input', { type: 'text', class: 'mono', value: f.invoice, placeholder: 'rgb:~/~/~/sbc:…', onInput: e => { f.invoice = e.target.value.trim(); } }),
         h('label', {}, t('fin_rgbAmount')), h('input', { type: 'text', class: 'num', value: f.amount, placeholder: '12.5', onInput: e => { f.amount = e.target.value.trim(); } })),
       h('div', { class: 'row', style: 'margin-top:12px' }, h('button', { class: 'btn primary', onClick: guard(async () => {
         V.proposal = await api('finance.rgb.prepare', { assetId: f.assetId, invoice: f.invoice, amount: f.amount }); rerender();

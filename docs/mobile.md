@@ -1,10 +1,13 @@
 # bitcode for Android
 
+This page is about the chats. The app also has a wallet of its own for test
+bitcoin and USDT, described in [The wallet in the Android app](mobile-wallet.md).
+
 The Android app is a remote control for bitcode Desktop on your home network. The
-agent, the models, your files and your wallets stay on the computer. The phone
+agent, the models, your files and the wallets of Desktop stay on the computer. The phone
 shows your chats and lets you write to them.
 
-The app needs bitcode Desktop 1.2.0 or later. The APK and the Desktop packages
+The chats need bitcode Desktop 1.2.0 or later. The APK and the Desktop packages
 are in the [releases](https://github.com/bc1edi/bitcode/releases).
 
 ## What it does
@@ -63,8 +66,8 @@ settings of Desktop, so it can also be a cloud model; the app says so when it is
 
 ## Install the APK
 
-Download `bitcode-android-1.2.0-arm64-v8a.apk` and `SHA256SUMS-android` from the
-[release](https://github.com/bc1edi/bitcode/releases/tag/v1.2.0), then check the
+Download `bitcode-android-1.3.0-arm64-v8a.apk` and `SHA256SUMS-android` from the
+[release](https://github.com/bc1edi/bitcode/releases/tag/v1.3.0), then check the
 file:
 
 ```sh
@@ -88,7 +91,7 @@ npm run build:apk -- --debug-sign
 The build installs no missing SDK parts. If it stops because one is missing,
 install it with the SDK manager, or add `--sdk-download`.
 
-The file is `artifacts/mobile/bitcode-android-1.2.0-arm64-v8a-debug-signed.apk`,
+The file is `artifacts/mobile/bitcode-android-1.3.0-arm64-v8a-debug-signed.apk`,
 for the 64-bit ARM processor of current phones. For an emulator on a PC add
 `--abi x86_64`. `--debug-sign` signs with the public debug key of the Expo
 template: use this APK to try the app, not to distribute it. Without the option

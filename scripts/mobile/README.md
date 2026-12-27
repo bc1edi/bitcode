@@ -45,3 +45,15 @@ BITCODE_E2E_AVD=Pixel_8 node scripts/mobile/e2e.mjs
 The run writes `results.md` with one line per step and exits with a non-zero code when a step fails. Desktop gets a home, a data folder and a project of its own, so it never touches `~/.bitcode` or an installed copy.
 
 The pairing code reaches the app through its own scanner: the camera of the emulator shows a picture of the code taken from the Desktop window. `E2eScreen.java` is compiled and pushed to the emulator to read the screen, because `uiautomator dump` gives up while a spinner or a countdown is moving. Neither adds anything to the APK.
+
+# End to end run of the wallet
+
+`e2e-wallet.mjs` runs the release APK on the same kind of emulator, without Desktop. It opens the wallet without a computer, creates one and leaves before checking the words, restores a throwaway phrase, asks for a BTC address and a USDT invoice, saves an encrypted copy and restores it, reopens the locked app, loses the Android key and types the phrase again, then deletes the wallet.
+
+It reaches the public Mutinynet servers and needs neither funds nor `bwrap`, a private address or a display. It does not send payments. The phrase is made for the run, and the PIN is set on the read only emulator.
+
+```sh
+BITCODE_E2E_AVD=Pixel_8 node scripts/mobile/e2e-wallet.mjs
+```
+
+It takes `BITCODE_E2E_AVD`, `BITCODE_E2E_APK` and `BITCODE_E2E_OUT` from the table above.

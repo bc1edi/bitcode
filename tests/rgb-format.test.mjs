@@ -64,7 +64,9 @@ test("prepareRgbSend takes the recipient from the invoice, not from the model's 
   assert.equal(prepareRgbSend({ asset_id: USDT, amount: 5, recipient_id: BLINDED }, known).recipient_id, fixed.recipient_id);
   assert.throws(() => prepareRgbSend({ asset_id: USDT, amount: 5, recipient_id: "rpcs://proxy" }, known), /full RGB invoice/);
   assert.throws(() => prepareRgbSend({ asset_id: "rgb:invented", amount: 5, recipient_id: BLINDED }, known), /not held by this node/);
-  assert.throws(() => prepareRgbSend({ asset_id: USDT, amount: 5, recipient_id: "rgb:~/~/~/sbc:wvout:abc" }, known), /witness/);
+  const delivery = prepareRgbSend({ asset_id: USDT, amount: 5, recipient_id: "rgb:~/~/~/sbc:wvout:abc" }, known);
+  assert.equal(delivery.recipient_id, "sbc:wvout:abc");
+  assert.match(describeRgbSend(delivery, { ticker: "USDT" }), /Send 5 USDT .* plus 1000 sats for delivery/);
   const meta = new Map([[USDT, { precision: 6, ticker: "USDT" }]]);
   assert.equal(prepareRgbSend({ asset_id: USDT, amount: "2.5", recipient_id: BLINDED }, meta).recipient_id, fixed.recipient_id);
   assert.throws(() => prepareRgbSend({ asset_id: USDT, amount: "2.1234567", recipient_id: BLINDED }, meta), /exceeding asset precision 6/);

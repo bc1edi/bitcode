@@ -61,9 +61,8 @@ jobs:
       - run: node --test tests/fake-desktop.test.mjs tests/mobile-protocol.test.mjs tests/mobile-dependencies.test.mjs tests/mobile-release.test.mjs tests/version.test.mjs
       - run: npx --no-install expo prebuild --platform android --no-install
         working-directory: mobile
-      - name: JVM tests of the native module
-        if: hashFiles('mobile/modules/bitcode-link/android/src/test/**') != ''
-        run: ./gradlew :bitcode-link:testDebugUnitTest
+      - name: JVM tests of the native modules
+        run: ./gradlew :bitcode-link:testDebugUnitTest :bitcode-wallet:testDebugUnitTest
         working-directory: mobile/android
       # Signed with the debug key of the Expo template: for trying the app, not for publication.
       - run: npm run build:apk -- --abi arm64-v8a,x86_64 --debug-sign --sdk-download

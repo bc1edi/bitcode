@@ -2,6 +2,22 @@
 
 ## [Unreleased]
 
+## [1.3.0] - 2026-12-27
+
+The Android app gets its own wallet. Payments still run on test networks only.
+
+### Android app
+
+- A new Wallet tab holds test BTC and test USDT on the Mutinynet network, with
+  the keys on the phone. It works without a linked computer. See
+  [docs/mobile-wallet.md](docs/mobile-wallet.md).
+- The app opens on the wallet when no computer is linked, and the app lock covers
+  the wallet too.
+- The app icon is the Hash Sat. In the wallet, its lime marks what protects your
+  funds.
+- The release includes a signed APK for 64-bit ARM phones, with Android 7.0 or
+  later. The chats still need bitcode Desktop 1.2.0 or later.
+
 ### RGB
 
 - bitcode can send assets from RGB Lightning Node 0.11, and Desktop picks the
@@ -9,6 +25,10 @@
   [upgrade steps](integrations/kaleido/README.md#moving-a-node-from-010-to-011)
   before you change the image: the official 0.11 image alone cannot spend
   assets received on 0.10.
+- bitcode can pay an RGB invoice from a wallet that holds no bitcoin yet, such as
+  a new phone wallet. The invoice amount stays the same. You add 1,000 sats to
+  deliver the asset, and the review shows them apart and says why.
+- Reconciling an RGB payment reads its state from the node again.
 - In Desktop, set the spending limits from the RGB, Lightning or Cashu tab. They
   no longer need a verified Bitcoin connection when another one is on a test
   network.

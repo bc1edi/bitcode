@@ -37,7 +37,8 @@ owns `/usr/bin/bitcode`. Each release includes `SHA256SUMS` to check the downloa
 ## Android app
 
 The Android app reads and writes your Desktop chats from your home network. Each
-release from 1.2.0 includes its APK. See [bitcode for Android](docs/mobile.md).
+release from 1.2.0 includes its APK. From 1.3.0 it also has a
+[wallet](docs/mobile-wallet.md) for test bitcoin and USDT. See [bitcode for Android](docs/mobile.md).
 
 ## Use it in the terminal
 

@@ -4,9 +4,10 @@ import { getLocales } from 'expo-localization';
 import type { Platform } from './core.ts';
 import type { LinkPort } from './link.ts';
 
-export function devicePlatform(link: LinkPort): Platform {
+export function devicePlatform(link: LinkPort, hasWallet: () => Promise<boolean>): Platform {
   return {
     link,
+    hasWallet,
     auth: {
       available: async () =>
         (await LocalAuthentication.getEnrolledLevelAsync()) !== LocalAuthentication.SecurityLevel.NONE,

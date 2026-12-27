@@ -2,6 +2,8 @@
 // Small models convert them wrongly (100000000 at precision 6 became "100.000
 // USDT" instead of 100), so bitcode adds exact display values itself.
 
+import { deliverySatsFor } from "./node-api.mjs";
+
 const BALANCE_KEYS = ["settled", "future", "spendable", "offchain_outbound", "offchain_inbound"];
 const MAX_SAFE_UNITS = BigInt(Number.MAX_SAFE_INTEGER);
 const PLAIN_DECIMAL = /^\d+(?:\.\d+)?$/;
@@ -141,7 +143,6 @@ export function prepareRgbSend(args, knownAssets) {
   const invoice = Object.values(args || {}).map(parseRgbInvoice).find(Boolean)
     || (/^[a-z0-9]+:(utxob|wvout):[A-Za-z0-9_~-]+$/.test(args?.recipient_id || "") ? { recipient_id: args.recipient_id, transport_endpoints: args.transport_endpoints || [] } : null);
   if (!invoice) throw new Error("pass the receiver's full RGB invoice (rgb:...) as recipient_id");
-  if (invoice.recipient_id.includes(":wvout:")) throw new Error("witness (wvout) invoices are not supported by this node tool; ask the receiver for a blinded (utxob) invoice");
   if (knownAssets && !knownAssets.has(args.asset_id)) throw new Error(`asset ${args.asset_id} is not held by this node; list assets first and use its full asset ID`);
   const meta = knownAssets instanceof Map ? knownAssets.get(args.asset_id) : null;
   if (args?.amount !== undefined) {
@@ -195,6 +196,8 @@ export function createRgbFormatter() {
 export function describeRgbSend(args, asset, network = "signet") {
   const short = id => id.length > 24 ? `${id.slice(0, 16)}…${id.slice(-6)}` : id;
   const unit = asset?.ticker || "units";
+  const deliverySats = deliverySatsFor(args.recipient_id || "");
   return `Send ${args.amount} ${unit} (${short(args.asset_id || "?")}) to ${short(args.recipient_id || "?")} on ${network}`
+    + (deliverySats ? `, plus ${deliverySats} sats for delivery` : "")
     + (args.transport_endpoints?.length ? ` via ${args.transport_endpoints.join(", ")}` : "");
 }

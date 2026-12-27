@@ -9,7 +9,7 @@ import { rgbTools } from "../src/rgb/tools.mjs";
 import { executeProposal, financeStatus, prepareProposal, reconcileProposal, setFinancePolicy } from "../src/finance/engine.mjs";
 import { createRgbRail, normalizeRgbNetwork, probeRlnNetwork } from "../src/finance/rails/rgb.mjs";
 import { createRails, isRgbTarget } from "../src/finance/rails/index.mjs";
-import { proposalFields, proposalText } from "../src/finance/review.mjs";
+import { deliveryReason, proposalFields, proposalText } from "../src/finance/review.mjs";
 import { financeAgentTools } from "../src/finance/agent.mjs";
 import { openFinanceStore } from "../src/finance/store.mjs";
 import { toolEffect } from "../src/tool-effects.mjs";
@@ -186,7 +186,7 @@ test("RGB proposal validates before node calls and binds exact base units across
   assert.equal((await reconcileProposal({ rgb: x.rail }, {}, proposal.id, { root: x.root })).status, "confirmed");
 });
 
-test("RGB rail rejects mainnet, wvout, unknown asset, excess decimals, overflow and balance exhaustion", async t => {
+test("RGB rail rejects mainnet, unknown asset, excess decimals, overflow and balance exhaustion", async t => {
   const x = setup(t);
 
   // Validation happens before any node call
@@ -200,8 +200,6 @@ test("RGB rail rejects mainnet, wvout, unknown asset, excess decimals, overflow 
     },
   });
   await assert.rejects(prepareProposal(spyRail, {}, { assetId: "USDT", invoice: INVOICE, amount: "1" }, { root: x.root }), /valid RGB assetId/);
-  await assert.rejects(prepareProposal(spyRail, {}, { assetId: USDT, invoice: WVOUT_INVOICE, amount: "1" }, { root: x.root }), /witness \(wvout\)/);
-  await assert.rejects(prepareProposal(spyRail, {}, { assetId: USDT, recipientId: "sbc:wvout:abc", amount: "1" }, { root: x.root }), /witness \(wvout\)/);
   await assert.rejects(prepareProposal(spyRail, {}, { assetId: USDT, invoice: MAINNET_INVOICE, amount: "1" }, { root: x.root }), /mainnet RGB invoices/);
   await assert.rejects(prepareProposal(spyRail, {}, { assetId: USDT, recipientId: "bc:utxob:abc", amount: "1" }, { root: x.root }), /mainnet RGB recipients/);
   await assert.rejects(prepareProposal(spyRail, {}, { assetId: USDT, invoice: INVOICE, amount: "1e-2" }, { root: x.root }), /scientific notation/);
@@ -210,7 +208,6 @@ test("RGB rail rejects mainnet, wvout, unknown asset, excess decimals, overflow 
   // Direct intent() never calls node at all
   nodeCalled = false;
   assert.throws(() => spyRail.intent({ assetId: USDT, invoice: MAINNET_INVOICE, amount: "1" }), /mainnet/);
-  assert.throws(() => spyRail.intent({ assetId: USDT, invoice: WVOUT_INVOICE, amount: "1" }), /wvout/);
   assert.throws(() => spyRail.intent({ assetId: USDT, invoice: INVOICE, recipientId: "sbc:utxob:other", amount: "1" }), /does not match/);
   assert.throws(() => spyRail.intent({ assetId: USDT, invoice: `rgb:${XAUT}/~/~/sbc:utxob:abc`, amount: "1" }), /not rgb:/);
   assert.throws(() => spyRail.intent({ assetId: USDT, recipientId: "sbc:utxob:abc", transportEndpoints: ["ftp://bad"], amount: "1" }), /invalid RGB transport/);
@@ -401,6 +398,7 @@ function sealedNode(x, decoded = {}) {
   const nodeRequest = async (route, body) => {
     requests.push([route, body]);
     if (route === "/sendrgb") return { txid: "cd".repeat(32) };
+    if (route === "/listtransfers") return { transfers: requests.filter(([sent]) => sent === "/sendrgb").flatMap(([, { recipient_map }]) => recipient_map[USDT].map(to => ({ kind: "Send", status: "Settled", txid: "cd".repeat(32), recipient_id: to.recipient_id, requested_assignment: to.assignment }))) };
     const parsed = parseRgbInvoiceDetails(body.invoice);
     const full = body.invoice.includes("pk=");
     return { recipient_id: parsed.recipient_id, encryption: "Required", public_key: full ? "4a".repeat(32) : null, expiration_timestamp: full ? SEALED_EXPIRY : null, ...decoded };
@@ -428,6 +426,29 @@ test("a 0.11 node receives the recipient key, encryption and expiry that kaleido
     encryption: "Required",
     expiration_timestamp: SEALED_EXPIRY,
   }] });
+});
+
+test("a receiver without a bitcoin output gets 1000 sats next to the exact amount", async t => {
+  const x = setup(t);
+  x.mcp.getBalances = async () => ({ btc_onchain: { vanilla_spendable_sats: 500, colored_spendable_sats: 2_500 } });
+  const { rail, requests } = sealedNode(x);
+  const invoice = SEALED_INVOICE.replace(":utxob:", ":wvout:");
+  const prepare = () => prepareProposal(rail, {}, { assetId: USDT, invoice, amount: "10" }, { root: x.root });
+  await assert.rejects(prepare(), /minimum reserve/);
+  setFinancePolicy({ maxPaymentSats: 999, dailyLimitSats: 30_000, maxFeeSats: 1_000, minReserveSats: 2_000 }, { root: x.root });
+  await assert.rejects(prepare(), /per-payment limit/);
+  setFinancePolicy({ maxPaymentSats: 1_000, dailyLimitSats: 1_500, maxFeeSats: 1_000, minReserveSats: 2_000 }, { root: x.root });
+  const p = await prepare();
+  assert.deepEqual([p.displayAmount, p.baseUnits, p.amountSats, p.balanceSats], ["10", 10_000_000, 1_000, 3_000]);
+  assert.match(proposalText(p), /Amount: 10 USDT.*\nDelivery cost: 1000 sats, on top of the amount\nNetwork fee: 3 sat\/vB[\s\S]*Why 1000 extra sats: USDT travels/);
+  assert.match(deliveryReason(p, "it"), /L'importo della fattura non cambia/);
+  await executeProposal({ rgb: rail }, {}, p.id, { root: x.root, approve: () => true });
+  const [recipient] = requests.at(-1)[1].recipient_map[USDT];
+  assert.deepEqual(recipient.witness_data, { amount_sat: 1_000 });
+  assert.equal(recipient.assignment.value, 10_000_000);
+  assert.equal((await reconcileProposal({ rgb: rail }, {}, p.id, { root: x.root })).status, "confirmed");
+  const old = sealedNode(x, { encryption: undefined });
+  await assert.rejects(prepareProposal(old.rail, {}, { assetId: USDT, invoice: WVOUT_INVOICE, amount: "1" }, { root: x.root }), /0\.11 or later/);
 });
 
 test("a 0.11 node refuses bare recipients, old invoices and invoices about to expire before any send", async t => {

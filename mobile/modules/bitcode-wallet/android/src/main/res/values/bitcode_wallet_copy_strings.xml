@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <string name="bitcode_wallet_copy_title">Encrypted copy</string>
+  <string name="bitcode_wallet_copy_export_lead">Choose a password for the copy. Without it the file cannot be opened, and nobody can recover it for you.</string>
+  <string name="bitcode_wallet_copy_import_lead">Type the password of the copy. Then you will type the 12 words of the same wallet.</string>
+  <string name="bitcode_wallet_copy_password">Password</string>
+  <string name="bitcode_wallet_copy_repeat">Repeat the password</string>
+  <string name="bitcode_wallet_copy_short">Use at least %1$d characters.</string>
+  <string name="bitcode_wallet_copy_different">The two passwords are different.</string>
+  <string name="bitcode_wallet_copy_save">Choose where to save it</string>
+  <string name="bitcode_wallet_copy_open">Open the copy</string>
+</resources>

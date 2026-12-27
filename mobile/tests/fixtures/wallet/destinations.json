@@ -1,0 +1,62 @@
+{
+  "valid": [
+    {
+      "name": "segwit v0",
+      "text": "tb1qw508d6qejxtdg4y5r3zarvary0c5xw7kxpjzsx",
+      "kind": "bitcoin"
+    },
+    {
+      "name": "segwit v0, uppercase QR",
+      "text": "TB1QW508D6QEJXTDG4Y5R3ZARVARY0C5XW7KXPJZSX",
+      "kind": "bitcoin"
+    },
+    {
+      "name": "taproot",
+      "text": "tb1pqqqqp399et2xygdj5xreqhjjvcmzhxw4aywxecjdzew6hylgvsesf3hn0c",
+      "kind": "bitcoin"
+    },
+    {
+      "name": "BIP21 with amount",
+      "text": "bitcoin:tb1qw508d6qejxtdg4y5r3zarvary0c5xw7kxpjzsx?amount=0.00012345&label=Alice",
+      "kind": "bitcoin",
+      "amount": "12345"
+    }
+  ],
+  "invalid": [
+    {
+      "name": "mainnet",
+      "text": "bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4",
+      "code": "WRONG_NETWORK"
+    },
+    {
+      "name": "one letter changed",
+      "text": "tb1qw508d6qejxtdg4y5r3zarvary0c5xw7kxpjzsz",
+      "code": "DESTINATION_INVALID"
+    },
+    {
+      "name": "mixed case",
+      "text": "tb1qw508d6qejxtdg4y5r3zarvary0c5xw7KXPJZSX",
+      "code": "DESTINATION_INVALID"
+    },
+    {
+      "name": "BIP21 with an unknown required field",
+      "text": "bitcoin:tb1qw508d6qejxtdg4y5r3zarvary0c5xw7kxpjzsx?req-lock=1",
+      "code": "DESTINATION_INVALID"
+    },
+    {
+      "name": "BIP21 with nine decimals",
+      "text": "bitcoin:tb1qw508d6qejxtdg4y5r3zarvary0c5xw7kxpjzsx?amount=0.000000001",
+      "code": "AMOUNT_INVALID"
+    },
+    {
+      "name": "Lightning invoice",
+      "text": "lntbs10u1pexample",
+      "code": "DESTINATION_INVALID"
+    },
+    {
+      "name": "empty",
+      "text": "  ",
+      "code": "DESTINATION_INVALID"
+    }
+  ]
+}

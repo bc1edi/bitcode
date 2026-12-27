@@ -26,6 +26,8 @@ function fakeNode(network) {
       }
       return JSON.stringify(typeof result === 'function' ? result(args) : result);
     } });
+  const nodeTransfers = () => calls.filter(([name]) => name === 'rln_send_asset').map(([, args]) => (
+    { kind: 'Send', status: transferStatus, txid: 'abc', recipient_id: args.recipient_id, requested_assignment: { type: 'Fungible', value: args.amount } }));
   const tools = [
     tool('rln_get_node_info', false, { pubkey: '02' + 'aa'.repeat(32) }),
     tool('rln_list_assets', false, [{ asset_id: USDT, ticker: 'USDT', precision: 6, balance: { settled: 93000000, future: 93000000, spendable: 93000000 } }]),
@@ -37,7 +39,7 @@ function fakeNode(network) {
   return {
     calls,
     setTransferStatus: s => { transferStatus = s; },
-    rgbFetch: async () => ({ ok: true, json: async () => ({ network, height: 3493975 }) }),
+    rgbFetch: async url => ({ ok: true, json: async () => String(url).endsWith('/listtransfers') ? { transfers: nodeTransfers() } : { network, height: 3493975 } }),
     rgbMcpTools: async () => ({ tools, servers: [{ name: 'kaleido', ok: true }] }),
   };
 }

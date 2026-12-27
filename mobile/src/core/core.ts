@@ -11,6 +11,7 @@ import type { LinkStatus } from '../../modules/bitcode-link/src/BitcodeLink.type
 
 export type Platform = {
   link: LinkPort;
+  hasWallet(): Promise<boolean>;
   auth: { available(): Promise<boolean> } & Prompt;
   now(): number;
   setTimer(run: () => void, ms: number): unknown;
@@ -50,6 +51,7 @@ export type Data = {
   pairing: PairingView;
   settings: Settings;
   appLockAvailable: boolean;
+  hasWallet: boolean;
 };
 
 const UNLINKED: LinkStatus = { phase: 'unlinked', reason: null, desktopVersion: null, minAppVersion: null };
@@ -82,6 +84,7 @@ export function emptyData(): Data {
     pairing: { step: 'idle' },
     settings: DEFAULT_SETTINGS,
     appLockAvailable: false,
+    hasWallet: false,
   };
 }
 

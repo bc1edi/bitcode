@@ -46,7 +46,7 @@ export async function flush() {
   for (let turn = 0; turn < 20; turn += 1) await new Promise((resolve) => setImmediate(resolve));
 }
 
-export function harness({ linked = true, sealed = {}, lock = false, startStatus = {} } = {}) {
+export function harness({ linked = true, sealed = {}, lock = false, wallet = false, startStatus = {} } = {}) {
   const computer = {
     chat: chat(),
     messages: [],
@@ -166,6 +166,7 @@ export function harness({ linked = true, sealed = {}, lock = false, startStatus 
 
   const engine = createEngine({
     link: port,
+    hasWallet: async () => wallet,
     auth: {
       async available() {
         if (phone.lockError) throw new Error('keyguard');

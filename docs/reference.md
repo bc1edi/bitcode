@@ -1,6 +1,6 @@
 # bitcode: full reference
 
-A terminal coding and Bitcoin agent, written in Node.js ESM. CLI and Desktop share one version (`1.2.0`; see [CHANGELOG.md](../CHANGELOG.md) and [docs/releases/1.0.md](releases/1.0.md)). All financial operations run on test networks only until an external security review is completed.
+A terminal coding and Bitcoin agent, written in Node.js ESM. CLI and Desktop share one version (`1.3.0`; see [CHANGELOG.md](../CHANGELOG.md) and [docs/releases/1.0.md](releases/1.0.md)). All financial operations run on test networks only until an external security review is completed.
 
 ## Install and run
 
@@ -84,11 +84,11 @@ The unified finance engine (`src/finance/engine.mjs`) supports four rails, all r
 - Bitcoin on-chain: signet, testnet and testnet4, through an explicitly configured local Esplora-compatible HTTP endpoint in `bitcoin.esploraUrl`. Mainnet, remote indexers and implicit public endpoints are refused.
 - Lightning: the LND node in `config.lightning`, when its `getinfo` reports a test network (signet, which includes Mutinynet, testnet or regtest). Paying needs a macaroon that can send payments.
 - Cashu: verified test mints (`send` ecash token emission and `melt` BOLT11 invoice payment). Mainnet mints and mainnet invoices are refused, and emitted bearer tokens (`cashuA...`, `cashuB...`) and proof secrets are redacted in `src/secrets.mjs` and excluded from `audit.jsonl` and broadcast events.
-- RGB: verified test RGB Lightning Nodes via `kaleido-mcp` (`/networkinfo` proof, blinded `utxob` recipients only, `wvout` refused). Bitcode converts display amounts into exact `BigInt` base units using authoritative asset precision from the node and verifies spendable balance before preparation.
+- RGB: verified test RGB Lightning Nodes via `kaleido-mcp` (`/networkinfo` proof, blinded `utxob` recipients, and witness `wvout` recipients from node 0.11). Bitcode converts display amounts into exact `BigInt` base units using authoritative asset precision from the node and verifies spendable balance before preparation. A `wvout` receiver has no bitcoin output ready for the asset, so the sender adds 1,000 sats that stay with the receiver. The review shows them apart from the invoice amount, and they count toward the spending limits.
 
 Keep `BITCODE_HOME` outside the project workspace. Both CLI `/undo` (`src/checkpoint.mjs`) and Desktop timeline snapshots/reverts exclude `.bitcode`, `finance/{state.json,audit.jsonl,lock}`, secret directories (`.aws`, `.ssh`, `.gnupg`), and `BITCODE_HOME`, so rolling back code edits cannot resurrect approvals or spending budgets.
 
-Set the four limits explicitly, all in satoshis. One policy covers sat-denominated rails (Bitcoin, Lightning, Cashu), while RGB asset transfers enforce per-asset spendable balance and duplicate-`utxob` conflict checks. The policy command requires an interactive terminal and typed confirmation. The daily window is UTC, and fees count toward the daily limit and reserve (for Lightning and Cashu melt, the approved fee maximum counts). Prepared and uncertain payments reserve budget until resolved or a policy change invalidates unexecuted proposals.
+Set the four limits explicitly, all in satoshis. One policy covers sat-denominated rails (Bitcoin, Lightning, Cashu), while RGB asset transfers enforce per-asset spendable balance and duplicate-recipient checks, and count only their delivery sats. The policy command requires an interactive terminal and typed confirmation. The daily window is UTC, and fees count toward the daily limit and reserve (for Lightning and Cashu melt, the approved fee maximum counts). Prepared and uncertain payments reserve budget until resolved or a policy change invalidates unexecuted proposals.
 
 ```bash
 bitcode finance policy 20000 50000 1000 40000

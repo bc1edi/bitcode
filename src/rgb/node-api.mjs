@@ -6,7 +6,16 @@ const SEND_LIFETIME_SECS = 86_400;
 // The node refuses a send that expires less than 10 minutes before the invoice.
 const INVOICE_MARGIN_SECS = 900;
 const MIN_SEND_LIFETIME_SECS = 600;
-const FEE_RATE = 3;
+export const FEE_RATE = 3;
+// Above the dust limit of a Taproot output (330 sats).
+const DELIVERY_SATS = 1_000;
+
+/**
+ * A witness recipient (wvout) has no bitcoin output ready to hold the asset, so
+ * the sender creates one and its sats go to the receiver.
+ * @param {string} recipientId
+ */
+export const deliverySatsFor = recipientId => recipientId.split(":")[1] === "wvout" ? DELIVERY_SATS : 0;
 
 /** @param {string} nodeUrl @param {typeof fetch} [fetchImpl] */
 export function rlnRequest(nodeUrl, fetchImpl = fetch) {
@@ -40,6 +49,16 @@ export async function readRecipientKeys(request, { invoice, recipientId }) {
   return { publicKey: decoded.public_key, encryption: decoded.encryption, expirationTimestamp: decoded.expiration_timestamp };
 }
 
+/**
+ * kaleido-mcp 0.5.0 lists transfers with a request that the node rejects.
+ * @param {(route: string, body: any) => Promise<any>} request
+ * @param {string} assetId
+ */
+export async function listNodeTransfers(request, assetId) {
+  const { transfers = [] } = await request("/listtransfers", { asset_filter: { type: "Id", value: assetId } });
+  return transfers.map(transfer => ({ ...transfer, amount_raw: transfer.requested_assignment?.value ?? null }));
+}
+
 /** @param {any} proposal @param {number} [nowSecs] */
 export function sendRgbBody(proposal, nowSecs = Math.floor(Date.now() / 1000)) {
   const { publicKey, encryption, expirationTimestamp } = proposal.recipientKeys;
@@ -49,13 +68,14 @@ export function sendRgbBody(proposal, nowSecs = Math.floor(Date.now() / 1000)) {
   if (expiration < nowSecs + MIN_SEND_LIFETIME_SECS) throw new Error("the RGB invoice expires too soon; ask the receiver for a new one");
   return {
     donation: false,
-    fee_rate: FEE_RATE,
+    fee_rate: proposal.feeRate ?? FEE_RATE,
     min_confirmations: 1,
     expiration_timestamp: expiration,
     sender_transport_endpoint: endpoints[0],
     recipient_map: {
       [proposal.assetId]: [{
         recipient_id: proposal.to,
+        ...(proposal.amountSats ? { witness_data: { amount_sat: proposal.amountSats } } : {}),
         assignment: { type: "Fungible", value: proposal.baseUnits },
         transport_endpoints: endpoints,
         public_key: publicKey,
