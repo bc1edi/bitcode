@@ -14,6 +14,8 @@
           "name": "Bitcoin",
           "precision": 8,
           "source": "bitcoin",
+          "contract": null,
+          "verification": null,
           "spendable": "184200",
           "incoming": "0",
           "reserved": "32000"
@@ -24,6 +26,15 @@
           "name": "Tether USD",
           "precision": 6,
           "source": "kaleidoswap-test",
+          "contract": {
+            "issued": "1000000000000000",
+            "createdAt": 1796000000000,
+            "imitates": null
+          },
+          "verification": {
+            "method": "catalog",
+            "at": null
+          },
           "spendable": "21000000",
           "incoming": "3000000",
           "reserved": "0"
@@ -116,6 +127,8 @@
           "name": "Bitcoin",
           "precision": 8,
           "source": "bitcoin",
+          "contract": null,
+          "verification": null,
           "spendable": "184200",
           "incoming": "0",
           "reserved": "32000"
@@ -126,6 +139,15 @@
           "name": "Tether USD",
           "precision": 6,
           "source": "kaleidoswap-test",
+          "contract": {
+            "issued": "1000000000000000",
+            "createdAt": 1796000000000,
+            "imitates": null
+          },
+          "verification": {
+            "method": "catalog",
+            "at": null
+          },
           "spendable": "21000000",
           "incoming": "3000000",
           "reserved": "0"
@@ -191,6 +213,8 @@
           "name": "Bitcoin",
           "precision": 8,
           "source": "bitcoin",
+          "contract": null,
+          "verification": null,
           "spendable": "48800",
           "incoming": "0",
           "reserved": "0"
@@ -201,6 +225,8 @@
           "name": "Tether USD",
           "precision": 6,
           "source": "kaleidoswap-test",
+          "contract": null,
+          "verification": null,
           "spendable": "2500000",
           "incoming": "0",
           "reserved": "0"
@@ -254,6 +280,8 @@
           "name": "Bitcoin",
           "precision": 8,
           "source": "bitcoin",
+          "contract": null,
+          "verification": null,
           "spendable": "0",
           "incoming": "0",
           "reserved": "0"
@@ -300,6 +328,8 @@
           "name": "Bitcoin",
           "precision": 8,
           "source": "bitcoin",
+          "contract": null,
+          "verification": null,
           "spendable": "184200",
           "incoming": "0",
           "reserved": "32000"
@@ -310,6 +340,15 @@
           "name": "Tether USD",
           "precision": 6,
           "source": "kaleidoswap-test",
+          "contract": {
+            "issued": "1000000000000000",
+            "createdAt": 1796000000000,
+            "imitates": null
+          },
+          "verification": {
+            "method": "catalog",
+            "at": null
+          },
           "spendable": "21000000",
           "incoming": "3000000",
           "reserved": "0"
@@ -553,6 +592,8 @@
           "name": "Bitcoin",
           "precision": 8,
           "source": "bitcoin",
+          "contract": null,
+          "verification": null,
           "spendable": "184200",
           "incoming": "0",
           "reserved": "32000"
@@ -563,6 +604,15 @@
           "name": "Tether USD",
           "precision": 6,
           "source": "kaleidoswap-test",
+          "contract": {
+            "issued": "1000000000000000",
+            "createdAt": 1796000000000,
+            "imitates": null
+          },
+          "verification": {
+            "method": "catalog",
+            "at": null
+          },
           "spendable": "21000000",
           "incoming": "3000000",
           "reserved": "0"

@@ -4,6 +4,7 @@ import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { config, setup } from './helpers.mjs';
+import { createTokenVerifications } from '../core/tokens.mjs';
 import { MUTINYNET_HEIGHT_URL, createWalletOverview, mergeMovements } from '../core/wallet.mjs';
 import { PRICE_URL, createPriceReader } from '../core/prices.mjs';
 import { openFinanceStore, proposalId } from '../../src/finance/store.mjs';
@@ -49,7 +50,7 @@ function node(overrides = {}) {
     '/btcbalance': { vanilla: { settled: 184_200, future: 184_200, spendable: 184_200 }, colored: { settled: 32_000, future: 32_000, spendable: 32_000 } },
     '/listassets': { nia: [
       { asset_id: OTHER, ticker: 'USDT', name: 'Not the catalog one', precision: 0, balance: { settled: 5, future: 5, spendable: 5 } },
-      { asset_id: USDT, ticker: 'USDT', name: 'Tether USD', precision: 6, balance: { settled: 21_000_000, future: 24_000_000, spendable: 21_000_000 } },
+      { asset_id: USDT, ticker: 'USDT', name: 'Tether USD', precision: 6, issued_supply: 1_000_000_000_000_000, timestamp: 1_796_000_000, balance: { settled: 21_000_000, future: 24_000_000, spendable: 21_000_000 } },
     ] },
     '/listtransactions': { transactions: [
       { transaction_type: 'RgbSend', txid: txid('a'), sent: 32_000, received: 31_407, fee: 593, confirmation_time: { timestamp: SECS - 9000 } },
@@ -89,7 +90,7 @@ function direct(t, { chain = node(), web = publicWeb(), verify, methods = {}, no
     nodes: async () => nodes,
   };
   const overview = createWalletOverview({
-    home, config: () => ({}), rgb, finance: { methods }, settings: { showEuro }, fetchImpl: chain.fetch, publicFetch: web.fetch, now: clock, ...extra,
+    home, config: () => ({}), rgb, finance: { methods }, verifications: createTokenVerifications({ file: path.join(root, 'verified-tokens.json') }), settings: { showEuro }, fetchImpl: chain.fetch, publicFetch: web.fetch, now: clock, ...extra,
   });
   return { home, root, overview, chain, web };
 }
@@ -117,7 +118,8 @@ test('the page gets balances and movements in the shape of the contract', async 
       { ...expected.computer.assets[1] },
     ]);
     assert.deepEqual([page.computer.status, page.computer.network, page.computer.error, page.computer.canSpend], ['ready', 'mutinynet', null, true]);
-    assert.equal(page.computer.assets[2].source, 'unknown');
+    const stranger = page.computer.assets[2];
+    assert.deepEqual([stranger.source, stranger.contract.imitates, stranger.verification], ['unknown', 'USDT', null]);
     for (const movement of page.computer.movements) assert.deepEqual(Object.keys(movement), Object.keys(expected.computer.movements[0]));
     assert.deepEqual(page.computer.movements.map(m => [m.assetId === 'btc' ? 'btc' : 'usdt', m.direction, m.amount, m.feeSats, m.state, m.txid?.[0]]), [
       ['usdt', 'in', '3000000', null, 'confirming', 'd'],

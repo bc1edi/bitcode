@@ -9,6 +9,7 @@ import { proposalFields, sendReview } from '../../src/finance/review.mjs';
 import { listNodeTransfers, rlnRequest } from '../../src/rgb/node-api.mjs';
 import { createPriceReader } from './prices.mjs';
 import { fail } from './primitives.mjs';
+import { catalogRank, cleanTicker, describeToken, verificationOf } from './tokens.mjs';
 
 export const MUTINYNET_HEIGHT_URL = 'https://mutinynet.com/api/blocks/tip/height';
 const HEIGHT_TOLERANCE = 20;
@@ -16,12 +17,7 @@ const CACHE_MS = 5 * 60_000;
 const MAX_MOVEMENTS = 50;
 const TIMEOUTS = { node: 10_000, refresh: 8000, reconcile: 15_000, fix: 4000, price: 8000, height: 5000 };
 
-// The same KaleidoSwap test USDT contracts as the phone (TokenCatalog.kt).
-const TEST_USDT = [
-  'rgb:rHl0WnFw-o_q5Ms6-iBo5mbV-v4V_Wmg-_UY93Ya-fQLQ7Vo',
-  'rgb:lX~ToKsO-Iup7dJ5-UM794sA-9WD21ge-VHYzBGb-E9PA_h0',
-];
-const BTC = { assetId: 'btc', ticker: 'BTC', name: 'Bitcoin', precision: 8, source: 'bitcoin' };
+const BTC = { assetId: 'btc', ticker: 'BTC', name: 'Bitcoin', precision: 8, source: 'bitcoin', contract: null, verification: null };
 const SEND_RAILS = new Set(['rgb', 'rgb-bitcoin']);
 // A proposal saved by an earlier version may lack the figures the review shows.
 const isReviewable = p => p.feeLimitSats != null && (p.rail === 'rgb-bitcoin' ? p.balanceSats : p.spendableBaseUnits) != null;
@@ -88,7 +84,7 @@ function unlistedMovement(proposal, assets, now) {
   return {
     id: `proposal:${proposal.id}`,
     assetId: isAssetProposal(proposal) ? proposal.assetId : BTC.assetId,
-    ticker: isAssetProposal(proposal) ? asset?.ticker || proposal.ticker || '' : BTC.ticker,
+    ticker: isAssetProposal(proposal) ? asset?.ticker || cleanTicker(proposal.ticker) : BTC.ticker,
     precision: isAssetProposal(proposal) ? proposal.precision : BTC.precision,
     direction: 'out', amount: String(units(isAssetProposal(proposal) ? proposal.baseUnits : proposal.amountSats)), feeSats: null,
     state, at: proposalTime(proposal), txid: proposal.txid || null, proposalId: proposal.id, canClose: isClosable(proposal, now),
@@ -136,11 +132,7 @@ export function mergeMovements({ transfers, transactions, proposals, assets, at 
   return [...assetRows, ...bitcoinRows, ...unlisted].sort((a, b) => b.at - a.at).slice(0, MAX_MOVEMENTS);
 }
 
-const listedAssets = listed => Object.values(listed || {}).filter(Array.isArray).flat().map(a => ({
-  assetId: a.asset_id, ticker: a.ticker || a.name, name: a.name, precision: a.precision,
-  source: TEST_USDT.includes(a.asset_id) ? 'kaleidoswap-test' : 'unknown', balance: a.balance || {},
-}));
-const catalogRank = assetId => { const index = TEST_USDT.indexOf(assetId); return index < 0 ? TEST_USDT.length : index; };
+const listedAssets = listed => Object.values(listed || {}).filter(Array.isArray).flat().map(token => ({ ...describeToken(token), balance: token.balance || {} }));
 
 function tokenBalance({ balance }) {
   const spendable = units(balance.spendable ?? 0);
@@ -167,7 +159,7 @@ const unavailable = (status, extra = {}) => ({
 });
 
 export function createWalletOverview({
-  home, config, rgb, finance, settings, fetchImpl = fetch, publicFetch = fetch, now = Date.now, timeouts = {},
+  home, config, rgb, finance, verifications, settings, fetchImpl = fetch, publicFetch = fetch, now = Date.now, timeouts = {},
 }) {
   const limits = { ...TIMEOUTS, ...timeouts };
   const root = path.join(home, 'desktop');
@@ -239,8 +231,10 @@ export function createWalletOverview({
       withDeadline(fetchImpl(new URL('/nodeinfo', env.nodeUrl), { signal: AbortSignal.timeout(limits.node) }).then(r => (r.ok ? r.json() : null)), limits.node, 'the RGB node (/nodeinfo)')
         .then(info => info?.pubkey || null).catch(() => null),
     ]);
-    const tokens = (await Promise.all(listedAssets(listed).map(async asset => {
-      const rows = await optional(withDeadline(listNodeTransfers(request, asset.assetId), limits.node, 'the RGB node (/listtransfers)'));
+    const compared = verifications.read();
+    const tokens = (await Promise.all(listedAssets(listed).map(async listedAsset => {
+      const rows = await optional(withDeadline(listNodeTransfers(request, listedAsset.assetId), limits.node, 'the RGB node (/listtransfers)'));
+      const asset = { ...listedAsset, verification: verificationOf(listedAsset.assetId, { transfers: rows, compared }) };
       // Anyone can send a token with numbers that cannot be read exactly: it must not hide the others.
       try { return { asset, balance: tokenBalance(asset), transfers: (rows || []).map(row => assetMovement(asset, row)) }; }
       catch (error) { errors.push(`${asset.assetId}: ${error.message}`); return null; }
