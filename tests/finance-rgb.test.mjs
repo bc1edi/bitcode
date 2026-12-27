@@ -22,6 +22,8 @@ const XAUT = "rgb:xautAssetId-1234567890-abcdef";
 const FUTURE_EXPIRY = Math.floor(Date.now() / 1000) + 86_400;
 const INVOICE = `rgb:~/~/~/sbc:utxob:_pnvbOef-ljmgfSr-i0bQvnR-qyC1g6i-IU1Lr9O-DKfmoTF-Cm5ty?expiry=${FUTURE_EXPIRY}&endpoints=rpcs://proxy.iriswallet.com/0.2/json-rpc`;
 const INVOICE_2 = `rgb:~/~/~/sbc:utxob:_secondRecipientId-abcdef012345?expiry=${FUTURE_EXPIRY}&endpoints=rpcs://proxy.iriswallet.com/0.2/json-rpc`;
+const RECIPIENT = "sbc:utxob:_pnvbOef-ljmgfSr-i0bQvnR-qyC1g6i-IU1Lr9O-DKfmoTF-Cm5ty";
+const RECIPIENT_2 = "sbc:utxob:_secondRecipientId-abcdef012345";
 const MAINNET_INVOICE = "rgb:~/~/~/bc:utxob:_pnvbOef-ljmgfSr-i0bQvnR-qyC1g6i-IU1Lr9O-DKfmoTF-Cm5ty?endpoints=rpcs://proxy.iriswallet.com/0.2/json-rpc";
 const WVOUT_INVOICE = "rgb:~/~/~/sbc:wvout:abc123?endpoints=rpcs://proxy.iriswallet.com/0.2/json-rpc";
 const unspent = (btcSats, units = 0, assetId = USDT) => ({
@@ -285,26 +287,53 @@ test("RGB failure after sendStartedAt stays unknown and reconciles by recipient_
   assert.equal(failed.failureReason, "consignment failed");
 });
 
-test("an RGB send without an answer is never settled by an earlier transfer to the same request", async t => {
+test("a request the node already sent to is refused before a proposal exists", async t => {
+  const x = setup(t);
+  const viaMcp = createRgbRail({ mcpImpl: { ...x.mcp, listTransfers: async ({ asset_id }) => asset_id === XAUT ? [{ idx: 9, kind: "Send", status: "Failed", recipient_id: RECIPIENT_2 }] : x.mcp.listTransfers({ asset_id }),
+    listAssets: async () => [...await x.mcp.listAssets(), { asset_id: XAUT, precision: 6 }], nodeRequest: async (route, body) => route === "/listtransfers" && body.asset_filter.value === XAUT
+      ? { transfers: [{ idx: 9, kind: "Send", status: "Failed", recipient_id: RECIPIENT_2 }] } : x.mcp.nodeRequest(route, body) } });
+  const prepare = (rail, invoice) => prepareProposal(rail, {}, { assetId: USDT, invoice, amount: "1" }, { root: x.root });
+  for (const status of ["Failed", "WaitingCounterparty", "WaitingConfirmations", "Settled"]) {
+    x.setTransfers([{ idx: 1, kind: "Send", status, amount_raw: 1_000_000, txid: "01".repeat(32), recipient_id: RECIPIENT }]);
+    await assert.rejects(prepare(x.rail, INVOICE), /already been used for a payment; ask the receiver for a new one/, status);
+  }
+  await assert.rejects(prepare(viaMcp, INVOICE_2), /already been used for a payment/, "another asset uses up the request too");
+  const { rail, requests } = sealedNode(x);
+  const sealed = parseRgbInvoiceDetails(SEALED_INVOICE).recipient_id;
+  requests.push(["/sendrgb", { recipient_map: { [USDT]: [{ recipient_id: sealed, assignment: { value: 1 } }] } }]);
+  await assert.rejects(prepare(rail, SEALED_INVOICE), /already been used for a payment/, "a direct send follows the same rule");
+  assert.deepEqual(financeStatus({ root: x.root }).proposals, []);
+  setFinancePolicy({ maxPaymentSats: 20_000, dailyLimitSats: 30_000, maxFeeSats: 1_000, minReserveSats: 0 }, { root: x.root });
+  x.setTransfers([{ idx: 1, kind: "ReceiveBlind", status: "Settled", recipient_id: RECIPIENT }]);
+  assert.equal((await prepare(x.rail, INVOICE)).status, "prepared");
+});
+
+test("an RGB send without an answer keeps its outcome unknown until one transfer matches", async t => {
   const x = setup(t);
   const silent = createRgbRail({ mcpImpl: { ...x.mcp, sendAsset: async () => { throw new Error("proxy timeout"); } } });
   const prepare = invoice => prepareProposal(x.rail, {}, { assetId: USDT, invoice, amount: "1" }, { root: x.root });
   const loseAnswer = p => assert.rejects(executeProposal({ rgb: silent }, {}, p.id, { root: x.root, approve: () => true }), /outcome unknown/);
   const reconcile = p => reconcileProposal({ rgb: x.rail }, {}, p.id, { root: x.root });
   const statusOf = p => financeStatus({ root: x.root }).proposals.find(({ id }) => id === p.id).status;
-  const transfer = (idx, status, extra = {}) => ({ idx, kind: "Send", status, amount_raw: 1_000_000, txid: String(idx).padStart(2, "0").repeat(32), recipient_id: "sbc:utxob:_pnvbOef-ljmgfSr-i0bQvnR-qyC1g6i-IU1Lr9O-DKfmoTF-Cm5ty", ...extra });
+  const transfer = (idx, status, extra = {}) => ({ idx, kind: "Send", status, amount_raw: 1_000_000, txid: String(idx).padStart(2, "0").repeat(32), recipient_id: RECIPIENT, ...extra });
 
-  x.setTransfers([transfer(1, "Failed")]);
   const p = await prepare(INVOICE);
   await loseAnswer(p);
   await assert.rejects(reconcile(p), /no RGB transfer for this proposal yet/);
   assert.equal(statusOf(p), "unknown");
   await assert.rejects(prepare(INVOICE), /already has an open or settled proposal/);
-  x.setTransfers([transfer(1, "Failed"), transfer(2, "Settled"), transfer(3, "Failed")]);
+  x.setTransfers([transfer(2, "Settled"), transfer(3, "Failed")]);
   await assert.rejects(reconcile(p), /several transfers/);
   assert.equal(statusOf(p), "unknown");
-  x.setTransfers([transfer(1, "Failed"), transfer(2, "Settled")]);
+  x.setTransfers([transfer(2, "Settled")]);
   assert.deepEqual(await reconcile(p).then(r => [r.status, r.txid]), ["confirmed", "02".repeat(32)]);
+});
+
+test("a node that reports a full invoice leaves the outcome unknown", async t => {
+  const x = setup(t), { rail } = sealedNode(x, {}, undefined, undefined, "Unexpected error: Unmapped rgb-lib error: InvoiceQuotaExceeded");
+  const p = await prepareProposal(rail, {}, { assetId: USDT, invoice: SEALED_INVOICE, amount: "1" }, { root: x.root });
+  await assert.rejects(executeProposal({ rgb: rail }, {}, p.id, { root: x.root, approve: () => true }), /outcome unknown.*InvoiceQuotaExceeded/);
+  assert.equal(financeStatus({ root: x.root }).proposals[0].status, "unknown");
 });
 
 test("a proposal saved by 1.3.0 is not settled by a transfer made before it was sent", async t => {
@@ -531,12 +560,13 @@ test("settings and proposals saved as signet still work on a custom signet node"
 const SEALED_EXPIRY = Math.floor(Date.now() / 1000) + 7_200;
 const SEALED_INVOICE = `rgb:~/~/~/sbc:utxob:_sealedRecipient-abcdef012345?expiry=${SEALED_EXPIRY}&pk=${"4a".repeat(32)}&endpoints=rpcs://proxy.iriswallet.com/1.0/json-rpc`;
 
-function sealedNode(x, decoded = {}, unspents = [unspent(32_000, 93_000_000)], transactions = []) {
+function sealedNode(x, decoded = {}, unspents = [unspent(32_000, 93_000_000)], transactions = [], sendError = null) {
   const requests = [];
   const nodeRequest = async (route, body) => {
     if (route === "/listunspents") return { unspents };
     if (route === "/listtransactions") return { transactions };
     if (route !== "/listtransfers") requests.push([route, body]);
+    if (route === "/sendrgb" && sendError) throw new Error(sendError);
     if (route === "/sendrgb") return { txid: "cd".repeat(32) };
     if (route === "/listtransfers") return { transfers: requests.filter(([sent]) => sent === "/sendrgb").flatMap(([, { recipient_map }]) => recipient_map[USDT].map(to => ({ kind: "Send", status: "Settled", txid: "cd".repeat(32), recipient_id: to.recipient_id, requested_assignment: to.assignment }))) };
     const parsed = parseRgbInvoiceDetails(body.invoice);

@@ -234,18 +234,27 @@ async function readFeePaidSats(ctx, txid) {
 
 const readTransfers = (ctx, assetId) => ctx.nodeRequest ? listNodeTransfers(ctx.nodeRequest, assetId) : ctx.mcp.listTransfers({ asset_id: assetId });
 const sendsTo = (transfers, recipientId) => transfers.filter(tr => tr.recipient_id === recipientId && (!tr.kind || tr.kind === "Send"));
-const transferKey = tr => tr.idx ?? tr.txid ?? null;
 
 /**
- * Transfers to the recipient that this proposal may have created. Proposals
- * saved by 1.3.0 do not list the earlier ones, so there the dates decide.
+ * Transfers to the recipient that this proposal may have created. An empty
+ * `earlierTransfers` proves there was none before; proposals saved by 1.3.0 do
+ * not have it, so there the dates decide.
  */
 function newSends(transfers, p) {
   const sends = sendsTo(transfers, p.to);
-  if (p.earlierTransfers) return sends.filter(tr => !p.earlierTransfers.includes(transferKey(tr)));
+  if (p.earlierTransfers) return sends;
   if (sends.some(tr => !Number.isFinite(tr.created_at))) throw new Error("the node does not say when it created a transfer to this recipient; the outcome stays unknown");
   const startedAt = Math.floor(Date.parse(p.sendStartedAt) / 1000);
   return sends.filter(tr => tr.created_at >= startedAt);
+}
+
+/**
+ * The receiver's proxy accepts one transfer per request, even a failed one, and
+ * its refusal arrives too late to prove that the payment did not leave.
+ */
+async function assertUnusedRequest(ctx, assets, recipientId) {
+  const transfers = await Promise.all(assets.map(asset => readTransfers(ctx, asset.asset_id)));
+  if (sendsTo(transfers.flat(), recipientId).length) throw new Error("this request has already been used for a payment; ask the receiver for a new one");
 }
 
 function matchTransfer(transfers, p) {
@@ -411,6 +420,7 @@ export function createRgbRail({ mcpImpl, fetchImpl = fetch } = {}) {
       const assets = await ctx.mcp.listAssets();
       const asset = assets.find(a => a.asset_id === intent.assetId);
       if (!asset) throw new Error(`asset ${intent.assetId} is not held by this node`);
+      await assertUnusedRequest(ctx, assets, intent.recipientId);
       const precision = asset.precision;
       if (!Number.isSafeInteger(precision) || precision < 0 || precision > 18) {
         throw new Error(`node reported invalid precision for ${intent.assetId}`);
@@ -442,7 +452,6 @@ export function createRgbRail({ mcpImpl, fetchImpl = fetch } = {}) {
       }
       if (recipientKeys) sendRgbBody({ recipientKeys, transportEndpoints: intent.transportEndpoints });
 
-      const earlierTransfers = sendsTo(await readTransfers(ctx, asset.asset_id), intent.recipientId).map(transferKey);
       const baseUnits = Number(units);
       const feeLimitSats = await readFeeLimitSats(ctx, { assetId: asset.asset_id, baseUnits, amountSats: intent.amountSats });
 
@@ -459,7 +468,7 @@ export function createRgbRail({ mcpImpl, fetchImpl = fetch } = {}) {
         feeLimitSats,
         ...await readBalance(ctx),
         to: intent.recipientId,
-        earlierTransfers,
+        earlierTransfers: [],
         transportEndpoints: intent.transportEndpoints,
         ...(recipientKeys ? { recipientKeys } : {}),
         ...(intent.expiresAt ? { expiresAt: intent.expiresAt } : {}),

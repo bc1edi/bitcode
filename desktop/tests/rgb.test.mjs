@@ -40,6 +40,7 @@ function fakeNode(network) {
   const unspents = [{ utxo: { outpoint: `${'ee'.repeat(32)}:0`, btc_amount: 14_000, colorable: true, exists: true }, rgb_allocations: [{ asset_id: USDT, assignment: { type: 'Fungible', value: 93000000 }, settled: true }], pending_blinded: 0 }];
   return {
     calls,
+    send: args => tools.find(({ name }) => name.endsWith('rln_send_asset')).run(args),
     setTransferStatus: s => { transferStatus = s; },
     rgbFetch: async url => ({ ok: true, json: async () => String(url).endsWith('/listtransfers') ? { transfers: nodeTransfers() } : String(url).endsWith('/listunspents') ? { unspents } : { network, height: 3493975, pubkey: '02' + 'aa'.repeat(32) } }),
     rgbMcpTools: async () => ({ tools, servers: [{ name: 'kaleido', ok: true }] }),
@@ -246,6 +247,27 @@ for (const [route, invoice] of SEND_ROUTES) {
     assert.deepEqual(node.paidBy, [FIRST_NODE]);
   });
 }
+
+test('Desktop and the agent both read why a used request is refused', async t => {
+  const node = fakeNode('SignetCustom');
+  const { c, home, root, workers } = setup({ config: rgbConfig, ...node });
+  isolateFinanceHome(t, home);
+  t.after(() => c.shutdown());
+  const financeRoot = path.join(home, 'desktop');
+  setFinancePolicy({ maxPaymentSats: 20_000, dailyLimitSats: 30_000, maxFeeSats: 1_000, minReserveSats: 0 }, { root: financeRoot });
+  await node.send({ asset_id: USDT, amount: 1_000_000, recipient_id: 'sbc:utxob:_secondRecipientId-abcdef012345' });
+  node.setTransferStatus('Failed');
+  const reason = 'this request has already been used for a payment; ask the receiver for a new one';
+  await assert.rejects(c.invoke('finance.rgb.prepare', { assetId: USDT, invoice: INVOICE_2, amount: '1' }, 'ui:1'), { message: reason });
+  const { s } = await sessionIn(c, root);
+  await c.invoke('chat.submit', { sessionId: s.sessionId, text: '/profile rgb' }, 'ui:1');
+  await c.invoke('session.update', { sessionId: s.sessionId, satId: '', model: 'ollama/test' }, 'device');
+  await c.invoke('chat.submit', { sessionId: s.sessionId, text: 'invia 1 USDT' }, 'ui:1');
+  await until(() => workers.length);
+  const refused = await workers[0].request('rgb.call', { name: 'mcp_kaleido_rln_send_asset', args: { asset_id: USDT, amount: '1', recipient_id: INVOICE_2 } });
+  assert.ok(refused.error.endsWith(reason), refused.error);
+  assert.deepEqual(financeStatus({ root: financeRoot }).proposals, []);
+});
 
 test('rgb tools are refused outside the rgb profile', async () => {
   const node = fakeNode('SignetCustom');
