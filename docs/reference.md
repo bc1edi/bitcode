@@ -321,6 +321,13 @@ each Git command sees only the one it works on. Two things change:
 - A login saved in the system keyring is not found by fetch, pull and push over HTTPS. Use
   SSH, a credential helper that keeps a file, your terminal, or `"desktop-session"`.
 
+bitcode itself opens some files of a project: plans, commands, skills, `AGENTS.md`,
+manifests such as `package.json`, `@path` mentions, attachments and checkpoints. It skips
+one that is private to bitcode or leads outside the project through a link, and prints a
+short notice. Links that stay inside the project work. `AGENTS.md` can also be a link to a
+Markdown file elsewhere, which is common for shared instructions. Other targets are refused,
+because a cloned repository could otherwise send a key or a credentials file to the model.
+
 The boundary has limits:
 
 - A local node that accepts requests without credentials can be called directly over
@@ -333,6 +340,8 @@ The boundary has limits:
   your own terminal or editor.
 - Other local services that run commands for whoever connects are still reachable, for
   example an SSH server on this machine, Docker over TCP, an open debugging port or an X11 display.
+- A hard link looks like an ordinary file, so bitcode reads it. An agent command inside the
+  boundary cannot make one to a private file.
 - A `BITCODE_HOME` that is itself a symbolic link can be replaced. Use a real folder.
 - Plugins and MCP servers run outside the boundary.
 
