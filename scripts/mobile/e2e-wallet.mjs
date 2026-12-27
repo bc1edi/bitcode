@@ -35,7 +35,7 @@ mkdirSync(out, { recursive: true });
 
 const words = generateMnemonic(wordlist).split(' ');
 let phone;
-const { step, report } = createSteps({ out, total: 9, screenshot: async file => phone?.screenshot(file) });
+const { step, report } = createSteps({ out, total: 10, screenshot: async file => phone?.screenshot(file) });
 
 const isField = node => node.type === 'android.widget.EditText';
 
@@ -98,6 +98,11 @@ async function steps() {
     const page = new Set(Object.values(native).join(' ').toLowerCase().split(/[^a-z]+/));
     expect(!spoken.some(word => wordlist.includes(word) && !page.has(word)), 'A word of the phrase is in the accessibility tree');
     await phone.back();
+    await phone.waitFor(native.leave_why);
+    await phone.tap(new RegExp(`^${native.leave_stay}$`, 'i'));
+    await phone.waitFor(native.words_lead);
+    await phone.back();
+    await phone.tap(new RegExp(`^${native.leave}$`, 'i'));
     await phone.waitFor(walletIt.unconfirmed_action, NETWORK);
     expect(!await phone.has(walletIt.receive), 'It can receive before the phrase is checked');
     await erase();
@@ -108,6 +113,18 @@ async function steps() {
     await phone.tap(startsWith(walletIt.restore_withPhrase));
     await phone.tap(walletIt.restore_onlyBitcoin);
     await typePhrase();
+    await ready();
+  });
+
+  await step('le parole di un wallet verificato si chiudono senza avviso', async () => {
+    await openSettings();
+    await phone.tap(startsWith(`${walletIt.set_phrase}.`));
+    await phone.tap(native.show_words, NETWORK);
+    await phone.enterPin(PIN);
+    await phone.waitFor(native.words_lead);
+    await phone.back();
+    await phone.waitFor(startsWith(`${walletIt.set_phrase}.`));
+    await phone.back();
     await ready();
   });
 
