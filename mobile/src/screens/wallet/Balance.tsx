@@ -24,6 +24,7 @@ import { useRequest } from '../../ui/wallet/useRequest';
 import { useTokens } from '../../ui/wallet/useTokens';
 import { useWalletText } from '../../ui/wallet/useWalletText';
 import { useWallet } from '../../ui/wallet/WalletProvider';
+import { useWalletShare } from '../../ui/wallet/WalletShareProvider';
 import { WalletScreen } from '../../ui/wallet/WalletScreen';
 import { backupReminder } from '../../wallet/backupReminder.ts';
 import { hasUncertainSend } from '../../wallet/controller.ts';
@@ -46,6 +47,7 @@ export default function Balance({ onReceive, onSend, onMovements, onMovement, on
   const theme = useTheme();
   const isLarge = useWindowDimensions().fontScale >= LARGE_TEXT;
   const { state, actions, refresh, preferences, testToken } = useWallet();
+  const { stored } = useWalletShare().state.copies;
   const { isBusy, problem, run } = useRequest();
   const [isPulled, setPulled] = useState(false);
   const { status, balances, movements } = state;
@@ -54,7 +56,7 @@ export default function Balance({ onReceive, onSend, onMovements, onMovement, on
   const isReady = status.phase === 'ready';
   const isKnown = balances.length > 0;
   const shown = shownBalances(balances, testToken);
-  const reminder = backupReminder({ phase: status.phase, backup: status.backup, balances, dismissedAt: preferences.backupDismissedAt, now: Date.now() });
+  const reminder = backupReminder({ status, stored, balances, dismissedAt: preferences.backupDismissedAt, now: Date.now() });
   const pull = async () => {
     setPulled(true);
     await refresh();

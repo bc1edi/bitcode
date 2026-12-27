@@ -272,6 +272,7 @@ export const walletEn: Record<WalletTextKey, string> = {
   backup_currentTitle: 'The copy is up to date',
   backup_body: 'If you lose the phone, the phrase recovers the BTC. The USDT need an up-to-date copy.',
   backup_last: 'Last copy',
+  backup_onComputer: 'On the linked computer',
   backup_notIncluded: 'Not included',
   backup_password: 'You choose the password on the next protected screen. bitcode cannot recover it.',
   backup_save: 'Save the copy',

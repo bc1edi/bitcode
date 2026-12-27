@@ -15,8 +15,9 @@ import { useRequest } from '../../ui/wallet/useRequest';
 import { useWalletText } from '../../ui/wallet/useWalletText';
 import { WalletIcon } from '../../ui/wallet/WalletIcon';
 import { useWallet } from '../../ui/wallet/WalletProvider';
+import { useWalletShare } from '../../ui/wallet/WalletShareProvider';
 import { WalletScreen } from '../../ui/wallet/WalletScreen';
-import { backupReminder } from '../../wallet/backupReminder.ts';
+import { backupReminder, latestCopy } from '../../wallet/backupReminder.ts';
 
 export type BackupProps = { onBack(): void };
 
@@ -31,14 +32,14 @@ export default function Backup({ onBack }: BackupProps) {
   const locale = useLocale();
   const money = useMoney();
   const { state, actions, changePreferences } = useWallet();
+  const { stored } = useWalletShare().state.copies;
   const { isBusy, problem, run } = useRequest();
   const { status, balances, movements } = state;
   if (!status) return null;
-  const { backup, phase } = status;
   const now = Date.now();
-  const kind = backup.madeAt === null ? 'never' : backup.outdated ? 'outdated' : 'current';
-  const missing = backup.outdated ? missingFromBackup(movements, backup.madeAt) : null;
-  const isDue = backupReminder({ phase, backup, balances, dismissedAt: null, now }) !== null;
+  const { kind, madeAt, isOnComputer } = latestCopy(status, stored);
+  const missing = status.backup.outdated && kind !== 'current' ? missingFromBackup(movements, madeAt) : null;
+  const isDue = backupReminder({ status, stored, balances, dismissedAt: null, now }) !== null;
   const postpone = () => {
     changePreferences({ backupDismissedAt: Date.now() });
     onBack();
@@ -59,9 +60,9 @@ export default function Backup({ onBack }: BackupProps) {
         <Pill icon={kind === 'current' ? <SecurityMark icon="check" size={20} /> : <WalletIcon name="warning" size={17} />} label={t(TEXTS[kind].pill)} attention={kind !== 'current'} />
       </View>
       <Headline title={t(TEXTS[kind].title)} body={t('backup_body')} />
-      {backup.madeAt === null && !missing ? null : (
+      {madeAt === null && !missing ? null : (
         <Group>
-          {backup.madeAt === null ? null : <Fact label={t('backup_last')} value={longMoment(backup.madeAt, now, locale)} />}
+          {madeAt === null ? null : <Fact label={t('backup_last')} value={longMoment(madeAt, now, locale)} detail={isOnComputer ? t('backup_onComputer') : undefined} />}
           {missing ? (
             <Fact
               label={t('backup_notIncluded')}

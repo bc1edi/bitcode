@@ -270,6 +270,7 @@ export const walletIt = {
   backup_currentTitle: 'La copia è aggiornata',
   backup_body: 'Se perdi il telefono, la frase recupera i BTC. Per gli USDT serve una copia aggiornata.',
   backup_last: 'Ultima copia',
+  backup_onComputer: 'Sul computer collegato',
   backup_notIncluded: 'Non incluso',
   backup_password: 'La password si sceglie nella prossima schermata protetta. bitcode non può recuperarla.',
   backup_save: 'Salva la copia',

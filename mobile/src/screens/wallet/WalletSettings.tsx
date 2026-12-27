@@ -18,7 +18,9 @@ import { useRequest } from '../../ui/wallet/useRequest';
 import { useWalletText } from '../../ui/wallet/useWalletText';
 import { WalletIcon, type WalletIconName } from '../../ui/wallet/WalletIcon';
 import { useWallet } from '../../ui/wallet/WalletProvider';
+import { useWalletShare } from '../../ui/wallet/WalletShareProvider';
 import { WalletScreen } from '../../ui/wallet/WalletScreen';
+import { latestCopy } from '../../wallet/backupReminder.ts';
 import type { BitcoinUnit } from '../../wallet/preferences.ts';
 
 export type WalletSettingsProps = { onBack(): void; onBackup(): void; onServer(): void; onApp(): void; onErased(): void };
@@ -30,14 +32,16 @@ export default function WalletSettings({ onBack, onBackup, onServer, onApp, onEr
   const theme = useTheme();
   const locale = useLocale();
   const { state, actions, preferences, changePreferences, testToken } = useWallet();
+  const { stored } = useWalletShare().state.copies;
   const [dialog, setDialog] = useState<'unit' | 'token' | 'erase' | null>(null);
   const phrase = useRequest();
   const erase = useRequest();
   const { status } = state;
   if (!status) return null;
-  const { backup, servers, phase } = status;
-  const madeOn = backup.madeAt === null ? null : longDate(backup.madeAt, Date.now(), locale);
-  const backupDetail = madeOn === null ? t('backup_never') : t(backup.outdated ? 'set_backupOld' : 'set_backupCurrent', { date: madeOn });
+  const { servers, phase } = status;
+  const copy = latestCopy(status, stored);
+  const madeOn = copy.madeAt === null ? null : longDate(copy.madeAt, Date.now(), locale);
+  const backupDetail = madeOn === null ? t('backup_never') : t(copy.kind === 'outdated' ? 'set_backupOld' : 'set_backupCurrent', { date: madeOn });
   const icon = (name: WalletIconName) => <WalletIcon name={name} color={theme.secondary} />;
   const more = <Icon name="chevronRight" size={20} color={theme.secondary} />;
   const close = () => {
