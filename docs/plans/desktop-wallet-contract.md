@@ -35,6 +35,7 @@ type Movement = { id: string; assetId: string; ticker: string; precision: number
 
 - `spendable` di BTC è la parte vanilla del nodo, `reserved` quella colored. L'interfaccia non le somma.
 - I movimenti BTC che trasportano un asset non compaiono due volte: resta la riga dell'asset, con la commissione.
+- Un token con una quantità non rappresentabile esattamente (oltre 2^53) si salta, con i suoi movimenti, e `computer.error` lo dice. Tutto il resto resta visibile.
 - Una richiesta di ricezione non ancora pagata non è un movimento.
 - `network` è `mutinynet` solo se il nodo dichiara `SignetCustom` e la sua altezza coincide con quella di Mutinynet, con uno scarto di 20 blocchi. Altrimenti resta `signetcustom`. Il confronto non invia dati del wallet. L'ammissione degli invii dipende dalla classificazione `test`, come oggi.
 - `source: 'unknown'` vale per ogni token fuori dal catalogo: non si chiama mai USDT nell'interfaccia.

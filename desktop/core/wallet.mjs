@@ -125,18 +125,23 @@ const listedAssets = listed => Object.values(listed || {}).filter(Array.isArray)
 }));
 const catalogRank = assetId => { const index = TEST_USDT.indexOf(assetId); return index < 0 ? TEST_USDT.length : index; };
 
-function balances(btc, assets, movements) {
+function tokenBalance({ balance }) {
+  const spendable = units(balance.spendable ?? 0);
+  return { spendable: String(spendable), reserved: String(atLeastZero(units(balance.settled ?? 0) - spendable)) };
+}
+
+function balances(btc, tokens, movements) {
   const vanilla = units(btc.vanilla?.spendable ?? 0), future = units(btc.vanilla?.future ?? 0);
   const incomingOf = assetId => movements
     .filter(m => m.assetId === assetId && m.direction === 'in' && (m.state === 'waiting' || m.state === 'confirming'))
     .reduce((sum, m) => sum + BigInt(m.amount), 0n);
   // The node counts unconfirmed bitcoin as spendable, so only the rest is still incoming.
   const bitcoin = { ...BTC, spendable: String(vanilla), incoming: String(atLeastZero(future - vanilla)), reserved: String(units(btc.colored?.spendable ?? 0)) };
-  const tokens = [...assets].sort((a, b) => catalogRank(a.assetId) - catalogRank(b.assetId)).map(({ balance, ...asset }) => {
-    const spendable = units(balance.spendable ?? 0);
-    return { ...asset, spendable: String(spendable), incoming: String(incomingOf(asset.assetId)), reserved: String(atLeastZero(units(balance.settled ?? 0) - spendable)) };
+  const rows = [...tokens].sort((a, b) => catalogRank(a.asset.assetId) - catalogRank(b.asset.assetId)).map(({ asset, balance }) => {
+    const { balance: _, ...description } = asset;
+    return { ...description, spendable: balance.spendable, incoming: String(incomingOf(asset.assetId)), reserved: balance.reserved };
   });
-  return [bitcoin, ...tokens];
+  return [bitcoin, ...rows];
 }
 
 const unavailable = (status, extra = {}) => ({
@@ -215,11 +220,13 @@ export function createWalletOverview({
       withDeadline(fetchImpl(new URL('/nodeinfo', env.nodeUrl), { signal: AbortSignal.timeout(limits.node) }).then(r => (r.ok ? r.json() : null)), limits.node, 'the RGB node (/nodeinfo)')
         .then(info => info?.pubkey || null).catch(() => null),
     ]);
-    const assets = listedAssets(listed);
-    const transfers = (await Promise.all(assets.map(async asset => {
+    const tokens = (await Promise.all(listedAssets(listed).map(async asset => {
       const rows = await optional(withDeadline(listNodeTransfers(request, asset.assetId), limits.node, 'the RGB node (/listtransfers)'));
-      return (rows || []).map(row => assetMovement(asset, row));
-    }))).flat();
+      // Anyone can send a token with numbers that cannot be read exactly: it must not hide the others.
+      try { return { asset, balance: tokenBalance(asset), transfers: (rows || []).map(row => assetMovement(asset, row)) }; }
+      catch (error) { errors.push(`${asset.assetId}: ${error.message}`); return null; }
+    }))).filter(Boolean);
+    const assets = tokens.map(({ asset }) => asset), transfers = tokens.flatMap(token => token.transfers);
 
     const state = financialState();
     if (state.error) errors.push(state.error);
@@ -229,7 +236,7 @@ export function createWalletOverview({
     const spendBlockers = state.policy ? [] : ['no_policy'];
     return {
       status: 'ready', network: await provenNetwork(env), nodeUrl: env.nodeUrl, fix: null, error: errors[0] || null,
-      assets: balances(btc, assets, movements), movements,
+      assets: balances(btc, tokens, movements), movements,
       canReceive: true, canSpend: !spendBlockers.length, spendBlockers,
       openProposal: open ? { ...open, fields: proposalFields(open), review: sendReview(open) } : null,
     };

@@ -184,6 +184,24 @@ test('a route that never answers does not hold the page', async t => {
   assert.equal(page.computer.movements.length, 2);
 });
 
+test('a token whose numbers cannot be written exactly is left out, and nothing else is', async t => {
+  const HUGE = 'rgb:huge-token';
+  const { nia } = await (await node().fetch(NODE + '/listassets')).json();
+  const huge = JSON.parse('9007199254740993');
+  const withToken = (balance, transfers) => {
+    const chain = node({ '/listassets': { nia: [{ asset_id: HUGE, ticker: 'HUGE', name: 'Huge', precision: 0, balance }, ...nia] } });
+    const answerOf = chain.fetch;
+    return { ...chain, fetch: async (url, init) => (new URL(url).pathname === '/listtransfers' && JSON.parse(init.body).asset_filter.value === HUGE ? answer({ transfers }) : answerOf(url, init)) };
+  };
+  const received = { idx: 9, status: 'Settled', kind: 'ReceiveBlind', txid: txid('e'), assignments: [fungible(huge)], created_at: SECS, updated_at: SECS };
+  const usual = (await direct(t).overview()).computer;
+  for (const chain of [withToken({ settled: huge, future: huge, spendable: huge }, []), withToken({ settled: 1, future: 1, spendable: 1 }, [received])]) {
+    const { computer } = await direct(t, { chain }).overview();
+    assert.deepEqual([computer.status, computer.assets, computer.movements], ['ready', usual.assets, usual.movements]);
+    assert.match(computer.error, /rgb:huge-token.*not an exact whole number/);
+  }
+});
+
 test('a signet that is not at the height of Mutinynet keeps its name, and the height is remembered', async t => {
   let time = NOW;
   const far = direct(t, { web: publicWeb({ height: HEIGHT + 21 }), clock: () => time });
