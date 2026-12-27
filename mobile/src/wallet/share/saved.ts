@@ -33,14 +33,36 @@ export const NOTHING_SHARED: SavedShare = {
 export function createSavedShare(link: WalletLink, onChange: () => void) {
   let value = NOTHING_SHARED;
   let generation = 0;
+  let isUnsaved = false;
+  let attempts = 0;
+  let retry: unknown = null;
 
   function set(next: SavedShare): void {
     value = next;
     onChange();
   }
 
+  function setUnsaved(next: boolean): void {
+    link.cancel(retry);
+    retry = next ? link.later(() => void write(), link.retryDelay(null, attempts)) : null;
+    attempts = next ? attempts + 1 : 0;
+    if (next === isUnsaved) return;
+    isUnsaved = next;
+    onChange();
+  }
+
+  /** Kept values that were not written are tried again: an app that restarts would go back to the old ones. */
+  async function write({ keep = true } = {}): Promise<boolean> {
+    const expected = generation;
+    const isWritten = await link.write(value);
+    if (expected === generation && (isWritten || keep)) setUnsaved(!isWritten);
+    return isWritten;
+  }
+
   return {
     get: (): SavedShare => value,
+    /** What `get` returns is newer than the file. */
+    isUnsaved: (): boolean => isUnsaved,
 
     async load(): Promise<void> {
       const saved = await link.read<Partial<SavedShare>>();
@@ -52,7 +74,7 @@ export function createSavedShare(link: WalletLink, onChange: () => void) {
       const before = value;
       const expected = generation;
       set({ ...value, ...patch });
-      if (await link.write(value)) return expected === generation;
+      if (await write({ keep })) return expected === generation;
       if (keep || expected !== generation) return false;
       const undone = Object.keys(patch).filter((key) => value[key as keyof SavedShare] === patch[key as keyof SavedShare]);
       set({ ...value, ...Object.fromEntries(undone.map((key) => [key, before[key as keyof SavedShare]])) });
@@ -62,6 +84,7 @@ export function createSavedShare(link: WalletLink, onChange: () => void) {
     /** The file is deleted by whoever removes the link. */
     forget(): void {
       generation += 1;
+      setUnsaved(false);
       set(NOTHING_SHARED);
     },
   };

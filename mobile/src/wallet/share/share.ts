@@ -38,6 +38,8 @@ export type WalletShareState = {
   };
   proposals: { on: boolean };
   proposal: ProposalView | null;
+  /** The phone could not write the last choices. It keeps trying, and an app closed before that goes back to the old ones. */
+  unsaved: boolean;
 };
 
 /** Joins the wallet with the linked computer. There is one for the whole process, like the wallet controller. */
@@ -100,6 +102,7 @@ export function createWalletShare(link: WalletLink, engine: WalletEngine, contro
       },
       proposals: { on: areProposalsOn },
       proposal: proposals.view(),
+      unsaved: saved.isUnsaved(),
     };
   }
   state = currentState();
