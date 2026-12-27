@@ -24,10 +24,11 @@ export function largestAmount(asset, policy) {
   return String(left > 0n ? left : 0n);
 }
 
-// 'sent' and 'done' come from the engine; anything the page does not recognise is treated as uncertain, never as failed.
+// Anything the page does not recognise is treated as uncertain, never as failed. 'notSent' is certain: nothing left.
 export function outcomeOf(status) {
   if (status === 'confirmed') return 'done';
   if (status === 'submitted') return 'sent';
-  if (['failed', 'rejected', 'rejected_by_user'].includes(status)) return 'failed';
+  if (status === 'failed') return 'failed';
+  if (['prepared', 'rejected', 'rejected_by_user'].includes(status)) return 'notSent';
   return 'uncertain';
 }

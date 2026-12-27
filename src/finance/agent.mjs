@@ -11,6 +11,7 @@ export function assertFinanceModel(target) {
 }
 
 export function financeAgentTools(config, root = process.cwd(), rails = createRails()) {
+  const prepare = (rail, input) => prepareProposal(rail, config, input, { root, origin: "agent" });
   /** @type {any[]} */
   const tools = [
     {
@@ -27,7 +28,7 @@ export function financeAgentTools(config, root = process.cwd(), rails = createRa
         amount_sats: { type: "integer", minimum: 1 },
         fee_rate: { type: "number", exclusiveMinimum: 0 },
       }, required: ["to", "amount_sats"], additionalProperties: false },
-      run: ({ to, amount_sats, fee_rate }) => prepareProposal(rails.bitcoin, config, { to, amountSats: amount_sats, feeRate: fee_rate }, { root }),
+      run: ({ to, amount_sats, fee_rate }) => prepare(rails.bitcoin, { to, amountSats: amount_sats, feeRate: fee_rate }),
     },
   ];
   if (config.lightning?.lndRestUrl) tools.push({
@@ -37,7 +38,7 @@ export function financeAgentTools(config, root = process.cwd(), rails = createRa
       invoice: { type: "string", minLength: 1 },
       max_fee_sats: { type: "integer", minimum: 0 },
     }, required: ["invoice"], additionalProperties: false },
-    run: ({ invoice, max_fee_sats }) => prepareProposal(rails.lightning, config, { invoice, maxFeeSats: max_fee_sats }, { root }),
+    run: ({ invoice, max_fee_sats }) => prepare(rails.lightning, { invoice, maxFeeSats: max_fee_sats }),
   });
   if (config.cashu) tools.push(
     {
@@ -47,7 +48,7 @@ export function financeAgentTools(config, root = process.cwd(), rails = createRa
         amount_sats: { type: "integer", minimum: 1 },
         locktime_seconds: { type: "integer", minimum: 1 },
       }, required: ["amount_sats"], additionalProperties: false },
-      run: ({ amount_sats, locktime_seconds }) => prepareProposal(rails.cashu, config, { action: "send", amountSats: amount_sats, locktimeSeconds: locktime_seconds }, { root }),
+      run: ({ amount_sats, locktime_seconds }) => prepare(rails.cashu, { action: "send", amountSats: amount_sats, locktimeSeconds: locktime_seconds }),
     },
     {
       name: "finance_prepare_cashu_melt", mutating: true,
@@ -56,7 +57,7 @@ export function financeAgentTools(config, root = process.cwd(), rails = createRa
         invoice: { type: "string", minLength: 1 },
         max_fee_sats: { type: "integer", minimum: 0 },
       }, required: ["invoice"], additionalProperties: false },
-      run: ({ invoice, max_fee_sats }) => prepareProposal(rails.cashu, config, { action: "melt", invoice, maxFeeSats: max_fee_sats }, { root }),
+      run: ({ invoice, max_fee_sats }) => prepare(rails.cashu, { action: "melt", invoice, maxFeeSats: max_fee_sats }),
     },
   );
   if (config.mcp?.[rgbServer(config)]) tools.push({
@@ -67,7 +68,7 @@ export function financeAgentTools(config, root = process.cwd(), rails = createRa
       invoice: { type: "string", minLength: 1 },
       amount: { type: ["string", "number"] },
     }, required: ["asset_id", "invoice", "amount"], additionalProperties: false },
-    run: ({ asset_id, invoice, amount }) => prepareProposal(rails.rgb, config, { assetId: asset_id, invoice, amount }, { root }),
+    run: ({ asset_id, invoice, amount }) => prepare(rails.rgb, { assetId: asset_id, invoice, amount }),
   });
   return tools;
 }

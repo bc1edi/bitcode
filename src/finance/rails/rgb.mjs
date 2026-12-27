@@ -1,11 +1,11 @@
 // @ts-check
 import { mcpConnect, mcpResult } from "../../mcp.mjs";
 import { formatUnits, parseRgbInvoiceDetails, parseUnits } from "../../rgb/format.mjs";
-import { FEE_RATE, deliverySatsFor, listNodeOutgoing, listNodeTransfers, listNodeUnspents, parseFeeRate, readRecipientKeys, rlnRequest, sendRgbBody } from "../../rgb/node-api.mjs";
+import { FEE_RATE, decodeInvoice, deliverySatsFor, listNodeOutgoing, listNodeTransfers, listNodeUnspents, neverStarted, parseFeeRate, readNodeKey, recipientKeysOf, requestedUnits, rlnRequest, sendRgbBody } from "../../rgb/node-api.mjs";
 import { maxSendFeeSats } from "../../rgb/send-fee.mjs";
 import { isSameNetwork } from "../../bitcoin/signet.mjs";
 import { ACTIVE_STATES, railOf } from "../store.mjs";
-import { NotListedError, notExecuted } from "../engine.mjs";
+import { NotListedError, isClosedUnlisted, isTaken, notExecuted } from "../engine.mjs";
 
 const RLN_NETWORKS = {
   Bitcoin: "mainnet",
@@ -232,14 +232,58 @@ async function readFeePaidSats(ctx, txid) {
   return Number.isSafeInteger(fee) && fee > 0 ? fee : null;
 }
 
-function matchTransfer(transfers, proposal) {
-  if (proposal.txid) {
-    const byTx = transfers.find(tr => tr.txid === proposal.txid);
-    if (byTx) return byTx;
+const readTransfers = (ctx, assetId) => ctx.nodeRequest ? listNodeTransfers(ctx.nodeRequest, assetId) : ctx.mcp.listTransfers({ asset_id: assetId });
+const sendsTo = (transfers, recipientId) => transfers.filter(tr => tr.recipient_id === recipientId && (!tr.kind || tr.kind === "Send"));
+const transferKey = tr => tr.idx ?? tr.txid ?? null;
+
+/**
+ * Transfers to the recipient that this proposal may have created. Proposals
+ * saved by 1.3.0 do not list the earlier ones, so there the dates decide.
+ */
+function newSends(transfers, p) {
+  const sends = sendsTo(transfers, p.to);
+  if (p.earlierTransfers) return sends.filter(tr => !p.earlierTransfers.includes(transferKey(tr)));
+  if (sends.some(tr => !Number.isFinite(tr.created_at))) throw new Error("the node does not say when it created a transfer to this recipient; the outcome stays unknown");
+  const startedAt = Math.floor(Date.parse(p.sendStartedAt) / 1000);
+  return sends.filter(tr => tr.created_at >= startedAt);
+}
+
+const isUncertain = p => ["executing", "unknown"].includes(p.status) && !p.txid;
+
+function matchTransfer(transfers, p, others) {
+  const listed = p.txid && transfers.find(tr => tr.txid === p.txid);
+  if (listed) return listed;
+  const matches = newSends(transfers, p).filter(tr => (!p.txid || !tr.txid) && !isTaken(tr.txid, p, others));
+  if (matches.length && isClosedUnlisted(p) && others.some(x => railOf(x) === "rgb" && x.to === p.to && isUncertain(x))) {
+    throw new Error("a later payment to the same request is still uncertain; reconcile it first");
   }
-  const byRecipient = transfers.filter(tr => tr.recipient_id === proposal.to && (!tr.kind || tr.kind === "Send"));
-  if (!byRecipient.length) return null;
-  return byRecipient.sort((a, b) => Number(b.updated_at ?? b.created_at ?? b.idx ?? 0) - Number(a.updated_at ?? a.created_at ?? a.idx ?? 0))[0];
+  if (matches.length > 1) throw new Error("the node lists several transfers that match this proposal; its outcome stays unknown");
+  return matches[0] ?? null;
+}
+
+/**
+ * Another node cannot tell what happened to this payment. A proposal names its
+ * node by public key, or by address when the node had not given one.
+ */
+export async function assertSentFrom(ctx, p) {
+  if (p.wallet !== ctx.identity && p.wallet !== ctx.nodeUrl) throw new Error("this payment belongs to a different RGB node; connect that node to check it");
+  if (ctx.mcpKey) await assertOneNode(ctx);
+}
+
+/**
+ * Checks go through the MCP server and payments through the address of the
+ * node, so both must reach the same one.
+ */
+async function assertOneNode({ mcpKey, readHttpKey, server }) {
+  if (!readHttpKey) return;
+  if (!mcpKey) throw new Error(`the RGB MCP server does not say which node it uses: ${missingToolMessage("get_node_info", server)}`);
+  if (await readHttpKey() !== mcpKey) throw new Error("the RGB MCP server and RLN_NODE_URL reach two different RGB nodes; check the MCP configuration");
+}
+
+/** Before a send: the node is the reviewed one, whichever way it is reached. */
+export async function assertPaysFrom(ctx, p) {
+  if (p.wallet !== ctx.identity) throw new Error("proposal was prepared for a different RGB node");
+  await assertOneNode(ctx);
 }
 
 /**
@@ -251,7 +295,7 @@ export function createRgbContext({ mcpImpl, fetchImpl = fetch } = {}) {
   return async config => {
     const name = serverName(config);
     const server = config?.mcp?.[name];
-    const nodeUrl = server?.env?.RLN_NODE_URL;
+    const nodeUrl = mcpImpl?.nodeUrl || server?.env?.RLN_NODE_URL;
     let mcp;
     let explicitNetwork = null;
     if (mcpImpl) {
@@ -290,7 +334,8 @@ export function createRgbContext({ mcpImpl, fetchImpl = fetch } = {}) {
     const nodeInfo = await mcp.getNodeInfo();
     const identity = String(nodeInfo?.pubkey || nodeUrl || `rgb-${network}`);
     const nodeRequest = mcpImpl?.nodeRequest || (nodeUrl ? rlnRequest(nodeUrl, fetchImpl) : null);
-    return { network, mcp, identity, nodeRequest };
+    const readHttpKey = mcpImpl?.readNodeKey || (nodeUrl && !mcpImpl?.nodeRequest ? () => readNodeKey(nodeUrl, fetchImpl) : null);
+    return { network, mcp, identity, mcpKey: nodeInfo?.pubkey ? String(nodeInfo.pubkey) : null, nodeUrl, nodeRequest, readHttpKey, server: name };
   };
 }
 
@@ -406,12 +451,19 @@ export function createRgbRail(impls = {}) {
         throw new Error(`insufficient spendable ${asset.ticker || asset.asset_id} balance (have ${formatUnits(spendable, precision) || spendable}, need ${displayAmount})`);
       }
 
-      const recipientKeys = ctx.nodeRequest ? await readRecipientKeys(ctx.nodeRequest, intent) : null;
+      const decoded = ctx.nodeRequest ? await decodeInvoice(ctx.nodeRequest, intent) : null;
+      const recipientKeys = recipientKeysOf(decoded, intent.recipientId);
+      const requested = requestedUnits(decoded);
+      if (requested != null && requested !== units) {
+        const message = `the request asks for exactly ${formatUnits(requested, precision)} ${asset.ticker || "units"}, not ${displayAmount}`;
+        throw Object.assign(new Error(message), { code: "REQUEST_AMOUNT", details: { amount: String(requested) } });
+      }
       if (intent.amountSats && !recipientKeys) {
         throw new Error("this invoice needs a sender on rgb-lightning-node 0.11 or later; upgrade the node or ask the receiver for a blinded (utxob) invoice");
       }
       if (recipientKeys) sendRgbBody({ recipientKeys, transportEndpoints: intent.transportEndpoints });
 
+      const earlierTransfers = sendsTo(await readTransfers(ctx, asset.asset_id), intent.recipientId).map(transferKey);
       const baseUnits = Number(units);
       const feeLimitSats = await readFeeLimitSats(ctx, { assetId: asset.asset_id, baseUnits, amountSats: intent.amountSats, feeRate: intent.feeRate });
 
@@ -428,6 +480,7 @@ export function createRgbRail(impls = {}) {
         feeLimitSats,
         ...await readBalance(ctx),
         to: intent.recipientId,
+        earlierTransfers,
         transportEndpoints: intent.transportEndpoints,
         ...(recipientKeys ? { recipientKeys } : {}),
         ...(intent.expiresAt ? { expiresAt: intent.expiresAt } : {}),
@@ -447,7 +500,7 @@ export function createRgbRail(impls = {}) {
     },
 
     async live(ctx, p) {
-      if (p.wallet !== ctx.identity) throw new Error("proposal was prepared for a different RGB node");
+      await assertPaysFrom(ctx, p);
       const assets = await ctx.mcp.listAssets();
       const asset = assets.find(a => a.asset_id === p.assetId);
       if (!asset) throw new Error(`asset ${p.assetId} is no longer listed by the RGB node`);
@@ -455,6 +508,9 @@ export function createRgbRail(impls = {}) {
       const spendable = BigInt(asset.balance?.spendable ?? 0);
       if (spendable < BigInt(p.baseUnits)) throw new Error("insufficient live spendable RGB balance");
       if (!(await readFeeLimitSats(ctx, p) <= p.feeLimitSats)) throw new Error("the network fee may now exceed the approved maximum; prepare the payment again");
+      if (p.earlierTransfers && newSends(await readTransfers(ctx, p.assetId), p).length) {
+        throw new Error("the node made another transfer to this request after this payment was prepared; prepare it again");
+      }
       return readBalance(ctx);
     },
 
@@ -467,7 +523,7 @@ export function createRgbRail(impls = {}) {
         record({ sendStartedAt: new Date().toISOString() }, "sending");
       } catch (err) { throw notExecuted(err); }
       if (directSend) {
-        const { txid } = await ctx.nodeRequest("/sendrgb", directSend);
+        const { txid } = await ctx.nodeRequest("/sendrgb", directSend).catch(err => { throw neverStarted(err) ? notExecuted(err) : err; });
         return { status: "submitted", ...(txid ? { txid: String(txid) } : {}) };
       }
       // kaleido-mcp 0.5.0 rln_send_asset declares `amount` in display units and
@@ -490,10 +546,10 @@ export function createRgbRail(impls = {}) {
       };
     },
 
-    async reconcile(ctx, p) {
+    async reconcile(ctx, p, others) {
+      await assertSentFrom(ctx, p);
       await ctx.mcp.refreshTransfers({ skip_sync: false }).catch(() => {});
-      const transfers = ctx.nodeRequest ? await listNodeTransfers(ctx.nodeRequest, p.assetId) : await ctx.mcp.listTransfers({ asset_id: p.assetId });
-      const tr = matchTransfer(transfers, p);
+      const tr = matchTransfer(await readTransfers(ctx, p.assetId), p, others);
       if (!tr) throw new NotListedError("the node has no RGB transfer for this proposal yet");
       if (tr.amount_raw != null && BigInt(tr.amount_raw) !== BigInt(p.baseUnits)) {
         throw new Error("node reported a transfer amount different from the approved proposal");

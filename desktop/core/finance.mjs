@@ -16,10 +16,10 @@ import { resolveLiquidNetwork } from '../../src/liquid/network.mjs';
 import { resolveCashuNetwork } from '../../src/cashu/network.mjs';
 import { httpGet } from '../../src/http.mjs';
 import { financeStatus, setFinancePolicy, prepareBitcoin, executeBitcoin, reconcileBitcoin } from '../../src/finance/bitcoin.mjs';
-import { closeUnlistedProposal, executeProposal, prepareProposal, publicProposal, reconcileProposal, recoverProposal } from '../../src/finance/engine.mjs';
+import { NotListedError, cancelProposal, closeUnlistedProposal, executeProposal, isClosedUnlisted, prepareProposal, publicProposal, reconcileProposal, recoverProposal } from '../../src/finance/engine.mjs';
 import { createRails } from '../../src/finance/rails/index.mjs';
 import { createRgbRail, probeRlnNetwork } from '../../src/finance/rails/rgb.mjs';
-import { UNSETTLED_TWIN, createRgbBitcoinRail, findUnsettledTwin } from '../../src/finance/rails/rgb-bitcoin.mjs';
+import { createRgbBitcoinRail } from '../../src/finance/rails/rgb-bitcoin.mjs';
 import { proposalFields, sendReview } from '../../src/finance/review.mjs';
 import { rgbServer } from '../../src/rgb/tools.mjs';
 import { isSameNetwork, signetByFirstBlock } from '../../src/bitcoin/signet.mjs';
@@ -46,6 +46,8 @@ const BASE_UNITS = /^[1-9]\d{0,15}$/;
 const RGB_ASSET_ID = /^rgb:[A-Za-z0-9_~-]+$/;
 // Longer than any request to the node lasts, so another process cannot still be sending.
 const INTERRUPTED_AFTER_MS = 120_000;
+// States that a new look at the node cannot change.
+const FINAL_STATES = new Set(['prepared', 'rejected', 'failed', 'confirmed']);
 const isLocalHttp = url => { try { const u = new URL(url); return u.protocol === 'http:' && ['127.0.0.1', '[::1]', 'localhost'].includes(u.hostname); } catch { return false; } };
 
 export function createFinance({ home, emit = () => {}, configImpl, saveConfigImpl, fetchImpl, rails = createRails(), rgb = null } = {}) {
@@ -379,16 +381,20 @@ export function createFinance({ home, emit = () => {}, configImpl, saveConfigImp
     if (sending.has(proposalId)) throw fail('POLICY_DENIED', 'This payment is already being sent');
     sending.add(proposalId);
     try {
+      await requireTestRgb();
       const res = await executeProposal(nodeRails(), config(), proposalId, { root: financeRoot(), approve: async p => p.id === proposalId && p.status === 'prepared' });
       emit('finance', { type: 'proposal', proposal: { id: proposalId, ...res } });
       return res;
+    } catch (error) {
+      // The store marks a proposal as executing before anything can leave.
+      if (['prepared', 'rejected'].includes(nodeProposal(proposalId).status)) throw fail('PAYMENT_NOT_SENT', error.message);
+      throw error;
     } finally { sending.delete(proposalId); }
   }
   function nodeProposal(proposalId) {
-    const { proposals } = financeStatus({ root: financeRoot() });
-    const proposal = proposals.find(p => p.id === proposalId && ['rgb', 'rgb-bitcoin'].includes(p.rail));
+    const proposal = financeStatus({ root: financeRoot() }).proposals.find(p => p.id === proposalId && ['rgb', 'rgb-bitcoin'].includes(p.rail));
     if (!proposal) throw fail('NOT_FOUND', 'Proposal not found');
-    return { proposal, proposals };
+    return proposal;
   }
   async function requireTestRgb() {
     const env = await verify('rgb');
@@ -407,18 +413,18 @@ export function createFinance({ home, emit = () => {}, configImpl, saveConfigImp
   async function executeRgb({ proposalId, confirmedId }, origin) {
     if (!/^(ui:\d+)$/.test(origin || '')) throw fail('FORBIDDEN_ORIGIN');
     if (typeof proposalId !== 'string' || proposalId !== confirmedId) throw fail('APPROVAL_DIGEST_MISMATCH');
-    await requireTestRgb();
-    const { proposal, proposals } = nodeProposal(proposalId);
-    if (proposal.rail === 'rgb-bitcoin' && findUnsettledTwin(proposal, proposals)) throw fail('POLICY_DENIED', UNSETTLED_TWIN);
+    nodeProposal(proposalId);
     return sendFromNode(proposalId);
   }
   // Settling a proposal while its send still waits for the node would lose the
   // answer. After a crash the send is never repeated: a proposal that had not
   // reached the node is rejected, any other one is looked up on the node.
   async function reconcileRgb({ proposalId }) {
-    const { proposal } = nodeProposal(proposalId);
+    const proposal = nodeProposal(proposalId);
     const summary = { id: proposalId, rail: proposal.rail, status: proposal.status };
-    if (sending.has(proposalId)) return summary;
+    if (sending.has(proposalId)) return { ...summary, status: 'executing' };
+    const isClosed = isClosedUnlisted(proposal);
+    if (FINAL_STATES.has(proposal.status) && !isClosed) return summary;
     if (proposal.status === 'executing') {
       if (Date.now() - Date.parse(proposal.sendStartedAt || proposal.expiresAt) < INTERRUPTED_AFTER_MS) return summary;
       const recovered = recoverProposal(nodeRails(), proposalId, { root: financeRoot() });
@@ -427,7 +433,9 @@ export function createFinance({ home, emit = () => {}, configImpl, saveConfigImp
         return { ...summary, status: 'rejected' };
       }
     }
-    const res = await reconcileProposal(nodeRails(), config(), proposalId, { root: financeRoot() });
+    const res = await reconcileProposal(nodeRails(), config(), proposalId, { root: financeRoot() })
+      .catch(error => { if (isClosed && error instanceof NotListedError) return null; throw error; });
+    if (!res) return summary;
     emit('finance', { type: 'proposal', proposal: res });
     return res;
   }
@@ -437,6 +445,14 @@ export function createFinance({ home, emit = () => {}, configImpl, saveConfigImp
     await requireTestRgb();
     nodeProposal(proposalId);
     const res = await closeUnlistedProposal(nodeRails(), config(), proposalId, { root: financeRoot() });
+    emit('finance', { type: 'proposal', proposal: res });
+    return res;
+  }
+  async function walletCancelSend({ proposalId }, origin) {
+    if (!/^(ui:\d+)$/.test(origin || '')) throw fail('FORBIDDEN_ORIGIN');
+    nodeProposal(proposalId);
+    if (sending.has(proposalId)) throw fail('POLICY_DENIED', 'This payment is already being sent');
+    const res = cancelProposal(proposalId, { root: financeRoot() });
     emit('finance', { type: 'proposal', proposal: res });
     return res;
   }
@@ -497,13 +513,14 @@ export function createFinance({ home, emit = () => {}, configImpl, saveConfigImp
       'wallet.prepareSend': p => walletPrepareSend(p),
       'wallet.send': (p, origin) => executeRgb(p, origin),
       'wallet.refreshSend': p => reconcileRgb(p),
-      'wallet.closeSend': (p, origin) => walletCloseSend(p, origin)
+      'wallet.closeSend': (p, origin) => walletCloseSend(p, origin),
+      'wallet.cancelSend': (p, origin) => walletCancelSend(p, origin)
     },
     human: ['finance.configure', 'finance.cashuAllow', 'finance.bitcoin.createWallet', 'finance.bitcoin.policy', 'finance.bitcoin.prepare', 'finance.bitcoin.execute', 'finance.bitcoin.reconcile',
       'finance.lightning.prepare', 'finance.lightning.execute', 'finance.lightning.reconcile',
       'finance.cashu.prepare', 'finance.cashu.execute', 'finance.cashu.reconcile',
       'finance.rgb.prepare', 'finance.rgb.execute', 'finance.rgb.reconcile',
-      'wallet.receive', 'wallet.prepareSend', 'wallet.send', 'wallet.refreshSend', 'wallet.closeSend'],
+      'wallet.receive', 'wallet.prepareSend', 'wallet.send', 'wallet.refreshSend', 'wallet.closeSend', 'wallet.cancelSend'],
     verified
   };
 }

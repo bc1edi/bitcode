@@ -83,7 +83,7 @@ Add to `~/.bitcode/config.json` (absolute path to the pinned binary):
       "command": "/absolute/path/bitcode/integrations/kaleido/node_modules/.bin/kaleido-mcp",
       "env": { "KALEIDO_NETWORK": "signet", "RLN_NODE_URL": "http://localhost:3001" },
       "timeoutMs": 60000,
-      "allowedTools": ["rln_get_balances", "rln_list_assets", "rln_create_rgb_invoice", "rln_send_asset", "..."],
+      "allowedTools": ["rln_get_node_info", "rln_get_balances", "rln_list_assets", "rln_create_rgb_invoice", "rln_send_asset", "..."],
       "readOnlyTools": ["rln_get_balances", "rln_list_assets", "..."],
       "financialTools": ["rln_send_asset", "rln_send_btc", "rln_pay_invoice", "rln_create_utxos", "kaleidoswap_lsp_create_order"]
     }

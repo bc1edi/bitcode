@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { resolveNetwork } from '../../src/bitcoin/network.mjs';
 import { wallet as bitcoinWallet } from '../../src/bitcoin/wallet.mjs';
-import { financeStatus, isClosable } from '../../src/finance/engine.mjs';
+import { financeStatus, isClosable, isClosedUnlisted } from '../../src/finance/engine.mjs';
 import { proposalFields, sendReview } from '../../src/finance/review.mjs';
 import { listNodeTransfers, rlnRequest } from '../../src/rgb/node-api.mjs';
 import { createPriceReader } from './prices.mjs';
@@ -14,7 +14,7 @@ export const MUTINYNET_HEIGHT_URL = 'https://mutinynet.com/api/blocks/tip/height
 const HEIGHT_TOLERANCE = 20;
 const CACHE_MS = 5 * 60_000;
 const MAX_MOVEMENTS = 50;
-const TIMEOUTS = { node: 10_000, refresh: 8000, reconcile: 15_000, fix: 4000, oldWallet: 8000, price: 8000, height: 5000 };
+const TIMEOUTS = { node: 10_000, refresh: 8000, reconcile: 15_000, fix: 4000, price: 8000, height: 5000 };
 
 // The same KaleidoSwap test USDT contracts as the phone (TokenCatalog.kt).
 const TEST_USDT = [
@@ -60,7 +60,7 @@ function assetMovement(asset, transfer) {
     id: `${asset.assetId}:${transfer.idx}`, assetId: asset.assetId, ticker: asset.ticker, precision: asset.precision,
     direction: incoming ? 'in' : 'out', amount: String(assetAmount(transfer, incoming)), feeSats: null,
     state: ASSET_STATES[transfer.status] || 'uncertain', at: (transfer.updated_at || transfer.created_at) * 1000,
-    txid: transfer.txid || null, proposalId: null, canClose: false, recipientId: transfer.recipient_id || null,
+    txid: transfer.txid || null, proposalId: null, canClose: false, recipientId: transfer.recipient_id || null, idx: transfer.idx,
   };
 }
 
@@ -104,8 +104,12 @@ export function mergeMovements({ transfers, transactions, proposals, assets, at 
     if (found) unmatched.delete(found);
     return found;
   };
-  const assetRows = transfers.filter(Boolean).map(({ recipientId, ...row }) => {
-    const proposal = take(p => isAssetProposal(p) && p.assetId === row.assetId && row.direction === 'out' && (p.to === recipientId || (!!p.txid && p.txid === row.txid)));
+  const sentAs = (row, match) => (row.direction === 'out' ? take(p => isAssetProposal(p) && p.assetId === row.assetId && match(p)) : undefined);
+  const listed = transfers.filter(Boolean);
+  const byTransaction = new Map(listed.map(row => [row, sentAs(row, p => !!p.txid && p.txid === row.txid)]));
+  const assetRows = listed.map(transfer => {
+    const { recipientId, idx, ...row } = transfer;
+    const proposal = byTransaction.get(transfer) || sentAs(row, p => !p.txid && p.to === recipientId && !p.earlierTransfers?.includes(idx));
     const fee = byTxid.get(row.txid)?.fee ?? proposal?.feePaidSats;
     return { ...row, proposalId: proposal?.id || null, feeSats: row.direction === 'out' && fee != null ? String(units(fee)) : null };
   });
@@ -125,18 +129,23 @@ const listedAssets = listed => Object.values(listed || {}).filter(Array.isArray)
 }));
 const catalogRank = assetId => { const index = TEST_USDT.indexOf(assetId); return index < 0 ? TEST_USDT.length : index; };
 
-function balances(btc, assets, movements) {
+function tokenBalance({ balance }) {
+  const spendable = units(balance.spendable ?? 0);
+  return { spendable: String(spendable), reserved: String(atLeastZero(units(balance.settled ?? 0) - spendable)) };
+}
+
+function balances(btc, tokens, movements) {
   const vanilla = units(btc.vanilla?.spendable ?? 0), future = units(btc.vanilla?.future ?? 0);
   const incomingOf = assetId => movements
     .filter(m => m.assetId === assetId && m.direction === 'in' && (m.state === 'waiting' || m.state === 'confirming'))
     .reduce((sum, m) => sum + BigInt(m.amount), 0n);
   // The node counts unconfirmed bitcoin as spendable, so only the rest is still incoming.
   const bitcoin = { ...BTC, spendable: String(vanilla), incoming: String(atLeastZero(future - vanilla)), reserved: String(units(btc.colored?.spendable ?? 0)) };
-  const tokens = [...assets].sort((a, b) => catalogRank(a.assetId) - catalogRank(b.assetId)).map(({ balance, ...asset }) => {
-    const spendable = units(balance.spendable ?? 0);
-    return { ...asset, spendable: String(spendable), incoming: String(incomingOf(asset.assetId)), reserved: String(atLeastZero(units(balance.settled ?? 0) - spendable)) };
+  const rows = [...tokens].sort((a, b) => catalogRank(a.asset.assetId) - catalogRank(b.asset.assetId)).map(({ asset, balance }) => {
+    const { balance: _, ...description } = asset;
+    return { ...description, spendable: balance.spendable, incoming: String(incomingOf(asset.assetId)), reserved: balance.reserved };
   });
-  return [bitcoin, ...tokens];
+  return [bitcoin, ...rows];
 }
 
 const unavailable = (status, extra = {}) => ({
@@ -150,7 +159,7 @@ export function createWalletOverview({
   const limits = { ...TIMEOUTS, ...timeouts };
   const root = path.join(home, 'desktop');
   const price = createPriceReader({ fetchImpl: publicFetch, enabled: () => settings.showEuro, now, timeoutMs: limits.price });
-  let tip = null, signet = null;
+  let tip = null;
 
   async function mutinynetHeight() {
     if (tip && now() - tip.readAt < CACHE_MS) return tip.height;
@@ -174,8 +183,10 @@ export function createWalletOverview({
     catch (error) { return { policy: null, proposals: [], error: error.message }; }
   }
 
-  async function reconcileOpenSends() {
-    const open = financialState().proposals.filter(p => SEND_RAILS.has(p.rail) && UNSETTLED.has(p.status));
+  // A closed send is looked up every time: if the node lists it, it must count again in the limits.
+  async function reconcileSends(refresh) {
+    const sends = financialState().proposals.filter(p => SEND_RAILS.has(p.rail));
+    const open = [...sends.filter(p => refresh && UNSETTLED.has(p.status)), ...sends.filter(isClosedUnlisted)];
     const all = (async () => {
       for (const { id } of open) await Promise.resolve(finance.methods['finance.rgb.reconcile']({ proposalId: id })).catch(() => {});
     })();
@@ -201,7 +212,7 @@ export function createWalletOverview({
   }
 
   async function readyWallet(env, refresh) {
-    if (refresh) await reconcileOpenSends();
+    await reconcileSends(refresh);
     const request = rlnRequest(env.nodeUrl, fetchImpl);
     const ask = (route, body, ms = limits.node) => withDeadline(request(route, body), ms, `the RGB node (${route})`);
     // A failed refresh only leaves the states as the node last saw them.
@@ -215,11 +226,13 @@ export function createWalletOverview({
       withDeadline(fetchImpl(new URL('/nodeinfo', env.nodeUrl), { signal: AbortSignal.timeout(limits.node) }).then(r => (r.ok ? r.json() : null)), limits.node, 'the RGB node (/nodeinfo)')
         .then(info => info?.pubkey || null).catch(() => null),
     ]);
-    const assets = listedAssets(listed);
-    const transfers = (await Promise.all(assets.map(async asset => {
+    const tokens = (await Promise.all(listedAssets(listed).map(async asset => {
       const rows = await optional(withDeadline(listNodeTransfers(request, asset.assetId), limits.node, 'the RGB node (/listtransfers)'));
-      return (rows || []).map(row => assetMovement(asset, row));
-    }))).flat();
+      // Anyone can send a token with numbers that cannot be read exactly: it must not hide the others.
+      try { return { asset, balance: tokenBalance(asset), transfers: (rows || []).map(row => assetMovement(asset, row)) }; }
+      catch (error) { errors.push(`${asset.assetId}: ${error.message}`); return null; }
+    }))).filter(Boolean);
+    const assets = tokens.map(({ asset }) => asset), transfers = tokens.flatMap(token => token.transfers);
 
     const state = financialState();
     if (state.error) errors.push(state.error);
@@ -229,9 +242,9 @@ export function createWalletOverview({
     const spendBlockers = state.policy ? [] : ['no_policy'];
     return {
       status: 'ready', network: await provenNetwork(env), nodeUrl: env.nodeUrl, fix: null, error: errors[0] || null,
-      assets: balances(btc, assets, movements), movements,
+      assets: balances(btc, tokens, movements), movements,
       canReceive: true, canSpend: !spendBlockers.length, spendBlockers,
-      openProposal: open ? { ...open, fields: proposalFields(open), review: sendReview(open) } : null,
+      openProposal: open ? { ...open, origin: open.origin === 'agent' ? 'agent' : 'user', fields: proposalFields(open), review: sendReview(open) } : null,
     };
   }
 
@@ -246,35 +259,18 @@ export function createWalletOverview({
     return { status: 'not_shared', name: typeof latest.name === 'string' ? latest.name : null, ...empty };
   }
 
-  async function readSignetWallet() {
-    const overview = await finance.methods['finance.overview']({ protocol: 'bitcoin' });
-    const confirmed = overview?.env?.environment === 'test' ? overview.balance?.confirmedSats : null;
-    return Number.isSafeInteger(confirmed) ? String(confirmed) : null;
-  }
-
-  // The old Signet wallet is queried on a public indexer, one address at a time, so its balance is kept for a while.
-  async function oldWallet(refresh) {
+  // Reading its balance would send its addresses to a public indexer: only the Node page does it.
+  function oldWallet() {
     try {
       const network = resolveNetwork(config());
-      if (network.name !== 'signet' || !bitcoinWallet(network).exists()) return null;
+      return network.name === 'signet' && bitcoinWallet(network).exists() ? { network: 'signet', confirmedSats: null } : null;
     } catch { return null; }
-    if (!signet || (!signet.pending && (refresh || now() - signet.readAt >= CACHE_MS))) {
-      const entry = { confirmedSats: signet?.confirmedSats ?? null, readAt: now() };
-      entry.pending = readSignetWallet()
-        .then(confirmedSats => { entry.confirmedSats = confirmedSats ?? entry.confirmedSats; })
-        .catch(() => {})
-        .finally(() => { entry.pending = null; });
-      signet = entry;
-    }
-    const current = signet;
-    if (current.pending) await withDeadline(current.pending, limits.oldWallet, 'the Signet indexer').catch(() => {});
-    return { network: 'signet', confirmedSats: current.confirmedSats };
   }
 
   return async function overview(params = {}) {
     const { refresh = false, ...unknown } = params;
     if (typeof refresh !== 'boolean' || Object.keys(unknown).length) throw fail('INVALID_PARAMS');
-    const [wallet, old, quote] = await Promise.all([computer(refresh), oldWallet(refresh), price.read().catch(() => null)]);
-    return { at: now(), computer: wallet, phone: phone(), policy: financialState().policy, oldWallet: old, price: quote };
+    const [wallet, quote] = await Promise.all([computer(refresh), price.read().catch(() => null)]);
+    return { at: now(), computer: wallet, phone: phone(), policy: financialState().policy, oldWallet: oldWallet(), price: quote };
   };
 }

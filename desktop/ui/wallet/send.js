@@ -20,10 +20,21 @@ export function createSend({ parts, W, api, toast, errorText, rerender, rerender
     W.send.assetId = list.some(asset => asset.assetId === wanted) ? wanted : (list.find(asset => kindOf(asset) === 'usdt') || list[0]).assetId;
     rerender();
   }
-  function openReview(proposal) {
-    W.send.review = { proposalId: proposal.id, ...proposal.review, asset: assetById(proposal.review.assetId) };
+  function openReview(proposal, { fromForm = false } = {}) {
+    W.send.review = { proposalId: proposal.id, fromForm, origin: proposal.origin, ...proposal.review, asset: assetById(proposal.review.assetId) };
     W.send.assetId = W.send.review.assetId; W.send.failure = null;
     W.page = 'review'; rerender();
+  }
+
+  // Giving up the prepared payment frees its amount, so the same request can be checked again at once.
+  async function edit() {
+    const { review } = W.send, { computer } = W.data;
+    if (W.send.sending || review.isCancelling) return;
+    review.isCancelling = true;
+    try { await api('wallet.cancelSend', { proposalId: review.proposalId }); }
+    catch (error) { toast(errorText(error), true); goHome(); return; }
+    if (computer.openProposal?.id === review.proposalId) computer.openProposal = null;
+    if (W.page === 'review') open(review.assetId);
   }
 
   async function check(event) {
@@ -39,13 +50,18 @@ export function createSend({ parts, W, api, toast, errorText, rerender, rerender
     try {
       const proposal = await api('wallet.prepareSend', { assetId, to, amount: units, ...(feeRate ? { feeRate: Number(feeRate) } : {}) });
       W.send.checking = false;
-      if (W.page === 'send' && W.send.assetId === assetId) openReview(proposal);
-    } catch (error) { W.send.checking = false; draft.failure = errorText(error); if (W.page === 'send') rerender(); }
+      if (W.page === 'send' && W.send.assetId === assetId) openReview(proposal, { fromForm: true });
+    } catch (error) {
+      W.send.checking = false;
+      if (error.code === 'REQUEST_AMOUNT') Object.assign(draft, { requested: error.details.amount, amount: amountInput(error.details.amount, asset, language()), errors: { amount: 'wa_errRequestAmount' } });
+      else draft.failure = errorText(error);
+      if (W.page === 'send') rerender();
+    }
   }
 
   function form() {
     const choices = choicesOf(assets(), t), asset = assetById(W.send.assetId), draft = draftOf(asset.assetId), isBitcoin = asset.assetId === 'btc', busy = !!W.send.checking;
-    const { errors } = draft, message = name => errors[name] && fill(errors[name], { max: sats(W.data.policy?.maxPaymentSats ?? 0) });
+    const { errors } = draft, message = name => errors[name] && fill(errors[name], { max: sats(W.data.policy?.maxPaymentSats ?? 0), n: withUnit(draft.requested ?? 0, asset) });
     const input = (name, attributes, extra) => h('input', { ...attributes, type: 'text', autocomplete: 'off', readonly: busy, value: draft[name], onInput: event => { draft[name] = event.target.value; }, ...extra });
     const useAll = () => { draft.amount = amountInput(largestAmount(asset, W.data.policy), asset, language()); delete errors.amount; rerender(); document.getElementById('w-amount')?.focus(); };
     return h('form', { class: 'wstack', novalidate: true, onSubmit: check },
@@ -76,11 +92,12 @@ export function createSend({ parts, W, api, toast, errorText, rerender, rerender
     try { ({ status } = await api('wallet.send', { proposalId: review.proposalId, confirmedId: review.proposalId })); }
     catch (error) {
       failure = errorText(error);
-      status = await api('wallet.refreshSend', { proposalId: review.proposalId }).then(result => result.status, () => 'unknown');
+      status = error.code === 'PAYMENT_NOT_SENT' ? 'rejected' : await api('wallet.refreshSend', { proposalId: review.proposalId }).then(result => result.status, () => 'unknown');
     }
     W.send.sending = false;
-    if (status === 'prepared') W.send.failure = failure;
-    else { W.send.outcome = { proposalId: review.proposalId, assetId: review.assetId, state: outcomeOf(status) }; W.send.drafts[review.assetId] = emptyDraft(); W.send.review = null; if (W.page === 'review') W.page = 'sent'; }
+    const state = outcomeOf(status);
+    if (state === 'notSent') W.send.failure = failure || t('wa_notSentBody');
+    else { W.send.outcome = { proposalId: review.proposalId, assetId: review.assetId, state }; W.send.drafts[review.assetId] = emptyDraft(); W.send.review = null; if (W.page === 'review') W.page = 'sent'; }
     rerender();
     refresh();
   }
@@ -91,24 +108,25 @@ export function createSend({ parts, W, api, toast, errorText, rerender, rerender
       line(t('wa_fee'), fill('wa_upTo', { n: sats(review.maxFeeSats) }), { note: t('wa_feeBody') }),
       line(t(isBitcoin ? 'wa_total' : 'wa_totalBtc'), fill('wa_upTo', { n: sats(total) }), { total: true, detail: [h('small', {}, fill('wa_upToBtc', { n: bitcoin(total) })), price ? h('small', {}, euroLine(total, price)) : null] })));
   }
-  function withinLimits(review, asset) {
-    const moved = asset.assetId === 'btc' ? review.amount : review.deliverySats, max = W.data.policy?.maxPaymentSats;
-    if (!max || BigInt(moved) > BigInt(max)) return null;
-    return h('div', { class: 'wkeys' }, mark('shield'), h('span', {}, h('b', {}, t('wa_withinBold')), ' ', fill('wa_within', { n: sats(moved), max: sats(max) })));
+  function limits(review, asset) {
+    const max = W.data.policy?.maxPaymentSats, row = (bold, text) => h('div', { class: 'wkeys' }, mark('shield'), h('span', {}, h('b', {}, t(bold)), ' ', text));
+    if (asset.assetId !== 'btc') return row('wa_tokenLimitsBold', t('wa_tokenLimits'));
+    return max && BigInt(review.amount) <= BigInt(max) ? row('wa_withinBold', fill('wa_within', { n: sats(review.amount), max: sats(max) })) : null;
   }
   function reviewView() {
     const { review, sending, failure } = W.send, { asset } = review, isBitcoin = review.assetId === 'btc', isExpired = review.expiresAt <= Date.now();
-    const goBack = () => { if (!W.send.sending) open(review.assetId); };
+    const goBack = () => { if (review.fromForm) edit(); else if (!sending) goHome(); };
     if (!asset) return page('wallet:review', 'wflow', header(t('wa_review'), goHome), alert({ lead: glyph('warning'), title: t('wa_unknownToken'), body: t('wa_errorBody') }));
     if (!sending) rerenderAt(review.expiresAt);
-    return page('wallet:review', 'wflow', header(t('wa_review'), goBack), h('div', { class: 'wstack' }, h('div', { class: 'wbox' },
+    return page('wallet:review', 'wflow', header(t('wa_review'), goBack), h('div', { class: 'wstack' },
+      review.origin === 'agent' ? alert({ lead: glyph('info'), title: t('wa_byAgentTitle'), body: t('wa_byAgentBody') }) : null, h('div', { class: 'wbox' },
       h('div', { class: 'wheadline' }, h('p', {}, t('wa_aboutToSend')), h('div', { class: 'wamount' }, amountOf(review.amount, asset)), isBitcoin && W.data.price ? h('p', {}, euroLine(review.amount, W.data.price)) : null,
         kindOf(asset) === 'unknown' ? h('p', { class: 'mono wbreak' }, `${t('wa_unknownToken')}: ${asset.assetId}`) : null, h('p', {}, fill('wa_leftAfter', { n: withUnit(review.assetLeft, asset) }))),
       h('div', { class: 'wblock' }, h('h3', {}, t(isBitcoin ? 'wa_toAddress' : 'wa_toRequest')), h('div', { class: 'wcode mono' }, review.to), h('p', { class: 'wnote' }, t(isBitcoin ? 'wa_compareAddress' : 'wa_compareRequest'))),
-      costs(review, asset), withinLimits(review, asset)),
-    failure ? h('div', { role: 'alert' }, alert({ lead: glyph('warning'), title: t('wa_notSent'), body: failure })) : null,
-    h('div', { class: 'wactions' }, button(t('wa_edit'), { variant: 'big', id: 'w-edit', disabled: !!sending, onClick: goBack }), button(t('wa_confirm'), { variant: 'primary big', id: 'w-confirm', busy: !!sending, disabled: isExpired, onClick: confirm })),
-    h('p', { class: 'wnote', role: isExpired ? 'alert' : false }, isExpired ? t('wa_reviewExpired') : fill('wa_noUndo', { time: clock(review.expiresAt) }))));
+      costs(review, asset), limits(review, asset)),
+    failure ? h('div', { role: 'alert' }, alert({ lead: glyph('warning'), title: t('wa_notSentTitle'), body: failure })) : null,
+    failure ? h('div', { class: 'wactions' }, button(t('wa_redo'), { variant: 'primary big', id: 'w-redo', onClick: edit })) : [h('div', { class: 'wactions' }, button(t('wa_edit'), { variant: 'big', id: 'w-edit', disabled: !!sending, onClick: edit }), button(t('wa_confirm'), { variant: 'primary big', id: 'w-confirm', busy: !!sending, disabled: isExpired, onClick: confirm })),
+    h('p', { class: 'wnote', role: isExpired ? 'alert' : false }, isExpired ? t('wa_reviewExpired') : fill('wa_noUndo', { time: clock(review.expiresAt) }))]));
   }
   function amountOf(units, asset) {
     const [number, ...unit] = withUnit(units, asset).split(' ');
@@ -142,11 +160,11 @@ export function createSend({ parts, W, api, toast, errorText, rerender, rerender
   };
   function sentView() {
     const { proposalId, assetId, state } = W.send.outcome, isToken = assetId !== 'btc';
-    const text = { sent: isToken ? 'wa_sentToken' : 'wa_sentBtc', done: 'wa_done', failed: 'wa_failed', uncertain: 'wa_uncertain' }[state];
-    const title = state === 'sent' ? text : `${text}Title`;
+    const text = { sent: isToken ? 'wa_sentToken' : 'wa_sentBtc', done: 'wa_done', failed: 'wa_failed', notSent: 'wa_notSent', uncertain: 'wa_uncertain' }[state];
+    const title = state === 'sent' ? text : `${text}Title`, needsStep = state === 'uncertain' || state === 'notSent';
     return page('wallet:sent', 'wflow', header(t('wa_send'), goHome), h('div', { class: 'wbox wempty', role: 'status' }, sat('hash', { size: 88, state: state === 'sent' || state === 'done' ? 'happy' : 'concerned' }),
-      h('b', {}, t(title)), h('p', {}, t(`${text}Body`)), state === 'uncertain' ? button(t('wa_checkNow'), { variant: 'primary big', id: 'w-recheck', onClick: () => recheck(proposalId) }) : null,
-      button(t('wa_backHome'), { variant: state === 'uncertain' ? 'big' : 'primary big', id: 'w-home', onClick: goHome })));
+      h('b', {}, t(title)), h('p', {}, t(`${text}Body`)), state === 'uncertain' ? button(t('wa_checkNow'), { variant: 'primary big', id: 'w-recheck', onClick: () => recheck(proposalId) }) : state === 'notSent' ? button(t('wa_redo'), { variant: 'primary big', id: 'w-redo', onClick: () => open(assetId) }) : null,
+      button(t('wa_backHome'), { variant: needsStep ? 'big' : 'primary big', id: 'w-home', onClick: goHome })));
   }
   return { open, openReview, recheck, closing, views: { send: formView, review: reviewView, sent: sentView } };
 }

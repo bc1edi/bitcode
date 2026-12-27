@@ -41,7 +41,7 @@ function fakeNode(network) {
   return {
     calls,
     setTransferStatus: s => { transferStatus = s; },
-    rgbFetch: async url => ({ ok: true, json: async () => String(url).endsWith('/listtransfers') ? { transfers: nodeTransfers() } : String(url).endsWith('/listunspents') ? { unspents } : { network, height: 3493975 } }),
+    rgbFetch: async url => ({ ok: true, json: async () => String(url).endsWith('/listtransfers') ? { transfers: nodeTransfers() } : String(url).endsWith('/listunspents') ? { unspents } : { network, height: 3493975, pubkey: '02' + 'aa'.repeat(32) } }),
     rgbMcpTools: async () => ({ tools, servers: [{ name: 'kaleido', ok: true }] }),
   };
 }
@@ -116,6 +116,7 @@ test('rgb session: worker gets only node tools, send_asset is proposal-only, oth
     assert.equal(node.calls.filter(([n]) => n === 'rln_send_asset').length, 0);
     const proposalEvent = events.find(([ch, p]) => ch === 'finance' && p.type === 'proposal')?.[1]?.proposal;
     assert.equal(proposalEvent.baseUnits, 2_500_000);
+    assert.equal(proposalEvent.origin, 'agent');
 
     // Only human-approved finance.rgb.execute runs rln_send_asset once
     await assert.rejects(c.invoke('finance.rgb.execute', { proposalId: proposalEvent.id, confirmedId: proposalEvent.id }), { code: 'FORBIDDEN_ORIGIN' });
@@ -160,6 +161,7 @@ test('desktop finance.rgb prepares, reviews with canonical fields, executes once
     const p = await c.invoke('finance.rgb.prepare', { assetId: USDT, invoice: INVOICE_2, amount: '1.25' }, 'ui:1');
     assert.equal(p.rail, 'rgb');
     assert.equal(p.baseUnits, 1_250_000);
+    assert.equal(p.origin, undefined);
     assert.deepEqual(p.fields, proposalFields(p));
     assert.deepEqual(p.fields.find(([label]) => label === 'Network fee'), ['Network fee', 'up to 795 sats (3 sat/vB), paid in BTC']);
     const reviewed = await c.invoke('finance.rgb.review', { proposalId: p.id });
