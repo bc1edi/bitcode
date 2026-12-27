@@ -21,7 +21,7 @@ const withoutPrivate = obj => Object.fromEntries(Object.entries(obj).filter(([ke
  * @property {(ctx: any, proposal: any) => Promise<{ balanceSats: number, isDeducted?: (sent: any) => boolean }>} live re-reads balances right before execution; `isDeducted` is true only for sent proposals that this balance surely no longer holds
  * @property {(proposal: any) => string | null} reference identifier to reconcile by once execution started
  * @property {(ctx: any, proposal: any, record: (patch: object, type: string) => void) => Promise<{ status: string } & Record<string, any>>} execute
- * @property {(ctx: any, proposal: any) => Promise<{ status: string } & Record<string, any>>} reconcile
+ * @property {(ctx: any, proposal: any, others: any[]) => Promise<{ status: string } & Record<string, any>>} reconcile receives the other proposals, whose transactions it must not take
  */
 
 export class NotExecutedError extends Error {}
@@ -172,6 +172,13 @@ export async function executeProposal(rails, config, id, { approve, root = proce
   return { status: outcome.status, id, rail: adapter.rail, ...fields };
 }
 
+const CLOSED_UNLISTED = "Closed by the user: the node never listed this payment";
+/** A closed payment may still turn up on the node, so it can be reconciled again. @param {any} p */
+export const isClosedUnlisted = p => p.status === "failed" && p.failureReason === CLOSED_UNLISTED && !p.txid;
+
+/** @param {string | undefined} txid @param {any} p @param {any[]} proposals */
+export const isTaken = (txid, p, proposals) => !!txid && proposals.some(x => x.id !== p.id && x.wallet === p.wallet && x.txid === txid);
+
 /**
  * @param {Record<string, RailAdapter>} rails
  * @param {any} config
@@ -180,18 +187,21 @@ export async function executeProposal(rails, config, id, { approve, root = proce
  */
 export async function reconcileProposal(rails, config, id, { root = process.cwd() } = {}) {
   const store = openFinanceStore(root);
-  const p = store.read().proposals.find(x => x.id === id);
+  const { proposals } = store.read();
+  const p = proposals.find(x => x.id === id);
   if (!p) throw new Error("proposal not found");
   const adapter = railFor(rails, p);
-  if (!["submitted", "unknown", "executing"].includes(p.status) || !adapter.reference(p)) throw new Error("proposal has no transaction to reconcile");
+  if (!["submitted", "unknown", "executing"].includes(p.status) && !isClosedUnlisted(p) || !adapter.reference(p)) throw new Error("proposal has no transaction to reconcile");
   const ctx = await adapter.context(config);
   if (!isSameNetwork(p.network, ctx.network)) throw new Error("proposal network mismatch");
-  const outcome = await adapter.reconcile(ctx, p);
+  const outcome = await adapter.reconcile(ctx, p, proposals.filter(x => x.id !== id));
   const fields = outcomeFields(outcome);
   const safe = withoutPrivate(fields);
   return store.update((state, audit) => {
     const current = state.proposals.find(x => x.id === id);
     if (!current || adapter.reference(current) !== adapter.reference(p)) throw new Error("proposal changed during reconciliation");
+    if (current.txid !== safe.txid && isTaken(safe.txid, p, state.proposals)) throw new Error("this transaction belongs to another payment");
+    if (isClosedUnlisted(current)) delete current.failureReason;
     Object.assign(current, safe);
     current.status = outcome.status;
     audit("reconciled", id, { status: current.status, ...safe });
@@ -235,7 +245,7 @@ export async function closeUnlistedProposal(rails, config, id, { root = process.
   return store.update((state, audit) => {
     const p = assertProposal(state, id, "unknown");
     if (!isClosable(p, now.getTime())) throw new Error("proposal changed while it was being closed");
-    const failureReason = "Closed by the user: the node never listed this payment";
+    const failureReason = CLOSED_UNLISTED;
     Object.assign(p, { status: "failed", failureReason });
     audit("closed_unlisted", id, { failureReason });
     return { id, rail: railOf(p), status: p.status, failureReason };

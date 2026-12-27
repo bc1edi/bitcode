@@ -5,7 +5,7 @@ import { FEE_RATE, deliverySatsFor, listNodeOutgoing, listNodeTransfers, listNod
 import { maxSendFeeSats } from "../../rgb/send-fee.mjs";
 import { isSameNetwork } from "../../bitcoin/signet.mjs";
 import { ACTIVE_STATES, railOf } from "../store.mjs";
-import { NotListedError, notExecuted } from "../engine.mjs";
+import { NotListedError, isClosedUnlisted, isTaken, notExecuted } from "../engine.mjs";
 
 const RLN_NETWORKS = {
   Bitcoin: "mainnet",
@@ -248,10 +248,15 @@ function newSends(transfers, p) {
   return sends.filter(tr => tr.created_at >= startedAt);
 }
 
-function matchTransfer(transfers, p) {
+const isUncertain = p => ["executing", "unknown"].includes(p.status) && !p.txid;
+
+function matchTransfer(transfers, p, others) {
   const listed = p.txid && transfers.find(tr => tr.txid === p.txid);
   if (listed) return listed;
-  const matches = newSends(transfers, p).filter(tr => !p.txid || !tr.txid);
+  const matches = newSends(transfers, p).filter(tr => (!p.txid || !tr.txid) && !isTaken(tr.txid, p, others));
+  if (matches.length && isClosedUnlisted(p) && others.some(x => railOf(x) === "rgb" && x.to === p.to && isUncertain(x))) {
+    throw new Error("a later payment to the same request is still uncertain; reconcile it first");
+  }
   if (matches.length > 1) throw new Error("the node lists several transfers that match this proposal; its outcome stays unknown");
   return matches[0] ?? null;
 }
@@ -535,10 +540,10 @@ export function createRgbRail(impls = {}) {
       };
     },
 
-    async reconcile(ctx, p) {
+    async reconcile(ctx, p, others) {
       await assertSentFrom(ctx, p);
       await ctx.mcp.refreshTransfers({ skip_sync: false }).catch(() => {});
-      const tr = matchTransfer(await readTransfers(ctx, p.assetId), p);
+      const tr = matchTransfer(await readTransfers(ctx, p.assetId), p, others);
       if (!tr) throw new NotListedError("the node has no RGB transfer for this proposal yet");
       if (tr.amount_raw != null && BigInt(tr.amount_raw) !== BigInt(p.baseUnits)) {
         throw new Error("node reported a transfer amount different from the approved proposal");

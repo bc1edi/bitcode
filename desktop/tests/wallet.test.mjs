@@ -237,6 +237,16 @@ test('open sends are reconciled on refresh and shown once', async t => {
   assert.deepEqual(computer.spendBlockers, ['no_policy']);
 });
 
+test('a transfer made before a payment to the same request does not hide that payment', async t => {
+  const page = direct(t);
+  addProposals(page.root,
+    proposal({ status: 'unknown', assetId: USDT, precision: 6, baseUnits: 4_000_000, to: 'sbc:wvout:paid', earlierTransfers: [2], sendStartedAt: new Date(NOW - 500).toISOString() }),
+    proposal({ status: 'confirmed', assetId: USDT, precision: 6, baseUnits: 4_000_000, to: 'sbc:wvout:paid', txid: txid('a') }));
+  const { movements } = (await page.overview()).computer;
+  const { proposals } = openFinanceStore(page.root).read();
+  assert.deepEqual(movements.filter(m => m.proposalId).map(m => [m.state, m.proposalId]), [['uncertain', proposals[0].id], ['done', proposals[1].id]]);
+});
+
 test('a linked phone is named but shares nothing yet, and the old wallet keeps its balance', async t => {
   let asked = 0;
   const page = direct(t, { methods: { 'finance.overview': async () => { asked++; return { env: { environment: 'test' }, balance: { confirmedSats: 12_000 } }; } } });

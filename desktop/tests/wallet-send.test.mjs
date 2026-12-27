@@ -20,6 +20,8 @@ function walletDesktop(t, { network = 'SignetCustom' } = {}) {
   const routes = {
     '/networkinfo': () => ({ network, height: 10 }),
     '/address': () => ({ address: TO }),
+    '/refreshtransfers': () => ({}),
+    '/listassets': () => ({ nia: [] }),
     '/decodergbinvoice': () => ({ encryption: 'Required', public_key: 'pk', expiration_timestamp: EXPIRY, recipient_id: 'sbc:utxob:abc', ...node.decoded }),
     '/listtransfers': () => ({ transfers: [] }),
     '/btcbalance': () => ({ vanilla: { spendable: node.spendable }, colored: { spendable: 0 } }),
@@ -45,7 +47,7 @@ function walletDesktop(t, { network = 'SignetCustom' } = {}) {
   const toolsOf = key => [{ name: 'mcp_kaleido_rln_get_node_info', mcpServer: 'kaleido', run: async () => JSON.stringify({ pubkey: key }) },
     ...Object.entries({ list_assets: [{ asset_id: USDT, ticker: 'USDT', precision: 6, balance: { spendable: 21_000_000 } }], get_balances: { btc_onchain: { vanilla_spendable_sats: 100_000 } }, send_asset: [], list_transfers: [] })
       .map(([name, answer]) => ({ name: `mcp_kaleido_rln_${name}`, mcpServer: 'kaleido', run: async () => JSON.stringify(answer) }))];
-  const desktop = setup({ config: settings, rgbFetch, rgbMcpTools: async ({ mcp }) => {
+  const desktop = setup({ config: settings, rgbFetch, walletFetch: async () => { throw new Error('no public service in tests'); }, rgbMcpTools: async ({ mcp }) => {
     const url = mcp.kaleido.env.RLN_NODE_URL;
     node.opened.push(url);
     return { tools: toolsOf(KEYS[url]), servers: [{ name: 'kaleido', ok: true }], close: async () => { node.closed++; } };
@@ -205,6 +207,21 @@ test('a configuration changed while a payment is leaving does not move it to ano
   x.node.onRequest = (origin, pathname) => { if (pathname === '/sendbtc') paidBy.push(origin); };
   assert.equal((await x.invoke('wallet.send', { proposalId: p.id, confirmedId: p.id })).status, 'submitted');
   assert.deepEqual(paidBy, [FIRST_NODE]);
+});
+
+test('a payment closed and then found on the node counts again and is one movement', async t => {
+  const x = walletDesktop(t);
+  const p = await x.prepare();
+  openFinanceStore(x.root).update(state => { Object.assign(state.proposals[0], { status: 'unknown', sendStartedAt: new Date(Date.now() - 61 * 60_000).toISOString() }); });
+  await x.invoke('wallet.closeSend', { proposalId: p.id, confirmedId: p.id });
+  const sent = async () => (await x.invoke('wallet.overview')).computer.movements.map(m => [m.amount, m.state, m.proposalId]);
+  assert.deepEqual(await sent(), [['20000', 'failed', p.id]]);
+  assert.equal((await x.invoke('wallet.refreshSend', { proposalId: p.id })).status, 'failed');
+  x.node.transactions.push({ transaction_type: 'SendBtc', txid: 'cd'.repeat(32), sent: 100_000, received: 79_572, fee: 428, confirmation_time: null });
+  assert.deepEqual(await sent(), [['20000', 'confirming', p.id]]);
+  assert.equal(x.status(), 'submitted');
+  await x.invoke('wallet.prepareSend', { assetId: 'btc', to: TO, amount: '50000' });
+  await assert.rejects(x.invoke('wallet.prepareSend', { assetId: 'btc', to: TO, amount: '18000' }), /daily limit/);
 });
 
 test('a node outside the test networks never gets as far as a proposal', async t => {

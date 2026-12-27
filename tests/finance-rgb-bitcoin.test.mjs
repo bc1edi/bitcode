@@ -168,6 +168,30 @@ test("a payment is reconciled only by the node that sent it", async t => {
   assert.equal((await x.reconcile(btc.id)).txid, "b1".repeat(32));
 });
 
+test("a payment closed by the user is settled if the node lists it later, and only with its own transaction", async t => {
+  const x = setup(t);
+  const closed = async () => {
+    const p = await x.prepare();
+    openFinanceStore(x.root).update(state => { Object.assign(state.proposals.find(({ id }) => id === p.id), { status: "unknown", sendStartedAt: new Date(Date.now() - 2 * 3_600_000).toISOString() }); });
+    assert.equal((await closeUnlistedProposal(x.rails, {}, p.id, { root: x.root })).status, "failed");
+    return p;
+  };
+  const p = await closed();
+  await assert.rejects(x.reconcile(p.id), /lists no transaction/);
+  assert.equal(x.find(p.id).status, "failed");
+
+  const again = await x.prepare();
+  x.node.beforeSend = () => { x.node.beforeSend = () => {}; throw new DOMException("timeout", "TimeoutError"); };
+  await assert.rejects(x.execute(again.id), /outcome unknown/);
+  x.node.pay(20_000, "d1".repeat(32));
+  await assert.rejects(x.reconcile(p.id), /same amount/, "it may belong to the later payment");
+  assert.equal((await x.reconcile(again.id)).txid, "d1".repeat(32));
+  await assert.rejects(x.reconcile(p.id), /lists no transaction/);
+  x.node.pay(20_000, "d2".repeat(32));
+  assert.equal((await x.reconcile(p.id)).txid, "d2".repeat(32));
+  assert.deepEqual([x.find(p.id).status, x.find(p.id).failureReason], ["submitted", undefined]);
+});
+
 test("a refusal by the node or a closed port frees the money at once", async t => {
   const x = setup(t);
   for (const error of [refusal("InsufficientFunds"), refusal("LockedNode"), Object.assign(new TypeError("fetch failed"), { cause: { code: "ECONNREFUSED" } })]) {

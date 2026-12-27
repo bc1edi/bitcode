@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { resolveNetwork } from '../../src/bitcoin/network.mjs';
 import { wallet as bitcoinWallet } from '../../src/bitcoin/wallet.mjs';
-import { financeStatus, isClosable } from '../../src/finance/engine.mjs';
+import { financeStatus, isClosable, isClosedUnlisted } from '../../src/finance/engine.mjs';
 import { proposalFields, sendReview } from '../../src/finance/review.mjs';
 import { listNodeTransfers, rlnRequest } from '../../src/rgb/node-api.mjs';
 import { createPriceReader } from './prices.mjs';
@@ -60,7 +60,7 @@ function assetMovement(asset, transfer) {
     id: `${asset.assetId}:${transfer.idx}`, assetId: asset.assetId, ticker: asset.ticker, precision: asset.precision,
     direction: incoming ? 'in' : 'out', amount: String(assetAmount(transfer, incoming)), feeSats: null,
     state: ASSET_STATES[transfer.status] || 'uncertain', at: (transfer.updated_at || transfer.created_at) * 1000,
-    txid: transfer.txid || null, proposalId: null, canClose: false, recipientId: transfer.recipient_id || null,
+    txid: transfer.txid || null, proposalId: null, canClose: false, recipientId: transfer.recipient_id || null, idx: transfer.idx,
   };
 }
 
@@ -104,8 +104,12 @@ export function mergeMovements({ transfers, transactions, proposals, assets, at 
     if (found) unmatched.delete(found);
     return found;
   };
-  const assetRows = transfers.filter(Boolean).map(({ recipientId, ...row }) => {
-    const proposal = take(p => isAssetProposal(p) && p.assetId === row.assetId && row.direction === 'out' && (p.to === recipientId || (!!p.txid && p.txid === row.txid)));
+  const sentAs = (row, match) => (row.direction === 'out' ? take(p => isAssetProposal(p) && p.assetId === row.assetId && match(p)) : undefined);
+  const listed = transfers.filter(Boolean);
+  const byTransaction = new Map(listed.map(row => [row, sentAs(row, p => !!p.txid && p.txid === row.txid)]));
+  const assetRows = listed.map(transfer => {
+    const { recipientId, idx, ...row } = transfer;
+    const proposal = byTransaction.get(transfer) || sentAs(row, p => !p.txid && p.to === recipientId && !p.earlierTransfers?.includes(idx));
     const fee = byTxid.get(row.txid)?.fee ?? proposal?.feePaidSats;
     return { ...row, proposalId: proposal?.id || null, feeSats: row.direction === 'out' && fee != null ? String(units(fee)) : null };
   });
@@ -179,8 +183,10 @@ export function createWalletOverview({
     catch (error) { return { policy: null, proposals: [], error: error.message }; }
   }
 
-  async function reconcileOpenSends() {
-    const open = financialState().proposals.filter(p => SEND_RAILS.has(p.rail) && UNSETTLED.has(p.status));
+  // A closed send is looked up every time: if the node lists it, it must count again in the limits.
+  async function reconcileSends(refresh) {
+    const sends = financialState().proposals.filter(p => SEND_RAILS.has(p.rail));
+    const open = [...sends.filter(p => refresh && UNSETTLED.has(p.status)), ...sends.filter(isClosedUnlisted)];
     const all = (async () => {
       for (const { id } of open) await Promise.resolve(finance.methods['finance.rgb.reconcile']({ proposalId: id })).catch(() => {});
     })();
@@ -206,7 +212,7 @@ export function createWalletOverview({
   }
 
   async function readyWallet(env, refresh) {
-    if (refresh) await reconcileOpenSends();
+    await reconcileSends(refresh);
     const request = rlnRequest(env.nodeUrl, fetchImpl);
     const ask = (route, body, ms = limits.node) => withDeadline(request(route, body), ms, `the RGB node (${route})`);
     // A failed refresh only leaves the states as the node last saw them.

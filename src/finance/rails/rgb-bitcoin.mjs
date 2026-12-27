@@ -2,7 +2,7 @@
 import { assertNode011, listNodeOutgoing, listNodeUnspents, neverStarted, parseFeeRate, readVanillaSats } from "../../rgb/node-api.mjs";
 import { maxBitcoinSendFeeSats } from "../../rgb/send-fee.mjs";
 import { parseTestAddress } from "../../rgb/test-address.mjs";
-import { NotListedError, notExecuted } from "../engine.mjs";
+import { NotListedError, isClosedUnlisted, isTaken, notExecuted } from "../engine.mjs";
 import { railOf } from "../store.mjs";
 import { assertPaysFrom, assertSentFrom, createRgbContext } from "./rgb.mjs";
 
@@ -39,9 +39,10 @@ async function readSpendState(ctx, amountSats) {
   };
 }
 
-function findTransaction(outgoing, p) {
+function findTransaction(outgoing, p, others) {
   if (p.txid) return outgoing.find(({ txid }) => txid === p.txid);
-  const matches = sendsOf(outgoing, p.amountSats).filter(({ txid, fee }) => fee <= p.feeLimitSats && !p.earlierTxids.includes(txid));
+  const matches = sendsOf(outgoing, p.amountSats).filter(({ txid, fee }) => fee <= p.feeLimitSats && !p.earlierTxids.includes(txid) && !isTaken(txid, p, others));
+  if (matches.length && isClosedUnlisted(p) && findUnsettledTwin(p, others)) throw new Error("a later payment of the same amount is still uncertain; reconcile it first");
   if (matches.length > 1) throw new Error("the node lists several payments that match this proposal; its outcome stays unknown");
   return matches[0];
 }
@@ -94,9 +95,9 @@ export function createRgbBitcoinRail(impls = {}) {
       if (!TXID.test(txid || "")) throw new Error("the RGB node did not return a transaction id");
       return { status: "submitted", txid };
     },
-    async reconcile(ctx, p) {
+    async reconcile(ctx, p, others) {
       await assertSentFrom(ctx, p);
-      const transaction = findTransaction(await listNodeOutgoing(ctx.nodeRequest), p);
+      const transaction = findTransaction(await listNodeOutgoing(ctx.nodeRequest), p, others);
       if (!transaction) throw new NotListedError("the node lists no transaction for this payment yet");
       const { txid, fee, confirmation_time: confirmation } = transaction;
       return { status: confirmation ? "confirmed" : "submitted", txid, ...(Number.isSafeInteger(fee) && fee > 0 ? { feePaidSats: fee } : {}) };

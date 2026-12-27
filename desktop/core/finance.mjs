@@ -16,7 +16,7 @@ import { resolveLiquidNetwork } from '../../src/liquid/network.mjs';
 import { resolveCashuNetwork } from '../../src/cashu/network.mjs';
 import { httpGet } from '../../src/http.mjs';
 import { financeStatus, setFinancePolicy, prepareBitcoin, executeBitcoin, reconcileBitcoin } from '../../src/finance/bitcoin.mjs';
-import { cancelProposal, closeUnlistedProposal, executeProposal, prepareProposal, publicProposal, reconcileProposal, recoverProposal } from '../../src/finance/engine.mjs';
+import { NotListedError, cancelProposal, closeUnlistedProposal, executeProposal, isClosedUnlisted, prepareProposal, publicProposal, reconcileProposal, recoverProposal } from '../../src/finance/engine.mjs';
 import { createRails } from '../../src/finance/rails/index.mjs';
 import { createRgbRail, probeRlnNetwork } from '../../src/finance/rails/rgb.mjs';
 import { createRgbBitcoinRail } from '../../src/finance/rails/rgb-bitcoin.mjs';
@@ -423,7 +423,8 @@ export function createFinance({ home, emit = () => {}, configImpl, saveConfigImp
     const proposal = nodeProposal(proposalId);
     const summary = { id: proposalId, rail: proposal.rail, status: proposal.status };
     if (sending.has(proposalId)) return { ...summary, status: 'executing' };
-    if (FINAL_STATES.has(proposal.status)) return summary;
+    const isClosed = isClosedUnlisted(proposal);
+    if (FINAL_STATES.has(proposal.status) && !isClosed) return summary;
     if (proposal.status === 'executing') {
       if (Date.now() - Date.parse(proposal.sendStartedAt || proposal.expiresAt) < INTERRUPTED_AFTER_MS) return summary;
       const recovered = recoverProposal(nodeRails(), proposalId, { root: financeRoot() });
@@ -432,7 +433,9 @@ export function createFinance({ home, emit = () => {}, configImpl, saveConfigImp
         return { ...summary, status: 'rejected' };
       }
     }
-    const res = await reconcileProposal(nodeRails(), config(), proposalId, { root: financeRoot() });
+    const res = await reconcileProposal(nodeRails(), config(), proposalId, { root: financeRoot() })
+      .catch(error => { if (isClosed && error instanceof NotListedError) return null; throw error; });
+    if (!res) return summary;
     emit('finance', { type: 'proposal', proposal: res });
     return res;
   }
