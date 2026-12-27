@@ -46,6 +46,18 @@ class ChatNoticesTest {
   }
 
   @Test
+  fun aProposalIsAnnouncedOnceAlsoAfterARestart() {
+    val open = listOf(Notice("p1", NoticeKind.PROPOSAL_OPEN))
+    val notices = started()
+    assertEquals(open, notices.onProposal("p1", isOpen = true))
+    assertEquals(none, notices.onProposal("p1", isOpen = true))
+    val restarted = ChatNotices(notices.save())
+    assertEquals(none, restarted.onProposal("p1", isOpen = true))
+    assertEquals(listOf(Notice("p1", NoticeKind.PROPOSAL_CLOSED)), restarted.onProposal("p1", isOpen = false))
+    assertEquals(listOf(Notice("p2", NoticeKind.PROPOSAL_OPEN)), restarted.onProposal("p2", isOpen = true))
+  }
+
+  @Test
   fun onlySuccessIsAnnounced() {
     val notices = started(chat("a"))
     assertEquals(none, notices.onEvent(id(2), "a", chat("a", run = "r1", succeeded = false)))

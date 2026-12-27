@@ -11,7 +11,9 @@ internal data class LinkStatus(
   val phase: String,
   val reason: String? = null,
   val desktopVersion: String? = null,
-  val minAppVersion: String? = null
+  val minAppVersion: String? = null,
+  /** The optional parts of the protocol named by the last hello. */
+  val features: List<String> = emptyList()
 )
 
 internal data class NotificationTexts(
@@ -20,7 +22,9 @@ internal data class NotificationTexts(
   val connected: String,
   val reconnecting: String,
   val answerReady: String,
-  val confirmationNeeded: String
+  val confirmationNeeded: String,
+  /** Empty in the options saved by an app older than the phone wallet proposals: then nothing is shown. */
+  val proposalOpen: String = ""
 )
 
 internal data class StreamOptions(val background: Boolean, val texts: NotificationTexts)

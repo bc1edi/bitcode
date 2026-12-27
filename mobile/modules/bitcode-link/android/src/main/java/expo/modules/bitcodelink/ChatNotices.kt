@@ -2,9 +2,10 @@ package expo.modules.bitcodelink
 
 import org.json.JSONObject
 
-internal enum class NoticeKind { ANSWER_READY, CONFIRMATION_NEEDED, CONFIRMATION_CLOSED, CHAT_OPENED }
+internal enum class NoticeKind { ANSWER_READY, CONFIRMATION_NEEDED, CONFIRMATION_CLOSED, CHAT_OPENED, PROPOSAL_OPEN, PROPOSAL_CLOSED }
 
-internal data class Notice(val chatId: String, val kind: NoticeKind)
+/** `subject` is a chat, or a proposal for the kinds that name one. */
+internal data class Notice(val subject: String, val kind: NoticeKind)
 
 internal data class ChatState(val chatId: String, val pending: Int, val lastRunId: String?, val lastRunSucceeded: Boolean) {
   companion object {
@@ -31,6 +32,7 @@ internal class ChatNotices(saved: String? = null) {
   private var hasStartingPoint = false
   private val lastRuns = LinkedHashMap<String, String>()
   private val waiting = LinkedHashSet<String>()
+  private var lastProposal: String? = null
 
   /** True until the list has been read after the last resync. */
   var isStale = true
@@ -60,6 +62,14 @@ internal class ChatNotices(saved: String? = null) {
     return emptyList()
   }
 
+  /** A proposal is announced once, also when its event is replayed. */
+  fun onProposal(proposalId: String, isOpen: Boolean): List<Notice> {
+    if (!isOpen) return listOf(Notice(proposalId, NoticeKind.PROPOSAL_CLOSED))
+    if (proposalId == lastProposal) return emptyList()
+    lastProposal = proposalId
+    return listOf(Notice(proposalId, NoticeKind.PROPOSAL_OPEN))
+  }
+
   /** Null when [cursor] belongs to another epoch than the stream: the list must be read again. */
   fun onList(cursor: EventId, chats: List<ChatState>, truncated: Boolean): List<Notice>? {
     val previous = last
@@ -80,11 +90,13 @@ internal class ChatNotices(saved: String? = null) {
     .put("started", hasStartingPoint)
     .put("runs", JSONObject(lastRuns as Map<*, *>))
     .put("waiting", JSONObject(waiting.associateWith { true } as Map<*, *>))
+    .put("proposal", lastProposal)
     .toString()
 
   private fun load(saved: JSONObject) {
     saved.getJSONObject("runs").let { runs -> runs.keys().forEach { lastRuns[it] = runs.getString(it) } }
     saved.getJSONObject("waiting").keys().forEach { waiting += it }
+    lastProposal = saved.textOrNull("proposal")
     hasStartingPoint = saved.getBoolean("started")
   }
 

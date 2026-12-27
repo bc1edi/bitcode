@@ -41,23 +41,27 @@ internal class LinkNotifications(private val context: Context) {
     val (id, text) = when (notice.kind) {
       NoticeKind.ANSWER_READY -> ANSWER_ID to texts.answerReady
       NoticeKind.CONFIRMATION_NEEDED -> CONFIRMATION_ID to texts.confirmationNeeded
+      NoticeKind.PROPOSAL_OPEN -> PROPOSAL_ID to texts.proposalOpen.ifEmpty { return }
       else -> return
     }
-    val notification = builder(UPDATES_CHANNEL, text, notice.chatId)
+    val chatId = notice.subject.takeIf { notice.kind != NoticeKind.PROPOSAL_OPEN }
+    val notification = builder(UPDATES_CHANNEL, text, chatId)
       .setAutoCancel(true)
       .setPriority(NotificationCompat.PRIORITY_HIGH)
       .build()
-    manager.notify(notice.chatId, id, notification)
+    manager.notify(notice.subject, id, notification)
   }
 
   fun closeConfirmation(chatId: String) = manager.cancel(chatId, CONFIRMATION_ID)
+
+  fun closeProposal(proposalId: String) = manager.cancel(proposalId, PROPOSAL_ID)
 
   fun closeChat(chatId: String) {
     manager.cancel(chatId, ANSWER_ID)
     manager.cancel(chatId, CONFIRMATION_ID)
   }
 
-  fun closeAll() = manager.activeNotifications.filter { it.id == ANSWER_ID || it.id == CONFIRMATION_ID }
+  fun closeAll() = manager.activeNotifications.filter { it.id in UPDATE_IDS }
     .forEach { manager.cancel(it.tag, it.id) }
 
   /** Whether an answer or a confirmation would be shown. A channel not created yet is not blocked. */
@@ -90,6 +94,8 @@ internal class LinkNotifications(private val context: Context) {
     const val STATUS_ID = 7341
     private const val ANSWER_ID = 7342
     private const val CONFIRMATION_ID = 7343
+    private const val PROPOSAL_ID = 7344
+    private val UPDATE_IDS = setOf(ANSWER_ID, CONFIRMATION_ID, PROPOSAL_ID)
     private const val STATUS_CHANNEL = "bitcode-link-status"
     private const val UPDATES_CHANNEL = "bitcode-link-updates"
   }
