@@ -114,6 +114,7 @@ function Gallery() {
         setState((current) => ({ ...current, settings: { ...current.settings, ...next } }));
         return ok;
       },
+      setHasWallet: () => undefined,
       unlock: async () => {
         await wait(600);
         return false;

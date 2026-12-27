@@ -121,3 +121,37 @@ test('a quick answer counts when no request was lost', async () => {
   assert.equal(await only, false);
   assert.equal(h.phone.prompts.length, 1);
 });
+
+test('a wallet is locked with the app also without a linked computer', async () => {
+  const h = harness({ linked: false, lock: true, wallet: true });
+  await h.start();
+  assert.equal(h.state().locked, true);
+  assert.equal(await h.actions.unlock(), true);
+  await h.engine.appState(false);
+  await h.advance(10 * 60_000);
+  await h.engine.appState(true);
+  assert.equal(h.state().locked, true);
+  assert.equal(h.computer.requests.length, 0);
+});
+
+test('without a computer or a wallet there is nothing to lock, until a wallet appears', async () => {
+  const h = harness({ linked: false, lock: true });
+  await h.start();
+  assert.equal(h.state().locked, false);
+  h.actions.setHasWallet(true);
+  await h.engine.appState(false);
+  await h.advance(10 * 60_000);
+  await h.engine.appState(true);
+  assert.equal(h.state().locked, true);
+});
+
+test('unlinking leaves the wallet locked and its preferences saved', async () => {
+  const h = harness({ lock: true, wallet: true });
+  await h.start();
+  const wallet = { unit: 'sat', showEuro: false, backupDismissedAt: null };
+  await h.actions.updateSettings({ wallet });
+  h.status({ phase: 'blocked', reason: 'not_linked' });
+  await flush();
+  assert.deepEqual([h.state().linked, h.state().locked], [false, true]);
+  assert.deepEqual(JSON.parse(h.files.get('settings')).settings.wallet, wallet);
+});

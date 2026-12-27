@@ -75,8 +75,8 @@ export function createEngine(platform: Platform) {
     sync.reset();
     outbox.reset();
     drafts.hold();
-    const { settings, appLockAvailable } = core.data;
-    core.update({ ...emptyData(), ready: true, settings: { ...settings, newChatModel: null }, appLockAvailable, removedByComputer });
+    const { settings, appLockAvailable, hasWallet, locked } = core.data;
+    core.update({ ...emptyData(), ready: true, settings: { ...settings, newChatModel: null }, appLockAvailable, hasWallet, locked: locked && hasWallet, removedByComputer });
   }
 
   /** What is left of the settings says nothing about the computer, so they are written again after a wipe. */
@@ -146,21 +146,23 @@ export function createEngine(platform: Platform) {
 
   async function load(): Promise<void> {
     await link.setContentHidden(true).catch(() => undefined);
-    const [saved, info, lockFound] = await Promise.all([
+    const [saved, info, lockFound, hasWallet] = await Promise.all([
       core.store.read<SavedSettings>('settings'),
       // Undefined when it cannot be read: then nothing is deleted.
       link.getLink().catch(() => undefined),
       screenLock(),
+      platform.hasWallet().catch(() => true),
     ]);
     const appLockAvailable = lockFound !== false;
     const settings = { ...DEFAULT_SETTINGS, ...saved?.settings };
-    core.update({ settings, appLockAvailable, removedByComputer: saved?.removedByComputer ?? false });
+    const locked = settings.appLock && appLockAvailable;
+    core.update({ settings, appLockAvailable, hasWallet, removedByComputer: saved?.removedByComputer ?? false });
     if (!info) {
       if (info === null && (await isDataLeft(saved))) {
         core.update({ eraseIncomplete: true });
         await forget(false);
       }
-      core.update({ ready: true });
+      core.update({ ready: true, locked: locked && hasWallet });
       return;
     }
     const [list, messages, queue, draft] = await Promise.all([
@@ -176,7 +178,7 @@ export function createEngine(platform: Platform) {
     core.update({
       linked: true,
       removedByComputer: false,
-      locked: settings.appLock && appLockAvailable,
+      locked,
       hosts: info.hosts,
       port: info.port,
       link: link.getStatus(),
@@ -310,15 +312,18 @@ export function createEngine(platform: Platform) {
     link.reconnect();
   }
 
+  const isLockable = () => core.data.linked || core.data.hasWallet;
+
   function noteLeft(): void {
     backgroundSince ??= { at: elapsed() };
   }
 
   /** Called when the app goes to the background and when it comes back. */
   async function appState(active: boolean): Promise<void> {
-    if (!core.data.linked) return;
+    if (!isLockable()) return;
     if (!active) {
       noteLeft();
+      if (!core.data.linked) return;
       drafts.flush();
       if (!core.data.settings.background) await link.stopStream().catch(() => undefined);
       else await link.watchChat(null).catch(() => undefined);
@@ -332,7 +337,7 @@ export function createEngine(platform: Platform) {
     if (!backgroundSince) return;
     const { at } = backgroundSince;
     backgroundSince = null;
-    if (!core.data.linked) return;
+    if (!isLockable()) return;
     const back = elapsed();
     const isDue = at === null || back === null || back - at >= LOCK_AFTER_MS;
     // Lock before anything is awaited, so the content is not shown first.
@@ -341,6 +346,7 @@ export function createEngine(platform: Platform) {
     core.update({ appLockAvailable: lockFound !== false });
     if (lockFound === false) core.update({ locked: false });
     else if (isDue && core.data.settings.appLock) core.update({ locked: true });
+    if (!core.data.linked) return;
     sync.markStale();
     await retryNow();
     if (core.data.openChatId) await link.watchChat(core.data.openChatId).catch(() => undefined);
@@ -385,6 +391,7 @@ export function createEngine(platform: Platform) {
       return success(result.value.state);
     },
     updateSettings,
+    setHasWallet: (hasWallet) => core.update({ hasWallet }),
     unlock: async () => {
       const unlocked = await authentication.authenticate();
       if (unlocked) core.update({ locked: false });

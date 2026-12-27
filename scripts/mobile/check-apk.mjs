@@ -21,6 +21,7 @@ export const PERMISSIONS = [
   'android.permission.CAMERA',
   'android.permission.FOREGROUND_SERVICE',
   'android.permission.FOREGROUND_SERVICE_REMOTE_MESSAGING',
+  'android.permission.HIDE_OVERLAY_WINDOWS',
   'android.permission.INTERNET',
   'android.permission.POST_NOTIFICATIONS',
   'android.permission.USE_BIOMETRIC',

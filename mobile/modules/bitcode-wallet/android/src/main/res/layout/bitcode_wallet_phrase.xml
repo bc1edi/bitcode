@@ -1,0 +1,101 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+  android:id="@+id/bitcode_wallet_root"
+  android:layout_width="match_parent"
+  android:layout_height="match_parent"
+  android:background="@color/bitcode_wallet_canvas"
+  android:filterTouchesWhenObscured="true"
+  android:orientation="vertical">
+
+  <LinearLayout
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:gravity="center_vertical"
+    android:minHeight="64dp"
+    android:paddingStart="4dp"
+    android:paddingEnd="20dp">
+
+    <ImageButton
+      android:id="@+id/bitcode_wallet_back"
+      android:layout_width="48dp"
+      android:layout_height="48dp"
+      android:background="?android:attr/selectableItemBackgroundBorderless"
+      android:contentDescription="@string/bitcode_wallet_back"
+      android:src="@drawable/bitcode_wallet_back"/>
+
+    <TextView
+      android:id="@+id/bitcode_wallet_title"
+      android:layout_width="0dp"
+      android:layout_height="wrap_content"
+      android:layout_marginEnd="8dp"
+      android:layout_weight="1"
+      android:textColor="@color/bitcode_wallet_ink"
+      android:textSize="20sp"
+      android:textStyle="bold"/>
+
+    <TextView
+      android:layout_width="wrap_content"
+      android:layout_height="wrap_content"
+      android:background="@drawable/bitcode_wallet_badge"
+      android:drawableStart="@drawable/bitcode_wallet_mutinynet"
+      android:drawablePadding="6dp"
+      android:gravity="center_vertical"
+      android:minHeight="32dp"
+      android:paddingStart="9dp"
+      android:paddingEnd="12dp"
+      android:contentDescription="@string/bitcode_wallet_test_network"
+      android:text="@string/bitcode_wallet_network"
+      android:textColor="@color/bitcode_wallet_ink"
+      android:textSize="13sp"
+      android:textStyle="bold"/>
+  </LinearLayout>
+
+  <ScrollView
+    android:id="@+id/bitcode_wallet_scroll"
+    android:layout_width="match_parent"
+    android:layout_height="0dp"
+    android:layout_weight="1"
+    android:clipToPadding="false"
+    android:paddingStart="16dp"
+    android:paddingEnd="16dp"
+    android:paddingTop="4dp"
+    android:paddingBottom="16dp">
+
+    <FrameLayout
+      android:id="@+id/bitcode_wallet_body"
+      android:layout_width="match_parent"
+      android:layout_height="wrap_content"/>
+  </ScrollView>
+
+  <TextView
+    android:id="@+id/bitcode_wallet_note"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:layout_marginStart="20dp"
+    android:layout_marginEnd="20dp"
+    android:layout_marginBottom="8dp"
+    android:accessibilityLiveRegion="polite"
+    android:gravity="center"
+    android:textSize="14sp"
+    android:visibility="gone"/>
+
+  <FrameLayout
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:paddingStart="16dp"
+    android:paddingEnd="16dp"
+    android:paddingBottom="12dp">
+
+    <Button
+      android:id="@+id/bitcode_wallet_button"
+      style="?android:attr/borderlessButtonStyle"
+      android:layout_width="match_parent"
+      android:layout_height="wrap_content"
+      android:background="@drawable/bitcode_wallet_button"
+      android:drawablePadding="12dp"
+      android:minHeight="56dp"
+      android:textAllCaps="false"
+      android:textColor="@color/bitcode_wallet_button_text"
+      android:textSize="16sp"
+      android:textStyle="bold"/>
+  </FrameLayout>
+</LinearLayout>

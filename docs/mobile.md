@@ -1,7 +1,10 @@
 # bitcode for Android
 
+This page is about the chats. The app also has a wallet of its own for test
+bitcoin and USDT, described in [The wallet in the Android app](mobile-wallet.md).
+
 The Android app is a remote control for bitcode Desktop on your home network. The
-agent, the models, your files and your wallets stay on the computer. The phone
+agent, the models, your files and the wallets of Desktop stay on the computer. The phone
 shows your chats and lets you write to them.
 
 The app needs bitcode Desktop 1.2.0 or later. The APK and the Desktop packages

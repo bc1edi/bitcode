@@ -54,13 +54,13 @@ function parseNodes(xml) {
 const matches = (node, wanted) => [node.text, node.label].some(value => value && (wanted instanceof RegExp ? wanted.test(value) : value === wanted));
 
 export async function startPhone({ avd, camera, logFile }) {
-  const screenJar = await buildScreenReader(path.join(path.dirname(camera), 'screen'));
+  const screenJar = await buildScreenReader(path.join(path.dirname(logFile), 'screen'));
   const port = await freeEmulatorPort();
   const serial = `emulator-${port}`;
   const log = openSync(logFile, 'a');
   // -read-only keeps the AVD as it was: whatever the run installs is gone when the emulator stops.
   const child = spawn(EMULATOR, ['-avd', avd, '-port', String(port), '-read-only', '-no-window', '-no-audio', '-no-boot-anim', '-no-snapshot', '-no-metrics',
-    '-gpu', 'swiftshader_indirect', '-memory', '4096', '-camera-back', `imagefile:${camera}`], { stdio: ['ignore', log, log] });
+    '-gpu', 'swiftshader_indirect', '-memory', '4096', ...(camera ? ['-camera-back', `imagefile:${camera}`] : [])], { stdio: ['ignore', log, log] });
 
   const adb = async (args, options = {}) => (await run(ADB, ['-s', serial, ...args], { maxBuffer: 32 * 1024 * 1024, timeout: 120_000, ...options })).stdout;
   const shell = command => adb(['shell', command]);
@@ -107,7 +107,7 @@ export async function startPhone({ avd, camera, logFile }) {
   async function tapAt({ x, y }) { await shell(`input tap ${x} ${y}`); }
 
   return {
-    serial, stop, nodes, waitFor,
+    serial, stop, nodes, waitFor, shell, tapAt,
     has: async wanted => (await nodes()).some(node => matches(node, wanted)),
     async tap(wanted, options) {
       let node = await waitFor(wanted, options);
@@ -120,6 +120,12 @@ export async function startPhone({ avd, camera, logFile }) {
       await tapAt(await waitFor(field));
       await shell(`input text '${words.replaceAll(' ', '%s')}'`);
     },
+    /** Replaces what is in a field. */
+    async fill(node, words) {
+      if (!/^[\w ]+$/.test(words)) throw new Error('Only letters, digits and spaces can be typed');
+      await tapAt(node);
+      await shell(`input keyevent KEYCODE_MOVE_END; input keyevent ${Array(20).fill('KEYCODE_DEL').join(' ')}; input text '${words.replaceAll(' ', '%s')}'`);
+    },
     async back() {
       await shell('input keyevent KEYCODE_BACK');
       await sleep(500);
@@ -130,8 +136,9 @@ export async function startPhone({ avd, camera, logFile }) {
     async screenshot(file) {
       writeFileSync(file, await adb(['exec-out', 'screencap', '-p'], { encoding: 'buffer' }));
     },
-    async prepare(apk) {
+    async prepare(apk, { pin } = {}) {
       await boot();
+      if (pin) await shell(`locksettings set-pin ${pin}`);
       await adb(['push', screenJar, SCREEN_JAR]);
       if (!existsSync(apk)) throw new Error(`No APK at ${apk}`);
       await adb(['uninstall', APP_ID]).catch(() => {});
@@ -145,7 +152,15 @@ export async function startPhone({ avd, camera, logFile }) {
       await shell('input keyevent KEYCODE_WAKEUP');
       await shell('wm dismiss-keyguard');
       await adb(['logcat', '-c']);
-      await shell(`monkey -p ${APP_ID} -c android.intent.category.LAUNCHER 1`);
+      await this.launch();
+    },
+    launch: () => shell(`monkey -p ${APP_ID} -c android.intent.category.LAUNCHER 1`),
+    /** The prompt of the system belongs to another app and takes a moment to accept digits. */
+    async enterPin(pin) {
+      await waitFor('5');
+      await sleep(500);
+      await shell(`input text ${pin}; input keyevent KEYCODE_ENTER`);
+      await sleep(1000);
     },
     saveLog: async file => writeFileSync(file, await adb(['logcat', '-d', '-t', '3000'])),
   };

@@ -1,0 +1,30 @@
+{
+  "servers": {
+    "kind": "public",
+    "esploraUrl": "https://mutinynet.example/api",
+    "rgbProxyUrl": "rpcs://proxy.example/json-rpc"
+  },
+  "assets": {
+    "btc": {
+      "id": "btc",
+      "ticker": "BTC",
+      "name": "Bitcoin",
+      "precision": 8,
+      "source": "bitcoin"
+    },
+    "usdt": {
+      "id": "rgb:test-usdt",
+      "ticker": "USDT",
+      "name": "Tether USD",
+      "precision": 6,
+      "source": "kaleidoswap-test"
+    },
+    "namesake": {
+      "id": "rgb:test-namesake",
+      "ticker": "USDT",
+      "name": "Tether USD",
+      "precision": 6,
+      "source": "unknown"
+    }
+  }
+}

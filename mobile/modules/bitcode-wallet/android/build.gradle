@@ -1,0 +1,29 @@
+plugins {
+  id 'com.android.library'
+  id 'expo-module-gradle-plugin'
+}
+
+group = 'expo.modules.bitcodewallet'
+version = '1.0.0'
+
+android {
+  namespace "expo.modules.bitcodewallet"
+  defaultConfig {
+    versionCode 1
+    versionName "1.0.0"
+    consumerProguardFiles "consumer-rules.pro"
+    testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
+  }
+}
+
+dependencies {
+  // The exact version is part of the format of the data. SHA-256 of the AAR:
+  // 01ef1096acb06a22f3de09a56f34d11456d50481978cc11a7a2650d87331f78f
+  implementation "org.rgbtools:rgb-lib-android:0.3.0-beta.9"
+
+  testImplementation "junit:junit:4.13.2"
+  testImplementation "org.json:json:20240303"
+
+  androidTestImplementation "androidx.test:runner:1.5.2"
+  androidTestImplementation "androidx.test.ext:junit:1.2.1"
+}

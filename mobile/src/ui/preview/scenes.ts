@@ -1,3 +1,4 @@
+import { DEFAULT_PREFERENCES } from '../../wallet/preferences.ts';
 import type { BitcodeState, OpenChat, QueuedMessage, QueueStop } from '../../core/types';
 import { ANSWER, chat, chats, LONG_ANSWER, manyModels, messages, models, NOW, projects } from './data';
 
@@ -22,7 +23,7 @@ export const baseState: BitcodeState = {
   openChat: null,
   openChatError: null,
   pairing: { step: 'idle' },
-  settings: { language: 'system', theme: 'system', background: true, appLock: false, newChatSat: null, newChatModel: null },
+  settings: { language: 'system', theme: 'system', background: true, appLock: false, newChatSat: null, newChatModel: null, wallet: DEFAULT_PREFERENCES },
   appLockAvailable: true,
 };
 

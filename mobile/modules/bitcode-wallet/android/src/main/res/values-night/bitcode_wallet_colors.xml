@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <color name="bitcode_wallet_canvas">#0B0E11</color>
+  <color name="bitcode_wallet_card">#14171C</color>
+  <color name="bitcode_wallet_fill">#1E2329</color>
+  <color name="bitcode_wallet_line">#2B3139</color>
+  <color name="bitcode_wallet_line_strong">#3A414B</color>
+  <color name="bitcode_wallet_ink">#EAECEF</color>
+  <color name="bitcode_wallet_body">#929AA5</color>
+  <color name="bitcode_wallet_success">#0ECB81</color>
+  <color name="bitcode_wallet_danger">#F6465D</color>
+  <color name="bitcode_wallet_accent">#F7931A</color>
+  <color name="bitcode_wallet_accent_soft">#1FF7931A</color>
+  <color name="bitcode_wallet_on_accent">#181A20</color>
+</resources>

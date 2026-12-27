@@ -1,0 +1,58 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+  android:layout_width="match_parent"
+  android:layout_height="wrap_content"
+  android:orientation="vertical">
+
+  <TextView
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:layout_marginBottom="14dp"
+    android:paddingStart="4dp"
+    android:paddingEnd="4dp"
+    android:lineSpacingExtra="4dp"
+    android:text="@string/bitcode_wallet_restore_lead"
+    android:textColor="@color/bitcode_wallet_body"
+    android:textSize="16sp"/>
+
+  <FrameLayout
+    android:id="@+id/bitcode_wallet_grid"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"/>
+
+  <LinearLayout
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:layout_marginTop="20dp"
+    android:background="@drawable/bitcode_wallet_notice"
+    android:gravity="center_vertical"
+    android:paddingStart="16dp"
+    android:paddingEnd="16dp"
+    android:paddingTop="12dp"
+    android:paddingBottom="12dp">
+
+    <ImageView
+      android:layout_width="24dp"
+      android:layout_height="24dp"
+      android:layout_marginEnd="12dp"
+      android:importantForAccessibility="no"
+      android:src="@drawable/bitcode_wallet_phones_ink"/>
+
+    <TextView
+      android:layout_width="0dp"
+      android:layout_height="wrap_content"
+      android:layout_weight="1"
+      android:text="@string/bitcode_wallet_restore_one_phone"
+      android:textColor="@color/bitcode_wallet_ink"
+      android:textSize="14sp"/>
+  </LinearLayout>
+
+  <TextView
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:layout_marginTop="16dp"
+    android:paddingStart="4dp"
+    android:paddingEnd="4dp"
+    android:text="@string/bitcode_wallet_restore_btc_only"
+    android:textColor="@color/bitcode_wallet_body"
+    android:textSize="14sp"/>
+</LinearLayout>

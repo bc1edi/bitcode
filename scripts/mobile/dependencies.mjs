@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
 const DOCUMENT = 'docs/mobile-dependencies.md';
-const GRADLE_FILE = 'mobile/modules/bitcode-link/android/build.gradle';
+const GRADLE_FILES = ['bitcode-link', 'bitcode-wallet'].map(name => `mobile/modules/${name}/android/build.gradle`);
 
 const REASONS = {
   dependencies: {
@@ -28,6 +28,7 @@ const REASONS = {
     'react-native-safe-area-context': 'Keeps content clear of notches and system bars; required by Expo Router',
     'react-native-screens': 'Native screen containers; required by Expo Router',
     'react-native-worklets': 'Fixed to the version of the Expo SDK; required by Reanimated',
+    toqr: 'Draws the QR codes of the wallet',
   },
   devDependencies: {
     '@types/react': 'Types of React',
@@ -36,6 +37,7 @@ const REASONS = {
 };
 // The lockfile of npm knows nothing about Gradle: these are written by hand.
 const NATIVE = {
+  'org.rgbtools:rgb-lib-android': { license: 'MIT', reason: 'Bitcoin and RGB wallet engine' },
   'com.squareup.okhttp3:okhttp': { license: 'Apache-2.0', reason: 'HTTPS with the pinned certificate and the event stream, in the version React Native ships with' },
 };
 
@@ -57,7 +59,7 @@ export function nativeDependencies(gradle) {
 }
 
 export function renderDependencies(base = root) {
-  const gradle = existsSync(path.join(base, GRADLE_FILE)) ? nativeDependencies(read(base, GRADLE_FILE)) : [];
+  const gradle = GRADLE_FILES.filter(file => existsSync(path.join(base, file))).flatMap(file => nativeDependencies(read(base, file)));
   for (const { name } of gradle) if (!NATIVE[name]) throw new Error(`no license and reason for ${name} in scripts/mobile/dependencies.mjs`);
   const native = Object.entries(NATIVE).map(([name, { license, reason }]) => [`\`${name}\``, license, reason]);
   return `# Dependencies of the Android app
@@ -70,7 +72,7 @@ Only the direct dependencies are listed. Their own dependencies are in \`mobile/
 
 ${table(npmRows(base, 'dependencies'))}
 
-## Native module
+## Native modules
 
 | Library | License | Why |
 | --- | --- | --- |
