@@ -19,7 +19,7 @@ export function prepareBitcoin(config, { to, amountSats, feeRate, root = process
  * @param {string} id
  * @param {{ approve?: (proposal: any) => unknown, root?: string, walletImpl?: any, apiImpl?: any, now?: Date }} [options]
  */
-export function executeBitcoin(config, id, { approve, root = process.cwd(), walletImpl, apiImpl, now = new Date() } = {}) {
+export function executeBitcoin(config, id, { approve, root = process.cwd(), walletImpl, apiImpl, now } = {}) {
   return executeProposal(railsWith({ walletImpl, apiImpl }), config, id, { approve, root, now });
 }
 

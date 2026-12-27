@@ -33,6 +33,15 @@ export function rlnRequest(nodeUrl, fetchImpl = fetch) {
   };
 }
 
+/** The public key the node states at this address. @param {string} nodeUrl @param {typeof fetch} [fetchImpl] */
+export async function readNodeKey(nodeUrl, fetchImpl = fetch) {
+  const res = await fetchImpl(new URL("/nodeinfo", nodeUrl), { signal: AbortSignal.timeout(10_000) });
+  /** @type {any} */
+  const info = res.ok ? await res.json() : null;
+  if (!info?.pubkey) throw new Error(`the RGB node at ${nodeUrl} did not state its identity`);
+  return String(info.pubkey);
+}
+
 /**
  * Reads what a 0.11 node needs to send to this invoice. Nodes before 0.11
  * report no `encryption` and return null: kaleido-mcp can send for them.
@@ -57,6 +66,24 @@ export async function readRecipientKeys(request, { invoice, recipientId }) {
 export async function listNodeTransfers(request, assetId) {
   const { transfers = [] } = await request("/listtransfers", { asset_filter: { type: "Id", value: assetId } });
   return transfers.map(transfer => ({ ...transfer, amount_raw: transfer.requested_assignment?.value ?? null }));
+}
+
+/** @param {(route: string, body: any) => Promise<any>} request */
+export async function listNodeUnspents(request) {
+  const { unspents } = await request("/listunspents", { skip_sync: false, settled_only: false });
+  if (!Array.isArray(unspents)) throw new Error("the RGB node did not list its bitcoin outputs");
+  return unspents;
+}
+
+/**
+ * Transactions that spent bitcoin of this node. The node subtracts them from its
+ * balance as soon as it lists them, before they confirm.
+ * @param {(route: string, body: any) => Promise<any>} request
+ */
+export async function listNodeOutgoing(request) {
+  const { transactions } = await request("/listtransactions", { skip_sync: false });
+  if (!Array.isArray(transactions)) throw new Error("the RGB node did not list its transactions");
+  return transactions.filter(transaction => transaction.txid && Number(transaction.sent) > 0);
 }
 
 /** @param {any} proposal @param {number} [nowSecs] */

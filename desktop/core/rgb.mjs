@@ -7,9 +7,10 @@ import { mcpTools } from '../../src/mcp.mjs';
 import { rgbTools, rgbServer } from '../../src/rgb/tools.mjs';
 import { formatUnits } from '../../src/rgb/format.mjs';
 import { financeStatus } from '../../src/finance/engine.mjs';
-import { findRgbTool } from '../../src/finance/rails/rgb.mjs';
+import { findRgbTool, missingToolMessage, normalizeRgbNetwork } from '../../src/finance/rails/rgb.mjs';
+import { classify } from './networks.mjs';
 import { proposalFields } from '../../src/finance/review.mjs';
-import { rlnRequest } from '../../src/rgb/node-api.mjs';
+import { readNodeKey, rlnRequest } from '../../src/rgb/node-api.mjs';
 import { fail } from './primitives.mjs';
 import { FIX, discoverNodes, fixCommand, kaleidoBinary, probeNode, proxyEndpoint, sameNode } from './rgb-nodes.mjs';
 import os from 'node:os';
@@ -29,10 +30,6 @@ async function wdkAccount(nodeUrl) {
 const listTransfers = (account, assetId) => account._rln.listTransfers({ asset_filter: { type: 'Id', value: assetId } });
 const num = v => typeof v === 'bigint' ? Number(v) : v;
 
-// rgb-lightning-node /networkinfo names. Mutinynet is reported as SignetCustom.
-const NETWORKS = { Bitcoin: 'mainnet', Testnet: 'testnet', Testnet4: 'testnet4', Signet: 'signet', SignetCustom: 'signet', Regtest: 'regtest' };
-const TEST = new Set(['testnet', 'testnet4', 'signet', 'regtest']);
-
 // What the user reads when the configured node cannot serve the app yet.
 const NOT_READY = {
   locked: url => `The RGB wallet at ${url} is locked: it needs its password after every node restart. Unlock it from Bitcoin → RGB, or run: kaleido --node-url ${url} node unlock`,
@@ -43,17 +40,18 @@ const NOT_READY = {
 
 export function createRgb({ config, fetchImpl = fetch, mcpToolsImpl = mcpTools, wdkAccountImpl = wdkAccount,
   kaleidoHome = path.join(os.homedir(), '.kaleido'), kaleidoBin = () => kaleidoBinary(), financeRoot = null, emit = () => {} } = {}) {
-  let connection = null; // { raw, tools } shared by all runs, opened on first use
+  let connection = null; // { key, opened } shared by all runs, opened on first use and again when the configuration changes
 
+  // A copy: the operation that reads it keeps one node even if the configuration changes meanwhile.
   const spec = () => {
     const cfg = config(), name = rgbServer(cfg), server = cfg.mcp?.[name];
     if (!server) throw fail('RGB_UNAVAILABLE', `No MCP server "${name}" configured; see integrations/kaleido/README.md`);
-    return { cfg, name, server };
+    return { cfg, name, server: { ...server, env: { ...server.env } } };
   };
 
-  async function verify() {
-    const { server } = spec();
-    const nodeUrl = server.env?.RLN_NODE_URL;
+  const verify = () => verifyNode(spec());
+  async function verifyNode({ server }) {
+    const nodeUrl = server.env.RLN_NODE_URL;
     if (!nodeUrl) throw fail('RGB_UNAVAILABLE', 'RLN_NODE_URL is not set for the RGB MCP server');
     const probe = await probeNode(nodeUrl, fetchImpl);
     if (probe.status !== 'connected') {
@@ -61,9 +59,8 @@ export function createRgb({ config, fetchImpl = fetch, mcpToolsImpl = mcpTools, 
       throw Object.assign(fail(probe.status === 'error' ? 'RGB_UNAVAILABLE' : `RGB_${probe.status.toUpperCase()}`, message), { nodeUrl, status: probe.status, detail: probe.error });
     }
     const info = probe.info;
-    const network = NETWORKS[info.network] || 'unknown';
-    const environment = TEST.has(network) ? 'test' : network === 'mainnet' ? 'production' : 'unknown';
-    return { nodeUrl, reported: info.network, network, environment, height: info.height };
+    const network = normalizeRgbNetwork(info.network);
+    return { nodeUrl, reported: info.network, network, environment: classify(network), height: info.height };
   }
 
   function withProxyEndpoint(server) {
@@ -72,31 +69,50 @@ export function createRgb({ config, fetchImpl = fetch, mcpToolsImpl = mcpTools, 
     return { ...server, env: { ...server.env, RGB_PROXY_ENDPOINT: endpoint } };
   }
 
-  async function connect() {
-    if (connection) return connection;
-    const { cfg, name, server } = spec();
-    const { tools: raw, servers } = await mcpToolsImpl({ ...cfg, mcp: { [name]: withProxyEndpoint(server) } });
+  function connect(node = spec()) {
+    const { name } = node, server = withProxyEndpoint(node.server), key = JSON.stringify([name, server]);
+    if (connection?.key === key) return connection.opened;
+    const previous = connection, opened = openConnection({ ...node, server });
+    connection = { key, opened };
+    opened.catch(() => { if (connection?.opened === opened) connection = null; });
+    previous?.opened.then(({ close }) => close()).catch(() => {});
+    return opened;
+  }
+
+  async function openConnection(node) {
+    const { name, server } = node, cfg = { ...node.cfg, mcp: { [name]: server } };
+    const { tools: listed, servers, close } = await mcpToolsImpl(cfg);
     const report = servers?.find(s => s.name === name);
     if (report && !report.ok) throw fail('RGB_UNAVAILABLE', `RGB MCP server failed: ${report.error}`);
+    const calls = new Set();
+    const raw = listed.map(tool => ({ ...tool, run: (...args) => {
+      const call = Promise.resolve(tool.run(...args)), forget = () => calls.delete(call);
+      calls.add(call);
+      call.then(forget, forget);
+      return call;
+    } }));
     const tools = rgbTools(raw, cfg, {
       root: financeRoot || process.cwd(),
-      getNetworkInfo: verify,
+      getNetworkInfo: () => verifyNode(node),
       fetchImpl,
       onProposal: proposal => emit('finance', { type: 'proposal', proposal }),
     });
-    connection = { raw: raw.filter(t => t.mcpServer === name), tools };
-    return connection;
+    // Closing under a call would lose the answer of a payment.
+    return { raw: raw.filter(t => t.mcpServer === name), tools, close: async () => { await Promise.allSettled(calls); await close?.(); } };
   }
 
   const tools = async () => (await connect()).tools;
-  const rawTools = async () => (await connect()).raw;
 
+  // One adapter serves one operation, so every call of a payment reaches the same node.
   function railMcp() {
+    const node = spec(), nodeUrl = node.server.env.RLN_NODE_URL;
+    let opened = null, raw = [];
     const callRaw = async (suffix, args, required = true) => {
-      const t = findRgbTool(await rawTools(), suffix);
+      ({ raw } = await (opened ??= connect(node)));
+      const t = findRgbTool(raw, suffix);
       if (!t) {
         if (!required) return null;
-        throw fail('RGB_UNAVAILABLE', `RGB MCP server does not expose ${suffix}`);
+        throw fail('RGB_UNAVAILABLE', missingToolMessage(suffix, node.name));
       }
       const res = await t.run(args, {});
       if (typeof res === 'string') {
@@ -107,14 +123,16 @@ export function createRgb({ config, fetchImpl = fetch, mcpToolsImpl = mcpTools, 
     };
     return {
       get sendAssetIsDisplayUnits() {
-        const t = findRgbTool(connection?.raw || [], 'send_asset');
+        const t = findRgbTool(raw, 'send_asset');
         return /display\s+units/i.test(String(t?.parameters?.properties?.amount?.description || ''));
       },
-      getNetworkInfo: () => verify(),
-      nodeRequest: (route, body) => rlnRequest(spec().server.env.RLN_NODE_URL, fetchImpl)(route, body),
-      getNodeInfo: () => callRaw('get_node_info', {}, false).catch(() => null),
+      getNetworkInfo: () => verifyNode(node),
+      nodeUrl,
+      nodeRequest: rlnRequest(nodeUrl, fetchImpl),
+      readNodeKey: () => readNodeKey(nodeUrl, fetchImpl),
+      getNodeInfo: () => callRaw('get_node_info', {}, false),
       listAssets: () => callRaw('list_assets', {}, true),
-      getBalances: () => callRaw('get_balances', { skip_sync: true }, false).catch(() => null),
+      getBalances: () => callRaw('get_balances', { skip_sync: true }, true),
       sendAsset: args => callRaw('send_asset', args, true),
       refreshTransfers: args => callRaw('refresh_transfers', args || { skip_sync: false }, false),
       listTransfers: args => callRaw('list_transfers', args, true),
@@ -194,7 +212,7 @@ export function createRgb({ config, fetchImpl = fetch, mcpToolsImpl = mcpTools, 
       const probe = await probeNode(n.nodeUrl, fetchImpl, 3000);
       const fix = FIX[probe.status] && fixCommand(FIX[probe.status], n, kaleidoBin()) ? FIX[probe.status] : null;
       return { name: n.name, nodeUrl: n.nodeUrl, configured: n.configured, status: probe.status, fix,
-        network: probe.info ? NETWORKS[probe.info.network] || 'unknown' : null, height: probe.info?.height ?? null, error: probe.error || null };
+        network: probe.info ? normalizeRgbNetwork(probe.info.network) : null, height: probe.info?.height ?? null, error: probe.error || null };
     }));
   }
 
