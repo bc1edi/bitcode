@@ -1,12 +1,12 @@
 // One read-only summary for the Wallet page (docs/plans/desktop-wallet-contract.md).
 // Every source has its own time limit and fails alone, so the page always gets an answer.
-import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { resolveNetwork } from '../../src/bitcoin/network.mjs';
 import { wallet as bitcoinWallet } from '../../src/bitcoin/wallet.mjs';
 import { financeStatus, isClosedUnlisted } from '../../src/finance/engine.mjs';
 import { proposalFields, sendReview } from '../../src/finance/review.mjs';
 import { SEND_RAILS, readNodeWallet, withDeadline } from '../../src/rgb/wallet.mjs';
+import { createPhoneWallet } from './phone-wallet.mjs';
 import { createPriceReader } from './prices.mjs';
 import { fail } from './primitives.mjs';
 
@@ -26,6 +26,7 @@ const unavailable = (status, extra = {}) => ({
 
 export function createWalletOverview({
   home, config, rgb, finance, verifications, settings, fetchImpl = fetch, publicFetch = fetch, now = Date.now, timeouts = {},
+  phoneWallet = createPhoneWallet({ home, now, compared: verifications.read }),
 }) {
   const limits = { ...TIMEOUTS, ...timeouts };
   const root = path.join(home, 'desktop');
@@ -97,17 +98,6 @@ export function createWalletOverview({
     };
   }
 
-  // The list of linked phones holds public data only. An unreadable list is not an empty one.
-  function phone() {
-    const empty = { at: null, assets: [], movements: [] };
-    let devices;
-    try { devices = JSON.parse(readFileSync(path.join(root, 'lan-devices.json'), 'utf8')).devices; }
-    catch (error) { return { status: error.code === 'ENOENT' ? 'not_linked' : 'not_shared', name: null, ...empty }; }
-    if (!Array.isArray(devices) || !devices.length) return { status: 'not_linked', name: null, ...empty };
-    const latest = [...devices].sort((a, b) => b.lastAccessAt - a.lastAccessAt)[0];
-    return { status: 'not_shared', name: typeof latest.name === 'string' ? latest.name : null, ...empty };
-  }
-
   // Reading its balance would send its addresses to a public indexer: only the Node page does it.
   function oldWallet() {
     try {
@@ -120,6 +110,6 @@ export function createWalletOverview({
     const { refresh = false, ...unknown } = params;
     if (typeof refresh !== 'boolean' || Object.keys(unknown).length) throw fail('INVALID_PARAMS');
     const [wallet, quote] = await Promise.all([computer(refresh), price.read().catch(() => null)]);
-    return { at: now(), computer: wallet, phone: phone(), policy: financialState().policy, oldWallet: oldWallet(), price: quote };
+    return { at: now(), computer: wallet, phone: phoneWallet.overview(), policy: financialState().policy, oldWallet: oldWallet(), price: quote };
   };
 }

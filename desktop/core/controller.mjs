@@ -16,6 +16,7 @@ import { createNodes } from './nodes.mjs';
 import { createFinance } from './finance.mjs';
 import { createRgb } from './rgb.mjs';
 import { createTokenVerifications } from './tokens.mjs';
+import { createPhoneWallet } from './phone-wallet.mjs';
 import { createWalletOverview } from './wallet.mjs';
 import {
   ATTACH_METHODS, BUILTIN_COMMANDS, BURN_WORD, DEFAULT_SETTINGS, HUMAN, HUMAN_METHODS,
@@ -97,7 +98,8 @@ export function createController({
   const rgb = createRgb({ config, fetchImpl: rgbFetch, mcpToolsImpl: rgbMcpTools, wdkAccountImpl: rgbWdkAccount, kaleidoHome: rgbHome, kaleidoBin: rgbKaleido, financeRoot: path.join(home, 'desktop'), comparisons: verifications.read, emit: dispatch });
   const finance = createFinance({ home, emit: dispatch, configImpl: configOverride ? () => configOverride : undefined, saveConfigImpl: configOverride ? () => {} : undefined, fetchImpl: financeFetch, rgb });
 
-  const walletOverview = createWalletOverview({ home, config, rgb, finance, verifications, settings, fetchImpl: rgbFetch, publicFetch: walletFetch, now });
+  const phoneWallet = createPhoneWallet({ home, now, compared: verifications.read, changed: () => dispatch('wallet', { type: 'phone' }) });
+  const walletOverview = createWalletOverview({ home, config, rgb, finance, verifications, settings, phoneWallet, fetchImpl: rgbFetch, publicFetch: walletFetch, now });
 
   const ctx = {
     home, appDir, dir, files, agents, emit: dispatch, sandbox, spawnWorker, callModelImpl, configOverride, inventoryHome,
@@ -115,11 +117,12 @@ export function createController({
   const device = createDeviceArea(ctx);
   ctx.collectAnswer = device.collectAnswer;
 
-  const human = ['node.execute', 'updater.verify', ...finance.human, ...Object.keys(verifications.methods), ...HUMAN_METHODS];
+  const human = ['node.execute', 'updater.verify', ...finance.human, ...Object.keys(verifications.methods), ...phoneWallet.human, ...HUMAN_METHODS];
   const methods = {
     ...nodes.methods,
     ...finance.methods,
     ...verifications.methods,
+    ...phoneWallet.methods,
     'updater.check': params => checkForUpdate({
       currentVersion: VERSION, repo: params.repo, arch: params.arch || process.arch,
       format: params.format || 'deb', fetchImpl: githubFetch, publicKeyPem: params.publicKeyPem || releasePublicKeyPem,
@@ -187,6 +190,7 @@ export function createController({
     invoke,
     deviceRead: device.read,
     onChatSignal,
+    phoneWallet,
     redactor,
     attachPath: attachSocketPath(home),
     startAttach,
