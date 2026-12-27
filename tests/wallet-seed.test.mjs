@@ -7,7 +7,10 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { wordlist } from "@scure/bip39/wordlists/english";
+import { createServer } from "node:http";
 import { bitcoinTools } from "../src/bitcoin/tools.mjs";
+import { resolveNetwork } from "../src/bitcoin/network.mjs";
+import { wallet } from "../src/bitcoin/wallet.mjs";
 import { validateArgs } from "../src/runtime.mjs";
 
 const run = promisify(execFile);
@@ -29,6 +32,25 @@ test("wallet_create never accepts or returns a recovery phrase and never overwri
   const stored = readFileSync(result.match(/^file (.+)$/m)[1], "utf8");
   await assert.rejects(async () => tool.run({}), /already exists/);
   assert.equal(readFileSync(result.match(/^file (.+)$/m)[1], "utf8"), stored);
+});
+
+test("the balance names the outputs it adds up", async t => {
+  const home = mkdtempSync(path.join(tmpdir(), "bitcode-seed-"));
+  const previous = process.env.BITCODE_HOME;
+  process.env.BITCODE_HOME = home;
+  let funded = null;
+  const server = createServer((req, res) => {
+    const address = req.url.split("/")[3];
+    funded ??= address;
+    res.setHeader("content-type", "application/json");
+    res.end(JSON.stringify(address === funded ? [{ txid: "a".repeat(64), vout: 1, value: 700, status: { confirmed: true } }] : []));
+  });
+  await new Promise(resolve => server.listen(0, "127.0.0.1", resolve));
+  t.after(() => { server.close(); if (previous === undefined) delete process.env.BITCODE_HOME; else process.env.BITCODE_HOME = previous; rmSync(home, { recursive: true, force: true }); });
+  const config = { bitcoin: { network: "signet", esploraUrl: `http://127.0.0.1:${/** @type {any} */ (server.address()).port}/api` } };
+  await bitcoinTools(config).find(x => x.name === "wallet_create").run({});
+  const { sats, outpoints } = await wallet(resolveNetwork(config)).balance({ gap: 2 });
+  assert.deepEqual([sats, outpoints], [700, [`${"a".repeat(64)}:1`]]);
 });
 
 test("bitcode wallet import refuses to read a phrase without a terminal", async () => {

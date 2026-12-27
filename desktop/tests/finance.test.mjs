@@ -11,13 +11,15 @@ import { createRails } from '../../src/finance/rails/index.mjs';
 
 const genesisOf = (map, name) => Object.entries(map).find(([, n]) => n === name)[0];
 // Fake Esplora/mint: the backend's answers decide the environment, not config.
-function setup({ bitcoin = {}, chain = 'signet', cashu = {}, liquidChain = 'liquidtestnet', rgb = null } = {}) {
+const FIRST_BLOCK = { signet: '00000086d6b2636cb2a392d45edc4ec544a10024d30141c9adf4bfd9de533b53', mutinynet: '000002855893a0a9b24eaffc5efc770558a326fee4fc10c9da22fc19cd2954f9' };
+function setup({ bitcoin = {}, chain = 'signet', firstBlock = FIRST_BLOCK.signet, cashu = {}, liquidChain = 'liquidtestnet', rgb = null } = {}) {
   const home = mkdtempSync(path.join(tmpdir(), 'bitcode-fin-'));
   let cfg = { bitcoin, cashu, liquid: { network: 'testnet' } };
   const fetchImpl = async url => {
     if (url.includes('liquid')) return url.endsWith('/block-height/0') ? genesisOf(GENESIS.liquid, liquidChain) : url.endsWith('/tip/height') ? '100' : [];
     if (url.endsWith('/v1/info')) return { name: 'Test mint', version: 'cdk', nuts: { 4: {}, 5: {} } };
     if (url.endsWith('/block-height/0')) return genesisOf(GENESIS.bitcoin, chain);
+    if (url.endsWith('/block-height/1')) return firstBlock;
     if (url.endsWith('/blocks/tip/height')) return '325000';
     throw new Error(`unexpected ${url}`);
   };
@@ -27,6 +29,7 @@ function setup({ bitcoin = {}, chain = 'signet', cashu = {}, liquidChain = 'liqu
 
 test('environment is proven by the genesis block, never by the configured name', async () => {
   assert.equal(classify('signet'), 'test'); assert.equal(classify('mainnet'), 'production'); assert.equal(classify('weird'), 'unknown');
+  assert.equal(classify('mutinynet'), 'test'); assert.equal(classify('signetcustom'), 'test'); assert.equal(classify(undefined), 'unknown');
   const ok = await setup({ bitcoin: { network: 'signet' } }).f.methods['finance.verify']({ protocol: 'bitcoin' });
   assert.equal(ok.environment, 'test'); assert.equal(ok.network, 'signet');
   // "signet" in config but the backend serves mainnet → unknown, and no spend path.
@@ -35,6 +38,24 @@ test('environment is proven by the genesis block, never by the configured name',
   assert.equal(v.environment, 'unknown'); assert.ok(v.evidence.some(e => e.source === 'mismatch'));
   await assert.rejects(lie.f.methods['finance.bitcoin.prepare']({ to: 'tb1q', amountSats: 1000 }), { code: 'ENV_UNVERIFIED' });
   await assert.rejects(lie.f.methods['finance.bitcoin.createWallet'](), { code: 'ENV_UNVERIFIED' });
+});
+
+test('block 1 tells Mutinynet from public Signet, and existing signet settings keep working', async () => {
+  const verified = (firstBlock, options = {}) => setup({ bitcoin: { network: 'signet' }, firstBlock, ...options }).f.methods['finance.verify']({ protocol: 'bitcoin' });
+  const mutinynet = await verified(`${FIRST_BLOCK.mutinynet}\n`);
+  assert.deepEqual([mutinynet.network, mutinynet.environment], ['mutinynet', 'test']);
+  assert.ok(mutinynet.evidence.some(e => e.source === 'block 1' && e.value.endsWith('→ mutinynet')));
+  assert.equal((await verified(FIRST_BLOCK.signet)).network, 'signet');
+
+  const other = await verified('ab'.repeat(32));
+  assert.deepEqual([other.network, other.environment], ['signetcustom', 'test'], 'block 0 proves a signet, block 1 does not name it');
+  for (const answer of ['', 'Block not found', '<html>'])
+    assert.deepEqual(await verified(answer).then(v => [v.network, v.environment]), ['unknown', 'unknown']);
+
+  const testnet = await verified(FIRST_BLOCK.mutinynet, { bitcoin: { network: 'testnet4' } });
+  assert.equal(testnet.environment, 'unknown');
+  const mainnet = await verified(FIRST_BLOCK.mutinynet, { chain: 'mainnet' });
+  assert.deepEqual([mainnet.network, mainnet.environment], ['mainnet', 'unknown']);
 });
 
 test('production is read-only in the backend, whatever the UI shows', async () => {

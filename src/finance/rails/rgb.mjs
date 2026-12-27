@@ -1,7 +1,9 @@
 // @ts-check
 import { mcpConnect, mcpResult } from "../../mcp.mjs";
 import { formatUnits, parseRgbInvoiceDetails, parseUnits } from "../../rgb/format.mjs";
-import { FEE_RATE, deliverySatsFor, listNodeTransfers, readRecipientKeys, rlnRequest, sendRgbBody } from "../../rgb/node-api.mjs";
+import { FEE_RATE, deliverySatsFor, listNodeOutgoing, listNodeTransfers, listNodeUnspents, readRecipientKeys, rlnRequest, sendRgbBody } from "../../rgb/node-api.mjs";
+import { maxSendFeeSats } from "../../rgb/send-fee.mjs";
+import { isSameNetwork } from "../../bitcoin/signet.mjs";
 import { ACTIVE_STATES, railOf } from "../store.mjs";
 import { notExecuted } from "../engine.mjs";
 
@@ -10,20 +12,21 @@ const RLN_NETWORKS = {
   Testnet: "testnet",
   Testnet4: "testnet4",
   Signet: "signet",
-  SignetCustom: "signet",
+  SignetCustom: "signetcustom",
   Regtest: "regtest",
   bitcoin: "mainnet",
   mainnet: "mainnet",
   testnet: "testnet",
   testnet4: "testnet4",
   signet: "signet",
-  signetcustom: "signet",
+  signetcustom: "signetcustom",
   regtest: "regtest",
 };
-const TEST_NETWORKS = new Set(["testnet", "testnet4", "signet", "regtest"]);
+const TEST_NETWORKS = new Set(["testnet", "testnet4", "signet", "signetcustom", "regtest"]);
 /** @type {Record<string, Set<string>>} */
 const INVOICE_PREFIXES = {
   signet: new Set(["sbc"]),
+  signetcustom: new Set(["sbc"]),
   testnet: new Set(["tb"]),
   testnet4: new Set(["tb", "tb4"]),
   regtest: new Set(["bcrt"]),
@@ -79,6 +82,10 @@ function parseToolPayload(raw, label) {
   catch { throw new Error(`RGB MCP tool ${label} returned invalid JSON`); }
 }
 
+/** @param {string} suffix @param {string} [server] */
+export const missingToolMessage = (suffix, server = "kaleido") =>
+  `RGB MCP server "${server}" does not expose rln_${suffix}; if mcp.${server}.allowedTools is set in the bitcode config, add "rln_${suffix}" to it`;
+
 /** @param {any[]} tools @param {string} suffix */
 export function findRgbTool(tools, suffix) {
   const re = new RegExp(`(?:^|_)(?:rln|wdk)_${suffix}$`);
@@ -98,7 +105,7 @@ function buildMcpAdapter(call, { getNetworkInfo = null, isDisplayUnits = () => f
     getNetworkInfo,
     getNodeInfo: () => call("get_node_info", {}, false),
     listAssets: () => call("list_assets", {}, true).then(normalizeAssets),
-    getBalances: () => call("get_balances", { skip_sync: true }, false),
+    getBalances: () => call("get_balances", { skip_sync: true }, true),
     sendAsset: args => call("send_asset", args, true),
     refreshTransfers: args => call("refresh_transfers", args || { skip_sync: false }, false),
     listTransfers: args => call("list_transfers", args, true).then(normalizeTransfers),
@@ -107,14 +114,14 @@ function buildMcpAdapter(call, { getNetworkInfo = null, isDisplayUnits = () => f
 
 const isDisplayAmountTool = tool => /display\s+units/i.test(String(tool?.parameters?.properties?.amount?.description || tool?.inputSchema?.properties?.amount?.description || ""));
 
-/** @param {any[]} tools @param {{ getNetworkInfo?: (() => Promise<any>) | null }} [options] */
-function wrapToolList(tools, { getNetworkInfo = null } = {}) {
+/** @param {any[]} tools @param {{ getNetworkInfo?: (() => Promise<any>) | null, server?: string }} [options] */
+function wrapToolList(tools, { getNetworkInfo = null, server } = {}) {
   const sendTool = findRgbTool(tools, "send_asset");
   return buildMcpAdapter(async (suffix, args = {}, required = true) => {
     const tool = findRgbTool(tools, suffix);
     if (!tool) {
       if (!required) return null;
-      throw new Error(`RGB MCP server does not expose ${suffix}`);
+      throw new Error(missingToolMessage(suffix, server));
     }
     return parseToolPayload(await tool.run(args, {}), tool.name);
   }, {
@@ -126,7 +133,7 @@ function wrapToolList(tools, { getNetworkInfo = null } = {}) {
   });
 }
 
-function wrapMcpClient(getClient, { allowedTools = null, getNetworkInfo = null, defaultDisplayUnits = false } = {}) {
+function wrapMcpClient(getClient, { allowedTools = null, getNetworkInfo = null, defaultDisplayUnits = false, server = undefined } = {}) {
   let toolsMeta = null;
   const ensure = async () => {
     const client = await getClient();
@@ -140,9 +147,9 @@ function wrapMcpClient(getClient, { allowedTools = null, getNetworkInfo = null, 
   return buildMcpAdapter(async (suffix, args = {}, required = true) => {
     const { client, list } = await ensure();
     const def = findRgbTool(list, suffix);
-    if (!def && list.length) {
+    if (!def && (allowedTools || list.length)) {
       if (!required) return null;
-      throw new Error(`RGB MCP server does not expose ${suffix}`);
+      throw new Error(missingToolMessage(suffix, server));
     }
     const name = def?.name || `rln_${suffix}`;
     return parseToolPayload(mcpResult(await client.callTool(name, args)), name);
@@ -155,9 +162,9 @@ function wrapMcpClient(getClient, { allowedTools = null, getNetworkInfo = null, 
   });
 }
 
-function wrapMcpMethods(impl) {
+function wrapMcpMethods(impl, server) {
   if (typeof impl.callTool === "function") {
-    return wrapMcpClient(() => impl, { getNetworkInfo: impl.getNetworkInfo || impl.get_network_info || null });
+    return wrapMcpClient(() => impl, { getNetworkInfo: impl.getNetworkInfo || impl.get_network_info || null, server });
   }
   const map = {
     get_node_info: impl.getNodeInfo || impl.get_node_info,
@@ -181,9 +188,9 @@ function wrapMcpMethods(impl) {
   });
 }
 
-function createConfigMcpClient(server) {
+function createConfigMcpClient(server, name) {
   let conn = null;
-  return wrapMcpClient(() => (conn ||= mcpConnect(server)), { allowedTools: server.allowedTools || null, defaultDisplayUnits: true });
+  return wrapMcpClient(() => (conn ||= mcpConnect(server)), { allowedTools: server.allowedTools || null, defaultDisplayUnits: true, server: name });
 }
 
 function resolveTransportEndpoints(value) {
@@ -196,10 +203,33 @@ function resolveTransportEndpoints(value) {
 }
 
 /** The node pays delivery and network fees from its colored outputs as well. */
-function spendableSats(balances) {
-  const { vanilla_spendable_sats: vanilla = 0, colored_spendable_sats: colored = 0 } = balances?.btc_onchain ?? {};
+async function readSpendableSats(ctx) {
+  const onchain = (await ctx.mcp.getBalances())?.btc_onchain;
+  const { vanilla_spendable_sats: vanilla = 0, colored_spendable_sats: colored = 0 } = onchain ?? {};
   const total = Number(vanilla) + Number(colored);
-  return Number.isSafeInteger(total) && total >= 0 ? total : 0;
+  if (!onchain || !Number.isSafeInteger(total) || total < 0) throw new Error("the RGB node did not report its BTC balance, so the fee and the minimum reserve cannot be checked");
+  return total;
+}
+
+/** Reads the balance last, so it is never older than the list of sent transactions. */
+async function readBalance(ctx) {
+  const outgoing = ctx.nodeRequest ? await listNodeOutgoing(ctx.nodeRequest).catch(() => []) : [];
+  const deducted = new Set(outgoing.map(({ txid }) => txid));
+  return { balanceSats: await readSpendableSats(ctx), isDeducted: sent => deducted.has(sent.txid) };
+}
+
+async function readFeeLimitSats(ctx, { assetId, baseUnits, amountSats }) {
+  if (!ctx.nodeRequest) throw new Error("the maximum network fee cannot be worked out without the RGB node API; set RLN_NODE_URL");
+  const unspents = await listNodeUnspents(ctx.nodeRequest);
+  return maxSendFeeSats({ unspents, assetId, baseUnits, deliverySats: amountSats, feeRate: FEE_RATE });
+}
+
+/** Null when the node cannot tell, so the approved maximum keeps counting. */
+async function readFeePaidSats(ctx, txid) {
+  if (!ctx.nodeRequest || !txid) return null;
+  const outgoing = await listNodeOutgoing(ctx.nodeRequest).catch(() => []);
+  const fee = outgoing.find(transaction => transaction.txid === txid)?.fee;
+  return Number.isSafeInteger(fee) && fee > 0 ? fee : null;
 }
 
 function matchTransfer(transfers, proposal) {
@@ -223,18 +253,18 @@ export function createRgbRail({ mcpImpl, fetchImpl = fetch } = {}) {
       let mcp;
       let explicitNetwork = null;
       if (mcpImpl) {
-        if (Array.isArray(mcpImpl)) mcp = wrapToolList(mcpImpl);
+        if (Array.isArray(mcpImpl)) mcp = wrapToolList(mcpImpl, { server: name });
         else if (Array.isArray(mcpImpl.tools)) {
-          mcp = wrapToolList(mcpImpl.tools, { getNetworkInfo: mcpImpl.getNetworkInfo });
+          mcp = wrapToolList(mcpImpl.tools, { getNetworkInfo: mcpImpl.getNetworkInfo, server: name });
           if (mcpImpl.network) explicitNetwork = mcpImpl.network;
         } else {
-          mcp = wrapMcpMethods(mcpImpl);
+          mcp = wrapMcpMethods(mcpImpl, name);
           if (mcpImpl.network) explicitNetwork = mcpImpl.network;
         }
       } else {
         if (!server) throw new Error(`RGB payments need mcp.${name} configured (see integrations/kaleido/README.md)`);
         if (!nodeUrl) throw new Error(`RGB payments need mcp.${name}.env.RLN_NODE_URL set to verify the node network`);
-        mcp = createConfigMcpClient(server);
+        mcp = createConfigMcpClient(server, name);
       }
 
       let network = "unknown";
@@ -251,11 +281,11 @@ export function createRgbRail({ mcpImpl, fetchImpl = fetch } = {}) {
       if (!TEST_NETWORKS.has(network)) throw new Error("financial execution is limited to RGB nodes on test networks");
       if (!mcpImpl && server?.env?.KALEIDO_NETWORK) {
         const configuredNet = normalizeRgbNetwork(server.env.KALEIDO_NETWORK);
-        if (configuredNet !== "unknown" && configuredNet !== network) {
+        if (configuredNet !== "unknown" && !isSameNetwork(configuredNet, network)) {
           throw new Error(`RGB node reports ${network}, contradicting KALEIDO_NETWORK=${server.env.KALEIDO_NETWORK}`);
         }
       }
-      const nodeInfo = await mcp.getNodeInfo().catch(() => null);
+      const nodeInfo = await mcp.getNodeInfo();
       const identity = String(nodeInfo?.pubkey || nodeUrl || `rgb-${network}`);
       const nodeRequest = mcpImpl?.nodeRequest || (nodeUrl ? rlnRequest(nodeUrl, fetchImpl) : null);
       return { network, mcp, identity, nodeRequest };
@@ -372,7 +402,8 @@ export function createRgbRail({ mcpImpl, fetchImpl = fetch } = {}) {
       }
       if (recipientKeys) sendRgbBody({ recipientKeys, transportEndpoints: intent.transportEndpoints });
 
-      const balances = await ctx.mcp.getBalances().catch(() => null);
+      const baseUnits = Number(units);
+      const feeLimitSats = await readFeeLimitSats(ctx, { assetId: asset.asset_id, baseUnits, amountSats: intent.amountSats });
 
       return {
         wallet: ctx.identity,
@@ -380,14 +411,15 @@ export function createRgbRail({ mcpImpl, fetchImpl = fetch } = {}) {
         ticker: asset.ticker || asset.name || null,
         precision,
         displayAmount,
-        baseUnits: Number(units),
+        baseUnits,
         spendableBaseUnits: spendable.toString(),
         amountSats: intent.amountSats,
-        feeSats: 0,
-        balanceSats: spendableSats(balances),
+        feeRate: FEE_RATE,
+        feeLimitSats,
+        ...await readBalance(ctx),
         to: intent.recipientId,
         transportEndpoints: intent.transportEndpoints,
-        ...(recipientKeys ? { recipientKeys, feeRate: FEE_RATE } : {}),
+        ...(recipientKeys ? { recipientKeys } : {}),
         ...(intent.expiresAt ? { expiresAt: intent.expiresAt } : {}),
       };
     },
@@ -412,8 +444,8 @@ export function createRgbRail({ mcpImpl, fetchImpl = fetch } = {}) {
       if (asset.precision !== p.precision) throw new Error(`asset precision changed for ${p.assetId}`);
       const spendable = BigInt(asset.balance?.spendable ?? 0);
       if (spendable < BigInt(p.baseUnits)) throw new Error("insufficient live spendable RGB balance");
-      const balances = await ctx.mcp.getBalances().catch(() => null);
-      return { balanceSats: balances ? spendableSats(balances) : p.balanceSats };
+      if (!(await readFeeLimitSats(ctx, p) <= p.feeLimitSats)) throw new Error("the network fee may now exceed the approved maximum; prepare the payment again");
+      return readBalance(ctx);
     },
 
     reference: p => p.txid || (p.sendStartedAt ? p.to : null),
@@ -436,6 +468,7 @@ export function createRgbRail({ mcpImpl, fetchImpl = fetch } = {}) {
         asset_id: p.assetId,
         recipient_id: p.to,
         amount: amountArg,
+        fee_rate: p.feeRate,
         ...(p.transportEndpoints?.length ? { transport_endpoints: p.transportEndpoints } : {}),
       });
       if (result?.amount_raw != null && BigInt(result.amount_raw) !== BigInt(p.baseUnits)) {
@@ -457,7 +490,10 @@ export function createRgbRail({ mcpImpl, fetchImpl = fetch } = {}) {
       }
       const status = String(tr.status || "");
       const txidPatch = tr.txid ? { txid: String(tr.txid) } : {};
-      if (status === "Settled") return { status: "confirmed", ...txidPatch };
+      if (status === "Settled") {
+        const feePaidSats = await readFeePaidSats(ctx, tr.txid);
+        return { status: "confirmed", ...txidPatch, ...(feePaidSats == null ? {} : { feePaidSats }) };
+      }
       if (status === "Failed") return { status: "failed", failureReason: String(tr.error || tr.failure_reason || "Failed"), ...txidPatch };
       return { status: "submitted", ...txidPatch };
     },

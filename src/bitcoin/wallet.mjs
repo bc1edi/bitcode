@@ -207,6 +207,7 @@ export function wallet(ctx) {
         sats: Number(sats),
         btc: Number(sats) / 1e8,
         utxos: utxos.length,
+        outpoints: utxos.map(u => `${u.txid}:${u.vout}`),
       };
     },
 

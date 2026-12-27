@@ -7,7 +7,8 @@ import { mcpTools } from '../../src/mcp.mjs';
 import { rgbTools, rgbServer } from '../../src/rgb/tools.mjs';
 import { formatUnits } from '../../src/rgb/format.mjs';
 import { financeStatus } from '../../src/finance/engine.mjs';
-import { findRgbTool } from '../../src/finance/rails/rgb.mjs';
+import { findRgbTool, missingToolMessage, normalizeRgbNetwork } from '../../src/finance/rails/rgb.mjs';
+import { classify } from './networks.mjs';
 import { proposalFields } from '../../src/finance/review.mjs';
 import { rlnRequest } from '../../src/rgb/node-api.mjs';
 import { fail } from './primitives.mjs';
@@ -28,10 +29,6 @@ async function wdkAccount(nodeUrl) {
 // /listtransfers; rgb-lightning-node 0.10 expects an asset filter.
 const listTransfers = (account, assetId) => account._rln.listTransfers({ asset_filter: { type: 'Id', value: assetId } });
 const num = v => typeof v === 'bigint' ? Number(v) : v;
-
-// rgb-lightning-node /networkinfo names. Mutinynet is reported as SignetCustom.
-const NETWORKS = { Bitcoin: 'mainnet', Testnet: 'testnet', Testnet4: 'testnet4', Signet: 'signet', SignetCustom: 'signet', Regtest: 'regtest' };
-const TEST = new Set(['testnet', 'testnet4', 'signet', 'regtest']);
 
 // What the user reads when the configured node cannot serve the app yet.
 const NOT_READY = {
@@ -61,9 +58,8 @@ export function createRgb({ config, fetchImpl = fetch, mcpToolsImpl = mcpTools, 
       throw Object.assign(fail(probe.status === 'error' ? 'RGB_UNAVAILABLE' : `RGB_${probe.status.toUpperCase()}`, message), { nodeUrl, status: probe.status, detail: probe.error });
     }
     const info = probe.info;
-    const network = NETWORKS[info.network] || 'unknown';
-    const environment = TEST.has(network) ? 'test' : network === 'mainnet' ? 'production' : 'unknown';
-    return { nodeUrl, reported: info.network, network, environment, height: info.height };
+    const network = normalizeRgbNetwork(info.network);
+    return { nodeUrl, reported: info.network, network, environment: classify(network), height: info.height };
   }
 
   function withProxyEndpoint(server) {
@@ -96,7 +92,7 @@ export function createRgb({ config, fetchImpl = fetch, mcpToolsImpl = mcpTools, 
       const t = findRgbTool(await rawTools(), suffix);
       if (!t) {
         if (!required) return null;
-        throw fail('RGB_UNAVAILABLE', `RGB MCP server does not expose ${suffix}`);
+        throw fail('RGB_UNAVAILABLE', missingToolMessage(suffix, spec().name));
       }
       const res = await t.run(args, {});
       if (typeof res === 'string') {
@@ -112,9 +108,9 @@ export function createRgb({ config, fetchImpl = fetch, mcpToolsImpl = mcpTools, 
       },
       getNetworkInfo: () => verify(),
       nodeRequest: (route, body) => rlnRequest(spec().server.env.RLN_NODE_URL, fetchImpl)(route, body),
-      getNodeInfo: () => callRaw('get_node_info', {}, false).catch(() => null),
+      getNodeInfo: () => callRaw('get_node_info', {}, false),
       listAssets: () => callRaw('list_assets', {}, true),
-      getBalances: () => callRaw('get_balances', { skip_sync: true }, false).catch(() => null),
+      getBalances: () => callRaw('get_balances', { skip_sync: true }, true),
       sendAsset: args => callRaw('send_asset', args, true),
       refreshTransfers: args => callRaw('refresh_transfers', args || { skip_sync: false }, false),
       listTransfers: args => callRaw('list_transfers', args, true),
@@ -194,7 +190,7 @@ export function createRgb({ config, fetchImpl = fetch, mcpToolsImpl = mcpTools, 
       const probe = await probeNode(n.nodeUrl, fetchImpl, 3000);
       const fix = FIX[probe.status] && fixCommand(FIX[probe.status], n, kaleidoBin()) ? FIX[probe.status] : null;
       return { name: n.name, nodeUrl: n.nodeUrl, configured: n.configured, status: probe.status, fix,
-        network: probe.info ? NETWORKS[probe.info.network] || 'unknown' : null, height: probe.info?.height ?? null, error: probe.error || null };
+        network: probe.info ? normalizeRgbNetwork(probe.info.network) : null, height: probe.info?.height ?? null, error: probe.error || null };
     }));
   }
 
