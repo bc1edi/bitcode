@@ -9,6 +9,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { ageProposal, openApp, prepareHome, readProposals, useNode } from './wallet-live/app.mjs';
 import { NODES, createInvoice, failLastTransfer, mine, node, onChain, pay, payInvoice, removeRegtest, settle, sleep, startNode, startRegtest, startRelay, stopNode, unlockNode, until } from './wallet-live/regtest.mjs';
+import { tokenChecks } from './wallet-live/tokens.mjs';
 
 const TEST_USDT = 'rgb:lX~ToKsO-Iup7dJ5-UM794sA-9WD21ge-VHYzBGb-E9PA_h0';
 const kaleidoMcp = process.env.BITCODE_KALEIDO_MCP || fileURLToPath(new URL('../../integrations/kaleido/node_modules/.bin/kaleido-mcp', import.meta.url));
@@ -454,6 +455,7 @@ async function english() {
   });
 }
 
+const tokenVerification = () => tokenChecks({ step, shot, home, app: () => wallet, reopen });
 let home = null;
 try {
   usdt = await startRegtest();
@@ -461,7 +463,7 @@ try {
   home = prepareHome(temp, { nodeUrl: relay.url, kaleidoMcp });
   await reopen();
   const wanted = process.env.BITCODE_SMOKE_ONLY?.split(',');
-  const parts = [limitsAndReceive, payments, refusals, confirmation, withoutPrice, nodeDown, lostAnswers, closedWhileSending, usedRequest, fixedAmount, editedReview, leftReview, neverArrived, closedByUser, anotherNode, english];
+  const parts = [limitsAndReceive, payments, refusals, confirmation, withoutPrice, nodeDown, lostAnswers, closedWhileSending, usedRequest, fixedAmount, editedReview, leftReview, neverArrived, closedByUser, anotherNode, english, tokenVerification];
   for (const part of parts.filter(({ name }) => !wanted || name === 'limitsAndReceive' || wanted.includes(name))) {
     await part().catch(error => { failures.push(part.name); console.log(`FAIL ${part.name}: ${error.stack}`); });
   }
