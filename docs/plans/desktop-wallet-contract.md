@@ -59,6 +59,8 @@ Ogni proposta registra i trasferimenti che il nodo elenca già: `earlierTxids` p
 
 Solo il nodo che ha inviato può riconciliare o chiudere: se quello raggiunto è un altro, il metodo risponde con un errore e lo stato non cambia.
 
+La connessione MCP si riapre quando cambia la configurazione del nodo. Prima di ogni invio la chiave pubblica letta da MCP e quella dichiarata all'indirizzo `RLN_NODE_URL` devono coincidere, quindi `rln_get_node_info` deve essere tra gli strumenti ammessi.
+
 C'è una sola conferma, nel riepilogo.
 
 ## Valore in euro

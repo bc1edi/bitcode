@@ -1,7 +1,7 @@
 // @ts-check
 import { mcpConnect, mcpResult } from "../../mcp.mjs";
 import { formatUnits, parseRgbInvoiceDetails, parseUnits } from "../../rgb/format.mjs";
-import { FEE_RATE, deliverySatsFor, listNodeOutgoing, listNodeTransfers, listNodeUnspents, parseFeeRate, readRecipientKeys, rlnRequest, sendRgbBody } from "../../rgb/node-api.mjs";
+import { FEE_RATE, deliverySatsFor, listNodeOutgoing, listNodeTransfers, listNodeUnspents, parseFeeRate, readNodeKey, readRecipientKeys, rlnRequest, sendRgbBody } from "../../rgb/node-api.mjs";
 import { maxSendFeeSats } from "../../rgb/send-fee.mjs";
 import { isSameNetwork } from "../../bitcoin/signet.mjs";
 import { ACTIVE_STATES, railOf } from "../store.mjs";
@@ -260,8 +260,25 @@ function matchTransfer(transfers, p) {
  * Another node cannot tell what happened to this payment. A proposal names its
  * node by public key, or by address when the node had not given one.
  */
-export function assertSentFrom(ctx, p) {
+export async function assertSentFrom(ctx, p) {
   if (p.wallet !== ctx.identity && p.wallet !== ctx.nodeUrl) throw new Error("this payment belongs to a different RGB node; connect that node to check it");
+  if (ctx.mcpKey) await assertOneNode(ctx);
+}
+
+/**
+ * Checks go through the MCP server and payments through the address of the
+ * node, so both must reach the same one.
+ */
+async function assertOneNode({ mcpKey, readHttpKey, server }) {
+  if (!readHttpKey) return;
+  if (!mcpKey) throw new Error(`the RGB MCP server does not say which node it uses: ${missingToolMessage("get_node_info", server)}`);
+  if (await readHttpKey() !== mcpKey) throw new Error("the RGB MCP server and RLN_NODE_URL reach two different RGB nodes; check the MCP configuration");
+}
+
+/** Before a send: the node is the reviewed one, whichever way it is reached. */
+export async function assertPaysFrom(ctx, p) {
+  if (p.wallet !== ctx.identity) throw new Error("proposal was prepared for a different RGB node");
+  await assertOneNode(ctx);
 }
 
 /**
@@ -273,7 +290,7 @@ export function createRgbContext({ mcpImpl, fetchImpl = fetch } = {}) {
   return async config => {
     const name = serverName(config);
     const server = config?.mcp?.[name];
-    const nodeUrl = server?.env?.RLN_NODE_URL;
+    const nodeUrl = mcpImpl?.nodeUrl || server?.env?.RLN_NODE_URL;
     let mcp;
     let explicitNetwork = null;
     if (mcpImpl) {
@@ -312,7 +329,8 @@ export function createRgbContext({ mcpImpl, fetchImpl = fetch } = {}) {
     const nodeInfo = await mcp.getNodeInfo();
     const identity = String(nodeInfo?.pubkey || nodeUrl || `rgb-${network}`);
     const nodeRequest = mcpImpl?.nodeRequest || (nodeUrl ? rlnRequest(nodeUrl, fetchImpl) : null);
-    return { network, mcp, identity, nodeUrl, nodeRequest };
+    const readHttpKey = mcpImpl?.readNodeKey || (nodeUrl && !mcpImpl?.nodeRequest ? () => readNodeKey(nodeUrl, fetchImpl) : null);
+    return { network, mcp, identity, mcpKey: nodeInfo?.pubkey ? String(nodeInfo.pubkey) : null, nodeUrl, nodeRequest, readHttpKey, server: name };
   };
 }
 
@@ -471,7 +489,7 @@ export function createRgbRail(impls = {}) {
     },
 
     async live(ctx, p) {
-      if (p.wallet !== ctx.identity) throw new Error("proposal was prepared for a different RGB node");
+      await assertPaysFrom(ctx, p);
       const assets = await ctx.mcp.listAssets();
       const asset = assets.find(a => a.asset_id === p.assetId);
       if (!asset) throw new Error(`asset ${p.assetId} is no longer listed by the RGB node`);
@@ -518,7 +536,7 @@ export function createRgbRail(impls = {}) {
     },
 
     async reconcile(ctx, p) {
-      assertSentFrom(ctx, p);
+      await assertSentFrom(ctx, p);
       await ctx.mcp.refreshTransfers({ skip_sync: false }).catch(() => {});
       const tr = matchTransfer(await readTransfers(ctx, p.assetId), p);
       if (!tr) throw new NotListedError("the node has no RGB transfer for this proposal yet");

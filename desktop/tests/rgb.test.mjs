@@ -41,7 +41,7 @@ function fakeNode(network) {
   return {
     calls,
     setTransferStatus: s => { transferStatus = s; },
-    rgbFetch: async url => ({ ok: true, json: async () => String(url).endsWith('/listtransfers') ? { transfers: nodeTransfers() } : String(url).endsWith('/listunspents') ? { unspents } : { network, height: 3493975 } }),
+    rgbFetch: async url => ({ ok: true, json: async () => String(url).endsWith('/listtransfers') ? { transfers: nodeTransfers() } : String(url).endsWith('/listunspents') ? { unspents } : { network, height: 3493975, pubkey: '02' + 'aa'.repeat(32) } }),
     rgbMcpTools: async () => ({ tools, servers: [{ name: 'kaleido', ok: true }] }),
   };
 }

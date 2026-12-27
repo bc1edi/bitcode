@@ -4,7 +4,7 @@ import { maxBitcoinSendFeeSats } from "../../rgb/send-fee.mjs";
 import { parseTestAddress } from "../../rgb/test-address.mjs";
 import { NotListedError, notExecuted } from "../engine.mjs";
 import { railOf } from "../store.mjs";
-import { assertSentFrom, createRgbContext } from "./rgb.mjs";
+import { assertPaysFrom, assertSentFrom, createRgbContext } from "./rgb.mjs";
 
 const RAIL = "rgb-bitcoin";
 const TXID = /^[a-f0-9]{64}$/;
@@ -78,7 +78,7 @@ export function createRgbBitcoinRail(impls = {}) {
     },
     conflicts: (proposal, proposals) => findUnsettledTwin(proposal, proposals) ? UNSETTLED_TWIN : null,
     async live(ctx, p) {
-      if (p.wallet !== ctx.identity) throw new Error("proposal was prepared for a different RGB node");
+      await assertPaysFrom(ctx, p);
       if (!(await readFeeLimitSats(ctx, p) <= p.feeLimitSats)) throw new Error("the network fee may now exceed the approved maximum; prepare the payment again");
       const { earlierTxids, balance } = await readSpendState(ctx, p.amountSats);
       if (earlierTxids.some(txid => !p.earlierTxids.includes(txid))) throw new Error("the node sent another payment of the same amount after this one was prepared; prepare it again");
@@ -95,7 +95,7 @@ export function createRgbBitcoinRail(impls = {}) {
       return { status: "submitted", txid };
     },
     async reconcile(ctx, p) {
-      assertSentFrom(ctx, p);
+      await assertSentFrom(ctx, p);
       const transaction = findTransaction(await listNodeOutgoing(ctx.nodeRequest), p);
       if (!transaction) throw new NotListedError("the node lists no transaction for this payment yet");
       const { txid, fee, confirmation_time: confirmation } = transaction;

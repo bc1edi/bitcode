@@ -8,10 +8,13 @@ import { openFinanceStore } from '../../src/finance/store.mjs';
 const USDT = 'rgb:lX~ToKsO-Iup7dJ5-UM794sA-9WD21ge-VHYzBGb-E9PA_h0';
 const TO = 'tb1qw508d6qejxtdg4y5r3zarvary0c5xw7kxpjzsx';
 const UI = 'ui:1';
-const nodeConfig = { ...config, mcp: { kaleido: { command: '/bin/false', env: { RLN_NODE_URL: 'http://127.0.0.1:3001' } } } };
+const FIRST_NODE = 'http://127.0.0.1:3001', OTHER_NODE = 'http://127.0.0.1:3999';
+const KEYS = { [FIRST_NODE]: '02' + 'aa'.repeat(32), [OTHER_NODE]: '03' + 'bb'.repeat(32) };
+const nodeConfig = () => ({ ...config, mcp: { kaleido: { command: '/bin/false', env: { RLN_NODE_URL: FIRST_NODE } } } });
 
 function walletDesktop(t, { network = 'SignetCustom' } = {}) {
-  const node = { sends: 0, invoices: [], transactions: [], answer: async () => {} };
+  const settings = nodeConfig(), { env } = settings.mcp.kaleido;
+  const node = { sends: 0, keys: { ...KEYS }, opened: [], closed: 0, invoices: [], transactions: [], answer: async () => {} };
   const routes = {
     '/networkinfo': () => ({ network, height: 10 }),
     '/address': () => ({ address: TO }),
@@ -28,10 +31,18 @@ function walletDesktop(t, { network = 'SignetCustom' } = {}) {
       return { txid };
     },
   };
-  const rgbFetch = async (url, { body } = {}) => ({ ok: true, json: async () => routes[new URL(url).pathname](body ? JSON.parse(body) : undefined) });
-  const tools = [{ name: 'mcp_kaleido_rln_get_node_info', mcpServer: 'kaleido', run: async () => JSON.stringify({ pubkey: '02' + 'aa'.repeat(32) }) },
+  const rgbFetch = async (url, { body } = {}) => ({ ok: true, json: async () => {
+    const { origin, pathname } = new URL(url);
+    node.onRequest?.(origin, pathname);
+    return pathname === '/nodeinfo' ? { pubkey: node.keys[origin] } : routes[pathname](body ? JSON.parse(body) : undefined);
+  } });
+  const toolsOf = key => [{ name: 'mcp_kaleido_rln_get_node_info', mcpServer: 'kaleido', run: async () => JSON.stringify({ pubkey: key }) },
     ...['list_assets', 'send_asset', 'list_transfers'].map(name => ({ name: `mcp_kaleido_rln_${name}`, mcpServer: 'kaleido', run: async () => '[]' }))];
-  const desktop = setup({ config: nodeConfig, rgbFetch, rgbMcpTools: async () => ({ tools, servers: [{ name: 'kaleido', ok: true }] }) });
+  const desktop = setup({ config: settings, rgbFetch, rgbMcpTools: async ({ mcp }) => {
+    const url = mcp.kaleido.env.RLN_NODE_URL;
+    node.opened.push(url);
+    return { tools: toolsOf(KEYS[url]), servers: [{ name: 'kaleido', ok: true }], close: async () => { node.closed++; } };
+  } });
   const previous = process.env.BITCODE_HOME;
   process.env.BITCODE_HOME = path.join(desktop.home, 'bitcode-home');
   t.after(() => {
@@ -41,7 +52,7 @@ function walletDesktop(t, { network = 'SignetCustom' } = {}) {
   const root = path.join(desktop.home, 'desktop');
   setFinancePolicy({ maxPaymentSats: 50_000, dailyLimitSats: 90_000, maxFeeSats: 1_000, minReserveSats: 0 }, { root });
   const invoke = (method, params) => desktop.c.invoke(method, params, UI);
-  return { ...desktop, node, root, invoke, prepare: () => invoke('wallet.prepareSend', { assetId: 'btc', to: TO, amount: '20000' }), status: () => financeStatus({ root }).proposals[0].status };
+  return { ...desktop, node, env, root, invoke, prepare: () => invoke('wallet.prepareSend', { assetId: 'btc', to: TO, amount: '20000' }), status: () => financeStatus({ root }).proposals[0].status };
 }
 
 test('wallet methods answer only the person at the Desktop', async t => {
@@ -114,6 +125,30 @@ test('a send the node never listed can be closed after an hour, a listed one is 
   assert.deepEqual(await close(61, listed), ['submitted', 'submitted']);
   assert.match((await close(59)).join(' | '), /one hour after .* \| unknown/);
   assert.match((await close(61, node => { node.transactions = null; })).join(' | '), / \| unknown$/, 'an unreadable list proves nothing');
+});
+
+test('a payment reviewed on one node never leaves from another', async t => {
+  const x = walletDesktop(t);
+  const p = await x.prepare();
+  x.env.RLN_NODE_URL = OTHER_NODE;
+  await assert.rejects(x.invoke('wallet.send', { proposalId: p.id, confirmedId: p.id }), /different RGB node/);
+  assert.deepEqual([x.node.sends, x.status(), x.node.opened, x.node.closed], [0, 'prepared', [FIRST_NODE, OTHER_NODE], 1]);
+  x.env.RLN_NODE_URL = FIRST_NODE;
+  x.node.keys[FIRST_NODE] = KEYS[OTHER_NODE];
+  await assert.rejects(x.invoke('wallet.send', { proposalId: p.id, confirmedId: p.id }), /two different RGB nodes/);
+  x.node.keys[FIRST_NODE] = undefined;
+  await assert.rejects(x.invoke('wallet.send', { proposalId: p.id, confirmedId: p.id }), /did not state its identity/);
+  assert.deepEqual([x.node.sends, x.status()], [0, 'prepared']);
+});
+
+test('a configuration changed while a payment is leaving does not move it to another node', async t => {
+  const x = walletDesktop(t);
+  const p = await x.prepare(), paidBy = [];
+  const listed = x.node.transactions;
+  Object.defineProperty(x.node, 'transactions', { get: () => { x.env.RLN_NODE_URL = OTHER_NODE; return listed; } });
+  x.node.onRequest = (origin, pathname) => { if (pathname === '/sendbtc') paidBy.push(origin); };
+  assert.equal((await x.invoke('wallet.send', { proposalId: p.id, confirmedId: p.id })).status, 'submitted');
+  assert.deepEqual(paidBy, [FIRST_NODE]);
 });
 
 test('a node outside the test networks never gets as far as a proposal', async t => {
