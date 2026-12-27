@@ -1,0 +1,62 @@
+// The send flow of the Wallet page, with a page made of plain objects instead of a browser.
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import test from 'node:test';
+import { createSend } from '../ui/wallet/send.js';
+import { walletTexts } from '../ui/wallet/texts.js';
+
+const { computer, policy } = JSON.parse(readFileSync(new URL('../../tests/fixtures/wallet/overview.json', import.meta.url), 'utf8')).ready;
+const [btc, usdt] = computer.assets;
+const t = key => walletTexts.it[key] ?? key;
+const fill = (key, values) => Object.entries(values).reduce((text, [name, value]) => text.replaceAll(`{${name}}`, value), t(key));
+
+const drawing = { setAttribute() {}, append() {} };
+globalThis.document = { createElementNS: () => drawing, createTextNode: () => drawing, getElementById: () => null };
+
+function page() {
+  const h = (tag, attributes, ...children) => ({ tag, ...attributes, children });
+  const parts = {
+    h, t, fill, glyph: () => null, mark: () => null, clock: String, sats: String, bitcoin: String, unitOf: ({ ticker }) => ticker, withUnit: (units, { ticker }) => `${units} ${ticker}`, euroLine: () => null, language: () => 'it',
+    button: (label, attributes) => h('button', attributes, label), page: (place, name, ...children) => h('main', { place }, children), flowHeader: (title, onBack) => h('button', { id: 'back', onClick: onBack }, title),
+    field: ({ id, error, control }) => h('div', { error }, control({ id })), line: (label, value) => h('p', {}, label, ' ', value), picker: () => null,
+    alert: ({ title, body, actions }) => h('div', { role: 'alert' }, title, ' ', body, actions),
+  };
+  const calls = [], replies = {};
+  const W = { page: 'home', data: { computer, policy, price: null }, send: { assetId: null, drafts: {}, review: null, outcome: null, checking: false, sending: false, failure: null, closing: null } };
+  const api = async (method, params) => { calls.push([method, params]); return replies[method](params); };
+  const send = createSend({ parts, W, api, toast: text => calls.push(['toast', text]), errorText: error => error.message, rerender: () => {}, rerenderAt: () => {}, goHome: () => { W.page = 'home'; }, openLimits: () => {}, refresh: async () => {} });
+  const nodesOf = node => (Array.isArray(node) ? node.flatMap(nodesOf) : node && typeof node === 'object' ? [node, ...nodesOf(node.children ?? [])] : []);
+  const textOf = node => (Array.isArray(node) ? node.map(textOf).join(' ') : node && typeof node === 'object' ? textOf(node.children) : node ?? '');
+  const find = id => nodesOf(send.views[W.page]()).find(node => node.id === id);
+  return { W, send, calls, replies, find, text: () => textOf(send.views[W.page]()), click: id => find(id).onClick() };
+}
+const proposal = (asset, extra = {}) => ({ id: 'p1', ...extra, review: { amount: '1000', assetId: asset.assetId, to: 'recipient', deliverySats: '0', maxFeeSats: '759', maxTotalSats: '1759', assetLeft: '1', expiresAt: Date.now() + 60_000 } });
+const refusal = (code, message = 'refused') => () => { throw Object.assign(new Error(message), { code }); };
+
+test('a payment refused before it leaves says that nothing left, and the review can be done again', async () => {
+  for (const [reply, refreshed] of [[refusal('PAYMENT_NOT_SENT'), null], [refusal('ENV_UNVERIFIED'), 'prepared'], [refusal('INTERNAL'), 'rejected']]) {
+    const x = page();
+    x.replies['wallet.send'] = reply;
+    x.replies['wallet.refreshSend'] = () => ({ status: refreshed });
+    x.send.openReview(proposal(btc));
+    await x.click('w-confirm');
+    assert.equal(x.W.page, 'review');
+    assert.match(x.text(), /Non è partito nulla.*refused/);
+    assert.doesNotMatch(x.text(), /Non sappiamo/);
+    assert.equal(x.find('w-confirm'), undefined);
+    assert.ok(x.find('w-redo'));
+  }
+});
+
+test('a payment whose outcome nobody knows is still shown as uncertain', async () => {
+  const x = page();
+  x.replies['wallet.send'] = refusal('INTERNAL', 'payment outcome unknown');
+  x.replies['wallet.refreshSend'] = refusal('INTERNAL');
+  x.send.openReview(proposal(btc));
+  await x.click('w-confirm');
+  assert.equal(x.W.page, 'sent');
+  assert.match(x.text(), /Non sappiamo ancora se è partito/);
+  x.replies['wallet.refreshSend'] = () => ({ status: 'rejected' });
+  await x.click('w-recheck');
+  assert.match(x.text(), /Non è partito nulla/);
+});

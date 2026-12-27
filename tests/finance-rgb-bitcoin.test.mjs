@@ -41,6 +41,7 @@ function setup(t, { network = "SignetCustom", encryption = "Required" } = {}) {
       if (route === "/listtransactions") return { transactions: node.transactions };
       if (route === "/listtransfers") return { transfers: node.transfers };
       if (route === "/btcbalance") return { vanilla: { spendable: node.spendable }, colored: { spendable: 32_000 } };
+      if (route === "/sendrgb") return node.sendRgb();
       assert.equal(route, "/sendbtc");
       node.sent.push(body);
       node.beforeSend();
@@ -169,6 +170,19 @@ test("a refusal by the node or a closed port frees the money at once", async t =
   const p = await x.prepare();
   x.node.beforeSend = () => { throw refusal("Unexpected"); };
   await assert.rejects(x.execute(p.id), /outcome unknown/);
+});
+
+test("a USDT send that never reached the node frees the request at once", async t => {
+  const x = setup(t);
+  for (const error of [refusal("LockedNode"), Object.assign(new TypeError("fetch failed"), { cause: { code: "ECONNREFUSED" } })]) {
+    const p = await x.prepareUsdt();
+    x.node.sendRgb = () => { throw error; };
+    await assert.rejects(x.execute(p.id), new RegExp(error.message));
+    assert.equal(x.find(p.id).status, "rejected");
+  }
+  const p = await x.prepareUsdt();
+  x.node.sendRgb = () => { throw refusal("InsufficientFunds"); };
+  await assert.rejects(x.execute(p.id), /outcome unknown/, "the node may already have started the transfer");
 });
 
 test("a send interrupted by a crash is looked up, never repeated", async t => {

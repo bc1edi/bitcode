@@ -76,11 +76,12 @@ export function createSend({ parts, W, api, toast, errorText, rerender, rerender
     try { ({ status } = await api('wallet.send', { proposalId: review.proposalId, confirmedId: review.proposalId })); }
     catch (error) {
       failure = errorText(error);
-      status = await api('wallet.refreshSend', { proposalId: review.proposalId }).then(result => result.status, () => 'unknown');
+      status = error.code === 'PAYMENT_NOT_SENT' ? 'rejected' : await api('wallet.refreshSend', { proposalId: review.proposalId }).then(result => result.status, () => 'unknown');
     }
     W.send.sending = false;
-    if (status === 'prepared') W.send.failure = failure;
-    else { W.send.outcome = { proposalId: review.proposalId, assetId: review.assetId, state: outcomeOf(status) }; W.send.drafts[review.assetId] = emptyDraft(); W.send.review = null; if (W.page === 'review') W.page = 'sent'; }
+    const state = outcomeOf(status);
+    if (state === 'notSent') W.send.failure = failure || t('wa_notSentBody');
+    else { W.send.outcome = { proposalId: review.proposalId, assetId: review.assetId, state }; W.send.drafts[review.assetId] = emptyDraft(); W.send.review = null; if (W.page === 'review') W.page = 'sent'; }
     rerender();
     refresh();
   }
@@ -106,9 +107,9 @@ export function createSend({ parts, W, api, toast, errorText, rerender, rerender
         kindOf(asset) === 'unknown' ? h('p', { class: 'mono wbreak' }, `${t('wa_unknownToken')}: ${asset.assetId}`) : null, h('p', {}, fill('wa_leftAfter', { n: withUnit(review.assetLeft, asset) }))),
       h('div', { class: 'wblock' }, h('h3', {}, t(isBitcoin ? 'wa_toAddress' : 'wa_toRequest')), h('div', { class: 'wcode mono' }, review.to), h('p', { class: 'wnote' }, t(isBitcoin ? 'wa_compareAddress' : 'wa_compareRequest'))),
       costs(review, asset), withinLimits(review, asset)),
-    failure ? h('div', { role: 'alert' }, alert({ lead: glyph('warning'), title: t('wa_notSent'), body: failure })) : null,
-    h('div', { class: 'wactions' }, button(t('wa_edit'), { variant: 'big', id: 'w-edit', disabled: !!sending, onClick: goBack }), button(t('wa_confirm'), { variant: 'primary big', id: 'w-confirm', busy: !!sending, disabled: isExpired, onClick: confirm })),
-    h('p', { class: 'wnote', role: isExpired ? 'alert' : false }, isExpired ? t('wa_reviewExpired') : fill('wa_noUndo', { time: clock(review.expiresAt) }))));
+    failure ? h('div', { role: 'alert' }, alert({ lead: glyph('warning'), title: t('wa_notSentTitle'), body: failure })) : null,
+    failure ? h('div', { class: 'wactions' }, button(t('wa_redo'), { variant: 'primary big', id: 'w-redo', onClick: goBack })) : [h('div', { class: 'wactions' }, button(t('wa_edit'), { variant: 'big', id: 'w-edit', disabled: !!sending, onClick: goBack }), button(t('wa_confirm'), { variant: 'primary big', id: 'w-confirm', busy: !!sending, disabled: isExpired, onClick: confirm })),
+    h('p', { class: 'wnote', role: isExpired ? 'alert' : false }, isExpired ? t('wa_reviewExpired') : fill('wa_noUndo', { time: clock(review.expiresAt) }))]));
   }
   function amountOf(units, asset) {
     const [number, ...unit] = withUnit(units, asset).split(' ');
@@ -142,11 +143,11 @@ export function createSend({ parts, W, api, toast, errorText, rerender, rerender
   };
   function sentView() {
     const { proposalId, assetId, state } = W.send.outcome, isToken = assetId !== 'btc';
-    const text = { sent: isToken ? 'wa_sentToken' : 'wa_sentBtc', done: 'wa_done', failed: 'wa_failed', uncertain: 'wa_uncertain' }[state];
-    const title = state === 'sent' ? text : `${text}Title`;
+    const text = { sent: isToken ? 'wa_sentToken' : 'wa_sentBtc', done: 'wa_done', failed: 'wa_failed', notSent: 'wa_notSent', uncertain: 'wa_uncertain' }[state];
+    const title = state === 'sent' ? text : `${text}Title`, needsStep = state === 'uncertain' || state === 'notSent';
     return page('wallet:sent', 'wflow', header(t('wa_send'), goHome), h('div', { class: 'wbox wempty', role: 'status' }, sat('hash', { size: 88, state: state === 'sent' || state === 'done' ? 'happy' : 'concerned' }),
-      h('b', {}, t(title)), h('p', {}, t(`${text}Body`)), state === 'uncertain' ? button(t('wa_checkNow'), { variant: 'primary big', id: 'w-recheck', onClick: () => recheck(proposalId) }) : null,
-      button(t('wa_backHome'), { variant: state === 'uncertain' ? 'big' : 'primary big', id: 'w-home', onClick: goHome })));
+      h('b', {}, t(title)), h('p', {}, t(`${text}Body`)), state === 'uncertain' ? button(t('wa_checkNow'), { variant: 'primary big', id: 'w-recheck', onClick: () => recheck(proposalId) }) : state === 'notSent' ? button(t('wa_redo'), { variant: 'primary big', id: 'w-redo', onClick: () => open(assetId) }) : null,
+      button(t('wa_backHome'), { variant: needsStep ? 'big' : 'primary big', id: 'w-home', onClick: goHome })));
   }
   return { open, openReview, recheck, closing, views: { send: formView, review: reviewView, sent: sentView } };
 }

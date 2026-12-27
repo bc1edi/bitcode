@@ -1,7 +1,7 @@
 // @ts-check
 import { mcpConnect, mcpResult } from "../../mcp.mjs";
 import { formatUnits, parseRgbInvoiceDetails, parseUnits } from "../../rgb/format.mjs";
-import { FEE_RATE, deliverySatsFor, listNodeOutgoing, listNodeTransfers, listNodeUnspents, parseFeeRate, readNodeKey, readRecipientKeys, rlnRequest, sendRgbBody } from "../../rgb/node-api.mjs";
+import { FEE_RATE, deliverySatsFor, listNodeOutgoing, listNodeTransfers, listNodeUnspents, neverStarted, parseFeeRate, readNodeKey, readRecipientKeys, rlnRequest, sendRgbBody } from "../../rgb/node-api.mjs";
 import { maxSendFeeSats } from "../../rgb/send-fee.mjs";
 import { isSameNetwork } from "../../bitcoin/signet.mjs";
 import { ACTIVE_STATES, railOf } from "../store.mjs";
@@ -512,7 +512,7 @@ export function createRgbRail(impls = {}) {
         record({ sendStartedAt: new Date().toISOString() }, "sending");
       } catch (err) { throw notExecuted(err); }
       if (directSend) {
-        const { txid } = await ctx.nodeRequest("/sendrgb", directSend);
+        const { txid } = await ctx.nodeRequest("/sendrgb", directSend).catch(err => { throw neverStarted(err) ? notExecuted(err) : err; });
         return { status: "submitted", ...(txid ? { txid: String(txid) } : {}) };
       }
       // kaleido-mcp 0.5.0 rln_send_asset declares `amount` in display units and

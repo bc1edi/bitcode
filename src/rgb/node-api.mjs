@@ -36,6 +36,12 @@ export function rlnRequest(nodeUrl, fetchImpl = fetch) {
   };
 }
 
+// Answers given before the node looks at the request, and a port nobody listens on.
+const NODE_NOT_SERVING = new Set(["LockedNode", "NotInitialized", "ChangingState"]);
+
+/** Whether this failure proves that the node did not start the payment. @param {any} err */
+export const neverStarted = err => NODE_NOT_SERVING.has(err.nodeError) || err.cause?.code === "ECONNREFUSED";
+
 /** The public key the node states at this address. @param {string} nodeUrl @param {typeof fetch} [fetchImpl] */
 export async function readNodeKey(nodeUrl, fetchImpl = fetch) {
   const res = await fetchImpl(new URL("/nodeinfo", nodeUrl), { signal: AbortSignal.timeout(10_000) });

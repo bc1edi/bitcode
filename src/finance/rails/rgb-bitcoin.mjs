@@ -1,5 +1,5 @@
 // @ts-check
-import { assertNode011, listNodeOutgoing, listNodeUnspents, parseFeeRate, readVanillaSats } from "../../rgb/node-api.mjs";
+import { assertNode011, listNodeOutgoing, listNodeUnspents, neverStarted, parseFeeRate, readVanillaSats } from "../../rgb/node-api.mjs";
 import { maxBitcoinSendFeeSats } from "../../rgb/send-fee.mjs";
 import { parseTestAddress } from "../../rgb/test-address.mjs";
 import { NotListedError, notExecuted } from "../engine.mjs";
@@ -9,8 +9,7 @@ import { assertPaysFrom, assertSentFrom, createRgbContext } from "./rgb.mjs";
 const RAIL = "rgb-bitcoin";
 const TXID = /^[a-f0-9]{64}$/;
 // Answers the node gives before it builds a transaction.
-const REFUSED_BEFORE_SENDING = new Set(["InsufficientFunds", "InvalidAddress", "InvalidAmount", "InvalidFeeRate", "InvalidRequest", "OutputBelowDustLimit", "LockedNode", "NotInitialized", "ChangingState"]);
-const neverReachedNode = err => err.cause?.code === "ECONNREFUSED";
+const REFUSED_BEFORE_SENDING = new Set(["InsufficientFunds", "InvalidAddress", "InvalidAmount", "InvalidFeeRate", "InvalidRequest", "OutputBelowDustLimit"]);
 
 const amountOf = transaction => transaction.sent - transaction.received - transaction.fee;
 const sendsOf = (outgoing, amountSats) => outgoing.filter(transaction => transaction.transaction_type === "SendBtc" && amountOf(transaction) === amountSats);
@@ -90,7 +89,7 @@ export function createRgbBitcoinRail(impls = {}) {
       catch (err) { throw notExecuted(err); }
       let txid;
       try { ({ txid } = await ctx.nodeRequest("/sendbtc", { amount: p.amountSats, address: p.to, fee_rate: p.feeRate, skip_sync: false })); }
-      catch (err) { throw REFUSED_BEFORE_SENDING.has(err.nodeError) || neverReachedNode(err) ? notExecuted(err) : err; }
+      catch (err) { throw REFUSED_BEFORE_SENDING.has(err.nodeError) || neverStarted(err) ? notExecuted(err) : err; }
       if (!TXID.test(txid || "")) throw new Error("the RGB node did not return a transaction id");
       return { status: "submitted", txid };
     },

@@ -46,6 +46,8 @@ const BASE_UNITS = /^[1-9]\d{0,15}$/;
 const RGB_ASSET_ID = /^rgb:[A-Za-z0-9_~-]+$/;
 // Longer than any request to the node lasts, so another process cannot still be sending.
 const INTERRUPTED_AFTER_MS = 120_000;
+// States that a new look at the node cannot change.
+const FINAL_STATES = new Set(['prepared', 'rejected', 'failed', 'confirmed']);
 const isLocalHttp = url => { try { const u = new URL(url); return u.protocol === 'http:' && ['127.0.0.1', '[::1]', 'localhost'].includes(u.hostname); } catch { return false; } };
 
 export function createFinance({ home, emit = () => {}, configImpl, saveConfigImpl, fetchImpl, rails = createRails(), rgb = null } = {}) {
@@ -379,9 +381,16 @@ export function createFinance({ home, emit = () => {}, configImpl, saveConfigImp
     if (sending.has(proposalId)) throw fail('POLICY_DENIED', 'This payment is already being sent');
     sending.add(proposalId);
     try {
+      await requireTestRgb();
+      const { proposal, proposals } = nodeProposal(proposalId);
+      if (proposal.rail === 'rgb-bitcoin' && findUnsettledTwin(proposal, proposals)) throw fail('POLICY_DENIED', UNSETTLED_TWIN);
       const res = await executeProposal(nodeRails(), config(), proposalId, { root: financeRoot(), approve: async p => p.id === proposalId && p.status === 'prepared' });
       emit('finance', { type: 'proposal', proposal: { id: proposalId, ...res } });
       return res;
+    } catch (error) {
+      // The store marks a proposal as executing before anything can leave.
+      if (['prepared', 'rejected'].includes(nodeProposal(proposalId).proposal.status)) throw fail('PAYMENT_NOT_SENT', error.message);
+      throw error;
     } finally { sending.delete(proposalId); }
   }
   function nodeProposal(proposalId) {
@@ -407,9 +416,7 @@ export function createFinance({ home, emit = () => {}, configImpl, saveConfigImp
   async function executeRgb({ proposalId, confirmedId }, origin) {
     if (!/^(ui:\d+)$/.test(origin || '')) throw fail('FORBIDDEN_ORIGIN');
     if (typeof proposalId !== 'string' || proposalId !== confirmedId) throw fail('APPROVAL_DIGEST_MISMATCH');
-    await requireTestRgb();
-    const { proposal, proposals } = nodeProposal(proposalId);
-    if (proposal.rail === 'rgb-bitcoin' && findUnsettledTwin(proposal, proposals)) throw fail('POLICY_DENIED', UNSETTLED_TWIN);
+    nodeProposal(proposalId);
     return sendFromNode(proposalId);
   }
   // Settling a proposal while its send still waits for the node would lose the
@@ -418,7 +425,8 @@ export function createFinance({ home, emit = () => {}, configImpl, saveConfigImp
   async function reconcileRgb({ proposalId }) {
     const { proposal } = nodeProposal(proposalId);
     const summary = { id: proposalId, rail: proposal.rail, status: proposal.status };
-    if (sending.has(proposalId)) return summary;
+    if (sending.has(proposalId)) return { ...summary, status: 'executing' };
+    if (FINAL_STATES.has(proposal.status)) return summary;
     if (proposal.status === 'executing') {
       if (Date.now() - Date.parse(proposal.sendStartedAt || proposal.expiresAt) < INTERRUPTED_AFTER_MS) return summary;
       const recovered = recoverProposal(nodeRails(), proposalId, { root: financeRoot() });

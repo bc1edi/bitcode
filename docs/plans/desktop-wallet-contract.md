@@ -56,6 +56,8 @@ BTC passa da un rail nuovo, `rgb-bitcoin`, sullo stesso `wallet` del rail `rgb`.
 
 Ogni proposta registra i trasferimenti che il nodo elenca già: `earlierTxids` per i BTC dello stesso importo, `earlierTransfers` per i token allo stesso destinatario. Senza txid la riconciliazione li esclude e, se quelli nuovi sono più di uno, l'esito resta `unknown`. Le proposte della 1.3.0 non hanno il dato: lì vale la data, e un trasferimento creato prima dell'invio non conta.
 
+   Se il pagamento è rifiutato prima di partire, `wallet.send` risponde con il codice `PAYMENT_NOT_SENT` e la proposta è `prepared` o `rejected`: non è partito nulla e si può rifare il riepilogo. `wallet.refreshSend` restituisce lo stato anche per `prepared`, `rejected`, `failed` e `confirmed`; mentre un invio è in corso risponde `executing`.
+
 4. `wallet.closeSend` riceve `{ proposalId, confirmedId }`. È un metodo umano. Chiude un invio `unknown` senza txid dopo un'ora, se una nuova lettura del nodo non lo trova; se lo trova, lo riconcilia. Un movimento con `canClose` mostra l'azione. L'interfaccia spiega che chiudere non annulla un pagamento già partito e non lo ripete.
 
 Solo il nodo che ha inviato può riconciliare o chiudere: se quello raggiunto è un altro, il metodo risponde con un errore e lo stato non cambia.

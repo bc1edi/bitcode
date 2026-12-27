@@ -90,7 +90,8 @@ test('"use all" leaves room for the highest fee and the reserve', () => {
 });
 
 test('an outcome the page does not know is uncertain, never failed', () => {
-  assert.deepEqual(['submitted', 'confirmed', 'failed', 'rejected', 'unknown', 'executing', undefined].map(outcomeOf), ['sent', 'done', 'failed', 'failed', 'uncertain', 'uncertain', 'uncertain']);
+  assert.deepEqual(['submitted', 'confirmed', 'failed', 'rejected', 'unknown', 'executing', undefined].map(outcomeOf), ['sent', 'done', 'failed', 'notSent', 'uncertain', 'uncertain', 'uncertain']);
+  assert.deepEqual(['prepared', 'rejected_by_user'].map(outcomeOf), ['notSent', 'notSent']);
 });
 
 test('limits accept whole numbers only, and zero only for the reserve', () => {

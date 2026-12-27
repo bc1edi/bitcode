@@ -14,16 +14,17 @@ const nodeConfig = () => ({ ...config, mcp: { kaleido: { command: '/bin/false', 
 
 function walletDesktop(t, { network = 'SignetCustom' } = {}) {
   const settings = nodeConfig(), { env } = settings.mcp.kaleido;
-  const node = { sends: 0, keys: { ...KEYS }, opened: [], closed: 0, invoices: [], transactions: [], answer: async () => {} };
+  const node = { sends: 0, spendable: 100_000, keys: { ...KEYS }, opened: [], closed: 0, invoices: [], transactions: [], answer: async () => {} };
   const routes = {
     '/networkinfo': () => ({ network, height: 10 }),
     '/address': () => ({ address: TO }),
     '/decodergbinvoice': () => ({ encryption: 'Required' }),
-    '/btcbalance': () => ({ vanilla: { spendable: 100_000 }, colored: { spendable: 0 } }),
+    '/btcbalance': () => ({ vanilla: { spendable: node.spendable }, colored: { spendable: 0 } }),
     '/listunspents': () => ({ unspents: [{ utxo: { btc_amount: 100_000, colorable: false, exists: true }, rgb_allocations: [], pending_blinded: 0 }] }),
-    '/listtransactions': () => ({ transactions: node.transactions }),
+    '/listtransactions': async () => { await node.beforeList?.(); return { transactions: node.transactions }; },
     '/rgbinvoice': body => { node.invoices.push(body); return { invoice: 'rgb:~/~/~/sbc:wvout:abc', expiration_timestamp: body.expiration_timestamp }; },
     '/sendbtc': async ({ amount }) => {
+      if (node.refusal) return { refused: node.refusal };
       node.sends++;
       const txid = 'ab'.repeat(32);
       node.transactions.push({ transaction_type: 'SendBtc', txid, sent: 100_000, received: 100_000 - amount - 428, fee: 428, confirmation_time: null });
@@ -31,11 +32,12 @@ function walletDesktop(t, { network = 'SignetCustom' } = {}) {
       return { txid };
     },
   };
-  const rgbFetch = async (url, { body } = {}) => ({ ok: true, json: async () => {
+  const rgbFetch = async (url, { body } = {}) => {
     const { origin, pathname } = new URL(url);
     node.onRequest?.(origin, pathname);
-    return pathname === '/nodeinfo' ? { pubkey: node.keys[origin] } : routes[pathname](body ? JSON.parse(body) : undefined);
-  } });
+    const answer = pathname === '/nodeinfo' ? { pubkey: node.keys[origin] } : await routes[pathname](body ? JSON.parse(body) : undefined);
+    return { ok: !answer.refused, status: answer.refused ? 403 : 200, json: async () => (answer.refused ? { error: answer.refused, name: answer.refused } : answer) };
+  };
   const toolsOf = key => [{ name: 'mcp_kaleido_rln_get_node_info', mcpServer: 'kaleido', run: async () => JSON.stringify({ pubkey: key }) },
     ...['list_assets', 'send_asset', 'list_transfers'].map(name => ({ name: `mcp_kaleido_rln_${name}`, mcpServer: 'kaleido', run: async () => '[]' }))];
   const desktop = setup({ config: settings, rgbFetch, rgbMcpTools: async ({ mcp }) => {
@@ -125,6 +127,40 @@ test('a send the node never listed can be closed after an hour, a listed one is 
   assert.deepEqual(await close(61, listed), ['submitted', 'submitted']);
   assert.match((await close(59)).join(' | '), /one hour after .* \| unknown/);
   assert.match((await close(61, node => { node.transactions = null; })).join(' | '), / \| unknown$/, 'an unreadable list proves nothing');
+});
+
+test('a payment refused before it leaves has its own code and a status that can be read', async t => {
+  const x = walletDesktop(t);
+  const send = id => x.invoke('wallet.send', { proposalId: id, confirmedId: id });
+  const refresh = async id => (await x.invoke('wallet.refreshSend', { proposalId: id })).status;
+  const p = await x.prepare();
+  x.node.spendable = 20_100;
+  await assert.rejects(send(p.id), { code: 'PAYMENT_NOT_SENT', message: /reserve/ });
+  assert.equal(await refresh(p.id), 'prepared');
+  x.node.spendable = 100_000;
+  x.node.refusal = 'InsufficientFunds';
+  await assert.rejects(send(p.id), { code: 'PAYMENT_NOT_SENT', message: 'InsufficientFunds' });
+  assert.equal(await refresh(p.id), 'rejected');
+  await assert.rejects(send(p.id), { code: 'PAYMENT_NOT_SENT' });
+  x.node.refusal = 'Unexpected';
+  const lost = await x.prepare();
+  await assert.rejects(send(lost.id), error => error.code !== 'PAYMENT_NOT_SENT' && /outcome unknown/.test(error.message));
+  assert.equal(x.node.sends, 0);
+});
+
+test('while a payment is being checked nobody is told that it did not leave', async t => {
+  const x = walletDesktop(t);
+  const p = await x.prepare();
+  let proceed;
+  x.node.beforeList = () => new Promise(resolve => { proceed = resolve; });
+  const first = x.invoke('wallet.send', { proposalId: p.id, confirmedId: p.id });
+  while (!proceed) await new Promise(resolve => setTimeout(resolve, 5));
+  assert.equal(x.status(), 'prepared');
+  await assert.rejects(x.invoke('wallet.send', { proposalId: p.id, confirmedId: p.id }), { code: 'POLICY_DENIED' });
+  assert.equal((await x.invoke('wallet.refreshSend', { proposalId: p.id })).status, 'executing');
+  x.node.beforeList = null;
+  proceed();
+  assert.equal((await first).status, 'submitted');
 });
 
 test('a payment reviewed on one node never leaves from another', async t => {
