@@ -13,6 +13,9 @@ only. The Android app does not change: its APK stays at 1.3.0.
   In 1.3.0, a payment whose answer was lost could be marked as failed because an
   earlier one had failed, and bitcode then allowed a new attempt. In our tests
   with RGB Lightning Node 0.11.1, no second payment went through.
+- bitcode refuses to prepare an RGB payment to an invoice that your node has
+  already tried to pay, even if that payment failed. Ask the receiver for a new
+  invoice.
 - bitcode checks, sends and reconciles an RGB payment on the same node, also
   when the configuration changes while Desktop is open.
 - The spending limits count the network fee of RGB payments. The review shows
@@ -22,6 +25,12 @@ only. The Android app does not change: its APK stays at 1.3.0.
   no sats, and the reserve is shared by all payments from the same wallet.
 - A payment counts on the day it is sent.
 - bitcode tells Mutinynet apart from public Signet.
+
+### Known limit
+
+- If a payment never reaches the node, or someone else has already used the
+  invoice, it can stay in an unknown state. You then cannot change the spending
+  limits, and its amount keeps counting in them.
 
 ### Before you update
 
