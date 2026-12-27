@@ -455,7 +455,7 @@ An app that is too old keeps its key and data, so updating it does not require a
 
 ## Phone wallet
 
-Status: contract for 1.4. Desktop and app 1.3 do not implement it. It has two parts that can be released separately:
+Status: contract for 1.4. Desktop implements both parts from 1.4, app 1.3 neither. The parts can be released separately:
 
 | Part | Feature name | Content | Examples |
 | --- | --- | --- | --- |
@@ -535,10 +535,11 @@ In `wallet.overview` ([contract](plans/desktop-wallet-contract.md)) the state be
 
 | Overview | Source |
 | --- | --- |
-| `status` | `shared` with a state, `not_shared` without, `not_linked` without phones |
+| `status` | `shared` with a state, `not_shared` without, `not_linked` without phones, `unavailable` if the files cannot be read |
 | `at` | `receivedAt` minus `refreshedAgoMs`, or `null` |
 | `source`, `verification` | Decided by Desktop from the contract ID |
-| `contract`, `feeSats`, `txid`, `proposalId` | `null` |
+| `contract` | `null` for bitcoin. For a token only `imitates` has a value, decided by Desktop from ticker and name. `issued` and `createdAt` are `null` |
+| `feeSats`, `txid`, `proposalId` | `null` |
 | `canClose` | `false` |
 | Movement `ticker`, `precision` | From the entry in `assets` |
 | Movement `state` | `pending` is `confirming`, `confirmed` is `done`, the others keep their name |
@@ -608,7 +609,7 @@ Desktop creates a proposal only for its [phone wallet](#the-phone-wallet-on-desk
 | `chatId`, `chatName` | Chat that made the proposal. The name has the limits and cleaning of [Reading projects and chats](#reading-projects-and-chats) |
 | `assetId` | `btc` or the full contract ID. There is no ticker or verification: the phone uses its own |
 | `amount` | Whole base units, at least 1 |
-| `destination` | Bitcoin address or RGB invoice, 14 to 2,048 printable ASCII characters without spaces. A BIP21 link is refused, because it can carry a second amount |
+| `destination` | Bitcoin address or RGB invoice, 14 to 2,048 printable ASCII characters without spaces. A BIP21 link is refused, because it can carry a second amount. Desktop takes only an address for `btc` and only an invoice for a token |
 | `reason` | Text from the agent, 1 to 280 characters, not blank, without control or bidirectional characters |
 | `state` | `open` or `signing` |
 | `createdAt`, `expiresAt`, `expiresInMs` | The proposal lasts 10 minutes. The phone uses only `expiresInMs`, counted from the arrival of the answer |
@@ -646,9 +647,9 @@ The body is `{"state":"sent"}`, or `{"state":"failed","code":"INSUFFICIENT_FUNDS
 
 [transitions.json](../tests/fixtures/mobile/wallet-propose/transitions.json) lists every pair. Reporting the current state again returns 200 with `duplicate: true` and changes nothing. Any other report on a closed proposal is `PROPOSAL_CLOSED`, or `PROPOSAL_EXPIRED` if it had expired. An id that Desktop does not know, or that belongs to another phone, is `PROPOSAL_NOT_FOUND`. Desktop saves a report before answering.
 
-At `expiresAt` Desktop closes a proposal that is still `open`. It does not expire one in `signing` or `uncertain`: until the phone reports, the chat reads "to be checked" and no other proposal can be made for that phone. The user can close it on Desktop after one hour. Closing says nothing about the payment, and a later `sent` or `failed` for it is still accepted and recorded. Desktop keeps closed proposals for 30 days.
+At `expiresAt` Desktop closes a proposal that is still `open`. It does not expire one in `signing` or `uncertain`: until the phone reports, the chat reads "to be checked" and no other proposal can be made for that phone. The user can close it on Desktop after one hour. Closing says nothing about the payment: later outcomes are still accepted and recorded, but a `signing` is refused with `PROPOSAL_CLOSED`, even a repeated one. Desktop keeps closed proposals for 30 days.
 
-Desktop can withdraw a proposal while it is `open`, for example when its chat is deleted. The phone then gets `closed`, and `signing` is refused with `PROPOSAL_CLOSED`.
+Desktop withdraws a proposal that is still `open` when its chat is deleted or archived, when its project is closed, or when the user asks for it on Desktop. The phone then gets `closed`, and `signing` is refused with `PROPOSAL_CLOSED`.
 
 #### Turning proposals off and removing the phone
 
