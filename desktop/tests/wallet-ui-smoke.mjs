@@ -16,7 +16,7 @@ const output = process.env.BITCODE_SMOKE_OUTPUT || fileURLToPath(new URL('../../
 mkdirSync(output, { recursive: true });
 
 const failures = [];
-let wallet = null, relay = null, usdt = null;
+let wallet = null, relay = null, usdt = null, refusedSend = null;
 async function step(name, run) {
   const startedAt = Date.now();
   try { const note = await run(); console.log(`PASS ${name} (${Math.round((Date.now() - startedAt) / 1000)} s)${note ? `: ${note}` : ''}`); }
@@ -298,35 +298,25 @@ async function neverArrived() {
   });
 }
 
-// The request is paid twice: the first transfer fails on the node, the answer to the second is lost.
-async function sameRequestTwice() {
-  for (const witness of [true, false]) await step(`USDT: a failed send does not decide a later one to the same ${witness ? 'witness' : 'blinded'} request`, async () => {
+// The proxy of the recipient takes one transfer per request, even one that fails.
+async function usedRequest() {
+  for (const witness of [true, false]) await step(`USDT: a ${witness ? 'witness' : 'blinded'} request whose payment failed is refused before a new review`, async () => {
     if (!witness) await freeOutputs(2);
-    const before = await tokens(2), invoice = await createInvoice(2, { units: 4_000_000, witness });
-    const send = { asset: 'USDT', to: relay.toShown(invoice), amount: '4' };
+    const send = { asset: 'USDT', to: relay.toShown(await createInvoice(2, { units: 4_000_000, witness })), amount: '4' };
     await wallet.review(send);
     assert.match(await wallet.confirm(), /In attesa di chi riceve/);
     assert.equal(await failLastTransfer(1, usdt), true);
     await wallet.refresh();
-    const first = readProposals(home).at(-1);
-    assert.equal(first.status, 'failed');
+    assert.equal(readProposals(home).at(-1).status, 'failed');
     await shot('it-usdt-failed');
-    await wallet.review(send);
-    const count = relay.sends('/sendrgb').length;
-    relay.loseNextAnswer('/sendrgb', () => relay.close());
-    assert.match(await wallet.confirm(), /Non sappiamo ancora se è partito/);
-    await relay.open();
-    const second = readProposals(home).at(-1), answer = relay.sends('/sendrgb').at(-1);
-    assert.notEqual(second.id, first.id);
-    assert.equal(relay.sends('/sendrgb').length, count + 1);
-    await wallet.page.click('#w-recheck'); await sleep(2500);
-    const page = await wallet.text('[data-place="wallet:sent"]'), status = readProposals(home).at(-1).status;
-    await shot(`it-usdt-second-${witness ? 'witness' : 'blinded'}`);
-    assert.notEqual(status, 'failed'); assert.doesNotMatch(page, /Pagamento non riuscito/);
-    const accepted = answer.status === 200;
-    if (accepted) { assert.match(page, /In attesa di chi riceve/); await settle(); assert.equal(await tokens(2) - before, 4_000_000); await assertBalances(); }
-    else assert.equal(status, 'unknown');
-    return `the node answered ${answer.status} to the second send (${answer.text}); first ${first.status}, second ${status}, received ${await tokens(2) - before}`;
+    const proposals = readProposals(home).length, sends = relay.sends('/sendrgb').length;
+    const message = await wallet.refusal(send);
+    await shot(`it-used-request-${witness ? 'witness' : 'blinded'}`);
+    assert.match(message, /Non è partito nulla\.\s+Questa richiesta è già stata usata per un pagamento\. Chiedine una nuova a chi riceve\./);
+    assert.doesNotMatch(message, /Errore interno/);
+    assert.deepEqual([readProposals(home).length, relay.sends('/sendrgb').length], [proposals, sends]);
+    refusedSend = send;
+    return message.replaceAll('\n', ' ');
   });
 }
 
@@ -368,6 +358,18 @@ async function editedReview() {
     assert.deepEqual([relay.sends('/sendrgb').length, await tokens(2) - before], [count + 1, 2_000_000]);
     await assertBalances();
     assert.deepEqual([statusOf(first), statusOf(second.id)], ['rejected', 'confirmed']);
+  });
+}
+
+async function leftReview() {
+  await step('a new review replaces the one left open', async () => {
+    await sendBtc(20_300); const first = readProposals(home).at(-1);
+    await wallet.home(); await wallet.page.getByRole('button', { name: 'Apri il riepilogo' }).waitFor();
+    assert.equal(statusOf(first.id), 'prepared');
+    await sendBtc(20_400); const second = readProposals(home).at(-1);
+    assert.deepEqual([statusOf(first.id), statusOf(second.id)], ['rejected', 'prepared']);
+    await wallet.page.click('#w-edit'); await wallet.page.locator('#w-check').waitFor();
+    assert.equal(statusOf(second.id), 'rejected');
   });
 }
 
@@ -438,6 +440,7 @@ async function english() {
     await wallet.request('BTC'); await shot('en-receive-btc');
     await wallet.request('USDT'); await shot('en-receive-usdt');
     await wallet.home(); await wallet.page.click('#w-send'); await wallet.pick('BTC'); await shot('en-send');
+    if (refusedSend) { assert.match(await wallet.refusal(refusedSend), /This request has already been used for a payment/); await shot('en-used-request'); }
     await wallet.review({ asset: 'BTC', to: (await node(2, '/address', {})).address, amount: '0.0001' }); await shot('en-review-btc');
     await wallet.home(); await wallet.page.locator('.walert').first().waitFor(); await shot('en-open-review');
     await wallet.page.getByRole('button', { name: 'Node', exact: true }).click(); await wallet.page.locator('#n-rgb').waitFor(); await sleep(3000); await shot('en-node');
@@ -458,7 +461,7 @@ try {
   home = prepareHome(temp, { nodeUrl: relay.url, kaleidoMcp });
   await reopen();
   const wanted = process.env.BITCODE_SMOKE_ONLY?.split(',');
-  const parts = [limitsAndReceive, payments, refusals, confirmation, withoutPrice, nodeDown, lostAnswers, closedWhileSending, sameRequestTwice, fixedAmount, editedReview, neverArrived, closedByUser, anotherNode, english];
+  const parts = [limitsAndReceive, payments, refusals, confirmation, withoutPrice, nodeDown, lostAnswers, closedWhileSending, usedRequest, fixedAmount, editedReview, leftReview, neverArrived, closedByUser, anotherNode, english];
   for (const part of parts.filter(({ name }) => !wanted || name === 'limitsAndReceive' || wanted.includes(name))) {
     await part().catch(error => { failures.push(part.name); console.log(`FAIL ${part.name}: ${error.stack}`); });
   }
