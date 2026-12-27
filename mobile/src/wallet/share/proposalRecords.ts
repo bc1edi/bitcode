@@ -44,7 +44,6 @@ export type ProposalRecord = {
   /** Its computer was removed: nobody can be told how it ended. */
   isOrphan: boolean;
   txid: string | null;
-  handedAt: number | null;
   /** Of the last change, by the clock of the phone. */
   at: number;
 };

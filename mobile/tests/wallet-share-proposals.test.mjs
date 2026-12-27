@@ -201,6 +201,28 @@ test('the app closes at every step: the payment leaves once or not at all, and t
     await world.settle();
     assert.equal(await world.onDesktop(proposalId), 'failed INTERRUPTED');
   });
+  await t.test('after the wallet has it, with a clock that jumps ahead', async (s) => {
+    const world = await accepting(s);
+    const proposalId = await reviewed(world);
+    world.wallet.hold('confirmSend');
+    void world.share.actions.confirmProposal();
+    await world.settle();
+    await world.boot();
+    const refreshWithClockAhead = async () => {
+      world.wallet.setState({ refreshedAt: world.now() + 3_600_000 });
+      await world.settle();
+    };
+    await refreshWithClockAhead();
+    assert.equal(await world.onDesktop(proposalId), 'uncertain');
+    // Time alone proves nothing: the last refresh is still the early one.
+    await world.advance(6 * 60_000);
+    world.wallet.setState({});
+    await world.settle();
+    assert.equal(await world.onDesktop(proposalId), 'uncertain');
+    await world.wallet.engine.refresh();
+    await world.settle();
+    assert.equal(await world.onDesktop(proposalId), 'failed INTERRUPTED');
+  });
   await t.test('with the result saved and not delivered', async (s) => {
     const world = await accepting(s);
     const proposalId = await reviewed(world);
