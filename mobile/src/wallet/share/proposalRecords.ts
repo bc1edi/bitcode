@@ -1,5 +1,6 @@
 import { settle } from '../controller.ts';
 import { parseDestination } from '../destination.ts';
+import { cleanLabel } from '../tokens.ts';
 import type { WalletEngine } from '../types.ts';
 import { isTokenId } from './sharedState.ts';
 
@@ -10,8 +11,8 @@ const MAX_PAYMENTS = 200;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 const AMOUNT = /^[1-9][0-9]{0,19}$/;
 const MAX_AMOUNT = { btc: 2_100_000_000_000_000n, token: 18_446_744_073_709_551_615n };
-/** Control, zero-width and direction characters can make a text of the agent read as something else. */
-const UNSAFE = /[\x00-\x1f\x7f-\x9f\u{61c}\u{200b}-\u{200f}\u{2028}-\u{202e}\u{2060}-\u{2069}\u{feff}]/gu;
+const MAX_REASON = 280;
+const MAX_CHAT_NAME = 80;
 
 /** The codes of OutcomeRequest in tests/fixtures/mobile/wallet-propose/schema.json. */
 export const FAILURE_CODES = [
@@ -56,8 +57,6 @@ export type ReceivedProposal = { proposalId: string; chatName: string; payment: 
 
 export type ParsedProposal = { ok: true; proposal: ReceivedProposal } | { ok: false; proposalId: string | null; code: FailureCode };
 
-const clean = (text: string, length: number): string => text.replace(UNSAFE, '').slice(0, length);
-
 function paymentProblem(assetId: unknown, amount: unknown, destination: unknown): FailureCode | null {
   if (assetId !== 'btc' && (typeof assetId !== 'string' || !isTokenId(assetId))) return 'ASSET_UNKNOWN';
   if (typeof amount !== 'string' || !AMOUNT.test(amount) || BigInt(amount) > MAX_AMOUNT[assetId === 'btc' ? 'btc' : 'token']) return 'AMOUNT_INVALID';
@@ -75,12 +74,12 @@ export function parseProposal(value: unknown): ParsedProposal {
   if (typeof proposalId !== 'string' || !UUID.test(proposalId)) return { ok: false, proposalId: null, code: 'OTHER' };
   const problem = paymentProblem(assetId, amount, destination);
   if (problem) return { ok: false, proposalId, code: problem };
-  const isReadable = typeof chatId === 'string' && typeof chatName === 'string' && typeof reason === 'string' && clean(reason, 280).trim() !== ''
+  const isReadable = typeof chatId === 'string' && typeof chatName === 'string' && typeof reason === 'string' && cleanLabel(reason, MAX_REASON) !== ''
     && (state === 'open' || state === 'signing')
     && typeof expiresInMs === 'number' && Number.isInteger(expiresInMs) && expiresInMs >= 0 && expiresInMs <= MAX_LIFE_MS;
   if (!isReadable) return { ok: false, proposalId, code: 'OTHER' };
-  const payment = { chatId, assetId, amount, destination, reason: clean(reason, 280) } as ProposedPayment;
-  return { ok: true, proposal: { proposalId, chatName: clean(chatName, 80), payment, state, expiresInMs } };
+  const payment = { chatId, assetId, amount, destination, reason: cleanLabel(reason, MAX_REASON) } as ProposedPayment;
+  return { ok: true, proposal: { proposalId, chatName: cleanLabel(chatName, MAX_CHAT_NAME), payment, state, expiresInMs } };
 }
 
 /** The name of a chat can change. The payment cannot. */

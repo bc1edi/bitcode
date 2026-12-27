@@ -42,6 +42,21 @@ test('the examples of the contract are read, and what it refuses is not', () => 
   assert.deepEqual([...FAILURE_CODES], load('wallet-propose/schema.json').definitions.OutcomeRequest.oneOf[1].properties.code.enum);
 });
 
+test('the texts of the agent hold nothing invisible, on one line and within their length', () => {
+  const [example] = load('wallet-propose/exchanges.json').find(({ name }) => name === 'open proposal').response.body.proposals;
+  const read = (reason, chatName = 'Chat') => parseProposal({ ...example, reason, chatName });
+  const unseen = [0xad, 0x115f, 0x200b, 0x202e, 0x2066, 0x2800, 0x3164, 0xfe0f, 0xe0041].map((code) => String.fromCodePoint(code));
+  for (const character of unseen) {
+    const { proposal } = read(`Pay${character}ment`, `Ch${character}at`);
+    assert.deepEqual([proposal.payment.reason, proposal.chatName], ['Payment', 'Chat'], character.codePointAt(0).toString(16));
+    assert.deepEqual(read(character), { ok: false, proposalId: example.proposalId, code: 'OTHER' });
+  }
+  assert.equal(read('  two\n\tlines ').proposal.payment.reason, 'two lines');
+  const long = read('r'.repeat(281), 'c'.repeat(81)).proposal;
+  assert.deepEqual([long.payment.reason.length, long.chatName.length], [280, 80]);
+  assert.equal(long.payment.reason.at(-1), String.fromCodePoint(0x2026));
+});
+
 test('a proposal is shown, prepared by the wallet, allowed by the computer and signed once', async (t) => {
   const world = await accepting(t);
   const proposalId = await world.propose();
