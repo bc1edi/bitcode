@@ -20,7 +20,7 @@ const it = {
 
   fin_rgbNode: 'Nodo RGB', fin_rgbColored: 'colorati (per asset RGB)', fin_rgbSpendable: 'spendibile', fin_rgbSettled: 'confermato', fin_rgbIncoming: 'in arrivo', fin_rgbTransfers: 'Trasferimenti RGB', fin_rgbKind: 'tipo', fin_idCopied: 'ID asset copiato',
 
-  fin_rgbHowTo: 'Pannello in sola lettura, dati letti tramite Tether WDK. Per ricevere o inviare apri una chat e scrivi /profile rgb: ogni operazione chiede la tua conferma.',
+  fin_rgbHowTo: 'Dettagli in sola lettura, letti tramite Tether WDK. Per ricevere o inviare usa la pagina Wallet.',
   fin_rgbIntro: 'Collega un RGB Lightning Node (kit KaleidoSwap) come server MCP "kaleido" nella configurazione condivisa: vedi integrations/kaleido/README.md.',
   fin_rgb_locked: 'Wallet RGB bloccato', fin_rgb_lockedP: 'Il nodo è acceso, ma il wallet è protetto da password e va sbloccato dopo ogni riavvio del nodo. Scrivi la password nel terminale: l’app non la vede e non la salva.',
   fin_rgb_uninitialized: 'Wallet RGB da creare', fin_rgb_uninitializedP: 'Il nodo è acceso ma non ha ancora un wallet. Crealo nel terminale: scegli una password e conserva la frase di recupero in un posto sicuro.',
@@ -38,7 +38,7 @@ const it = {
 
   fin_proposals: 'Proposte', fin_to: 'Destinatario', fin_amount: 'Importo', fin_fee: 'Commissione', fin_reconcile: 'Riconcilia', fin_reconciled: 'Riconciliata',
   fin_st_prepared: 'preparata', fin_st_executing: 'in esecuzione', fin_st_submitted: 'inviata', fin_st_confirmed: 'confermata', fin_st_unknown: 'esito incerto', fin_st_rejected: 'rifiutata', fin_st_failed: 'fallita', fin_st_rejected_by_user: 'annullata',
-  fin_payInvoice: 'Paga una invoice', fin_invoice: 'Invoice BOLT11', fin_feeLimit: 'Commissione massima (sat)', fin_description: 'Descrizione', fin_paymentHash: 'Hash del pagamento', fin_confirmPay: 'Confermi il pagamento di', fin_confirmPayBtn: 'Conferma e paga',
+  fin_payInvoice: 'Paga una fattura', fin_invoice: 'Invoice BOLT11', fin_feeLimit: 'Commissione massima (sat)', fin_description: 'Descrizione', fin_paymentHash: 'Hash del pagamento', fin_confirmPay: 'Confermi il pagamento di', fin_confirmPayBtn: 'Conferma e paga',
   fin_lnPrepareNote: 'Niente viene pagato finché non confermi. Vuoto: limite calcolato dalla policy.', fin_lnReviewNote: 'La conferma vale solo per questa proposta. La commissione reale può essere più bassa, mai più alta del massimo.',
   fin_txs: 'Transazioni', fin_confirmed: 'confermata', fin_date: 'data', fin_noTxs: 'Nessuna transazione.',
   fin_noTxsP: 'Ricevi sul tuo indirizzo: la transazione compare qui al prossimo aggiornamento.', fin_noAssetsP: 'Gli asset compaiono qui appena il nodo ne riceve uno.', fin_rgbNoTransfersP: 'Invii e ricezioni di asset RGB compaiono qui con il loro stato.',
@@ -153,7 +153,7 @@ const en = {
   fin_balance: 'Balance', fin_inMempool: 'in mempool', fin_noWallet: 'No wallet on this network.',
   fin_rgbNode: 'RGB node', fin_rgbColored: 'colored (for RGB assets)', fin_rgbSpendable: 'spendable', fin_rgbSettled: 'settled', fin_rgbIncoming: 'incoming', fin_rgbTransfers: 'RGB transfers', fin_rgbKind: 'kind', fin_idCopied: 'Asset ID copied',
 
-  fin_rgbHowTo: 'Read-only panel, data read through Tether WDK. To receive or send, open a chat and type /profile rgb: every operation asks for your confirmation.',
+  fin_rgbHowTo: 'Read-only details, read through Tether WDK. To receive or send, use the Wallet page.',
   fin_rgbIntro: 'Connect an RGB Lightning Node (KaleidoSwap kit) as the "kaleido" MCP server in the shared config: see integrations/kaleido/README.md.',
   fin_rgb_locked: 'RGB wallet locked', fin_rgb_lockedP: 'The node is running, but its wallet is password-protected and must be unlocked after every node restart. Type the password in the terminal: the app never sees or stores it.',
   fin_rgb_uninitialized: 'RGB wallet not created yet', fin_rgb_uninitializedP: 'The node is running but has no wallet yet. Create it in the terminal: choose a password and keep the recovery phrase somewhere safe.',
