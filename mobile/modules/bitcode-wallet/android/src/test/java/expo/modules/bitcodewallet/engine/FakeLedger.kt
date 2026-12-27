@@ -51,6 +51,9 @@ internal class FakeLibrary : LedgerLibrary {
   var onSend: (Int) -> Unit = {}
   var invoice = Invoice(BLINDED, TOKEN, null, true, true, null, listOf("rpcs://proxy.example/json-rpc"))
   var copyFailure: WalletFailure? = null
+  /** When set, no other password opens a copy. */
+  var copyPassword: String? = null
+  var unpacked: String? = null
   val sent = mutableListOf<Int>()
   val held = linkedMapOf<Int, DraftKind>()
   var isOpen = false
@@ -78,6 +81,8 @@ internal class FakeLibrary : LedgerLibrary {
     directory.mkdirs()
     File(directory, "restore_1").writeText("left over")
     copyFailure?.let { throw it }
+    if (copyPassword != null && password != copyPassword) fail(WalletErrorCode.BACKUP_PASSWORD_WRONG)
+    unpacked = copy.takeIf { it.isFile }?.readText()
     File(directory, "aaaaaaaa").mkdirs()
     return "aaaaaaaa"
   }
