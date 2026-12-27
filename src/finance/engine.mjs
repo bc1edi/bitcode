@@ -3,6 +3,7 @@ import { isSameNetwork } from "../bitcoin/signet.mjs";
 import { ACTIVE_STATES, OUTCOME_FIELDS, assertProposal, checkPolicy, openFinanceStore, proposalId, railOf, validatePolicy } from "./store.mjs";
 
 const PROPOSAL_TTL_MS = 15 * 60_000;
+const CLOSABLE_AFTER_MS = 60 * 60_000;
 const PRIVATE_FIELDS = new Set(["psbt", "token", "proofs"]);
 const withoutPrivate = obj => Object.fromEntries(Object.entries(obj).filter(([key]) => !PRIVATE_FIELDS.has(key)));
 
@@ -24,6 +25,9 @@ const withoutPrivate = obj => Object.fromEntries(Object.entries(obj).filter(([ke
 
 export class NotExecutedError extends Error {}
 export const notExecuted = err => Object.assign(new NotExecutedError(err.message), { cause: err });
+
+/** Thrown by `reconcile` when a complete answer from the backend does not hold the payment. */
+export class NotListedError extends Error {}
 
 export const publicProposal = proposal => withoutPrivate(proposal);
 
@@ -205,6 +209,32 @@ export function recoverProposal(rails, id, { root = process.cwd() } = {}) {
     p.status = reference ? "unknown" : "rejected";
     audit("recovered_after_interruption", id, { status: p.status, ...(reference ? { reference } : {}) });
     return { id, status: p.status, reference: reference || null, txid: p.txid || null };
+  });
+}
+
+/** @param {any} p @param {number} [now] */
+export const isClosable = (p, now = Date.now()) => p.status === "unknown" && !p.txid && now - Date.parse(p.sendStartedAt) >= CLOSABLE_AFTER_MS;
+
+/**
+ * Closes a send that the backend never listed, so it stops holding its amount.
+ * A payment found by the last lookup is settled instead of being closed.
+ * @param {Record<string, RailAdapter>} rails
+ * @param {any} config
+ * @param {string} id
+ * @param {{ root?: string, now?: Date }} [options]
+ */
+export async function closeUnlistedProposal(rails, config, id, { root = process.cwd(), now = new Date() } = {}) {
+  const store = openFinanceStore(root);
+  if (!isClosable(assertProposal(store.read(), id, "unknown"), now.getTime())) throw new Error("a payment can be closed one hour after it was sent, and only if it has no transaction");
+  try { return await reconcileProposal(rails, config, id, { root }); }
+  catch (err) { if (!(err instanceof NotListedError)) throw err; }
+  return store.update((state, audit) => {
+    const p = assertProposal(state, id, "unknown");
+    if (!isClosable(p, now.getTime())) throw new Error("proposal changed while it was being closed");
+    const failureReason = "Closed by the user: the node never listed this payment";
+    Object.assign(p, { status: "failed", failureReason });
+    audit("closed_unlisted", id, { failureReason });
+    return { id, rail: railOf(p), status: p.status, failureReason };
   });
 }
 

@@ -5,7 +5,7 @@ import { FEE_RATE, deliverySatsFor, listNodeOutgoing, listNodeTransfers, listNod
 import { maxSendFeeSats } from "../../rgb/send-fee.mjs";
 import { isSameNetwork } from "../../bitcoin/signet.mjs";
 import { ACTIVE_STATES, railOf } from "../store.mjs";
-import { notExecuted } from "../engine.mjs";
+import { NotListedError, notExecuted } from "../engine.mjs";
 
 const RLN_NETWORKS = {
   Bitcoin: "mainnet",
@@ -494,7 +494,7 @@ export function createRgbRail(impls = {}) {
       await ctx.mcp.refreshTransfers({ skip_sync: false }).catch(() => {});
       const transfers = ctx.nodeRequest ? await listNodeTransfers(ctx.nodeRequest, p.assetId) : await ctx.mcp.listTransfers({ asset_id: p.assetId });
       const tr = matchTransfer(transfers, p);
-      if (!tr) throw new Error("the node has no RGB transfer for this proposal yet");
+      if (!tr) throw new NotListedError("the node has no RGB transfer for this proposal yet");
       if (tr.amount_raw != null && BigInt(tr.amount_raw) !== BigInt(p.baseUnits)) {
         throw new Error("node reported a transfer amount different from the approved proposal");
       }
