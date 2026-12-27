@@ -27,7 +27,7 @@ function setup(t, { network = "SignetCustom", encryption = "Required" } = {}) {
     else process.env.BITCODE_HOME = old;
     rmSync(base, { recursive: true, force: true });
   });
-  const node = { spendable: 100_000, unspents: [vanilla(100_000), colored(32_000, 5_000_000)], transactions: [], sent: [], beforeSend: () => {}, afterSend: () => {} };
+  const node = { spendable: 100_000, unspents: [vanilla(100_000), colored(32_000, 5_000_000)], transactions: [], transfers: [], sent: [], beforeSend: () => {}, afterSend: () => {} };
   const mcpImpl = {
     getNetworkInfo: async () => ({ network }),
     getNodeInfo: async () => ({ pubkey: "02" + "aa".repeat(32) }),
@@ -39,6 +39,7 @@ function setup(t, { network = "SignetCustom", encryption = "Required" } = {}) {
       if (route === "/decodergbinvoice") return { encryption, recipient_id: "sbc:wvout:abc", public_key: "4a".repeat(32), expiration_timestamp: Math.floor(Date.now() / 1000) + 7_200 };
       if (route === "/listunspents") return { unspents: node.unspents };
       if (route === "/listtransactions") return { transactions: node.transactions };
+      if (route === "/listtransfers") return { transfers: node.transfers };
       if (route === "/btcbalance") return { vanilla: { spendable: node.spendable }, colored: { spendable: 32_000 } };
       assert.equal(route, "/sendbtc");
       node.sent.push(body);
@@ -158,6 +159,18 @@ test("a send interrupted by a crash is looked up, never repeated", async t => {
   assert.equal(recoverProposal(x.rails, p.id, { root: x.root }).status, "unknown");
   assert.equal((await x.reconcile(p.id)).txid, "c1".repeat(32));
   assert.equal(x.node.sent.length, 0);
+});
+
+test("a USDT send interrupted by a crash is looked up, never repeated", async t => {
+  const x = setup(t);
+  const p = await x.prepareUsdt();
+  openFinanceStore(x.root).update(state => { Object.assign(state.proposals[0], { status: "executing", sendStartedAt: new Date().toISOString() }); });
+  assert.equal(recoverProposal(x.rails, p.id, { root: x.root }).status, "unknown");
+  await assert.rejects(x.reconcile(p.id), /no RGB transfer for this proposal yet/);
+  x.node.transfers = [{ kind: "Send", status: "WaitingConfirmations", txid: "c2".repeat(32), recipient_id: p.to, requested_assignment: { value: 1_000_000 } }];
+  const found = await x.reconcile(p.id);
+  assert.deepEqual([found.status, found.txid], ["submitted", "c2".repeat(32)]);
+  await assert.rejects(x.execute(p.id), /submitted/);
 });
 
 test("a send stops when the node could now pay more than the approved maximum", async t => {
