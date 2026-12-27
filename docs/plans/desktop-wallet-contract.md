@@ -22,11 +22,11 @@ type WalletOverview = {
     canReceive: boolean;
     canSpend: boolean;
     spendBlockers: string[];       // stessi codici di fin_block_*
-    openProposal: object | null;   // proposta "prepared" ancora valida
+    openProposal: object | null;   // proposta "prepared" ancora valida, con origin: 'agent' | 'user'
   };
   phone: { status: 'not_linked' | 'not_shared' | 'shared'; name: string | null; at: number | null; assets: Balance[]; movements: Movement[] };
   policy: { maxPaymentSats: number; dailyLimitSats: number; maxFeeSats: number; minReserveSats: number } | null;
-  oldWallet: { network: string; confirmedSats: string | null } | null;
+  oldWallet: { network: string; confirmedSats: null } | null;
   price: { eurCentsPerBitcoin: string; at: number; stale: boolean } | null;
 };
 type Balance = { assetId: string; ticker: string; name: string; precision: number; source: 'bitcoin' | 'kaleidoswap-test' | 'unknown'; spendable: string; incoming: string; reserved: string };
@@ -35,8 +35,10 @@ type Movement = { id: string; assetId: string; ticker: string; precision: number
 
 - `spendable` di BTC è la parte vanilla del nodo, `reserved` quella colored. L'interfaccia non le somma.
 - I movimenti BTC che trasportano un asset non compaiono due volte: resta la riga dell'asset, con la commissione.
+- Un token con una quantità non rappresentabile esattamente (oltre 2^53) si salta, con i suoi movimenti, e `computer.error` lo dice. Tutto il resto resta visibile.
 - Una richiesta di ricezione non ancora pagata non è un movimento.
 - `network` è `mutinynet` solo se il nodo dichiara `SignetCustom` e la sua altezza coincide con quella di Mutinynet, con uno scarto di 20 blocchi. Altrimenti resta `signetcustom`. Il confronto non invia dati del wallet. L'ammissione degli invii dipende dalla classificazione `test`, come oggi.
+- `oldWallet` dice solo che il vecchio wallet Signet esiste. Il saldo si legge dalla pagina Nodo, con `finance.overview`: aprire Wallet non invia i suoi indirizzi a nessuno.
 - `source: 'unknown'` vale per ogni token fuori dal catalogo: non si chiama mai USDT nell'interfaccia.
 
 ## Ricevere
@@ -48,12 +50,27 @@ Una richiesta USDT usa un UTXO del nodo quando almeno un altro resta libero. Alt
 ## Inviare
 
 1. `wallet.prepareSend` riceve `{ assetId, to, amount, feeRate?: number }` e restituisce la proposta del motore comune, con in più `review`: `{ amount, assetId, to, deliverySats, maxFeeSats, maxTotalSats, assetLeft, expiresAt }`.
+   Se la richiesta fissa un importo e quello indicato è diverso, risponde con il codice `REQUEST_AMOUNT` e `details.amount` contiene l'importo richiesto. La pagina lo scrive nel campo e non prepara nulla.
 2. `wallet.send` riceve `{ proposalId, confirmedId }`. È un metodo umano, come `finance.rgb.execute`: l'agente non può chiamarlo.
 3. `wallet.refreshSend` riceve `{ proposalId }` e riconcilia. `wallet.overview` con `refresh` lo fa da sola per gli invii aperti.
 
 BTC passa da un rail nuovo, `rgb-bitcoin`, sullo stesso `wallet` del rail `rgb`. La commissione esatta si conosce solo dopo: il riepilogo mostra il massimo. Una risposta persa di `/sendbtc` porta allo stato `unknown` e non si ripete mai da sola.
 
+Ogni proposta registra i trasferimenti che il nodo elenca già: `earlierTxids` per i BTC dello stesso importo, `earlierTransfers` per i token allo stesso destinatario. Senza txid la riconciliazione li esclude e, se quelli nuovi sono più di uno, l'esito resta `unknown`. Le proposte della 1.3.0 non hanno il dato: lì vale la data, e un trasferimento creato prima dell'invio non conta.
+
+   Un invio chiuso dall'utente resta riconciliabile: `wallet.overview` lo cerca a ogni lettura e, se il nodo lo elenca, torna `submitted` o `confirmed`, conta di nuovo nei limiti e occupa una sola riga nei movimenti.
+
+   Se il pagamento è rifiutato prima di partire, `wallet.send` risponde con il codice `PAYMENT_NOT_SENT` e la proposta è `prepared` o `rejected`: non è partito nulla e si può rifare il riepilogo. `wallet.refreshSend` restituisce lo stato anche per `prepared`, `rejected`, `failed` e `confirmed`; mentre un invio è in corso risponde `executing`.
+
 4. `wallet.closeSend` riceve `{ proposalId, confirmedId }`. È un metodo umano. Chiude un invio `unknown` senza txid dopo un'ora, se una nuova lettura del nodo non lo trova; se lo trova, lo riconcilia. Un movimento con `canClose` mostra l'azione. L'interfaccia spiega che chiudere non annulla un pagamento già partito e non lo ripete.
+
+Solo il nodo che ha inviato può riconciliare o chiudere: se quello raggiunto è un altro, il metodo risponde con un errore e lo stato non cambia.
+
+La connessione MCP si riapre quando cambia la configurazione del nodo. Prima di ogni invio la chiave pubblica letta da MCP e quella dichiarata all'indirizzo `RLN_NODE_URL` devono coincidere, quindi `rln_get_node_info` deve essere tra gli strumenti ammessi.
+
+I limiti di spesa contano solo i BTC: per un token la consegna e la commissione, mai la quantità. Il riepilogo di un token lo dice.
+
+5. `wallet.cancelSend` riceve `{ proposalId }`. È un metodo umano. Porta a `rejected` solo una proposta `prepared`, che smette di riservare l'importo; se è già `rejected` non cambia nulla, negli altri stati risponde con un errore. "Modifica" lo chiama. Aprire o lasciare il riepilogo di una proposta aperta, anche dell'agente, non la annulla.
 
 C'è una sola conferma, nel riepilogo.
 

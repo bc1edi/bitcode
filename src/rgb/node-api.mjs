@@ -36,6 +36,21 @@ export function rlnRequest(nodeUrl, fetchImpl = fetch) {
   };
 }
 
+// Answers given before the node looks at the request, and a port nobody listens on.
+const NODE_NOT_SERVING = new Set(["LockedNode", "NotInitialized", "ChangingState"]);
+
+/** Whether this failure proves that the node did not start the payment. @param {any} err */
+export const neverStarted = err => NODE_NOT_SERVING.has(err.nodeError) || err.cause?.code === "ECONNREFUSED";
+
+/** The public key the node states at this address. @param {string} nodeUrl @param {typeof fetch} [fetchImpl] */
+export async function readNodeKey(nodeUrl, fetchImpl = fetch) {
+  const res = await fetchImpl(new URL("/nodeinfo", nodeUrl), { signal: AbortSignal.timeout(10_000) });
+  /** @type {any} */
+  const info = res.ok ? await res.json() : null;
+  if (!info?.pubkey) throw new Error(`the RGB node at ${nodeUrl} did not state its identity`);
+  return String(info.pubkey);
+}
+
 /** The node takes whole sat/vB only. @param {unknown} value */
 export function parseFeeRate(value) {
   if (value == null || value === "") return FEE_RATE;
@@ -53,14 +68,18 @@ export async function assertNode011(request) {
   if (!decoded?.encryption) throw new Error("this needs rgb-lightning-node 0.11 or later; upgrade the RGB node");
 }
 
+/** @param {(route: string, body: any) => Promise<any>} request @param {{ invoice?: string | null, recipientId: string }} target */
+export const decodeInvoice = (request, { invoice, recipientId }) => request("/decodergbinvoice", { invoice: invoice || `rgb:~/~/~/${recipientId}` });
+
+/** The amount that the invoice fixes, in base units, or null when the payer chooses it. @param {any} decoded */
+export const requestedUnits = decoded => decoded?.assignment?.type === "Fungible" && decoded.assignment.value > 0 ? BigInt(decoded.assignment.value) : null;
+
 /**
- * Reads what a 0.11 node needs to send to this invoice. Nodes before 0.11
- * report no `encryption` and return null: kaleido-mcp can send for them.
- * @param {(route: string, body: any) => Promise<any>} request
- * @param {{ invoice?: string | null, recipientId: string }} target
+ * What a 0.11 node needs to send to this invoice. Nodes before 0.11 report no
+ * `encryption` and return null: kaleido-mcp can send for them.
+ * @param {any} decoded @param {string} recipientId
  */
-export async function readRecipientKeys(request, { invoice, recipientId }) {
-  const decoded = await request("/decodergbinvoice", { invoice: invoice || `rgb:~/~/~/${recipientId}` });
+export function recipientKeysOf(decoded, recipientId) {
   if (!decoded?.encryption) return null;
   if (!decoded.public_key || !decoded.expiration_timestamp) {
     throw new Error("this RGB node needs the receiver's full invoice, created by a node or wallet that uses RGB proxy protocol 1.0 (rgb-lightning-node 0.11 or later)");

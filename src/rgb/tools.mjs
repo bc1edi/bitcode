@@ -85,7 +85,7 @@ export function rgbTools(tools, config = {}, { root = process.cwd(), getNetworkI
             transportEndpoints: prepared.transport_endpoints,
             amount: prepared.amount,
             baseAmount: prepared.base_amount ?? prepared.baseAmount ?? prepared.raw_units ?? prepared.rawUnits,
-          }, { root });
+          }, { root, origin: "agent" });
           onProposal?.(proposal);
           return proposalText(proposal);
         },

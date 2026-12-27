@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { mkdtempSync, mkdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { executeProposal, financeStatus, prepareProposal, reconcileProposal, recoverProposal, setFinancePolicy } from "../src/finance/engine.mjs";
+import { closeUnlistedProposal, executeProposal, financeStatus, prepareProposal, reconcileProposal, recoverProposal, setFinancePolicy } from "../src/finance/engine.mjs";
 import { createRails } from "../src/finance/rails/index.mjs";
 import { proposalFields, sendReview } from "../src/finance/review.mjs";
 import { openFinanceStore } from "../src/finance/store.mjs";
@@ -27,10 +27,10 @@ function setup(t, { network = "SignetCustom", encryption = "Required" } = {}) {
     else process.env.BITCODE_HOME = old;
     rmSync(base, { recursive: true, force: true });
   });
-  const node = { spendable: 100_000, unspents: [vanilla(100_000), colored(32_000, 5_000_000)], transactions: [], transfers: [], sent: [], beforeSend: () => {}, afterSend: () => {} };
+  const node = { key: "02" + "aa".repeat(32), spendable: 100_000, unspents: [vanilla(100_000), colored(32_000, 5_000_000)], transactions: [], transfers: [], sent: [], beforeSend: () => {}, afterSend: () => {} };
   const mcpImpl = {
     getNetworkInfo: async () => ({ network }),
-    getNodeInfo: async () => ({ pubkey: "02" + "aa".repeat(32) }),
+    getNodeInfo: async () => ({ pubkey: node.key }),
     listAssets: async () => [{ asset_id: USDT, ticker: "USDT", precision: 6, balance: { spendable: 5_000_000 } }],
     getBalances: async () => ({ btc_onchain: { vanilla_spendable_sats: node.spendable, colored_spendable_sats: 32_000 } }),
     sendAsset: async () => ({}),
@@ -41,6 +41,7 @@ function setup(t, { network = "SignetCustom", encryption = "Required" } = {}) {
       if (route === "/listtransactions") return { transactions: node.transactions };
       if (route === "/listtransfers") return { transfers: node.transfers };
       if (route === "/btcbalance") return { vanilla: { spendable: node.spendable }, colored: { spendable: 32_000 } };
+      if (route === "/sendrgb") return node.sendRgb();
       assert.equal(route, "/sendbtc");
       node.sent.push(body);
       node.beforeSend();
@@ -122,6 +123,15 @@ test("a lost answer stays unknown, is never sent again and is found on the node"
   assert.equal(x.node.sent.length, 1);
 });
 
+test("two payments of the same amount confirmed together leave one at a time", async t => {
+  const x = setup(t);
+  const proposals = [await x.prepare({ amountSats: 15_000 }), await x.prepare({ amountSats: 15_000, to: OTHER })];
+  const results = await Promise.allSettled(proposals.map(p => x.execute(p.id)));
+  assert.deepEqual(results.map(r => r.status), ["fulfilled", "rejected"]);
+  assert.match(results[1].reason.message, /same amount has an unknown outcome/);
+  assert.deepEqual([x.node.sent.length, ...proposals.map(p => x.find(p.id).status)], [1, "submitted", "prepared"]);
+});
+
 test("a lost request is not mistaken for an earlier, dearer or repeated payment", async t => {
   const x = setup(t);
   x.node.pay(20_000, "e1".repeat(32));
@@ -138,6 +148,50 @@ test("a lost request is not mistaken for an earlier, dearer or repeated payment"
   assert.equal(x.find(p.id).status, "unknown");
 });
 
+test("a payment is reconciled only by the node that sent it", async t => {
+  const x = setup(t);
+  const btc = await x.prepare(), usdt = await x.prepareUsdt();
+  openFinanceStore(x.root).update(state => { for (const p of state.proposals) Object.assign(p, { status: "unknown", sendStartedAt: new Date(Date.now() - 2 * 3_600_000).toISOString() }); });
+  const first = x.node.key;
+  x.node.key = "03" + "bb".repeat(32);
+  for (const p of [btc, usdt]) {
+    await assert.rejects(closeUnlistedProposal(x.rails, {}, p.id, { root: x.root }), /different RGB node/);
+    assert.equal(x.find(p.id).status, "unknown", "the other node cannot say that this payment never left");
+  }
+  x.node.pay(20_000, "b1".repeat(32), { confirmation_time: { height: 1, timestamp: 1 } });
+  x.node.transfers = [{ idx: 1, kind: "Send", status: "Settled", txid: "b2".repeat(32), recipient_id: usdt.to, requested_assignment: { value: 1_000_000 } }];
+  for (const p of [btc, usdt]) {
+    await assert.rejects(x.reconcile(p.id), /different RGB node/);
+    assert.deepEqual([x.find(p.id).status, x.find(p.id).txid], ["unknown", undefined]);
+  }
+  x.node.key = first;
+  assert.equal((await x.reconcile(btc.id)).txid, "b1".repeat(32));
+});
+
+test("a payment closed by the user is settled if the node lists it later, and only with its own transaction", async t => {
+  const x = setup(t);
+  const closed = async () => {
+    const p = await x.prepare();
+    openFinanceStore(x.root).update(state => { Object.assign(state.proposals.find(({ id }) => id === p.id), { status: "unknown", sendStartedAt: new Date(Date.now() - 2 * 3_600_000).toISOString() }); });
+    assert.equal((await closeUnlistedProposal(x.rails, {}, p.id, { root: x.root })).status, "failed");
+    return p;
+  };
+  const p = await closed();
+  await assert.rejects(x.reconcile(p.id), /lists no transaction/);
+  assert.equal(x.find(p.id).status, "failed");
+
+  const again = await x.prepare();
+  x.node.beforeSend = () => { x.node.beforeSend = () => {}; throw new DOMException("timeout", "TimeoutError"); };
+  await assert.rejects(x.execute(again.id), /outcome unknown/);
+  x.node.pay(20_000, "d1".repeat(32));
+  await assert.rejects(x.reconcile(p.id), /same amount/, "it may belong to the later payment");
+  assert.equal((await x.reconcile(again.id)).txid, "d1".repeat(32));
+  await assert.rejects(x.reconcile(p.id), /lists no transaction/);
+  x.node.pay(20_000, "d2".repeat(32));
+  assert.equal((await x.reconcile(p.id)).txid, "d2".repeat(32));
+  assert.deepEqual([x.find(p.id).status, x.find(p.id).failureReason], ["submitted", undefined]);
+});
+
 test("a refusal by the node or a closed port frees the money at once", async t => {
   const x = setup(t);
   for (const error of [refusal("InsufficientFunds"), refusal("LockedNode"), Object.assign(new TypeError("fetch failed"), { cause: { code: "ECONNREFUSED" } })]) {
@@ -149,6 +203,19 @@ test("a refusal by the node or a closed port frees the money at once", async t =
   const p = await x.prepare();
   x.node.beforeSend = () => { throw refusal("Unexpected"); };
   await assert.rejects(x.execute(p.id), /outcome unknown/);
+});
+
+test("a USDT send that never reached the node frees the request at once", async t => {
+  const x = setup(t);
+  for (const error of [refusal("LockedNode"), Object.assign(new TypeError("fetch failed"), { cause: { code: "ECONNREFUSED" } })]) {
+    const p = await x.prepareUsdt();
+    x.node.sendRgb = () => { throw error; };
+    await assert.rejects(x.execute(p.id), new RegExp(error.message));
+    assert.equal(x.find(p.id).status, "rejected");
+  }
+  const p = await x.prepareUsdt();
+  x.node.sendRgb = () => { throw refusal("InsufficientFunds"); };
+  await assert.rejects(x.execute(p.id), /outcome unknown/, "the node may already have started the transfer");
 });
 
 test("a send interrupted by a crash is looked up, never repeated", async t => {

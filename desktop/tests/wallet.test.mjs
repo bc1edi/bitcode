@@ -184,6 +184,24 @@ test('a route that never answers does not hold the page', async t => {
   assert.equal(page.computer.movements.length, 2);
 });
 
+test('a token whose numbers cannot be written exactly is left out, and nothing else is', async t => {
+  const HUGE = 'rgb:huge-token';
+  const { nia } = await (await node().fetch(NODE + '/listassets')).json();
+  const huge = JSON.parse('9007199254740993');
+  const withToken = (balance, transfers) => {
+    const chain = node({ '/listassets': { nia: [{ asset_id: HUGE, ticker: 'HUGE', name: 'Huge', precision: 0, balance }, ...nia] } });
+    const answerOf = chain.fetch;
+    return { ...chain, fetch: async (url, init) => (new URL(url).pathname === '/listtransfers' && JSON.parse(init.body).asset_filter.value === HUGE ? answer({ transfers }) : answerOf(url, init)) };
+  };
+  const received = { idx: 9, status: 'Settled', kind: 'ReceiveBlind', txid: txid('e'), assignments: [fungible(huge)], created_at: SECS, updated_at: SECS };
+  const usual = (await direct(t).overview()).computer;
+  for (const chain of [withToken({ settled: huge, future: huge, spendable: huge }, []), withToken({ settled: 1, future: 1, spendable: 1 }, [received])]) {
+    const { computer } = await direct(t, { chain }).overview();
+    assert.deepEqual([computer.status, computer.assets, computer.movements], ['ready', usual.assets, usual.movements]);
+    assert.match(computer.error, /rgb:huge-token.*not an exact whole number/);
+  }
+});
+
 test('a signet that is not at the height of Mutinynet keeps its name, and the height is remembered', async t => {
   let time = NOW;
   const far = direct(t, { web: publicWeb({ height: HEIGHT + 21 }), clock: () => time });
@@ -214,7 +232,9 @@ test('open sends are reconciled on refresh and shown once', async t => {
   assert.ok(paid[0].proposalId);
   const lost = computer.movements.find(m => m.state === 'uncertain' && m.assetId === 'btc');
   assert.deepEqual([lost.assetId, lost.amount, lost.proposalId], ['btc', '7000', reconciled[0]]);
-  assert.equal(computer.openProposal.to, 'sbc:wvout:next');
+  assert.deepEqual([computer.openProposal.to, computer.openProposal.origin], ['sbc:wvout:next', 'user']);
+  addProposals(page.root, proposal({ status: 'prepared', origin: 'agent', assetId: USDT, precision: 6, baseUnits: 1, spendableBaseUnits: 10, to: 'sbc:wvout:agent' }));
+  assert.equal((await page.overview()).computer.openProposal.origin, 'agent');
   assert.deepEqual([computer.openProposal.review.amount, computer.openProposal.review.assetLeft, computer.openProposal.review.maxFeeSats], ['1', '9', '900']);
   assert.deepEqual(computer.spendBlockers, ['no_policy']);
 });
@@ -233,15 +253,24 @@ test('a BTC send that lost its answer is one row to check, not two payments', ()
   assert.equal(rows([sent, { ...sent, txid: txid('e') }]).length, 3);
 });
 
-test('a linked phone is named but shares nothing yet, and the old wallet keeps its balance', async t => {
-  let asked = 0;
-  const page = direct(t, { methods: { 'finance.overview': async () => { asked++; return { env: { environment: 'test' }, balance: { confirmedSats: 12_000 } }; } } });
+test('a transfer made before a payment to the same request does not hide that payment', async t => {
+  const page = direct(t);
+  addProposals(page.root,
+    proposal({ status: 'unknown', assetId: USDT, precision: 6, baseUnits: 4_000_000, to: 'sbc:wvout:paid', earlierTransfers: [2], sendStartedAt: new Date(NOW - 500).toISOString() }),
+    proposal({ status: 'confirmed', assetId: USDT, precision: 6, baseUnits: 4_000_000, to: 'sbc:wvout:paid', txid: txid('a') }));
+  const { movements } = (await page.overview()).computer;
+  const { proposals } = openFinanceStore(page.root).read();
+  assert.deepEqual(movements.filter(m => m.proposalId).map(m => [m.state, m.proposalId]), [['uncertain', proposals[0].id], ['done', proposals[1].id]]);
+});
+
+test('a linked phone is named but shares nothing yet, and the old wallet is named without being read', async t => {
+  const asked = [];
+  const page = direct(t, { methods: { 'finance.overview': async ({ protocol }) => { asked.push(protocol); return { env: { environment: 'test' }, balance: { confirmedSats: 12_000 } }; } } });
   assert.equal((await page.overview()).oldWallet, null);
   writeFileSync(path.join(page.root, 'lan-devices.json'), JSON.stringify({ devices: [{ name: 'Example phone', lastAccessAt: 1 }] }));
   writeFileSync(path.join(process.env.BITCODE_HOME, 'wallet.signet.json'), '{}');
-  const first = await page.overview();
+  const first = await page.overview({ refresh: true });
   assert.deepEqual(first.phone, { status: 'not_shared', name: 'Example phone', at: null, assets: [], movements: [] });
   assert.deepEqual(first.oldWallet, fixtures.ready.oldWallet);
-  await page.overview();
-  assert.equal(asked, 1);
+  assert.deepEqual(asked, [], 'its addresses would reach a public indexer');
 });

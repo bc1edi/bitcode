@@ -51,9 +51,9 @@ export function createNodePage({ kit, parts, wallet, nodeView, rerender, openPag
   }
 
   function oldWallet() {
-    const old = overview()?.oldWallet;
-    if (!old) return null;
-    return section('n-old', t('nd_oldTitle'), { extra: readOnly('nd_consultOnly') }, h('div', { class: 'wbox wpad wstack wphone' }, old.confirmedSats == null ? h('p', { class: 'wnote' }, t('nd_oldUnread')) : h('div', {}, h('p', { class: 'wnote' }, t('nd_oldBalance')), h('div', { class: 'wamount' }, bitcoin(old.confirmedSats), ' ', h('small', {}, 'BTC'))),
+    if (!overview()?.oldWallet) return null;
+    const { env, balance } = V.data.bitcoin || {}, confirmedSats = env?.environment === 'test' ? balance?.confirmedSats : null;
+    return section('n-old', t('nd_oldTitle'), { extra: readOnly('nd_consultOnly') }, h('div', { class: 'wbox wpad wstack wphone' }, confirmedSats == null ? h('p', { class: 'wnote' }, t('nd_oldUnread')) : h('div', {}, h('p', { class: 'wnote' }, t('nd_oldBalance')), h('div', { class: 'wamount' }, bitcoin(confirmedSats), ' ', h('small', {}, 'BTC'))),
       h('p', { class: 'wnote' }, t('nd_oldBody')), h('div', { class: 'wbtns' }, button(t('nd_oldMovements'), { id: 'w-old', onClick: () => openPage('old') }))));
   }
 

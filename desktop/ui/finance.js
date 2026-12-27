@@ -11,7 +11,7 @@ export const viewName = view => (view === 'bitcoin' ? 'wallet' : view);
 
 export function createFinanceView({ h, api, toast, guard, t, icon, errorText, copyText, language, showsEuro, currentView, showView, openRemote, rerender, openFixTerminal, nodeView }) {
   const open = { wallet: 'home', node: 'home' };
-  let started = false;
+  let started = false, readsBitcoin = false;
   const isShown = view => currentView() === view;
   const kit = createProtocolKit({ h, api, toast, guard, t, icon, openFixTerminal, openLimits: () => { openWallet(); wallet.openLimits(); }, rerender: () => {
     // The node manager redraws itself: a read finishing behind it must not reload its forms or its explorer.
@@ -44,11 +44,17 @@ export function createFinanceView({ h, api, toast, guard, t, icon, errorText, co
     started = true;
     kit.readConnections();
     kit.load('rgb', { quiet: true });
-    kit.loadAll(CONNECTED_PROTOCOLS);
+    kit.loadAll(CONNECTED_PROTOCOLS.filter(protocol => protocol !== 'bitcoin'));
+  }
+  // The old wallet is looked up address by address on a public service, so only the Node page asks for it.
+  function readBitcoin() {
+    if (readsBitcoin) return;
+    readsBitcoin = true;
+    kit.load('bitcoin', { quiet: true });
   }
   const walletPage = () => (open.wallet === 'home' ? wallet.page() : open.wallet === 'protocols' ? list.list() : list.detail(open.wallet));
   function nodePage(redraw) {
-    start();
+    start(); readBitcoin();
     if (!wallet.state.data && !wallet.state.error) wallet.load();
     if (open.node === 'bitcoin') return nodeView.page(redraw, { onBack: () => openNodePage('home'), backLabel: t('wa_back') });
     return open.node === 'home' ? node.home() : node.detail(open.node);

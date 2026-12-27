@@ -20,7 +20,7 @@ export const fill = (el, ...c) => el && el.replaceChildren(...c.flat(Infinity).f
 export const $ = id => document.getElementById(id);
 export async function api(method, params = {}) {
   const r = await window.bitcode.invoke(method, params);
-  if (!r.ok) throw Object.assign(new Error(r.error.message), { code: r.error.code });
+  if (!r.ok) throw Object.assign(new Error(r.error.message), { code: r.error.code, details: r.error.details });
   return r.result;
 }
 export const toast = (text, err = false) => showToast(h, $('toasts'), { text, tone: err ? 'error' : 'success', durationMs: err ? 7000 : 3000, closeLabel: t('close') });

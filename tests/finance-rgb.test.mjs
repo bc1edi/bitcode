@@ -285,6 +285,58 @@ test("RGB failure after sendStartedAt stays unknown and reconciles by recipient_
   assert.equal(failed.failureReason, "consignment failed");
 });
 
+test("an RGB send without an answer is never settled by an earlier transfer to the same request", async t => {
+  const x = setup(t);
+  const silent = createRgbRail({ mcpImpl: { ...x.mcp, sendAsset: async () => { throw new Error("proxy timeout"); } } });
+  const prepare = invoice => prepareProposal(x.rail, {}, { assetId: USDT, invoice, amount: "1" }, { root: x.root });
+  const loseAnswer = p => assert.rejects(executeProposal({ rgb: silent }, {}, p.id, { root: x.root, approve: () => true }), /outcome unknown/);
+  const reconcile = p => reconcileProposal({ rgb: x.rail }, {}, p.id, { root: x.root });
+  const statusOf = p => financeStatus({ root: x.root }).proposals.find(({ id }) => id === p.id).status;
+  const transfer = (idx, status, extra = {}) => ({ idx, kind: "Send", status, amount_raw: 1_000_000, txid: String(idx).padStart(2, "0").repeat(32), recipient_id: "sbc:utxob:_pnvbOef-ljmgfSr-i0bQvnR-qyC1g6i-IU1Lr9O-DKfmoTF-Cm5ty", ...extra });
+
+  x.setTransfers([transfer(1, "Failed")]);
+  const p = await prepare(INVOICE);
+  await loseAnswer(p);
+  await assert.rejects(reconcile(p), /no RGB transfer for this proposal yet/);
+  assert.equal(statusOf(p), "unknown");
+  await assert.rejects(prepare(INVOICE), /already has an open or settled proposal/);
+  x.setTransfers([transfer(1, "Failed"), transfer(2, "Settled"), transfer(3, "Failed")]);
+  await assert.rejects(reconcile(p), /several transfers/);
+  assert.equal(statusOf(p), "unknown");
+  x.setTransfers([transfer(1, "Failed"), transfer(2, "Settled")]);
+  assert.deepEqual(await reconcile(p).then(r => [r.status, r.txid]), ["confirmed", "02".repeat(32)]);
+});
+
+test("a proposal saved by 1.3.0 is not settled by a transfer made before it was sent", async t => {
+  const x = setup(t);
+  const p = await prepareProposal(x.rail, {}, { assetId: USDT, invoice: INVOICE, amount: "1" }, { root: x.root });
+  const startedAt = Math.floor(Date.now() / 1000);
+  let id;
+  openFinanceStore(x.root).update(state => {
+    const [saved] = state.proposals;
+    delete saved.earlierTransfers;
+    Object.assign(saved, { status: "unknown", sendStartedAt: new Date(startedAt * 1000).toISOString() });
+    saved.id = id = proposalId(saved);
+  });
+  const reconcile = () => reconcileProposal({ rgb: x.rail }, {}, id, { root: x.root });
+  const old = { idx: 1, kind: "Send", status: "Failed", amount_raw: 1_000_000, txid: "01".repeat(32), recipient_id: p.to };
+  x.setTransfers([{ ...old, created_at: startedAt - 60, updated_at: startedAt + 60 }]);
+  await assert.rejects(reconcile(), /no RGB transfer for this proposal yet/);
+  x.setTransfers([old]);
+  await assert.rejects(reconcile(), /does not say when/);
+  assert.equal(financeStatus({ root: x.root }).proposals[0].status, "unknown");
+  x.setTransfers([{ ...old, created_at: startedAt - 60 }, { ...old, idx: 2, status: "Settled", txid: "02".repeat(32), created_at: startedAt }]);
+  assert.equal((await reconcile()).txid, "02".repeat(32));
+});
+
+test("an RGB send stops when the node sent to the same request after the review", async t => {
+  const x = setup(t);
+  const p = await prepareProposal(x.rail, {}, { assetId: USDT, invoice: INVOICE, amount: "1" }, { root: x.root });
+  x.setTransfers([{ idx: 1, kind: "Send", status: "WaitingCounterparty", amount_raw: 1_000_000, txid: "01".repeat(32), recipient_id: p.to }]);
+  await assert.rejects(executeProposal({ rgb: x.rail }, {}, p.id, { root: x.root, approve: () => true }), /another transfer to this request/);
+  assert.equal(x.calls.send.length, 0);
+});
+
 test("kaleido-mcp display-unit schema mode converts losslessly and verifies amount_raw", async t => {
   const x = setup(t, { displaySchema: true });
   const p = await prepareProposal(x.rail, {}, { assetId: USDT, invoice: INVOICE, amount: "2.5" }, { root: x.root });
@@ -439,7 +491,7 @@ function sealedNode(x, decoded = {}, unspents = [unspent(32_000, 93_000_000)], t
   const nodeRequest = async (route, body) => {
     if (route === "/listunspents") return { unspents };
     if (route === "/listtransactions") return { transactions };
-    requests.push([route, body]);
+    if (route !== "/listtransfers") requests.push([route, body]);
     if (route === "/sendrgb") return { txid: "cd".repeat(32) };
     if (route === "/listtransfers") return { transfers: requests.filter(([sent]) => sent === "/sendrgb").flatMap(([, { recipient_map }]) => recipient_map[USDT].map(to => ({ kind: "Send", status: "Settled", txid: "cd".repeat(32), recipient_id: to.recipient_id, requested_assignment: to.assignment }))) };
     const parsed = parseRgbInvoiceDetails(body.invoice);
@@ -469,6 +521,15 @@ test("a 0.11 node receives the recipient key, encryption and expiry that kaleido
     encryption: "Required",
     expiration_timestamp: SEALED_EXPIRY,
   }] });
+});
+
+test("a request that fixes an amount is paid with that amount or not at all", async t => {
+  const x = setup(t), pay = (decoded, amount) => prepareProposal(sealedNode(x, decoded).rail, {}, { assetId: USDT, invoice: SEALED_INVOICE, amount }, { root: x.root });
+  const assignment = { type: "Fungible", value: 5_000_000 };
+  for (const decoded of [{ assignment }, { assignment, encryption: undefined }])
+    await assert.rejects(pay(decoded, "20"), { code: "REQUEST_AMOUNT", message: "the request asks for exactly 5 USDT, not 20", details: { amount: "5000000" } });
+  assert.equal(financeStatus({ root: x.root }).proposals.length, 0);
+  assert.equal((await pay({ assignment }, "5")).baseUnits, 5_000_000);
 });
 
 test("a receiver without a bitcoin output gets 1000 sats next to the exact amount", async t => {
