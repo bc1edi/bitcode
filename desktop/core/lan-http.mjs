@@ -15,9 +15,9 @@ const ERRORS = {
   CHAT_READ_ONLY: [403, 'Unattended chats are read-only from a phone'], MODE_NOT_ALLOWED: [403, 'This mode is not available from a phone'],
   MODEL_NOT_ALLOWED: [403, 'This model is not ready on the computer'], SAT_NOT_ALLOWED: [403, 'Sats are not available in this chat'],
   ROUTE_NOT_FOUND: [404, 'Unknown route'], PAIRING_NOT_FOUND: [404, 'Unknown pairing request'], PROJECT_NOT_FOUND: [404, 'Unknown project'],
-  CHAT_NOT_FOUND: [404, 'Unknown chat'], RUN_NOT_FOUND: [404, 'Unknown run'], COPY_NOT_FOUND: [404, 'Unknown copy'], METHOD_NOT_ALLOWED: [405, 'Method not allowed'],
+  CHAT_NOT_FOUND: [404, 'Unknown chat'], RUN_NOT_FOUND: [404, 'Unknown run'], COPY_NOT_FOUND: [404, 'Unknown copy'], PROPOSAL_NOT_FOUND: [404, 'Unknown proposal'], METHOD_NOT_ALLOWED: [405, 'Method not allowed'],
   PAIRING_CODE_USED: [409, 'Pairing code already used'], CHAT_BUSY: [409, 'A run is already active in this chat'], OUTCOME_UNKNOWN: [409, 'This request may already have been executed'],
-  COPY_WALLET_LIMIT: [409, 'Copies of two other wallets are already stored'],
+  COPY_WALLET_LIMIT: [409, 'Copies of two other wallets are already stored'], PROPOSAL_CLOSED: [409, 'This proposal is closed'], PROPOSAL_EXPIRED: [410, 'This proposal has expired'],
   PAIRING_CODE_EXPIRED: [410, 'Pairing code expired'], TOO_LARGE: [413, 'Body too large'], UNSUPPORTED_MEDIA_TYPE: [415, 'Use application/json'],
   REQUEST_ID_REUSED: [422, 'Request id already used for another request'], RATE_LIMITED: [429, 'Too many requests'],
   INTERNAL: [500, 'Unexpected error'], RUN_UNAVAILABLE: [503, 'The agent cannot start'], UNAVAILABLE: [503, 'Temporarily unavailable'],
@@ -25,7 +25,7 @@ const ERRORS = {
 const MINUTE = 60_000, MAX_FAILURES = 5, MAX_ADDRESSES = 1000, REQUESTS_PER_PHONE = 120, OPEN_ANSWERS_PER_PHONE = 8;
 const KIB = 1024, MAX_BUFFERED_BYTES = 1024 * KIB, MAX_DISCARDED_BYTES = 1024 * KIB, CLOSE_GRACE_MS = 1000, ANSWER_CHUNK_BYTES = 64 * KIB;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/, CHAT_ID = /^[A-Za-z0-9_-]{1,80}$/, PROJECT_ID = /^p_[0-9a-f]{16}$/, COPY_ID = /^c_[0-9a-f]{32}$/;
-const PARAMETERS = { chatId: CHAT_ID, runId: UUID };
+const PARAMETERS = { chatId: CHAT_ID, runId: UUID, proposalId: UUID };
 
 const matches = (pattern, value) => typeof value === 'string' && pattern.test(value);
 const requireValid = condition => { if (!condition) throw fail('INVALID_REQUEST'); };
@@ -62,6 +62,8 @@ const ROUTES = [
   { route: 'PUT /wallet/state', maxBytes: 64 * KIB, perMinute: 30 },
   { route: 'PUT /wallet/backup', maxBytes: 7 * 1024 * KIB, perMinute: 6, bodyMs: MINUTE },
   { route: 'GET /wallet/backup', perMinute: 12, query: { copy: COPY_ID } },
+  { route: 'GET /wallet/proposals', perMinute: 30 },
+  { route: 'POST /wallet/proposals/:proposalId/outcome', maxBytes: KIB, perMinute: 30 },
   { route: 'GET /events', perMinute: 30, stream: true, query: { chat: CHAT_ID } },
 ].map(entry => {
   const [method, pattern] = entry.route.split(' ');

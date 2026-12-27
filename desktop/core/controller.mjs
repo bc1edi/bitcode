@@ -98,12 +98,13 @@ export function createController({
   const rgb = createRgb({ config, fetchImpl: rgbFetch, mcpToolsImpl: rgbMcpTools, wdkAccountImpl: rgbWdkAccount, kaleidoHome: rgbHome, kaleidoBin: rgbKaleido, financeRoot: path.join(home, 'desktop'), comparisons: verifications.read, emit: dispatch });
   const finance = createFinance({ home, emit: dispatch, configImpl: configOverride ? () => configOverride : undefined, saveConfigImpl: configOverride ? () => {} : undefined, fetchImpl: financeFetch, rgb });
 
-  const phoneWallet = createPhoneWallet({ home, now, compared: verifications.read, changed: () => dispatch('wallet', { type: 'phone' }) });
+  const phoneWallet = createPhoneWallet({ home, now, compared: verifications.read, changed: () => dispatch('wallet', { type: 'phone' }), announce: news => chatSignal({ type: 'proposal', ...news }) });
+  onChatSignal(({ type, chatId }) => { if (type === 'removed') phoneWallet.chatRemoved(chatId); });
   const walletOverview = createWalletOverview({ home, config, rgb, finance, verifications, settings, phoneWallet, fetchImpl: rgbFetch, publicFetch: walletFetch, now });
 
   const ctx = {
     home, appDir, dir, files, agents, emit: dispatch, sandbox, spawnWorker, callModelImpl, configOverride, inventoryHome,
-    githubFetch, transcribeFetch, modelsFetch, secrets, now, sats, nodes, rgb, finance,
+    githubFetch, transcribeFetch, modelsFetch, secrets, now, sats, nodes, rgb, finance, phoneWallet,
     settings, projects, sessions, worktrees, runs, leases, projectLocks, policies, queue, local, redactor,
     config, saveMeta, log, project, session, run, lockFor, sessionEvent, chatSignal,
   };
@@ -116,6 +117,7 @@ export function createController({
   ctx.updateSession = sessionsArea.methods['session.update'];
   const device = createDeviceArea(ctx);
   ctx.collectAnswer = device.collectAnswer;
+  ctx.deviceRead = device.read;
 
   const human = ['node.execute', 'updater.verify', ...finance.human, ...Object.keys(verifications.methods), ...phoneWallet.human, ...HUMAN_METHODS];
   const methods = {
@@ -199,7 +201,7 @@ export function createController({
     settings: () => ({ ...settings }),
     pending: () => ctx.approvals.list(),
     shutdown() {
-      clearInterval(timer); clearInterval(scheduleTimer); ctx.approvals.close(); stopAttach().catch(() => {}); closeMcpConnections().catch(() => {});
+      clearInterval(timer); clearInterval(scheduleTimer); phoneWallet.stop(); ctx.approvals.close(); stopAttach().catch(() => {}); closeMcpConnections().catch(() => {});
       for (const r of runs.values()) if (!r.endedAt) { r.aborter.abort(); r.worker?.stop(); ctx.setState(r, 'interrupted', { error: 'app_exit' }); }
     },
   };

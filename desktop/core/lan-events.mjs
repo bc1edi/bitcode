@@ -48,14 +48,16 @@ export function createEventHub({ controller, features = [], now = Date.now, epoc
     if (!stream.closed) hangUp(stream);
   };
 
-  const publish = (event, data, onlyChat = null) => {
+  const isFor = ({ onlyChat, onlyDevice }, { chatId, deviceId }) => (!onlyChat || onlyChat === chatId) && (!onlyDevice || onlyDevice === deviceId);
+  const publish = (event, data, { onlyChat = null, onlyDevice = null } = {}) => {
     sequence += 1;
     const text = frame(event, data, eventId(sequence)), bytes = Buffer.byteLength(text);
-    kept.push({ sequence, text, bytes, onlyChat }); keptBytes += bytes;
+    const entry = { sequence, text, bytes, onlyChat, onlyDevice };
+    kept.push(entry); keptBytes += bytes;
     while (kept.length > STREAM_LIMITS.keptEvents || keptBytes > STREAM_LIMITS.keptBytes) {
       const dropped = kept.shift(); keptBytes -= dropped.bytes; droppedSequence = dropped.sequence;
     }
-    for (const stream of [...streams.values()]) if (!onlyChat || stream.chatId === onlyChat) send(stream, text);
+    for (const stream of [...streams.values()]) if (isFor(entry, stream)) send(stream, text);
   };
 
   const flushChat = chatId => {
@@ -65,7 +67,7 @@ export function createEventHub({ controller, features = [], now = Date.now, epoc
     let rest = pending.text;
     while (rest) {
       const text = truncateText(rest, STREAM_LIMITS.deltaLength);
-      publish('message.delta', { chatId, runId: pending.runId, text }, chatId);
+      publish('message.delta', { chatId, runId: pending.runId, text }, { onlyChat: chatId });
       rest = rest.slice(text.length);
     }
   };
@@ -103,17 +105,18 @@ export function createEventHub({ controller, features = [], now = Date.now, epoc
       if (sentChats.get(chatId) === state) return;
       flushChat(chatId); sentChats.set(chatId, state); publish('chat.updated', { chat });
     },
+    proposal: ({ deviceId, proposalId, state }) => publish('wallet.proposal', { proposalId, state }, { onlyDevice: deviceId }),
   };
   const unsubscribe = controller.onChatSignal(signal => handlers[signal.type](signal));
 
   const cursor = () => { flush(); return eventId(sequence); };
 
   // Events after lastEventId that this stream wants, or null when the phone must read everything again.
-  const missed = (lastEventId, chatId) => {
+  const missed = (lastEventId, stream) => {
     const [, lastEpoch, number] = EVENT_ID.exec(lastEventId || '') || [];
     const last = Number(number);
     if (lastEpoch !== epoch || last > sequence || last < droppedSequence) return null;
-    const events = kept.filter(e => e.sequence > last && (!e.onlyChat || e.onlyChat === chatId));
+    const events = kept.filter(e => e.sequence > last && isFor(e, stream));
     // A replay over the write limit would close the connection every time: send resync instead.
     return events.reduce((total, e) => total + e.bytes, 0) <= STREAM_LIMITS.waitingBytes - REPLAY_HEADROOM ? events : null;
   };
@@ -125,7 +128,7 @@ export function createEventHub({ controller, features = [], now = Date.now, epoc
     if (previous) close(previous, 'replaced');
     const stream = { deviceId, chatId, write, end, bufferedBytes, closed: false };
     send(stream, frame('hello', { protocol: 1, desktopVersion: VERSION, pingMs: STREAM_LIMITS.pingMs, ...(features.length ? { features } : {}) }));
-    const events = missed(lastEventId, chatId);
+    const events = missed(lastEventId, stream);
     if (events) for (const event of events) send(stream, event.text);
     else send(stream, frame('resync', {}, eventId(sequence)));
     if (!stream.closed) {

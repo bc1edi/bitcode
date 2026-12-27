@@ -10,12 +10,14 @@ import { TEST_NETWORKS, probeRlnNetwork } from "./rails/rgb.mjs";
 import { sendReview } from "./review.mjs";
 
 const isBitcoin = assetId => assetId === "btc";
-const withUnit = (units, { assetId, precision }) => `${formatUnits(units, precision)} ${isBitcoin(assetId) ? "BTC" : tokenUnit(assetId)}`;
+/** An exact amount with its unit. @param {string} units @param {{ assetId: string, precision: number }} asset */
+export const describeAmount = (units, { assetId, precision }) => `${formatUnits(units, precision)} ${isBitcoin(assetId) ? "BTC" : tokenUnit(assetId)}`;
 
-const describeAsset = asset => ({
+/** An asset as the agent reads it: the figures, exact display amounts and how the token was checked. @param {any} asset */
+export const describeAsset = asset => ({
   ...asset,
   ...(isBitcoin(asset.assetId) ? {} : { check: tokenCheck(asset) }),
-  display: { spendable: withUnit(asset.spendable, asset), incoming: withUnit(asset.incoming, asset), reserved: withUnit(asset.reserved, asset) },
+  display: { spendable: describeAmount(asset.spendable, asset), incoming: describeAmount(asset.incoming, asset), reserved: describeAmount(asset.reserved, asset) },
 });
 
 /**
@@ -33,7 +35,7 @@ export async function readFinanceWallet(config, { root = process.cwd(), fetchImp
   });
   return {
     at: now(), network, nodeUrl, assets: assets.map(describeAsset),
-    movements: movements.map(movement => ({ ...movement, display: withUnit(movement.amount, movement) })), errors,
+    movements: movements.map(movement => ({ ...movement, display: describeAmount(movement.amount, movement) })), errors,
   };
 }
 

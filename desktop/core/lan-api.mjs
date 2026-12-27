@@ -29,7 +29,8 @@ const checkChoice = ({ sat, model }) => {
 };
 
 const PROTOCOL_ERRORS = new Set([
-  ...EXPECTED_ERRORS, 'COPY_NOT_FOUND', 'COPY_WALLET_LIMIT', 'INTERNAL', 'INVALID_REQUEST', 'OUTCOME_UNKNOWN', 'REQUEST_ID_REUSED', 'ROUTE_NOT_FOUND', 'RUN_NOT_FOUND',
+  ...EXPECTED_ERRORS, 'COPY_NOT_FOUND', 'COPY_WALLET_LIMIT', 'INTERNAL', 'INVALID_REQUEST', 'OUTCOME_UNKNOWN',
+  'PROPOSAL_CLOSED', 'PROPOSAL_EXPIRED', 'PROPOSAL_NOT_FOUND', 'REQUEST_ID_REUSED', 'ROUTE_NOT_FOUND', 'RUN_NOT_FOUND',
 ]);
 
 export function createDeviceApi({ controller, requests, hub }) {
@@ -168,6 +169,8 @@ export function createDeviceApi({ controller, requests, hub }) {
       return ok(stored, stored.duplicate ? 200 : 201);
     },
     'GET /wallet/backup': ({ query, deviceId }) => ok(query.copy ? wallet.readCopy(deviceId, query.copy) : wallet.listCopies(deviceId)),
+    'GET /wallet/proposals': ({ deviceId }) => ok(wallet.listProposals(deviceId)),
+    'POST /wallet/proposals/:proposalId/outcome': ({ params, body, deviceId }) => ok(wallet.reportOutcome(deviceId, params.proposalId, body)),
   });
 
   const call = async ({ route, params = {}, query = {}, body, deviceId, path, isActive }) => {

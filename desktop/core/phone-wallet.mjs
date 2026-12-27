@@ -1,11 +1,13 @@
 // The wallets of the linked phones as Desktop knows them (docs/mobile-protocol.md, "Phone wallet"): what they share, their
-// encrypted copies and which one is "the phone wallet". Nothing here can ask a phone to share.
+// encrypted copies, the payments proposed to them and which one is "the phone wallet". Nothing here can ask a phone to share.
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
+import { describeAmount, describeAsset as describeForAgent } from '../../src/finance/wallet.mjs';
 import { catalogRank, cleanTicker, describeToken, readComparisons, verificationOf } from '../../src/rgb/tokens.mjs';
 import { createPhoneCopies } from './phone-wallet-copies.mjs';
 import { createDocument } from './phone-wallet-files.mjs';
-import { checkWalletCopy, checkWalletState } from './phone-wallet-messages.mjs';
+import { checkOutcome, checkProposal, checkWalletCopy, checkWalletState } from './phone-wallet-messages.mjs';
+import { createPhoneProposals } from './phone-wallet-proposals.mjs';
 import { fail } from './primitives.mjs';
 
 // Optional parts of the phone protocol, announced in `hello`.
@@ -14,14 +16,18 @@ export const WALLET_FEATURES = ['wallet.read'];
 const MOVEMENT_STATES = { pending: 'confirming', confirmed: 'done' };
 const NOTHING_SHARED = { at: null, assets: [], movements: [] };
 
-/** `compared` returns the tokens a person has verified on this computer. `changed` is called when the page has something new. */
-export function createPhoneWallet({ home, now = Date.now, compared = () => readComparisons(path.join(home, 'desktop', 'verified-tokens.json')), changed = () => {} }) {
+/**
+ * `compared` returns the tokens a person has verified on this computer, `changed` is called when the page has something new and
+ * `announce` when a phone has to hear about a proposal.
+ */
+export function createPhoneWallet({ home, now = Date.now, compared = () => readComparisons(path.join(home, 'desktop', 'verified-tokens.json')), changed = () => {}, announce = () => {} }) {
   const dir = path.join(home, 'desktop', 'phone-wallet'), devicesFile = path.join(home, 'desktop', 'lan-devices.json');
   const copies = createPhoneCopies({ dir, now });
   const ledger = createDocument({
-    file: path.join(dir, 'state.json'), initial: { version: 1, chosen: null, phones: {}, releases: [] },
-    isValid: ({ phones, releases }) => !!phones && typeof phones === 'object' && Array.isArray(releases),
+    file: path.join(dir, 'state.json'), initial: { version: 1, chosen: null, phones: {}, releases: [], proposals: [] },
+    isValid: ({ phones, releases, proposals }) => !!phones && typeof phones === 'object' && Array.isArray(releases) && Array.isArray(proposals),
   });
+  const proposals = createPhoneProposals({ ledger, now, announce: news => { announce(news); changed(); } });
   // Phones removed while their list may still name them, with the time they had been linked: linking one again makes a new entry.
   const removed = new Map();
 
@@ -35,6 +41,8 @@ export function createPhoneWallet({ home, now = Date.now, compared = () => readC
   const nameOf = deviceId => linkedPhones()?.find(phone => phone.deviceId === deviceId)?.name ?? null;
 
   function dropPhones(isDropped) {
+    // A failed write does not stop here: the next update saves both changes.
+    try { proposals.withdraw(({ deviceId }) => isDropped(deviceId)); } catch {}
     ledger.update(next => {
       for (const deviceId of Object.keys(next.phones)) if (isDropped(deviceId)) delete next.phones[deviceId];
       if (next.chosen && isDropped(next.chosen)) next.chosen = null;
@@ -44,9 +52,10 @@ export function createPhoneWallet({ home, now = Date.now, compared = () => readC
   // A new certificate or a list edited while Desktop was closed unlinks phones without telling: their data must go too.
   function current() {
     const { chosen, phones, releases } = ledger.read(), linked = linkedPhones();
+    const open = ledger.read().proposals.filter(({ state }) => state === 'open');
     if (linked) {
       const isUnlinked = deviceId => !linked.some(phone => phone.deviceId === deviceId);
-      if ([...Object.keys(phones), ...(chosen ? [chosen] : []), ...releases.map(({ to }) => to)].some(isUnlinked)) dropPhones(isUnlinked);
+      if ([...Object.keys(phones), ...(chosen ? [chosen] : []), ...releases.map(({ to }) => to), ...open.map(({ deviceId }) => deviceId)].some(isUnlinked)) dropPhones(isUnlinked);
     }
     return { ...ledger.read(), linked };
   }
@@ -62,6 +71,7 @@ export function createPhoneWallet({ home, now = Date.now, compared = () => readC
     const state = checkWalletState(body), stored = current().phones[deviceId];
     if (stored && state.revision <= stored.revision) return { sharing: stored.sharing, revision: stored.revision, receivedAt: stored.receivedAt };
     if (state.sharing) copies.report(deviceId, state);
+    if (!state.acceptsProposals) proposals.withdraw(proposal => proposal.deviceId === deviceId);
     const receivedAt = now(), { sharing, revision } = state;
     ledger.update(next => {
       next.phones[deviceId] = { sharing, revision, receivedAt, ...(sharing ? { sharedSince: stored?.sharedSince ?? receivedAt, state } : {}) };
@@ -124,6 +134,56 @@ export function createPhoneWallet({ home, now = Date.now, compared = () => readC
     };
   }
 
+  const acceptsProposals = (phones, deviceId) => phones[deviceId]?.state?.acceptsProposals === true;
+  const listProposals = deviceId => ({ proposals: acceptsProposals(current().phones, deviceId) ? proposals.signableOn(deviceId) : [] });
+  function reportOutcome(deviceId, proposalId, body) {
+    const answer = proposals.report(deviceId, proposalId, checkOutcome(body));
+    if (!answer.duplicate) changed();
+    return answer;
+  }
+
+  // ---- the agent: it reads what is shared and proposes, and has no other way in ----
+  function agentStatus({ chatId }) {
+    const shown = overview(), data = shown.status === 'unavailable' ? null : current(), phone = data && selectedPhone(data);
+    const state = shown.status === 'shared' ? data.phones[phone.deviceId].state : null;
+    return {
+      now: now(), ...shown, network: state?.network ?? null, assetsTruncated: state?.assetsTruncated ?? false, acceptsProposals: state?.acceptsProposals === true,
+      assets: shown.assets.map(describeForAgent),
+      movements: shown.movements.map(({ id, assetId, precision, direction, amount, state: progress, at }) => ({ id, assetId, direction, amount, display: describeAmount(amount, { assetId, precision }), state: progress, at })),
+      proposals: data ? proposals.list().filter(proposal => proposal.chatId === chatId).map(describeProposal) : [],
+    };
+  }
+  const describeProposal = ({ proposalId, assetId, amount, destination, reason, state, code, createdAt, expiresAt, updatedAt, closedAt }) =>
+    ({ proposalId, assetId, amount, destination, reason, state, code, createdAt, expiresAt, updatedAt, closedByUser: !!closedAt });
+  function agentPropose({ asset_id: assetId, amount, destination, reason, ...unknown }, { chatId, chatName }) {
+    if (Object.keys(unknown).length) throw fail('INVALID_PARAMS', 'Unknown parameter');
+    const payment = checkProposal({ assetId, amount, destination, reason }), data = current(), phone = data.linked && selectedPhone(data);
+    if (!phone || !data.phones[phone.deviceId]?.sharing) throw fail('PHONE_NOT_SHARED', 'No phone shares its wallet with this computer');
+    if (!acceptsProposals(data.phones, phone.deviceId)) throw fail('PROPOSALS_OFF', 'The phone does not accept payment proposals');
+    const token = data.phones[phone.deviceId].state.assets.find(asset => asset.assetId === assetId);
+    return describeProposal(proposals.create({
+      deviceId: phone.deviceId, phoneName: phone.name, chatId, chatName, ...payment, ticker: token ? cleanTicker(token.ticker) : null, precision: token?.precision ?? null,
+    }));
+  }
+  /** The tools a run can be offered now. Every call is checked again, because the phone can stop sharing in the meantime. */
+  function agentTools({ unattended, readOnly }) {
+    if (unattended) return [];
+    try {
+      const data = current(), phone = data.linked && selectedPhone(data), shared = phone && data.phones[phone.deviceId];
+      if (!shared?.sharing) return [];
+      return ['phone_wallet_status', ...(shared.state.acceptsProposals && !readOnly ? ['phone_payment_propose'] : [])];
+    } catch { return []; }
+  }
+  function agentCall(name, args, { unattended, readOnly, ...chat }) {
+    if (unattended) throw fail('FORBIDDEN', 'The phone wallet is not available in unattended chats');
+    if (!args || typeof args !== 'object' || Array.isArray(args)) throw fail('INVALID_PARAMS');
+    if (name === 'phone_wallet_status') return agentStatus(chat);
+    if (name !== 'phone_payment_propose') throw fail('FORBIDDEN', 'Unknown phone wallet tool');
+    if (readOnly) throw fail('FORBIDDEN', 'A read-only run cannot propose a payment');
+    return agentPropose(args, chat);
+  }
+
+  // ---- the user, from the Desktop window ----
   function requireLinked(deviceId, linked) {
     if (!linked) throw fail('UNAVAILABLE', 'The list of phones could not be read');
     if (!linked.some(phone => phone.deviceId === deviceId)) throw fail('NOT_FOUND', 'Unknown phone');
@@ -140,7 +200,7 @@ export function createPhoneWallet({ home, now = Date.now, compared = () => readC
     }
     return {
       chosen: data.chosen, selected: selectedPhone(data)?.deviceId ?? null,
-      phones: linked.map(({ deviceId, name, lastAccessAt }) => ({ deviceId, name, lastAccessAt, sharing: !!phones[deviceId]?.sharing, receivedAt: phones[deviceId]?.receivedAt ?? null })),
+      phones: linked.map(({ deviceId, name, lastAccessAt }) => ({ deviceId, name, lastAccessAt, sharing: !!phones[deviceId]?.sharing, acceptsProposals: acceptsProposals(phones, deviceId), receivedAt: phones[deviceId]?.receivedAt ?? null })),
       copies: [...owners.values()],
     };
   }
@@ -172,9 +232,24 @@ export function createPhoneWallet({ home, now = Date.now, compared = () => readC
     return listPhones();
   }
 
-  const methods = { 'wallet.choosePhone': choosePhone, 'wallet.deletePhoneCopy': deleteCopy, 'wallet.releasePhoneCopies': releaseCopies };
+  const allProposals = () => ({ proposals: proposals.list() });
+  function withdrawProposal({ proposalId }) {
+    proposals.withdrawByUser(proposalId);
+    return allProposals();
+  }
+  function closeProposal({ proposalId, confirmedId }) {
+    if (typeof proposalId !== 'string' || confirmedId !== proposalId) throw fail('INVALID_PARAMS', 'The proposal to close was not confirmed');
+    proposals.closeByUser(proposalId);
+    return allProposals();
+  }
+
+  const methods = {
+    'wallet.choosePhone': choosePhone, 'wallet.deletePhoneCopy': deleteCopy, 'wallet.releasePhoneCopies': releaseCopies,
+    'wallet.withdrawPhoneProposal': withdrawProposal, 'wallet.closePhoneProposal': closeProposal,
+  };
   return {
-    putState, putCopy, listCopies, readCopy, forget, overview,
-    methods: { 'wallet.phones': listPhones, ...methods }, human: Object.keys(methods),
+    putState, putCopy, listCopies, readCopy, listProposals, reportOutcome, forget, overview, agentTools, agentCall,
+    chatRemoved: chatId => proposals.withdraw(proposal => proposal.chatId === chatId), stop: proposals.stop,
+    methods: { 'wallet.phones': listPhones, 'wallet.phoneProposals': allProposals, ...methods }, human: Object.keys(methods),
   };
 }
