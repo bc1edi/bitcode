@@ -26,7 +26,7 @@ class RetryTest {
   private fun assetDoubt(): String {
     library.tokens = 5_000_000uL
     library.colored = 11_000uL
-    library.coins = listOf(ColoredCoin("a", true))
+    library.coins = listOf(ColoredCoin("a", 1_000uL, true))
     phone.refresh()
     library.onSend = { fail(WalletErrorCode.SERVER_UNREACHABLE) }
     val txid = phone.confirm(phone.prepare("1", TOKEN, "rgb:invoice").id).txid

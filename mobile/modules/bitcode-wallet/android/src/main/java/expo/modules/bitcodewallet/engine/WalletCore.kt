@@ -158,9 +158,25 @@ internal class WalletCore(
     if (!isOwned && catalog.find(assetId) == null) fail(WalletErrorCode.ASSET_UNKNOWN)
     val expiresAt = now() / 1000 + INVOICE_LIFE_S
     // rgb-lib names in an invoice only the assets it already knows, so the first one is left open.
-    val invoice = ledger.newInvoice(assetId.takeIf { isOwned }, value, expiresAt, requireState().servers.rgbProxyUrl)
+    fun request(isBlinded: Boolean) = ReceiveTarget(
+      assetId, ledger.newInvoice(assetId.takeIf { isOwned }, value, expiresAt, requireState().servers.rgbProxyUrl, isBlinded),
+      expiresAt * 1000, payerAddsSats = !isBlinded
+    )
+    val target = try { request(isBlinded = hasReserveToSpare(ledger)) } catch (e: WalletFailure) {
+      if (e.code != WalletErrorCode.INSUFFICIENT_SATS) throw e
+      request(isBlinded = false)
+    }
     updateView(ledger)
-    ReceiveTarget(assetId, invoice, expiresAt * 1000)
+    target
+  }
+
+  /**
+   * A blinded request locks a reserve until it ends, and sending needs one: another must stay free. The coins of a
+   * payment on its way still look free to rgb-lib, so while there is one no reserve is spared.
+   */
+  private fun hasReserveToSpare(ledger: Ledger): Boolean {
+    if (ledger.transfers().any { !it.isIncoming && (it.state == TransferState.PREPARED || it.state == TransferState.WAITING) }) return false
+    return ledger.coloredCoins().count { !it.hasAssets && !it.isPromised && it.sats >= MIN_RESERVE_SATS } >= 2
   }
 
   suspend fun prepareSend(request: SendRequest): SendReview = exclusive {
@@ -560,6 +576,8 @@ internal class WalletCore(
     const val REVIEW_LIFE_MS = 120_000L
     const val CARRIER_SATS = 1_000uL
     const val RESERVE_SATS = 10_000uL
+    /** Below this a coin may not pay for a transfer, so it does not count as a reserve. */
+    const val MIN_RESERVE_SATS = 2_000uL
     /** The last date that JavaScript can hold. */
     private const val MAX_DATE_S = 8_640_000_000_000L
     private const val INVOICE_LIFE_S = 24 * 3600L

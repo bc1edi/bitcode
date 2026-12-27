@@ -148,9 +148,11 @@ private class RgbLibLedger(private val wallet: Wallet) : Ledger {
 
   override fun newAddress(): String = translated { wallet.getAddress() }
 
-  override fun newInvoice(assetId: String?, amount: ULong?, expiresAt: Long, proxyUrl: String): String = translated {
+  override fun newInvoice(assetId: String?, amount: ULong?, expiresAt: Long, proxyUrl: String, isBlinded: Boolean): String = translated {
     val assignment = amount?.let { Assignment.Fungible(it) } ?: Assignment.Any
-    wallet.witnessReceive(
+    if (isBlinded) wallet.blindReceive(
+      connected(), assetId, assignment, ReceiveAmountPolicy.WHATEVER, expiresAt.toULong(), listOf(proxyUrl), CONFIRMATIONS, null, null
+    ).invoice else wallet.witnessReceive(
       connected(), assetId, assignment, ReceiveAmountPolicy.WHATEVER, expiresAt.toULong(), listOf(proxyUrl), CONFIRMATIONS, null, null, null
     ).invoice
   }
@@ -166,12 +168,12 @@ private class RgbLibLedger(private val wallet: Wallet) : Ledger {
       all.ifa.orEmpty().map { assetOf(it.assetId, it.ticker.orEmpty(), it.name, it.precision, it.balance, it.initialSupply, it.timestamp) }
   }
 
-  override fun coloredCoins(): List<ColoredCoin> = translated {
-    wallet.listUnspents(null, false, true).filter { it.utxo.colorable && it.utxo.exists }
   private fun assetOf(id: String, ticker: String, name: String, precision: UByte, balance: Balance, issued: ULong, createdAt: Long) =
     LedgerAsset(id, ticker, name, precision.toInt(), balance.spendable, balance.settled, balance.future, issued, createdAt)
 
-      .map { ColoredCoin(it.utxo.outpoint.txid, it.rgbAllocations.isNotEmpty()) }
+  override fun coloredCoins(): List<ColoredCoin> = translated {
+    wallet.listUnspents(null, false, true).filter { it.utxo.colorable && it.utxo.exists }
+      .map { ColoredCoin(it.utxo.outpoint.txid, it.utxo.btcAmount, it.rgbAllocations.isNotEmpty(), it.pendingBlinded > 0u) }
   }
 
   override fun transactions(): List<LedgerTransaction> = translated {

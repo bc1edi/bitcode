@@ -119,13 +119,15 @@ internal class Counterparty : AutoCloseable {
     wallet.createUtxos(online, false, 6u, 5_000u, 2uL, false)
     Regtest.mine()
     val issued = wallet.issueAssetNia("TUSD", "Test dollar", 6u, listOf(1_000_000_000uL))
-    asset = AssetInfo(issued.assetId, "TUSD", "Test dollar", 6, AssetInfo.KALEIDOSWAP_TEST)
+    asset = AssetInfo(issued.assetId, "TUSD", "Test dollar", 6, AssetInfo.KALEIDOSWAP_TEST, 1_000_000_000uL, issued.timestamp * 1000)
   }
 
   fun pay(invoice: String, amount: ULong) {
     val data = RgbInvoice(invoice).use { it.invoiceData() }
+    // A blinded recipient already has the sats.
+    val witness = WitnessData(1_000uL, null).takeIf { WitnessRecipient.scriptOf(data.recipientId) != null }
     val recipient = Recipient(
-      data.recipientId, WitnessData(1_000uL, null), Assignment.Fungible(amount), data.transportEndpoints, data.publicKey, data.encryption,
+      data.recipientId, witness, Assignment.Fungible(amount), data.transportEndpoints, data.publicKey, data.encryption,
       data.expirationTimestamp
     )
     wallet.send(online, mapOf(asset.id to listOf(recipient)), false, 2uL, 1u, Regtest.hours(1), Regtest.PROXY)
@@ -244,7 +246,8 @@ internal class TestPhone(
   }
 
   fun address() = runBlocking { core.receive(BITCOIN, null) }.text
-  fun invoice(assetId: String, amount: String?) = runBlocking { core.receive(assetId, amount) }.text
+  fun receive(assetId: String, amount: String?) = runBlocking { core.receive(assetId, amount) }
+  fun invoice(assetId: String, amount: String?) = receive(assetId, amount).text
   fun refresh() = runBlocking { core.refresh() }
   fun view() = runBlocking { core.view() }
   fun sats() = view().balances[0]

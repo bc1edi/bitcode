@@ -58,8 +58,8 @@ internal data class EngineStatus(
   val isMissingAssets: Boolean
 )
 
-internal data class ReceiveTarget(val assetId: String, val text: String, val expiresAt: Long?) {
-  fun toMap() = mapOf("assetId" to assetId, "text" to text, "expiresAt" to expiresAt)
+internal data class ReceiveTarget(val assetId: String, val text: String, val expiresAt: Long?, val payerAddsSats: Boolean = false) {
+  fun toMap() = mapOf("assetId" to assetId, "text" to text, "expiresAt" to expiresAt, "payerAddsSats" to payerAddsSats)
 }
 
 /** Blocks within which the transaction should confirm. A Mutinynet block takes thirty seconds. */

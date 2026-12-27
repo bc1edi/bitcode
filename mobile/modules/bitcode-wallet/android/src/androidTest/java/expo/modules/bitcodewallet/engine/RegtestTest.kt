@@ -187,6 +187,48 @@ class RegtestTest {
     assertEquals(992_000_000uL, other.balance())
   }
 
+  @Test fun aRequestIsBlindedOnlyWhileAnotherReserveStaysFree() {
+    val other = Counterparty().closing()
+    val phone = TestPhone(known = { listOf(other.asset) }).closing().start().fund()
+    phone.reserve()
+    val first = phone.receive(other.asset.id, "9000000")
+    assertTrue(first.payerAddsSats)
+    other.pay(first.text, 9_000_000uL)
+    settle(phone, other)
+
+    phone.reserve()
+    val blinded = phone.receive(other.asset.id, "1000000")
+    assertFalse(blinded.payerAddsSats)
+    // The first request has promised one of the two reserves.
+    assertTrue(phone.receive(other.asset.id, "1").payerAddsSats)
+    // The other one still pays for a payment, before the request is paid.
+    assertTrue(phone.confirm(phone.prepare("2000000", other.blindedInvoice(2_000_000uL), other.asset.id).id).isSent)
+    settle(phone, other)
+    other.pay(blinded.text, 1_000_000uL)
+    settle(phone, other)
+    assertEquals(8_000_000uL, phone.tokens(other.asset)?.spendable)
+    val received = phone.view().movements.filter { it.isIncoming && it.asset.id == other.asset.id }
+    assertEquals(listOf(1_000_000uL, 9_000_000uL), received.map { it.amount })
+  }
+
+  @Test fun aTokenStillToBeVerifiedCanBeSent() {
+    val other = Counterparty().closing()
+    var listed = listOf(other.asset)
+    val phone = TestPhone(known = { listed }).closing().start().fund()
+    other.pay(phone.invoice(other.asset.id, "9000000"), 9_000_000uL)
+    settle(phone, other)
+    phone.reserve()
+    // As if no list had ever named it.
+    listed = emptyList()
+    File(phone.root, "catalog").deleteRecursively()
+    phone.refresh()
+    val review = phone.prepare("1000000", other.blindedInvoice(1_000_000uL), other.asset.id)
+    assertEquals(other.asset.copy(source = AssetInfo.UNKNOWN), review.asset)
+    assertTrue(phone.confirm(review.id).isSent)
+    settle(phone, other)
+    assertEquals(8_000_000uL, phone.tokens(other.asset)?.spendable)
+  }
+
   @Test fun aForgottenReviewFreesItsCoins() {
     val phone = TestPhone().closing().start().fund()
     phone.prepare("20000", Regtest.address())

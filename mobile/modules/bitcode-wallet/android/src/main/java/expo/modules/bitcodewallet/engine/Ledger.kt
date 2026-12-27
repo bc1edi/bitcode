@@ -49,7 +49,8 @@ internal data class LedgerAsset(
   /** Declared by whoever issued it. [createdAt] is in seconds. */
   val issued: ULong, val createdAt: Long
 )
-internal data class ColoredCoin(val txid: String, val hasAssets: Boolean)
+/** [isPromised] when an open blinded request has already named it: the asset of that request will arrive there. */
+internal data class ColoredCoin(val txid: String, val sats: ULong, val hasAssets: Boolean, val isPromised: Boolean = false)
 
 internal enum class TransactionKind { INCOMING, SEND, RESERVE, ASSET }
 internal data class LedgerTransaction(
@@ -84,7 +85,8 @@ internal interface Ledger : AutoCloseable {
   fun refresh(closesExpired: Boolean)
 
   fun newAddress(): String
-  fun newInvoice(assetId: String?, amount: ULong?, expiresAt: Long, proxyUrl: String): String
+  /** [isBlinded] promises a coin of this wallet until the end of the request; otherwise the payer adds the sats. */
+  fun newInvoice(assetId: String?, amount: ULong?, expiresAt: Long, proxyUrl: String, isBlinded: Boolean): String
 
   fun funds(): BitcoinFunds
   fun assets(): List<LedgerAsset>
