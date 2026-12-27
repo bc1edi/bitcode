@@ -5,6 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import { bitcodeHome } from "./paths.mjs";
 import { projectRoot, resolveWorkspacePath, relativeProjectPath } from "./project.mjs";
+import { confinedGit, isProtected } from "./shell-boundary.mjs";
 
 const ignored = new Set([".git", "node_modules"]);
 const EXCLUDED_DIRS = new Set([".bitcode", ".aws", ".ssh", ".gnupg"]);
@@ -88,7 +89,8 @@ export function isExcludedCheckpointPath(relPath, root = null, extraHome = null)
 export const CHECKPOINT_LIMITS = Object.freeze({ files: 20000, bytes: 512 * 1024 * 1024 });
 class WorkspaceTooLarge extends Error {}
 function runGit(root, args) {
-  try { return execFileSync("git", ["-C", root, ...args], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }); } catch { return null; }
+  const command = confinedGit(args, root);
+  try { return execFileSync(command.file, command.args, { cwd: root, env: command.env, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }); } catch { return null; }
 }
 function isGit(root) { return runGit(root, ["rev-parse", "--is-inside-work-tree"])?.trim() === "true"; }
 function walk(root, base = root, out = new Set(), budget = null) {
@@ -154,7 +156,7 @@ export class TurnCheckpoint {
     for (const rel of files) this.capture(rel);
     if (this.git) {
       const index = runGit(this.root, ["rev-parse", "--git-path", "index"])?.trim();
-      if (index) { this.index = path.resolve(this.root, index); if (existsSync(this.index)) { const target = path.join(this.dir, "index-before"); copyFileSync(this.index, target); } }
+      if (index && !isProtected(path.resolve(this.root, index))) { this.index = path.resolve(this.root, index); if (existsSync(this.index)) { const target = path.join(this.dir, "index-before"); copyFileSync(this.index, target); } }
     }
     this.recordProtected(tc);
   }
@@ -196,7 +198,8 @@ export class TurnCheckpoint {
     if (this.oversized) return OVERSIZED;
     const current = path.join(this.dir, "current"); removeOne(current); mkdirSync(current, { recursive: true });
     for (const rel of walk(this.root)) copyOne(path.join(this.root, rel), path.join(current, rel));
-    try { return execFileSync("git", ["diff", "--no-index", "--no-ext-diff", "--color=always", path.join(this.dir, "before"), current], { encoding: "utf8", maxBuffer: 2 * 1024 * 1024 }); }
+    const command = confinedGit(["diff", "--no-index", "--no-ext-diff", "--color=always", path.join(this.dir, "before"), current], this.root);
+    try { return execFileSync(command.file, command.args, { cwd: this.root, env: command.env, encoding: "utf8", maxBuffer: 2 * 1024 * 1024 }); }
     catch (err) { return String(err.stdout || "[no changes]").replaceAll(this.dir + "/before", "checkpoint").replaceAll(current, "."); }
   }
   undo() {

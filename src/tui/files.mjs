@@ -2,6 +2,7 @@
 import { execFileSync } from "node:child_process";
 import { readdirSync } from "node:fs";
 import path from "node:path";
+import { confinedGit } from "../shell-boundary.mjs";
 
 const LIMIT = 5000;
 const SKIP = new Set([".git", "node_modules", "dist", "build", ".next", "target", ".venv", "__pycache__"]);
@@ -22,7 +23,8 @@ function walk(root, dir = "", depth = 0, out = []) {
 
 export function projectFiles(root) {
   try {
-    const listed = execFileSync("git", ["ls-files", "--cached", "--others", "--exclude-standard"], { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"], maxBuffer: 8 << 20 });
+    const command = confinedGit(["ls-files", "--cached", "--others", "--exclude-standard"], root);
+    const listed = execFileSync(command.file, command.args, { cwd: root, env: command.env, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"], maxBuffer: 8 << 20 });
     return listed.split("\n").filter(Boolean).slice(0, LIMIT);
   } catch {
     return walk(root);
