@@ -34,10 +34,10 @@ const num = v => typeof v === 'bigint' ? Number(v) : v;
 
 // What the user reads when the configured node cannot serve the app yet.
 const NOT_READY = {
-  locked: url => `The RGB wallet at ${url} is locked: it needs its password after every node restart. Unlock it from Bitcoin → RGB, or run: kaleido --node-url ${url} node unlock`,
-  uninitialized: url => `The RGB node at ${url} has no wallet yet. Create one from Bitcoin → RGB, or run: kaleido --node-url ${url} node init`,
+  locked: url => `The RGB wallet at ${url} is locked: it needs its password after every node restart. Unlock it from the Node page, or run: kaleido --node-url ${url} node unlock`,
+  uninitialized: url => `The RGB node at ${url} has no wallet yet. Create one from the Node page, or run: kaleido --node-url ${url} node init`,
   busy: url => `The RGB node at ${url} is unlocking and syncing; try again in a few minutes`,
-  stopped: url => `The RGB node at ${url} is not running. Start it from Bitcoin → RGB (Docker)`,
+  stopped: url => `The RGB node at ${url} is not running. Start it from the Node page (Docker)`,
 };
 
 export function createRgb({ config, fetchImpl = fetch, mcpToolsImpl = mcpTools, wdkAccountImpl = wdkAccount,

@@ -31,7 +31,7 @@ const it = {
 
   fin_rgbState_connected: 'pronto', fin_rgbState_locked: 'bloccato', fin_rgbState_uninitialized: 'senza wallet', fin_rgbState_busy: 'in sblocco', fin_rgbState_stopped: 'spento', fin_rgbState_error: 'errore',
   termClosed: 'terminale chiuso', termSshClosed: 'ssh chiuso',
-  E_RGB_LOCKED: 'Il wallet RGB è bloccato: sbloccalo da Bitcoin → RGB, poi riprova.', E_RGB_UNINITIALIZED: 'Il nodo RGB non ha ancora un wallet: crealo da Bitcoin → RGB.', E_RGB_BUSY: 'Il nodo RGB si sta sbloccando: riprova tra qualche minuto.', E_RGB_STOPPED: 'Il nodo RGB è spento: avvialo da Bitcoin → RGB.', E_RGB_NO_FIX: 'Per questa azione serve kaleido-cli o il file Docker Compose del nodo in ~/.kaleido.',
+  E_RGB_LOCKED: 'Il wallet RGB è bloccato: sbloccalo dalla pagina Nodo, poi riprova.', E_RGB_UNINITIALIZED: 'Il nodo RGB non ha ancora un wallet: crealo dalla pagina Nodo.', E_RGB_BUSY: 'Il nodo RGB si sta sbloccando: riprova tra qualche minuto.', E_RGB_STOPPED: 'Il nodo RGB è spento: avvialo dalla pagina Nodo.', E_RGB_NO_FIX: 'Per questa azione serve kaleido-cli o il file Docker Compose del nodo in ~/.kaleido.',
   fin_fees: 'Commissioni', fin_fast: 'veloce', fin_30m: '30 min', fin_1h: '1 ora', fin_eco: 'economica', fin_height: 'altezza',
 
 
@@ -164,7 +164,7 @@ const en = {
 
   fin_rgbState_connected: 'ready', fin_rgbState_locked: 'locked', fin_rgbState_uninitialized: 'no wallet', fin_rgbState_busy: 'unlocking', fin_rgbState_stopped: 'not running', fin_rgbState_error: 'error',
   termClosed: 'terminal closed', termSshClosed: 'ssh closed',
-  E_RGB_LOCKED: 'The RGB wallet is locked: unlock it from Bitcoin → RGB, then try again.', E_RGB_UNINITIALIZED: 'The RGB node has no wallet yet: create it from Bitcoin → RGB.', E_RGB_BUSY: 'The RGB node is unlocking: try again in a few minutes.', E_RGB_STOPPED: 'The RGB node is not running: start it from Bitcoin → RGB.', E_RGB_NO_FIX: 'This action needs kaleido-cli or the node’s Docker Compose file in ~/.kaleido.',
+  E_RGB_LOCKED: 'The RGB wallet is locked: unlock it from the Node page, then try again.', E_RGB_UNINITIALIZED: 'The RGB node has no wallet yet: create it from the Node page.', E_RGB_BUSY: 'The RGB node is unlocking: try again in a few minutes.', E_RGB_STOPPED: 'The RGB node is not running: start it from the Node page.', E_RGB_NO_FIX: 'This action needs kaleido-cli or the node’s Docker Compose file in ~/.kaleido.',
   fin_fees: 'Fees', fin_fast: 'fast', fin_30m: '30 min', fin_1h: '1 hour', fin_eco: 'economy', fin_height: 'height', fin_txs: 'Transactions', fin_proposals: 'Proposals',
   fin_loading: 'Verifying connections…',
   fit_gpu: 'GPU', fit_ram: 'RAM', fit_tight: 'tight', 'fit_too-big': 'too big', fitHint_gpu: 'fits in GPU memory', fitHint_ram: 'fits in RAM with headroom for the system',
