@@ -1,0 +1,342 @@
+[
+  {
+    "name": "fee chosen by the agent",
+    "schema": "Proposal",
+    "refusedBy": "schema",
+    "value": {
+      "proposalId": "7b1f0c52-6a3d-4e8f-9c21-0d4e5f6a7b8c",
+      "chatId": "2026-12-23T19-40-11-204Z-a1b2c3",
+      "chatName": "Pay the test invoice",
+      "assetId": "btc",
+      "amount": "25000",
+      "destination": "tb1qw508d6qejxtdg4y5r3zarvary0c5xw7kxpjzsx",
+      "reason": "Test invoice 12",
+      "state": "open",
+      "createdAt": 1798390800000,
+      "expiresAt": 1798391400000,
+      "expiresInMs": 598000,
+      "feeRate": "fast"
+    }
+  },
+  {
+    "name": "ticker chosen by Desktop",
+    "schema": "Proposal",
+    "refusedBy": "schema",
+    "value": {
+      "proposalId": "7b1f0c52-6a3d-4e8f-9c21-0d4e5f6a7b8c",
+      "chatId": "2026-12-23T19-40-11-204Z-a1b2c3",
+      "chatName": "Pay the test invoice",
+      "assetId": "btc",
+      "amount": "25000",
+      "destination": "tb1qw508d6qejxtdg4y5r3zarvary0c5xw7kxpjzsx",
+      "reason": "Test invoice 12",
+      "state": "open",
+      "createdAt": 1798390800000,
+      "expiresAt": 1798391400000,
+      "expiresInMs": 598000,
+      "ticker": "USDT"
+    }
+  },
+  {
+    "name": "verification decided by Desktop",
+    "schema": "Proposal",
+    "refusedBy": "schema",
+    "value": {
+      "proposalId": "7b1f0c52-6a3d-4e8f-9c21-0d4e5f6a7b8c",
+      "chatId": "2026-12-23T19-40-11-204Z-a1b2c3",
+      "chatName": "Pay the test invoice",
+      "assetId": "btc",
+      "amount": "25000",
+      "destination": "tb1qw508d6qejxtdg4y5r3zarvary0c5xw7kxpjzsx",
+      "reason": "Test invoice 12",
+      "state": "open",
+      "createdAt": 1798390800000,
+      "expiresAt": 1798391400000,
+      "expiresInMs": 598000,
+      "verification": {
+        "method": "catalog",
+        "at": null
+      }
+    }
+  },
+  {
+    "name": "zero amount",
+    "schema": "Proposal",
+    "refusedBy": "schema",
+    "value": {
+      "proposalId": "7b1f0c52-6a3d-4e8f-9c21-0d4e5f6a7b8c",
+      "chatId": "2026-12-23T19-40-11-204Z-a1b2c3",
+      "chatName": "Pay the test invoice",
+      "assetId": "btc",
+      "amount": "0",
+      "destination": "tb1qw508d6qejxtdg4y5r3zarvary0c5xw7kxpjzsx",
+      "reason": "Test invoice 12",
+      "state": "open",
+      "createdAt": 1798390800000,
+      "expiresAt": 1798391400000,
+      "expiresInMs": 598000
+    }
+  },
+  {
+    "name": "amount as a number",
+    "schema": "Proposal",
+    "refusedBy": "schema",
+    "value": {
+      "proposalId": "7b1f0c52-6a3d-4e8f-9c21-0d4e5f6a7b8c",
+      "chatId": "2026-12-23T19-40-11-204Z-a1b2c3",
+      "chatName": "Pay the test invoice",
+      "assetId": "btc",
+      "amount": 25000,
+      "destination": "tb1qw508d6qejxtdg4y5r3zarvary0c5xw7kxpjzsx",
+      "reason": "Test invoice 12",
+      "state": "open",
+      "createdAt": 1798390800000,
+      "expiresAt": 1798391400000,
+      "expiresInMs": 598000
+    }
+  },
+  {
+    "name": "amount with decimals",
+    "schema": "Proposal",
+    "refusedBy": "schema",
+    "value": {
+      "proposalId": "7b1f0c52-6a3d-4e8f-9c21-0d4e5f6a7b8c",
+      "chatId": "2026-12-23T19-40-11-204Z-a1b2c3",
+      "chatName": "Pay the test invoice",
+      "assetId": "btc",
+      "amount": "0.00025",
+      "destination": "tb1qw508d6qejxtdg4y5r3zarvary0c5xw7kxpjzsx",
+      "reason": "Test invoice 12",
+      "state": "open",
+      "createdAt": 1798390800000,
+      "expiresAt": 1798391400000,
+      "expiresInMs": 598000
+    }
+  },
+  {
+    "name": "ticker in place of the contract ID",
+    "schema": "Proposal",
+    "refusedBy": "schema",
+    "value": {
+      "proposalId": "7b1f0c52-6a3d-4e8f-9c21-0d4e5f6a7b8c",
+      "chatId": "2026-12-23T19-40-11-204Z-a1b2c3",
+      "chatName": "Pay the test invoice",
+      "assetId": "USDT",
+      "amount": "25000",
+      "destination": "tb1qw508d6qejxtdg4y5r3zarvary0c5xw7kxpjzsx",
+      "reason": "Test invoice 12",
+      "state": "open",
+      "createdAt": 1798390800000,
+      "expiresAt": 1798391400000,
+      "expiresInMs": 598000
+    }
+  },
+  {
+    "name": "destination with a space",
+    "schema": "Proposal",
+    "refusedBy": "schema",
+    "value": {
+      "proposalId": "7b1f0c52-6a3d-4e8f-9c21-0d4e5f6a7b8c",
+      "chatId": "2026-12-23T19-40-11-204Z-a1b2c3",
+      "chatName": "Pay the test invoice",
+      "assetId": "btc",
+      "amount": "25000",
+      "destination": "tb1qw508d6qe jxtdg4y5r3zarvary0c5xw7kxpjzsx",
+      "reason": "Test invoice 12",
+      "state": "open",
+      "createdAt": 1798390800000,
+      "expiresAt": 1798391400000,
+      "expiresInMs": 598000
+    }
+  },
+  {
+    "name": "blank reason",
+    "schema": "Proposal",
+    "refusedBy": "schema",
+    "value": {
+      "proposalId": "7b1f0c52-6a3d-4e8f-9c21-0d4e5f6a7b8c",
+      "chatId": "2026-12-23T19-40-11-204Z-a1b2c3",
+      "chatName": "Pay the test invoice",
+      "assetId": "btc",
+      "amount": "25000",
+      "destination": "tb1qw508d6qejxtdg4y5r3zarvary0c5xw7kxpjzsx",
+      "reason": "   ",
+      "state": "open",
+      "createdAt": 1798390800000,
+      "expiresAt": 1798391400000,
+      "expiresInMs": 598000
+    }
+  },
+  {
+    "name": "valid for an hour",
+    "schema": "Proposal",
+    "refusedBy": "schema",
+    "value": {
+      "proposalId": "7b1f0c52-6a3d-4e8f-9c21-0d4e5f6a7b8c",
+      "chatId": "2026-12-23T19-40-11-204Z-a1b2c3",
+      "chatName": "Pay the test invoice",
+      "assetId": "btc",
+      "amount": "25000",
+      "destination": "tb1qw508d6qejxtdg4y5r3zarvary0c5xw7kxpjzsx",
+      "reason": "Test invoice 12",
+      "state": "open",
+      "createdAt": 1798390800000,
+      "expiresAt": 1798391400000,
+      "expiresInMs": 3600000
+    }
+  },
+  {
+    "name": "confirmation decided by Desktop",
+    "schema": "Proposal",
+    "refusedBy": "schema",
+    "value": {
+      "proposalId": "7b1f0c52-6a3d-4e8f-9c21-0d4e5f6a7b8c",
+      "chatId": "2026-12-23T19-40-11-204Z-a1b2c3",
+      "chatName": "Pay the test invoice",
+      "assetId": "btc",
+      "amount": "25000",
+      "destination": "tb1qw508d6qejxtdg4y5r3zarvary0c5xw7kxpjzsx",
+      "reason": "Test invoice 12",
+      "state": "open",
+      "createdAt": 1798390800000,
+      "expiresAt": 1798391400000,
+      "expiresInMs": 598000,
+      "approved": true
+    }
+  },
+  {
+    "name": "two proposals at once",
+    "schema": "ProposalsResponse",
+    "refusedBy": "schema",
+    "value": {
+      "proposals": [
+        {
+          "proposalId": "7b1f0c52-6a3d-4e8f-9c21-0d4e5f6a7b8c",
+          "chatId": "2026-12-23T19-40-11-204Z-a1b2c3",
+          "chatName": "Pay the test invoice",
+          "assetId": "btc",
+          "amount": "25000",
+          "destination": "tb1qw508d6qejxtdg4y5r3zarvary0c5xw7kxpjzsx",
+          "reason": "Test invoice 12",
+          "state": "open",
+          "createdAt": 1798390800000,
+          "expiresAt": 1798391400000,
+          "expiresInMs": 598000
+        },
+        {
+          "proposalId": "1c2d3e4f-5a6b-4c7d-8e9f-0a1b2c3d4e5f",
+          "chatId": "2026-12-23T19-40-11-204Z-a1b2c3",
+          "chatName": "Pay the test invoice",
+          "assetId": "btc",
+          "amount": "25000",
+          "destination": "tb1qw508d6qejxtdg4y5r3zarvary0c5xw7kxpjzsx",
+          "reason": "Test invoice 12",
+          "state": "open",
+          "createdAt": 1798390800000,
+          "expiresAt": 1798391400000,
+          "expiresInMs": 598000
+        }
+      ]
+    }
+  },
+  {
+    "name": "txid in an outcome",
+    "schema": "OutcomeRequest",
+    "refusedBy": "schema",
+    "value": {
+      "state": "sent",
+      "txid": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    }
+  },
+  {
+    "name": "failure without a code",
+    "schema": "OutcomeRequest",
+    "refusedBy": "schema",
+    "value": {
+      "state": "failed"
+    }
+  },
+  {
+    "name": "free text in a failure",
+    "schema": "OutcomeRequest",
+    "refusedBy": "schema",
+    "value": {
+      "state": "failed",
+      "code": "OTHER",
+      "detail": "example"
+    }
+  },
+  {
+    "name": "approval as an outcome",
+    "schema": "OutcomeRequest",
+    "refusedBy": "schema",
+    "value": {
+      "state": "approved"
+    }
+  },
+  {
+    "name": "amount in the event",
+    "schema": "ProposalEvent",
+    "refusedBy": "schema",
+    "value": {
+      "id": "9f2c4e6a8b0d1f35.60",
+      "event": "wallet.proposal",
+      "data": {
+        "proposalId": "7b1f0c52-6a3d-4e8f-9c21-0d4e5f6a7b8c",
+        "state": "open",
+        "amount": "25000"
+      }
+    }
+  },
+  {
+    "name": "BIP21 link as destination",
+    "schema": "Proposal",
+    "refusedBy": "rule",
+    "rule": "plain destination",
+    "value": {
+      "proposalId": "7b1f0c52-6a3d-4e8f-9c21-0d4e5f6a7b8c",
+      "chatId": "2026-12-23T19-40-11-204Z-a1b2c3",
+      "chatName": "Pay the test invoice",
+      "assetId": "btc",
+      "amount": "25000",
+      "destination": "bitcoin:tb1qw508d6qejxtdg4y5r3zarvary0c5xw7kxpjzsx?amount=0.5",
+      "reason": "Test invoice 12",
+      "state": "open",
+      "createdAt": 1798390800000,
+      "expiresAt": 1798391400000,
+      "expiresInMs": 598000
+    }
+  },
+  {
+    "name": "same id with another amount",
+    "schema": "Proposal",
+    "refusedBy": "rule",
+    "rule": "unchanged proposal",
+    "value": {
+      "proposalId": "7b1f0c52-6a3d-4e8f-9c21-0d4e5f6a7b8c",
+      "chatId": "2026-12-23T19-40-11-204Z-a1b2c3",
+      "chatName": "Pay the test invoice",
+      "assetId": "btc",
+      "amount": "26000",
+      "destination": "tb1qw508d6qejxtdg4y5r3zarvary0c5xw7kxpjzsx",
+      "reason": "Test invoice 12",
+      "state": "open",
+      "createdAt": 1798390800000,
+      "expiresAt": 1798391400000,
+      "expiresInMs": 598000
+    },
+    "first": {
+      "proposalId": "7b1f0c52-6a3d-4e8f-9c21-0d4e5f6a7b8c",
+      "chatId": "2026-12-23T19-40-11-204Z-a1b2c3",
+      "chatName": "Pay the test invoice",
+      "assetId": "btc",
+      "amount": "25000",
+      "destination": "tb1qw508d6qejxtdg4y5r3zarvary0c5xw7kxpjzsx",
+      "reason": "Test invoice 12",
+      "state": "open",
+      "createdAt": 1798390800000,
+      "expiresAt": 1798391400000,
+      "expiresInMs": 598000
+    }
+  }
+]
