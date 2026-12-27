@@ -221,7 +221,7 @@ ${js(D).replace(/^/gm, '  ')}
 // web app manifest for the site (Vercel serves only site/public)
 const manifest = {
   name: tokens.brand.name, short_name: tokens.brand.name, description: tokens.brand.taglines.en,
-  start_url: '/', display: 'standalone', background_color: D.canvas, theme_color: L.canvas,
+  start_url: '/', display: 'standalone', background_color: W.color.canvas, theme_color: W.color.canvas,
   icons: [
     { src: '/icon-192.png', sizes: '192x192', type: 'image/png' },
     { src: '/icon-512.png', sizes: '512x512', type: 'image/png' },

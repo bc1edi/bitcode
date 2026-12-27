@@ -1,0 +1,112 @@
+{
+  "brand": {
+    "name": { "$value": "bitcode", "$type": "string" },
+    "org": { "$value": "bc1edi", "$type": "string" },
+    "tagline": { "$value": "Not your code, not your Sats.", "$type": "string" },
+    "site": { "$value": "https://bitcode-agent.vercel.app/", "$type": "string" }
+  },
+  "color": {
+    "$type": "color",
+    "brand": {
+      "accent": { "$value": "#f7931a", "$description": "Bitcoin orange — the sole brand accent" },
+      "accentActive": { "$value": "#d97b0f", "$description": "Pressed/active orange state" },
+      "onAccent": { "$value": "#181a20", "$description": "Text/icon on orange surface (dark/app)" },
+      "onAccentWeb": { "$value": "#0b0e11", "$description": "Text/icon on orange surface (web)" },
+      "markBase": { "$value": "#0f0f0f", "$description": "Pixel b mark base on light background" }
+    },
+    "light": {
+      "canvas": { "$value": "#f7f7f4" },
+      "surface": { "$value": "#fafaf7" },
+      "card": { "$value": "#ffffff" },
+      "elevated": { "$value": "#efeee8" },
+      "hover": { "$value": "#efeee8" },
+      "hairline": { "$value": "#e6e5e0" },
+      "hairlineStrong": { "$value": "#cfcdc4" },
+      "ink": { "$value": "#26251e" },
+      "body": { "$value": "#5a5852" },
+      "muted": { "$value": "#807d72" },
+      "mutedSoft": { "$value": "#a09c92" },
+      "up": { "$value": "#1f8a65" },
+      "down": { "$value": "#cf2d56" },
+      "upSoft": { "$value": "#e8f4ee" },
+      "downSoft": { "$value": "#fdecef" },
+      "info": { "$value": "#3b82f6" },
+      "text": { "$value": "#26251e" },
+      "accentSoft": { "$value": "rgba(247, 147, 26, .14)" }
+    },
+    "dark": {
+      "canvas": { "$value": "#0b0e11" },
+      "surface": { "$value": "#14171c" },
+      "card": { "$value": "#1e2329" },
+      "elevated": { "$value": "#2b3139" },
+      "hover": { "$value": "#252a31" },
+      "hairline": { "$value": "#2b3139" },
+      "hairlineStrong": { "$value": "#3a414b" },
+      "ink": { "$value": "#ffffff" },
+      "body": { "$value": "#929aa5" },
+      "muted": { "$value": "#707a8a" },
+      "mutedSoft": { "$value": "#59616d" },
+      "up": { "$value": "#0ecb81" },
+      "down": { "$value": "#f6465d" },
+      "upSoft": { "$value": "rgba(14, 203, 129, .12)" },
+      "downSoft": { "$value": "rgba(246, 70, 93, .12)" },
+      "info": { "$value": "#3b82f6" },
+      "text": { "$value": "#eaecef" },
+      "accentSoft": { "$value": "rgba(247, 147, 26, .12)" }
+    },
+    "tx": {
+      "pending": { "$value": "#dfa88f", "$description": "Drafting / unbroadcast transaction" },
+      "relayed": { "$value": "#9fc9a2", "$description": "Broadcasted / peer relayed" },
+      "mempool": { "$value": "#9fbbe0", "$description": "Waiting in mempool" },
+      "confirming": { "$value": "#c0a8dd", "$description": "Included, awaiting finality" },
+      "confirmed": { "$value": "#c08532", "$description": "Finalized / confirmed on-chain" }
+    },
+    "sat": {
+      "node": { "$value": "#3297ff", "$description": "Node — Bitcoin infrastructure Sat" },
+      "script": { "$value": "#f7931a", "$description": "Script — Implementation Sat" },
+      "hash": { "$value": "#b6f500", "$description": "Hash — Security analysis Sat" },
+      "merkle": { "$value": "#c96bff", "$description": "Merkle — Orchestration Sat" }
+    }
+  },
+  "font": {
+    "family": {
+      "$type": "fontFamily",
+      "sans": { "$value": "Inter, system-ui, sans-serif" },
+      "mono": { "$value": "'JetBrains Mono', ui-monospace, monospace" }
+    }
+  },
+  "space": {
+    "$type": "dimension",
+    "xxs": { "$value": "4px" },
+    "xs": { "$value": "8px" },
+    "sm": { "$value": "12px" },
+    "base": { "$value": "16px" },
+    "lg": { "$value": "24px" },
+    "xl": { "$value": "32px" },
+    "xxl": { "$value": "48px" },
+    "section": { "$value": "80px" }
+  },
+  "radius": {
+    "$type": "dimension",
+    "xs": { "$value": "4px" },
+    "sm": { "$value": "6px" },
+    "md": { "$value": "8px" },
+    "lg": { "$value": "12px" },
+    "xl": { "$value": "16px" },
+    "webLg": { "$value": "24px" },
+    "pill": { "$value": "9999px" }
+  },
+  "motion": {
+    "duration": {
+      "$type": "duration",
+      "quick": { "$value": "120ms" },
+      "standard": { "$value": "220ms" },
+      "slow": { "$value": "360ms" }
+    },
+    "easing": {
+      "$type": "cubicBezier",
+      "standard": { "$value": [0.2, 0.8, 0.2, 1] },
+      "exit": { "$value": [0.4, 0, 1, 1] }
+    }
+  }
+}

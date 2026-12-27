@@ -1,0 +1,65 @@
+{
+  "wallet": {
+    "network": {
+      "$type": "color",
+      "onchain": { "$value": "{color.brand.accent}", "$description": "Bitcoin Layer-1 on-chain" },
+      "lightning": { "$value": "{color.tx.confirmed}", "$description": "Lightning Network instant channel" },
+      "liquid": { "$value": "{color.sat.node}", "$description": "Liquid sidechain" },
+      "rgb": { "$value": "{color.sat.merkle}", "$description": "RGB client-side validated asset" }
+    },
+    "fee": {
+      "$type": "color",
+      "low": { "$value": "{color.tx.relayed}" },
+      "medium": { "$value": "{color.tx.mempool}" },
+      "high": { "$value": "{color.brand.accent}" }
+    },
+    "risk": {
+      "$type": "color",
+      "ok": { "$value": "{color.dark.up}" },
+      "warning": { "$value": "{color.tx.confirmed}" },
+      "danger": { "$value": "{color.dark.down}" }
+    }
+  },
+  "desktop": {
+    "surface": {
+      "$type": "color",
+      "sidebar": { "$value": "{color.dark.surface}" },
+      "editor": { "$value": "{color.dark.canvas}" },
+      "terminal": { "$value": "{color.dark.canvas}" },
+      "panel": { "$value": "{color.dark.card}" },
+      "borderFocus": { "$value": "{color.dark.info}" }
+    }
+  },
+  "android": {
+    "touch": {
+      "$type": "dimension",
+      "minTarget": { "$value": "48px", "$description": "Minimum touch target (48dp)" },
+      "safeHorizontal": { "$value": "16px" },
+      "cardPadding": { "$value": "16px" },
+      "sheetRadius": { "$value": "16px" }
+    },
+    "elevation": {
+      "$type": "dimension",
+      "level0": { "$value": "0px" },
+      "level1": { "$value": "1px" },
+      "level2": { "$value": "3px" },
+      "level3": { "$value": "6px" }
+    }
+  },
+  "cli": {
+    "ansi": {
+      "$type": "string",
+      "accent": { "$value": "208", "$description": "xterm-256 approximation of #f7931a" },
+      "ink": { "$value": "255" },
+      "muted": { "$value": "245" },
+      "up": { "$value": "42" },
+      "down": { "$value": "203" },
+      "info": { "$value": "69" },
+      "pending": { "$value": "174" },
+      "relayed": { "$value": "114" },
+      "mempool": { "$value": "110" },
+      "confirming": { "$value": "140" },
+      "confirmed": { "$value": "172" }
+    }
+  }
+}
