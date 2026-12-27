@@ -16,7 +16,7 @@ const CORE_COOKIES = ["", "testnet3", "testnet4", "signet", "regtest"];
 const CONTAINER_SOCKETS = ["/run/docker.sock", "/run/podman/podman.sock", "/run/containerd/containerd.sock", "/var/snap/lxd/common/lxd/unix.socket", "/var/lib/lxd/unix.socket", "/var/lib/incus/unix.socket", "/run/libvirt/libvirt-sock"];
 const SSH_INCLUDES = "/etc/ssh/ssh_config.d";
 
-export const HOST_ACCESS = Object.freeze(["docker", "desktop-session"]);
+export const HOST_ACCESS = Object.freeze(["docker", "desktop-session", "git-network"]);
 
 const isInside = (parent, candidate) => candidate === parent || candidate.startsWith(parent === "/" ? "/" : parent + path.sep);
 const expandHome = file => file.startsWith("~") ? path.join(os.homedir(), file.slice(1)) : path.resolve(file);
@@ -92,8 +92,9 @@ function pinnedParents(files) {
   return [...new Set(parents)].sort((a, b) => a.length - b.length);
 }
 
-function hide(file) {
-  return statSync(file).isDirectory() ? ["--tmpfs", file, "--remount-ro", file] : ["--ro-bind", "/dev/null", file];
+function hide(file, exposed = []) {
+  if (!statSync(file).isDirectory()) return ["--ro-bind", "/dev/null", file];
+  return ["--tmpfs", file, ...exposed.filter(dir => dir !== file && isInside(file, dir)).flatMap(dir => ["--bind", dir, dir]), "--remount-ro", file];
 }
 
 const unixSocket = address => /^unix:(?:.*,)?path=([^,;]+)/.exec(address || "")?.[1] || /^unix:\/\/(.+)/.exec(address || "")?.[1] || null;
@@ -156,13 +157,15 @@ export function shellBoundaryWarning() {
 /**
  * The same command, started inside the boundary. Where Bubblewrap cannot run, the command is returned as it is.
  * `isolated` also closes the network and leaves only the project and /tmp writable.
- * @param {{ file: string, args: string[], cwd: string, root: string, env: Record<string, string | undefined>, isolated?: boolean, newSession?: boolean, config?: any, available?: boolean }} command
+ * `offline` closes only the network. `exposed` lists folders that stay visible although they lie in a hidden one.
+ * @param {{ file: string, args: string[], cwd: string, root: string, env: Record<string, string | undefined>, isolated?: boolean, newSession?: boolean, offline?: boolean, exposed?: string[], config?: any, available?: boolean }} command
  */
-export function confineCommand({ file, args, cwd, root, env, isolated = false, newSession = false, config = savedConfig(), available = shellBoundaryStatus().available }) {
+export function confineCommand({ file, args, cwd, root, env, isolated = false, newSession = false, offline = false, exposed = [], config = savedConfig(), available = shellBoundaryStatus().available }) {
   if (!available && !isolated) return { file, args, env };
   const home = bitcodeHome();
   mkdirSync(home, { recursive: true, mode: 0o700 });
-  const hidden = protectedPaths(config), enclosing = hidden.find(entry => isInside(entry, root));
+  const hidden = protectedPaths(config), visible = /** @type {string[]} */ (exposed.map(realPath).filter(dir => dir !== null));
+  const enclosing = visible.some(dir => isInside(dir, root)) ? undefined : hidden.find(entry => isInside(entry, root));
   if (enclosing) throw new Error(`commands cannot run in ${root}: ${enclosing} is private to bitcode`);
   const allowed = new Set(Array.isArray(config.shell?.hostAccess) ? config.shell.hostAccess : []);
   const mountinfo = readFileSync("/proc/self/mountinfo", "utf8");
@@ -171,14 +174,26 @@ export function confineCommand({ file, args, cwd, root, env, isolated = false, n
   const pins = pinnedParents(hidden).filter(dir => !isolated || (dir !== root && isInside(root, dir)));
   const system = isolated
     ? ["--die-with-parent", "--unshare-net", "--ro-bind", "/", "/", "--dev", "/dev", "--tmpfs", "/home", "--dir", "/home/bitcode", "--bind", "/tmp", "/tmp", "--bind", root, root, "--setenv", "HOME", "/home/bitcode"]
-    : ["--dev-bind", "/", "/"];
+    : [...(offline ? ["--unshare-net"] : []), "--dev-bind", "/", "/"];
   return {
     file: BWRAP, env,
     args: [...system, ...PROCESS_NAMESPACE, ...(newSession ? ["--new-session"] : []), ...pins.flatMap(dir => ["--dev-bind", dir, dir]),
-      ...sessionArguments(env, { isolated, allowed }), ...(isolated ? [] : sshArguments()), ...everywhere.flatMap(hide),
+      ...sessionArguments(env, { isolated, allowed }), ...(isolated ? [] : sshArguments()), ...everywhere.flatMap(entry => hide(entry, visible)),
       "--setenv", "BITCODE_HIDDEN_HOME", home, "--chdir", cwd, "--", file, ...args],
   };
 }
 
-/** Git reads the configuration of the project, which can name programs to run. @param {string[]} args @param {string} root @param {Record<string, string | undefined>} [env] */
-export const confinedGit = (args, root, env = process.env) => confineCommand({ file: "git", args, cwd: root, root, env, newSession: true });
+/**
+ * Git reads the configuration of the project, which can name programs to run.
+ * A hidden worktree looks deleted, so automatic maintenance must not forget it.
+ * @param {string[]} args @param {string} root @param {Record<string, string | undefined>} [env]
+ * @param {{ offline?: boolean, exposed?: string[], seconds?: number }} [options]
+ */
+export function confinedGit(args, root, env = process.env, { offline = false, exposed, seconds } = {}) {
+  const { available } = shellBoundaryStatus(), config = savedConfig();
+  const command = ["git", "-c", "gc.worktreePruneExpire=never", ...args];
+  // Stopping Bubblewrap leaves its command running, so the time limit works inside.
+  const [file, ...rest] = available && seconds ? ["timeout", String(seconds), ...command] : command;
+  const networkAllowed = Array.isArray(config.shell?.hostAccess) && config.shell.hostAccess.includes("git-network");
+  return confineCommand({ file, args: rest, cwd: root, root, env, newSession: true, offline: offline && !networkAllowed, exposed, config, available });
+}

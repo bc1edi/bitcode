@@ -129,8 +129,9 @@ export function doctorLines(config, { toolCount, plugins = [], mcpServers = [], 
   if (sandbox.hint) lines.push("  " + t.faint(sandbox.hint));
   const exposure = shellBoundaryWarning();
   lines.push("  " + (exposure ? t.danger(exposure) : t.ok(shellBoundaryStatus().detail)));
-  const reopened = HOST_ACCESS.filter(name => config.shell?.hostAccess?.includes(name));
+  const reopened = HOST_ACCESS.filter(name => name !== "git-network" && config.shell?.hostAccess?.includes(name));
   if (reopened.length) lines.push("  " + t.danger(`shell.hostAccess gives agent commands ${reopened.join(" and ")}: they can start programs outside the boundary`));
+  if (config.shell?.hostAccess?.includes("git-network")) lines.push("  " + t.danger("shell.hostAccess gives the network to every Git command of Desktop: hooks and filters of a project can reach local nodes"));
   lines.push(t.label("MCP servers"));
   if (!mcpServers.length) lines.push("  " + t.faint("none"));
   else for (const s of mcpServers) lines.push("  " + (s.ok ? t.ok(`${s.name} (${s.tools} tools)`) : t.danger(`${s.name} — ${s.error}`)));
