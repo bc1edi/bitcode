@@ -124,6 +124,7 @@ export const walletEn: Record<WalletTextKey, string> = {
   fail_backup: 'The file is not a valid copy of this wallet.',
   fail_backupLost: 'The copy was not saved, and the one that was in that file is gone. Save another one now.',
   fail_backupOld: 'The copy is older than the wallet. Using it can make you lose the USDT.',
+  fail_copyKey: 'The key of the copies is no longer on the phone. Turn the copies on again and type the password.',
   fail_storage: 'Cannot save on the phone. Check the free space.',
   fail_internal: 'Something went wrong. Try again.',
   issuer_kaleidoswap: 'KaleidoSwap, for testing',
