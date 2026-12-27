@@ -64,6 +64,30 @@ test("rails that spend from the same wallet share its reserve, other wallets do 
   assert.equal((await executeProposal({ rgb: assetRail }, {}, first.id, { root: x.root, approve: () => true })).status, "submitted");
 });
 
+test("a payment counts on the day it is sent, not on the day it was prepared", async t => {
+  const x = setup(t);
+  const rail = fakeRail(), at = time => ({ root: x.root, now: new Date(time) });
+  const late = await prepareProposal(rail, {}, { to: "tb1late", amountSats: 20_000 }, at("2026-12-26T23:55:00Z"));
+  await executeProposal({ fake: rail }, {}, late.id, { ...at("2026-12-27T00:05:00Z"), approve: () => true });
+  await reconcileProposal({ fake: rail }, {}, late.id, { root: x.root });
+  assert.equal(financeStatus({ root: x.root }).proposals[0].status, "confirmed");
+
+  await assert.rejects(prepareProposal(rail, {}, { to: "tb1same", amountSats: 15_000 }, at("2026-12-27T00:10:00Z")), /daily limit/);
+  await prepareProposal(rail, {}, { to: "tb1next", amountSats: 15_000 }, at("2026-12-28T00:00:00Z"));
+});
+
+test("the day and the expiry are read after the person approves", async t => {
+  const x = setup(t);
+  const rail = fakeRail();
+  t.mock.timers.enable({ apis: ["Date"], now: new Date("2026-12-26T23:58:00Z") });
+  const slow = await prepareProposal(rail, {}, { to: "tb1slow", amountSats: 1_000 }, { root: x.root });
+  await executeProposal({ fake: rail }, {}, slow.id, { root: x.root, approve: () => { t.mock.timers.setTime(Date.parse("2026-12-27T00:01:00Z")); return true; } });
+  assert.match(financeStatus({ root: x.root }).proposals[0].sendStartedAt, /^2026-12-27T00:01/);
+
+  const expiring = await prepareProposal(rail, {}, { to: "tb1expiring", amountSats: 1_000 }, { root: x.root });
+  await assert.rejects(executeProposal({ fake: rail }, {}, expiring.id, { root: x.root, approve: () => { t.mock.timers.setTime(Date.parse("2026-12-27T00:17:00Z")); return true; } }), /expired/);
+});
+
 test("every state change is in the audit log before execution", async t => {
   const x = setup(t);
   const rail = fakeRail();

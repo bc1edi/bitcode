@@ -103,35 +103,39 @@ export async function prepareProposal(adapter, config, input, { root = process.c
 
 /**
  * Executes a prepared proposal once. `approve` receives the public proposal and
- * must come from trusted human interaction, never from the model.
+ * must come from trusted human interaction, never from the model. The clock is
+ * read again after it answers, because a person may take minutes to decide.
  * @param {Record<string, RailAdapter>} rails
  * @param {any} config
  * @param {string} id
  * @param {{ approve?: (proposal: any) => unknown, root?: string, now?: Date }} [options]
  */
-export async function executeProposal(rails, config, id, { approve, root = process.cwd(), now = new Date() } = {}) {
+export async function executeProposal(rails, config, id, { approve, root = process.cwd(), now } = {}) {
+  const currentTime = () => now ?? new Date();
   if (typeof approve !== "function") throw new Error("trusted human approval callback required");
   const store = openFinanceStore(root);
   const initial = assertProposal(store.read(), id);
   const adapter = railFor(rails, initial);
   const ctx = await adapter.context(config);
   if (initial.network !== ctx.network) throw new Error("proposal network mismatch");
-  if (new Date(initial.expiresAt) <= now) throw new Error("proposal expired");
+  if (new Date(initial.expiresAt) <= currentTime()) throw new Error("proposal expired");
   if (!await approve(publicProposal({ rail: adapter.rail, ...initial }))) return { status: "rejected_by_user", id };
   const live = await adapter.live(ctx, initial);
   const prepared = store.update((state, audit) => {
     const p = assertProposal(state, id);
-    if (p.policyVersion !== state.policyVersion || new Date(p.expiresAt) <= now) throw new Error("proposal changed, expired or policy changed");
-    checkPolicy(state.policy, { ...p, balanceSats: live.balanceSats }, { ...state, proposals: state.proposals.filter(x => x.id !== id) }, now);
+    const approvedAt = currentTime();
+    if (p.policyVersion !== state.policyVersion || new Date(p.expiresAt) <= approvedAt) throw new Error("proposal changed, expired or policy changed");
+    checkPolicy(state.policy, { ...p, balanceSats: live.balanceSats }, { ...state, proposals: state.proposals.filter(x => x.id !== id) }, approvedAt);
     p.status = "executing";
     audit("approved", id, { rail: adapter.rail, policyVersion: p.policyVersion });
     return { ...p };
   });
+  const startOf = p => ({ sendStartedAt: p.sendStartedAt || currentTime().toISOString() });
   const record = (patch, type) => store.update((state, audit) => {
     const p = assertProposal(state, id, "executing");
     const fields = outcomeFields(patch);
     const safe = withoutPrivate(fields);
-    Object.assign(p, safe);
+    Object.assign(p, startOf(p), safe);
     audit(type, id, safe);
   });
   let outcome;
@@ -152,7 +156,7 @@ export async function executeProposal(rails, config, id, { approve, root = proce
   const safe = withoutPrivate(fields);
   store.update((state, audit) => {
     const p = assertProposal(state, id, "executing");
-    Object.assign(p, safe);
+    Object.assign(p, startOf(p), safe);
     p.status = outcome.status;
     audit(outcome.status, id, safe);
   });

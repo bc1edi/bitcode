@@ -157,6 +157,10 @@ export const railOf = proposal => proposal.rail || "bitcoin";
 const walletOf = proposal => proposal.wallet || `rail:${railOf(proposal)}`;
 export const reservedSats = proposal => BigInt(proposal.amountSats ?? 0) + BigInt(proposal.feeLimitSats ?? proposal.feeSats ?? 0);
 
+// Rails record when a send starts; proposals from before that field count on
+// the day they were prepared.
+const spendingDay = proposal => (proposal.sendStartedAt || proposal.createdAt || "").slice(0, 10);
+
 export function checkPolicy(policy, proposal, state, now = new Date()) {
   validatePolicy(policy);
   if ((proposal.amountSats ?? 0) > policy.maxPaymentSats) throw new Error("payment exceeds per-payment limit");
@@ -164,7 +168,7 @@ export function checkPolicy(policy, proposal, state, now = new Date()) {
   if (highestFeeSats > policy.maxFeeSats) throw new Error(`fee exceeds maximum: up to ${highestFeeSats} sats, the limit is ${policy.maxFeeSats}`);
   const satsNeeded = reservedSats(proposal);
   const day = now.toISOString().slice(0, 10);
-  const spent = state.proposals.filter(p => !RELEASED_STATES.has(p.status) && (p.createdAt?.startsWith(day) || ACTIVE_STATES.has(p.status)))
+  const spent = state.proposals.filter(p => !RELEASED_STATES.has(p.status) && (spendingDay(p) === day || ACTIVE_STATES.has(p.status)))
     .reduce((sum, p) => sum + reservedSats(p), 0n);
   if (spent + satsNeeded > BigInt(policy.dailyLimitSats)) throw new Error("daily limit or existing reservations exceeded");
   const reserved = state.proposals.filter(p => ACTIVE_STATES.has(p.status) && walletOf(p) === walletOf(proposal))
