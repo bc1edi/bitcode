@@ -232,14 +232,28 @@ async function readFeePaidSats(ctx, txid) {
   return Number.isSafeInteger(fee) && fee > 0 ? fee : null;
 }
 
-function matchTransfer(transfers, proposal) {
-  if (proposal.txid) {
-    const byTx = transfers.find(tr => tr.txid === proposal.txid);
-    if (byTx) return byTx;
-  }
-  const byRecipient = transfers.filter(tr => tr.recipient_id === proposal.to && (!tr.kind || tr.kind === "Send"));
-  if (!byRecipient.length) return null;
-  return byRecipient.sort((a, b) => Number(b.updated_at ?? b.created_at ?? b.idx ?? 0) - Number(a.updated_at ?? a.created_at ?? a.idx ?? 0))[0];
+const readTransfers = (ctx, assetId) => ctx.nodeRequest ? listNodeTransfers(ctx.nodeRequest, assetId) : ctx.mcp.listTransfers({ asset_id: assetId });
+const sendsTo = (transfers, recipientId) => transfers.filter(tr => tr.recipient_id === recipientId && (!tr.kind || tr.kind === "Send"));
+const transferKey = tr => tr.idx ?? tr.txid ?? null;
+
+/**
+ * Transfers to the recipient that this proposal may have created. Proposals
+ * saved by 1.3.0 do not list the earlier ones, so there the dates decide.
+ */
+function newSends(transfers, p) {
+  const sends = sendsTo(transfers, p.to);
+  if (p.earlierTransfers) return sends.filter(tr => !p.earlierTransfers.includes(transferKey(tr)));
+  if (sends.some(tr => !Number.isFinite(tr.created_at))) throw new Error("the node does not say when it created a transfer to this recipient; the outcome stays unknown");
+  const startedAt = Math.floor(Date.parse(p.sendStartedAt) / 1000);
+  return sends.filter(tr => tr.created_at >= startedAt);
+}
+
+function matchTransfer(transfers, p) {
+  const listed = p.txid && transfers.find(tr => tr.txid === p.txid);
+  if (listed) return listed;
+  const matches = newSends(transfers, p).filter(tr => !p.txid || !tr.txid);
+  if (matches.length > 1) throw new Error("the node lists several transfers that match this proposal; its outcome stays unknown");
+  return matches[0] ?? null;
 }
 
 /**
@@ -412,6 +426,7 @@ export function createRgbRail(impls = {}) {
       }
       if (recipientKeys) sendRgbBody({ recipientKeys, transportEndpoints: intent.transportEndpoints });
 
+      const earlierTransfers = sendsTo(await readTransfers(ctx, asset.asset_id), intent.recipientId).map(transferKey);
       const baseUnits = Number(units);
       const feeLimitSats = await readFeeLimitSats(ctx, { assetId: asset.asset_id, baseUnits, amountSats: intent.amountSats, feeRate: intent.feeRate });
 
@@ -428,6 +443,7 @@ export function createRgbRail(impls = {}) {
         feeLimitSats,
         ...await readBalance(ctx),
         to: intent.recipientId,
+        earlierTransfers,
         transportEndpoints: intent.transportEndpoints,
         ...(recipientKeys ? { recipientKeys } : {}),
         ...(intent.expiresAt ? { expiresAt: intent.expiresAt } : {}),
@@ -455,6 +471,9 @@ export function createRgbRail(impls = {}) {
       const spendable = BigInt(asset.balance?.spendable ?? 0);
       if (spendable < BigInt(p.baseUnits)) throw new Error("insufficient live spendable RGB balance");
       if (!(await readFeeLimitSats(ctx, p) <= p.feeLimitSats)) throw new Error("the network fee may now exceed the approved maximum; prepare the payment again");
+      if (p.earlierTransfers && newSends(await readTransfers(ctx, p.assetId), p).length) {
+        throw new Error("the node made another transfer to this request after this payment was prepared; prepare it again");
+      }
       return readBalance(ctx);
     },
 
@@ -492,8 +511,7 @@ export function createRgbRail(impls = {}) {
 
     async reconcile(ctx, p) {
       await ctx.mcp.refreshTransfers({ skip_sync: false }).catch(() => {});
-      const transfers = ctx.nodeRequest ? await listNodeTransfers(ctx.nodeRequest, p.assetId) : await ctx.mcp.listTransfers({ asset_id: p.assetId });
-      const tr = matchTransfer(transfers, p);
+      const tr = matchTransfer(await readTransfers(ctx, p.assetId), p);
       if (!tr) throw new NotListedError("the node has no RGB transfer for this proposal yet");
       if (tr.amount_raw != null && BigInt(tr.amount_raw) !== BigInt(p.baseUnits)) {
         throw new Error("node reported a transfer amount different from the approved proposal");
