@@ -1,5 +1,6 @@
 // @ts-check
 import { isSameNetwork } from "../bitcoin/signet.mjs";
+import { cleanTicker } from "../rgb/tokens.mjs";
 import { ACTIVE_STATES, OUTCOME_FIELDS, assertProposal, checkPolicy, openFinanceStore, proposalId, railOf, validatePolicy } from "./store.mjs";
 
 const PROPOSAL_TTL_MS = 15 * 60_000;
@@ -30,7 +31,8 @@ export const notExecuted = err => Object.assign(new NotExecutedError(err.message
 /** Thrown by `reconcile` when a complete answer from the backend does not hold the payment. */
 export class NotListedError extends Error {}
 
-export const publicProposal = proposal => withoutPrivate(proposal);
+/** Versions before 1.4 saved the ticker exactly as its issuer wrote it. */
+export const publicProposal = proposal => ({ ...withoutPrivate(proposal), ...(proposal.ticker ? { ticker: cleanTicker(proposal.ticker) || null } : {}) });
 
 const OUTCOME_STATES = new Set(["submitted", "confirmed", "failed"]);
 

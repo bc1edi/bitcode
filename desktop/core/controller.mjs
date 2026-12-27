@@ -93,10 +93,10 @@ export function createController({
   const lockFor = root => { if (!projectLocks.has(root)) projectLocks.set(root, new Semaphore(1)); return projectLocks.get(root); };
   const sessionEvent = (sessionId, type, data) => dispatch('session', { sessionId, type, data });
 
-  const rgb = createRgb({ config, fetchImpl: rgbFetch, mcpToolsImpl: rgbMcpTools, wdkAccountImpl: rgbWdkAccount, kaleidoHome: rgbHome, kaleidoBin: rgbKaleido, financeRoot: path.join(home, 'desktop'), emit: dispatch });
+  const verifications = createTokenVerifications({ file: path.join(home, 'desktop', 'verified-tokens.json'), now });
+  const rgb = createRgb({ config, fetchImpl: rgbFetch, mcpToolsImpl: rgbMcpTools, wdkAccountImpl: rgbWdkAccount, kaleidoHome: rgbHome, kaleidoBin: rgbKaleido, financeRoot: path.join(home, 'desktop'), comparisons: verifications.read, emit: dispatch });
   const finance = createFinance({ home, emit: dispatch, configImpl: configOverride ? () => configOverride : undefined, saveConfigImpl: configOverride ? () => {} : undefined, fetchImpl: financeFetch, rgb });
 
-  const verifications = createTokenVerifications({ file: path.join(home, 'desktop', 'verified-tokens.json'), now });
   const walletOverview = createWalletOverview({ home, config, rgb, finance, verifications, settings, fetchImpl: rgbFetch, publicFetch: walletFetch, now });
 
   const ctx = {

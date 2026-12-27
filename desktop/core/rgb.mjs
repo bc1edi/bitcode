@@ -41,7 +41,7 @@ const NOT_READY = {
 };
 
 export function createRgb({ config, fetchImpl = fetch, mcpToolsImpl = mcpTools, wdkAccountImpl = wdkAccount,
-  kaleidoHome = path.join(os.homedir(), '.kaleido'), kaleidoBin = () => kaleidoBinary(), financeRoot = null, emit = () => {} } = {}) {
+  kaleidoHome = path.join(os.homedir(), '.kaleido'), kaleidoBin = () => kaleidoBinary(), financeRoot = null, comparisons, emit = () => {} } = {}) {
   let connection = null; // { key, opened } shared by all runs, opened on first use and again when the configuration changes
 
   // A copy: the operation that reads it keeps one node even if the configuration changes meanwhile.
@@ -103,6 +103,7 @@ export function createRgb({ config, fetchImpl = fetch, mcpToolsImpl = mcpTools, 
       root: financeRoot || process.cwd(),
       getNetworkInfo: () => verifyNode(node),
       fetchImpl,
+      comparisons,
       onProposal: proposal => emit('finance', { type: 'proposal', proposal }),
     });
     // Closing under a call would lose the answer of a payment.

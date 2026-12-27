@@ -77,6 +77,7 @@ Usage:
   bitcode wallet seed                reveal the wallet's mnemonic (human only)
   bitcode wallet import              restore a wallet from a recovery phrase (human only)
   bitcode finance status             show protected signet/testnet proposals
+  bitcode finance wallet             balances and activity of the test RGB node
   bitcode finance policy <payment> <daily> <fee> <reserve>  set limits in sats
   bitcode finance prepare <address> <sats> [sat/vB]         prepare a proposal
   bitcode finance execute <id>      review and approve one exact proposal
