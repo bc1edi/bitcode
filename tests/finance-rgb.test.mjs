@@ -563,6 +563,28 @@ test("a sent RGB payment leaves the reserve only once the node lists it as spent
   await assert.rejects(prepare("_third"), /daily limit/, "sent payments still count in the daily limit");
 });
 
+test("the daily limit counts the RGB fee the node paid once the payment is settled", async t => {
+  const wvout = SEALED_INVOICE.replace(":utxob:", ":wvout:"), txid = "cd".repeat(32), paid = 593;
+  const x = setup(t), transactions = [{ transaction_type: "RgbSend", txid, sent: 32_000, received: 30_407, fee: paid }];
+  const { rail } = sealedNode(x, {}, undefined, transactions);
+  const prepare = name => prepareProposal(rail, {}, { assetId: USDT, invoice: wvout.replace("_sealed", name), amount: "1" }, { root: x.root });
+  const send = async name => { const { id } = await prepare(name); await executeProposal({ rgb: rail }, {}, id, { root: x.root, approve: () => true }); return id; };
+  setFinancePolicy({ maxPaymentSats: 1_000, dailyLimitSats: 3_517, maxFeeSats: 1_000, minReserveSats: 0 }, { root: x.root });
+
+  const first = await send("_first");
+  await assert.rejects(prepare("_second"), /daily limit/, "the highest fee counts until the payment is settled");
+  assert.equal((await reconcileProposal({ rgb: rail }, {}, first, { root: x.root })).feePaidSats, paid);
+  const second = await send("_second");
+
+  setFinancePolicy({ maxPaymentSats: 1_000, dailyLimitSats: 5_440, maxFeeSats: 1_000, minReserveSats: 0 }, { root: x.root });
+  transactions[0] = null;
+  const settled = await reconcileProposal({ rgb: rail }, {}, second, { root: x.root });
+  assert.deepEqual([settled.status, settled.feePaidSats], ["confirmed", undefined]);
+  await assert.rejects(prepare("_third"), /daily limit/, "an unknown fee keeps counting as the highest one");
+  setFinancePolicy({ maxPaymentSats: 1_000, dailyLimitSats: 5_441, maxFeeSats: 1_000, minReserveSats: 0 }, { root: x.root });
+  await prepare("_third");
+});
+
 test("an RGB node that cannot state its identity is not treated as another wallet", async t => {
   const x = setup(t);
   const rail = createRgbRail({ mcpImpl: { ...x.mcp, getNodeInfo: async () => { throw new Error("node busy"); } } });

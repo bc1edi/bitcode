@@ -220,6 +220,14 @@ async function readFeeLimitSats(ctx, { assetId, baseUnits, amountSats }) {
   return maxSendFeeSats({ unspents, assetId, baseUnits, deliverySats: amountSats, feeRate: FEE_RATE });
 }
 
+/** Null when the node cannot tell, so the approved maximum keeps counting. */
+async function readFeePaidSats(ctx, txid) {
+  if (!ctx.nodeRequest || !txid) return null;
+  const outgoing = await listNodeOutgoing(ctx.nodeRequest).catch(() => []);
+  const fee = outgoing.find(transaction => transaction.txid === txid)?.fee;
+  return Number.isSafeInteger(fee) && fee > 0 ? fee : null;
+}
+
 function matchTransfer(transfers, proposal) {
   if (proposal.txid) {
     const byTx = transfers.find(tr => tr.txid === proposal.txid);
@@ -478,7 +486,10 @@ export function createRgbRail({ mcpImpl, fetchImpl = fetch } = {}) {
       }
       const status = String(tr.status || "");
       const txidPatch = tr.txid ? { txid: String(tr.txid) } : {};
-      if (status === "Settled") return { status: "confirmed", ...txidPatch };
+      if (status === "Settled") {
+        const feePaidSats = await readFeePaidSats(ctx, tr.txid);
+        return { status: "confirmed", ...txidPatch, ...(feePaidSats == null ? {} : { feePaidSats }) };
+      }
       if (status === "Failed") return { status: "failed", failureReason: String(tr.error || tr.failure_reason || "Failed"), ...txidPatch };
       return { status: "submitted", ...txidPatch };
     },

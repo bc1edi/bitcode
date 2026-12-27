@@ -157,6 +157,10 @@ export const railOf = proposal => proposal.rail || "bitcoin";
 const walletOf = proposal => proposal.wallet || `rail:${railOf(proposal)}`;
 export const reservedSats = proposal => BigInt(proposal.amountSats ?? 0) + BigInt(proposal.feeLimitSats ?? proposal.feeSats ?? 0);
 
+/** What a payment takes from the daily limit: the paid fee once it is final and known, the highest one until then. */
+const spentSats = proposal => proposal.status === "confirmed" && Number.isSafeInteger(proposal.feePaidSats) && proposal.feePaidSats >= 0
+  ? BigInt(proposal.amountSats ?? 0) + BigInt(proposal.feePaidSats) : reservedSats(proposal);
+
 // Rails record when a send starts; proposals from before that field count on
 // the day they were prepared.
 const spendingDay = proposal => (proposal.sendStartedAt || proposal.createdAt || "").slice(0, 10);
@@ -178,7 +182,7 @@ export function checkPolicy(policy, proposal, state, now = new Date(), isDeducte
   const satsNeeded = reservedSats(proposal);
   const day = now.toISOString().slice(0, 10);
   const spent = state.proposals.filter(p => !RELEASED_STATES.has(p.status) && (spendingDay(p) === day || ACTIVE_STATES.has(p.status)))
-    .reduce((sum, p) => sum + reservedSats(p), 0n);
+    .reduce((sum, p) => sum + spentSats(p), 0n);
   if (spent + satsNeeded > BigInt(policy.dailyLimitSats)) throw new Error("daily limit or existing reservations exceeded");
   const reserved = state.proposals.filter(p => ACTIVE_STATES.has(p.status) && walletOf(p) === walletOf(proposal) && !isDeducted(p))
     .reduce((sum, p) => sum + reservedSats(p), 0n);
