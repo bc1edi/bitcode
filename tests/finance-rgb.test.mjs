@@ -353,6 +353,27 @@ test("a payment saved under the address of the node can still be reconciled ther
   assert.equal((await reconcileProposal({ rgb: x.rail }, config, p.id, { root: x.root })).status, "confirmed");
 });
 
+test("an RGB send needs the MCP server and RLN_NODE_URL to reach the same node", async t => {
+  const x = setup(t), config = { mcp: { kaleido: { env: { RLN_NODE_URL: "http://127.0.0.1:3999" } } } };
+  const nodeRequest = x.mcp.nodeRequest;
+  let httpKey = "02" + "aa".repeat(32);
+  const fetchImpl = async (url, { body } = {}) => ({ ok: true, json: async () => {
+    const { pathname } = new URL(url);
+    return pathname === "/nodeinfo" ? { pubkey: httpKey } : nodeRequest(pathname, body && JSON.parse(body));
+  } });
+  const railOver = extra => createRgbRail({ mcpImpl: { ...x.mcp, nodeRequest: undefined, ...extra }, fetchImpl });
+  const send = (rail, p) => executeProposal({ rgb: rail }, config, p.id, { root: x.root, approve: () => true });
+  const p = await prepareProposal(railOver(), config, { assetId: USDT, invoice: INVOICE, amount: "1" }, { root: x.root });
+  httpKey = "03" + "bb".repeat(32);
+  await assert.rejects(send(railOver(), p), /two different RGB nodes/);
+  const unnamed = railOver({ getNodeInfo: async () => null });
+  const q = await prepareProposal(unnamed, config, { assetId: USDT, invoice: INVOICE_2, amount: "1" }, { root: x.root });
+  await assert.rejects(send(unnamed, q), /does not say which node it uses/);
+  assert.equal(x.calls.send.length, 0);
+  httpKey = "02" + "aa".repeat(32);
+  assert.equal((await send(railOver(), p)).status, "submitted");
+});
+
 test("an RGB send stops when the node sent to the same request after the review", async t => {
   const x = setup(t);
   const p = await prepareProposal(x.rail, {}, { assetId: USDT, invoice: INVOICE, amount: "1" }, { root: x.root });

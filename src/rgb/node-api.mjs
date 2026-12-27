@@ -33,6 +33,15 @@ export function rlnRequest(nodeUrl, fetchImpl = fetch) {
   };
 }
 
+/** The public key the node states at this address. @param {string} nodeUrl @param {typeof fetch} [fetchImpl] */
+export async function readNodeKey(nodeUrl, fetchImpl = fetch) {
+  const res = await fetchImpl(new URL("/nodeinfo", nodeUrl), { signal: AbortSignal.timeout(10_000) });
+  /** @type {any} */
+  const info = res.ok ? await res.json() : null;
+  if (!info?.pubkey) throw new Error(`the RGB node at ${nodeUrl} did not state its identity`);
+  return String(info.pubkey);
+}
+
 /**
  * Reads what a 0.11 node needs to send to this invoice. Nodes before 0.11
  * report no `encryption` and return null: kaleido-mcp can send for them.
