@@ -309,14 +309,28 @@ To give agent commands Docker or the desktop session again, list them in
 programs outside the boundary, so it can reach the wallet. `bitcode doctor` says when
 they are on.
 
+Desktop runs its own Git commands inside the same boundary, because the agent's shell can
+write `.git/config` and hooks, which name programs for Git to start. Your hooks, filters
+and GPG or SSH signatures keep working. Unattended worktrees live in `BITCODE_HOME`, and
+each Git command sees only the one it works on. Two things change:
+
+- Only fetch, pull and push have the network. A hook that downloads something, a Git LFS
+  file missing on this machine or a missing object of a partial clone fails elsewhere, for
+  example in a commit or a branch switch. Add `"git-network"` to `shell.hostAccess` to give
+  the network to all of them, or run the command in your terminal.
+- A login saved in the system keyring is not found by fetch, pull and push over HTTPS. Use
+  SSH, a credential helper that keeps a file, your terminal, or `"desktop-session"`.
+
 The boundary has limits:
 
 - A local node that accepts requests without credentials can be called directly over
   the network. An RGB Lightning Node started without authentication is one, and it can
-  send payments without bitcode.
+  send payments without bitcode. In Desktop this applies to programs that Git starts
+  during fetch, pull and push.
 - A command can change files you or your programs run later, such as `~/.bashrc`, a
   program in `~/.local/bin` or a script that a running watcher reloads. Those run
-  outside the boundary.
+  outside the boundary. Hooks and settings in `.git` are among them when you use Git in
+  your own terminal or editor.
 - Other local services that run commands for whoever connects are still reachable, for
   example an SSH server on this machine, Docker over TCP, an open debugging port or an X11 display.
 - A `BITCODE_HOME` that is itself a symbolic link can be replaced. Use a real folder.

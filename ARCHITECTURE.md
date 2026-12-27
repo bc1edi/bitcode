@@ -146,6 +146,7 @@ Proposal identity, locking, and redaction in [src/finance/store.mjs](src/finance
 
 Worker isolation and shared tools:
 - [desktop/core/sandbox.mjs](desktop/core/sandbox.mjs) runs [desktop/worker.mjs](desktop/worker.mjs) inside Bubblewrap (`--unshare-all`, `--die-with-parent`, `--new-session`, `--clearenv`, read-only `/usr` and `/app`, writable `/workspace`, `BITCODE_HOME=/home/agent/.bitcode`, no host home or `/run`).
+- [desktop/core/git.mjs](desktop/core/git.mjs) runs every Git command of Desktop through `confinedGit` in [src/shell-boundary.mjs](src/shell-boundary.mjs): `BITCODE_HOME` hidden except for the Unattended worktree in use, and no network outside fetch, pull and push. Without Bubblewrap, Git runs directly.
 - Provider credentials (`secrets`), LND/tapd macaroons, wallet files, and RGB connections stay in the Electron main process. The worker calls `createFileTools` from `src/file-tools.mjs` with `workspacePath` boundary checks, denied-path search filtering (`.bitcode`, `.aws`, `.ssh`, `.gnupg`), and `mutation.acquire` / `mutation.release` lease RPCs, and proxies model calls, network fetches, node actions, and RGB calls to the controller.
 
 Human-origin enforcement, attach socket, checkpoints, and updates:
