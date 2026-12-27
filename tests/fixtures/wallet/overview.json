@@ -41,7 +41,8 @@
           "state": "waiting",
           "at": 1798376400000,
           "txid": null,
-          "proposalId": null
+          "proposalId": null,
+          "canClose": false
         },
         {
           "id": "m2",
@@ -54,7 +55,8 @@
           "state": "done",
           "at": 1798367400000,
           "txid": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-          "proposalId": "rgb_example"
+          "proposalId": "rgb_example",
+          "canClose": false
         },
         {
           "id": "m3",
@@ -67,7 +69,8 @@
           "state": "done",
           "at": 1798306400000,
           "txid": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
-          "proposalId": null
+          "proposalId": null,
+          "canClose": false
         }
       ],
       "canReceive": true,
@@ -140,7 +143,8 @@
           "state": "waiting",
           "at": 1798376400000,
           "txid": null,
-          "proposalId": null
+          "proposalId": null,
+          "canClose": false
         },
         {
           "id": "m2",
@@ -153,7 +157,8 @@
           "state": "done",
           "at": 1798367400000,
           "txid": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-          "proposalId": "rgb_example"
+          "proposalId": "rgb_example",
+          "canClose": false
         },
         {
           "id": "m3",
@@ -166,7 +171,8 @@
           "state": "done",
           "at": 1798306400000,
           "txid": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
-          "proposalId": null
+          "proposalId": null,
+          "canClose": false
         }
       ],
       "canReceive": true,
@@ -212,7 +218,8 @@
           "state": "done",
           "at": 1798376400000,
           "txid": null,
-          "proposalId": null
+          "proposalId": null,
+          "canClose": false
         }
       ]
     },
@@ -320,7 +327,8 @@
           "state": "waiting",
           "at": 1798376400000,
           "txid": null,
-          "proposalId": null
+          "proposalId": null,
+          "canClose": false
         },
         {
           "id": "m2",
@@ -333,7 +341,8 @@
           "state": "done",
           "at": 1798367400000,
           "txid": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-          "proposalId": "rgb_example"
+          "proposalId": "rgb_example",
+          "canClose": false
         },
         {
           "id": "m3",
@@ -346,7 +355,8 @@
           "state": "done",
           "at": 1798306400000,
           "txid": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
-          "proposalId": null
+          "proposalId": null,
+          "canClose": false
         }
       ],
       "canReceive": true,
@@ -570,7 +580,8 @@
           "state": "waiting",
           "at": 1798376400000,
           "txid": null,
-          "proposalId": null
+          "proposalId": null,
+          "canClose": false
         },
         {
           "id": "m2",
@@ -583,7 +594,8 @@
           "state": "done",
           "at": 1798367400000,
           "txid": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-          "proposalId": "rgb_example"
+          "proposalId": "rgb_example",
+          "canClose": false
         },
         {
           "id": "m3",
@@ -596,7 +608,8 @@
           "state": "done",
           "at": 1798306400000,
           "txid": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
-          "proposalId": null
+          "proposalId": null,
+          "canClose": false
         }
       ],
       "canReceive": true,

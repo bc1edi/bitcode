@@ -1,11 +1,11 @@
 // @ts-check
 import { mcpConnect, mcpResult } from "../../mcp.mjs";
 import { formatUnits, parseRgbInvoiceDetails, parseUnits } from "../../rgb/format.mjs";
-import { FEE_RATE, deliverySatsFor, listNodeOutgoing, listNodeTransfers, listNodeUnspents, readRecipientKeys, rlnRequest, sendRgbBody } from "../../rgb/node-api.mjs";
+import { FEE_RATE, deliverySatsFor, listNodeOutgoing, listNodeTransfers, listNodeUnspents, parseFeeRate, readRecipientKeys, rlnRequest, sendRgbBody } from "../../rgb/node-api.mjs";
 import { maxSendFeeSats } from "../../rgb/send-fee.mjs";
 import { isSameNetwork } from "../../bitcoin/signet.mjs";
 import { ACTIVE_STATES, railOf } from "../store.mjs";
-import { notExecuted } from "../engine.mjs";
+import { NotListedError, notExecuted } from "../engine.mjs";
 
 const RLN_NETWORKS = {
   Bitcoin: "mainnet",
@@ -202,7 +202,7 @@ function resolveTransportEndpoints(value) {
   });
 }
 
-/** The node pays delivery and network fees from its colored outputs as well. */
+/** Everything the node holds in BTC, for the minimum reserve; maxSendFeeSats checks the colored part that a transfer can spend. */
 async function readSpendableSats(ctx) {
   const onchain = (await ctx.mcp.getBalances())?.btc_onchain;
   const { vanilla_spendable_sats: vanilla = 0, colored_spendable_sats: colored = 0 } = onchain ?? {};
@@ -218,10 +218,10 @@ async function readBalance(ctx) {
   return { balanceSats: await readSpendableSats(ctx), isDeducted: sent => deducted.has(sent.txid) };
 }
 
-async function readFeeLimitSats(ctx, { assetId, baseUnits, amountSats }) {
+async function readFeeLimitSats(ctx, { assetId, baseUnits, amountSats, feeRate = FEE_RATE }) {
   if (!ctx.nodeRequest) throw new Error("the maximum network fee cannot be worked out without the RGB node API; set RLN_NODE_URL");
   const unspents = await listNodeUnspents(ctx.nodeRequest);
-  return maxSendFeeSats({ unspents, assetId, baseUnits, deliverySats: amountSats, feeRate: FEE_RATE });
+  return maxSendFeeSats({ unspents, assetId, baseUnits, deliverySats: amountSats, feeRate });
 }
 
 /** Null when the node cannot tell, so the approved maximum keeps counting. */
@@ -242,54 +242,63 @@ function matchTransfer(transfers, proposal) {
   return byRecipient.sort((a, b) => Number(b.updated_at ?? b.created_at ?? b.idx ?? 0) - Number(a.updated_at ?? a.created_at ?? a.idx ?? 0))[0];
 }
 
+/**
+ * Every rail that spends from the RGB node opens it here, so they agree on the
+ * network and on the wallet identity that ties their reserves together.
+ * @param {{ mcpImpl?: any, fetchImpl?: typeof fetch }} [impls]
+ */
+export function createRgbContext({ mcpImpl, fetchImpl = fetch } = {}) {
+  return async config => {
+    const name = serverName(config);
+    const server = config?.mcp?.[name];
+    const nodeUrl = server?.env?.RLN_NODE_URL;
+    let mcp;
+    let explicitNetwork = null;
+    if (mcpImpl) {
+      if (Array.isArray(mcpImpl)) mcp = wrapToolList(mcpImpl, { server: name });
+      else if (Array.isArray(mcpImpl.tools)) {
+        mcp = wrapToolList(mcpImpl.tools, { getNetworkInfo: mcpImpl.getNetworkInfo, server: name });
+        if (mcpImpl.network) explicitNetwork = mcpImpl.network;
+      } else {
+        mcp = wrapMcpMethods(mcpImpl, name);
+        if (mcpImpl.network) explicitNetwork = mcpImpl.network;
+      }
+    } else {
+      if (!server) throw new Error(`RGB payments need mcp.${name} configured (see integrations/kaleido/README.md)`);
+      if (!nodeUrl) throw new Error(`RGB payments need mcp.${name}.env.RLN_NODE_URL set to verify the node network`);
+      mcp = createConfigMcpClient(server, name);
+    }
+
+    let network = "unknown";
+    if (nodeUrl && !mcpImpl) {
+      network = (await probeRlnNetwork(nodeUrl, fetchImpl)).network;
+    } else if (mcp.getNetworkInfo) {
+      const info = await mcp.getNetworkInfo();
+      network = normalizeRgbNetwork(info?.network ?? info);
+    } else if (explicitNetwork) {
+      network = normalizeRgbNetwork(explicitNetwork);
+    } else if (nodeUrl) {
+      network = (await probeRlnNetwork(nodeUrl, fetchImpl)).network;
+    }
+    if (!TEST_NETWORKS.has(network)) throw new Error("financial execution is limited to RGB nodes on test networks");
+    if (!mcpImpl && server?.env?.KALEIDO_NETWORK) {
+      const configuredNet = normalizeRgbNetwork(server.env.KALEIDO_NETWORK);
+      if (configuredNet !== "unknown" && !isSameNetwork(configuredNet, network)) {
+        throw new Error(`RGB node reports ${network}, contradicting KALEIDO_NETWORK=${server.env.KALEIDO_NETWORK}`);
+      }
+    }
+    const nodeInfo = await mcp.getNodeInfo();
+    const identity = String(nodeInfo?.pubkey || nodeUrl || `rgb-${network}`);
+    const nodeRequest = mcpImpl?.nodeRequest || (nodeUrl ? rlnRequest(nodeUrl, fetchImpl) : null);
+    return { network, mcp, identity, nodeRequest };
+  };
+}
+
 /** @param {{ mcpImpl?: any, fetchImpl?: typeof fetch }} [impls] @returns {import("../engine.mjs").RailAdapter} */
-export function createRgbRail({ mcpImpl, fetchImpl = fetch } = {}) {
+export function createRgbRail(impls = {}) {
   return {
     rail: "rgb",
-    async context(config) {
-      const name = serverName(config);
-      const server = config?.mcp?.[name];
-      const nodeUrl = server?.env?.RLN_NODE_URL;
-      let mcp;
-      let explicitNetwork = null;
-      if (mcpImpl) {
-        if (Array.isArray(mcpImpl)) mcp = wrapToolList(mcpImpl, { server: name });
-        else if (Array.isArray(mcpImpl.tools)) {
-          mcp = wrapToolList(mcpImpl.tools, { getNetworkInfo: mcpImpl.getNetworkInfo, server: name });
-          if (mcpImpl.network) explicitNetwork = mcpImpl.network;
-        } else {
-          mcp = wrapMcpMethods(mcpImpl, name);
-          if (mcpImpl.network) explicitNetwork = mcpImpl.network;
-        }
-      } else {
-        if (!server) throw new Error(`RGB payments need mcp.${name} configured (see integrations/kaleido/README.md)`);
-        if (!nodeUrl) throw new Error(`RGB payments need mcp.${name}.env.RLN_NODE_URL set to verify the node network`);
-        mcp = createConfigMcpClient(server, name);
-      }
-
-      let network = "unknown";
-      if (nodeUrl && !mcpImpl) {
-        network = (await probeRlnNetwork(nodeUrl, fetchImpl)).network;
-      } else if (mcp.getNetworkInfo) {
-        const info = await mcp.getNetworkInfo();
-        network = normalizeRgbNetwork(info?.network ?? info);
-      } else if (explicitNetwork) {
-        network = normalizeRgbNetwork(explicitNetwork);
-      } else if (nodeUrl) {
-        network = (await probeRlnNetwork(nodeUrl, fetchImpl)).network;
-      }
-      if (!TEST_NETWORKS.has(network)) throw new Error("financial execution is limited to RGB nodes on test networks");
-      if (!mcpImpl && server?.env?.KALEIDO_NETWORK) {
-        const configuredNet = normalizeRgbNetwork(server.env.KALEIDO_NETWORK);
-        if (configuredNet !== "unknown" && !isSameNetwork(configuredNet, network)) {
-          throw new Error(`RGB node reports ${network}, contradicting KALEIDO_NETWORK=${server.env.KALEIDO_NETWORK}`);
-        }
-      }
-      const nodeInfo = await mcp.getNodeInfo();
-      const identity = String(nodeInfo?.pubkey || nodeUrl || `rgb-${network}`);
-      const nodeRequest = mcpImpl?.nodeRequest || (nodeUrl ? rlnRequest(nodeUrl, fetchImpl) : null);
-      return { network, mcp, identity, nodeRequest };
-    },
+    context: createRgbContext(impls),
 
     intent(input) {
       if (!input || typeof input !== "object") throw new Error("RGB transfer input object required");
@@ -359,6 +368,7 @@ export function createRgbRail({ mcpImpl, fetchImpl = fetch } = {}) {
         precision,
         expiresAt,
         amountSats: deliverySatsFor(recipientId),
+        feeRate: parseFeeRate(input.feeRate),
       };
     },
 
@@ -403,7 +413,7 @@ export function createRgbRail({ mcpImpl, fetchImpl = fetch } = {}) {
       if (recipientKeys) sendRgbBody({ recipientKeys, transportEndpoints: intent.transportEndpoints });
 
       const baseUnits = Number(units);
-      const feeLimitSats = await readFeeLimitSats(ctx, { assetId: asset.asset_id, baseUnits, amountSats: intent.amountSats });
+      const feeLimitSats = await readFeeLimitSats(ctx, { assetId: asset.asset_id, baseUnits, amountSats: intent.amountSats, feeRate: intent.feeRate });
 
       return {
         wallet: ctx.identity,
@@ -414,7 +424,7 @@ export function createRgbRail({ mcpImpl, fetchImpl = fetch } = {}) {
         baseUnits,
         spendableBaseUnits: spendable.toString(),
         amountSats: intent.amountSats,
-        feeRate: FEE_RATE,
+        feeRate: intent.feeRate,
         feeLimitSats,
         ...await readBalance(ctx),
         to: intent.recipientId,
@@ -484,7 +494,7 @@ export function createRgbRail({ mcpImpl, fetchImpl = fetch } = {}) {
       await ctx.mcp.refreshTransfers({ skip_sync: false }).catch(() => {});
       const transfers = ctx.nodeRequest ? await listNodeTransfers(ctx.nodeRequest, p.assetId) : await ctx.mcp.listTransfers({ asset_id: p.assetId });
       const tr = matchTransfer(transfers, p);
-      if (!tr) throw new Error("the node has no RGB transfer for this proposal yet");
+      if (!tr) throw new NotListedError("the node has no RGB transfer for this proposal yet");
       if (tr.amount_raw != null && BigInt(tr.amount_raw) !== BigInt(p.baseUnits)) {
         throw new Error("node reported a transfer amount different from the approved proposal");
       }

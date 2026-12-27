@@ -30,7 +30,7 @@ type WalletOverview = {
   price: { eurCentsPerBitcoin: string; at: number; stale: boolean } | null;
 };
 type Balance = { assetId: string; ticker: string; name: string; precision: number; source: 'bitcoin' | 'kaleidoswap-test' | 'unknown'; spendable: string; incoming: string; reserved: string };
-type Movement = { id: string; assetId: string; ticker: string; precision: number; direction: 'in' | 'out'; amount: string; feeSats: string | null; state: 'waiting' | 'confirming' | 'done' | 'failed' | 'uncertain'; at: number; txid: string | null; proposalId: string | null };
+type Movement = { id: string; assetId: string; ticker: string; precision: number; direction: 'in' | 'out'; amount: string; feeSats: string | null; state: 'waiting' | 'confirming' | 'done' | 'failed' | 'uncertain'; at: number; txid: string | null; proposalId: string | null; canClose: boolean };
 ```
 
 - `spendable` di BTC è la parte vanilla del nodo, `reserved` quella colored. L'interfaccia non le somma.
@@ -52,6 +52,8 @@ Una richiesta USDT usa un UTXO del nodo quando almeno un altro resta libero. Alt
 3. `wallet.refreshSend` riceve `{ proposalId }` e riconcilia. `wallet.overview` con `refresh` lo fa da sola per gli invii aperti.
 
 BTC passa da un rail nuovo, `rgb-bitcoin`, sullo stesso `wallet` del rail `rgb`. La commissione esatta si conosce solo dopo: il riepilogo mostra il massimo. Una risposta persa di `/sendbtc` porta allo stato `unknown` e non si ripete mai da sola.
+
+4. `wallet.closeSend` riceve `{ proposalId, confirmedId }`. È un metodo umano. Chiude un invio `unknown` senza txid dopo un'ora, se una nuova lettura del nodo non lo trova; se lo trova, lo riconcilia. Un movimento con `canClose` mostra l'azione. L'interfaccia spiega che chiudere non annulla un pagamento già partito e non lo ripete.
 
 C'è una sola conferma, nel riepilogo.
 

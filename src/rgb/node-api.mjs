@@ -7,6 +7,9 @@ const SEND_LIFETIME_SECS = 86_400;
 const INVOICE_MARGIN_SECS = 900;
 const MIN_SEND_LIFETIME_SECS = 600;
 export const FEE_RATE = 3;
+const MAX_FEE_RATE = 1_000;
+// Any well-formed recipient works: the node decodes it without looking it up.
+const SAMPLE_INVOICE = "rgb:~/~/~/sbc:utxob:_pnvbOef-ljmgfSr-i0bQvnR-qyC1g6i-IU1Lr9O-DKfmoTF-Cm5ty";
 // Above the dust limit of a Taproot output (330 sats).
 const DELIVERY_SATS = 1_000;
 
@@ -28,9 +31,26 @@ export function rlnRequest(nodeUrl, fetchImpl = fetch) {
     });
     /** @type {any} */
     const data = await res.json().catch(() => ({}));
-    if (!res.ok) throw new Error(data?.error || `RGB node answered HTTP ${res.status}`);
+    if (!res.ok) throw Object.assign(new Error(data?.error || `RGB node answered HTTP ${res.status}`), { nodeError: data?.name || null });
     return data;
   };
+}
+
+/** The node takes whole sat/vB only. @param {unknown} value */
+export function parseFeeRate(value) {
+  if (value == null || value === "") return FEE_RATE;
+  const rate = Number(value);
+  if (!Number.isSafeInteger(rate) || rate < 1 || rate > MAX_FEE_RATE) throw new Error(`the fee rate must be a whole number from 1 to ${MAX_FEE_RATE} sat/vB`);
+  return rate;
+}
+
+/**
+ * The API reports no version; only nodes from 0.11 return `encryption`.
+ * @param {(route: string, body: any) => Promise<any>} request
+ */
+export async function assertNode011(request) {
+  const decoded = await request("/decodergbinvoice", { invoice: SAMPLE_INVOICE });
+  if (!decoded?.encryption) throw new Error("this needs rgb-lightning-node 0.11 or later; upgrade the RGB node");
 }
 
 /**
@@ -75,6 +95,13 @@ export async function listNodeOutgoing(request) {
   const { transactions } = await request("/listtransactions", { skip_sync: false });
   if (!Array.isArray(transactions)) throw new Error("the RGB node did not list its transactions");
   return transactions.filter(transaction => transaction.txid && Number(transaction.sent) > 0);
+}
+
+/** Sats in the vanilla outputs, the only ones /sendbtc spends. @param {(route: string, body: any) => Promise<any>} request */
+export async function readVanillaSats(request) {
+  const sats = (await request("/btcbalance", { skip_sync: false }))?.vanilla?.spendable;
+  if (!Number.isSafeInteger(sats) || sats < 0) throw new Error("the RGB node did not report its BTC balance");
+  return sats;
 }
 
 /** @param {any} proposal @param {number} [nowSecs] */

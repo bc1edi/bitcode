@@ -98,7 +98,7 @@ export function reviewCard(p, caps, lang = 'en') {
         kv(it ? 'Destinatario' : 'Recipient', p.to),
         kv('Endpoints', Array.isArray(p.transportEndpoints) && p.transportEndpoints.length ? p.transportEndpoints.join(', ') : '(node default)')]
       : [kv(it ? 'Wallet' : 'Wallet', p.wallet), kv(it ? 'Destinatario' : 'Recipient', p.to),
-        kv(it ? 'Importo' : 'Amount', `${t.bold(n(p.amountSats))} sat`), kv(it ? 'Commissione' : 'Fee', `${n(p.feeSats)} sat ${t.faint(`· ${p.feeRate} sat/vB`)}`)];
+        kv(it ? 'Importo' : 'Amount', `${t.bold(n(p.amountSats))} sat`), kv(it ? 'Commissione' : 'Fee', `${p.feeLimitSats != null ? `${it ? 'fino a' : 'up to'} ${n(p.feeLimitSats)}` : n(p.feeSats)} sat ${t.faint(`· ${p.feeRate} sat/vB`)}`)];
   const note = p.rail === 'lightning' || (p.rail === 'cashu' && p.action === 'melt')
     ? (it ? 'Niente viene pagato finché non confermi. Nessuna fretta: decidi tu.' : 'Nothing is paid until you confirm. No rush: you decide.')
     : p.rail === 'cashu'
