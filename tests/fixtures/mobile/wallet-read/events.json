@@ -1,0 +1,29 @@
+[
+  {
+    "name": "Desktop with part A",
+    "schema": "HelloEvent",
+    "event": {
+      "event": "hello",
+      "data": {
+        "protocol": 1,
+        "desktopVersion": "1.4.0",
+        "pingMs": 25000,
+        "features": [
+          "wallet.read"
+        ]
+      }
+    }
+  },
+  {
+    "name": "Desktop 1.3",
+    "schema": "HelloEvent",
+    "event": {
+      "event": "hello",
+      "data": {
+        "protocol": 1,
+        "desktopVersion": "1.3.1",
+        "pingMs": 25000
+      }
+    }
+  }
+]

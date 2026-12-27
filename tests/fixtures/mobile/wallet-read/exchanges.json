@@ -1,0 +1,865 @@
+[
+  {
+    "name": "share state",
+    "request": {
+      "method": "PUT",
+      "path": "/api/v1/wallet/state",
+      "headers": {
+        "Bitcode-App": "android/1.4.0",
+        "Authorization": "Bearer 1aFcdNNlzfgh76sVKT3nrhg_lnMEoI9Qr5h7WDsXSZ4",
+        "Content-Type": "application/json"
+      },
+      "schema": "WalletStateRequest",
+      "body": {
+        "sharing": true,
+        "revision": 41,
+        "walletId": "ERPwqU9FxLBoh26RdfaHsA",
+        "network": "mutinynet",
+        "refreshedAgoMs": 4200,
+        "assets": [
+          {
+            "assetId": "btc",
+            "ticker": "BTC",
+            "name": "Bitcoin",
+            "precision": 8,
+            "spendable": "152300",
+            "incoming": "0",
+            "reserved": "10000"
+          },
+          {
+            "assetId": "rgb:rHl0WnFw-o_q5Ms6-iBo5mbV-v4V_Wmg-_UY93Ya-fQLQ7Vo",
+            "ticker": "USDT",
+            "name": "Tether USD",
+            "precision": 6,
+            "spendable": "20000000",
+            "incoming": "1000000",
+            "reserved": "0"
+          }
+        ],
+        "assetsTruncated": false,
+        "movements": [
+          {
+            "id": "KuLw3suB_B7Hsdy8GZErGQ",
+            "assetId": "rgb:rHl0WnFw-o_q5Ms6-iBo5mbV-v4V_Wmg-_UY93Ya-fQLQ7Vo",
+            "direction": "in",
+            "amount": "1000000",
+            "state": "pending",
+            "at": 1798390740000
+          },
+          {
+            "id": "t0PL4bsQcDNFhpR3StcUbQ",
+            "assetId": "btc",
+            "direction": "out",
+            "amount": "25000",
+            "state": "confirmed",
+            "at": 1798383600000
+          }
+        ],
+        "latestCopy": {
+          "copyId": "c_3925a19d3768aafaf12bd48c7d69e631",
+          "outdated": true
+        }
+      }
+    },
+    "response": {
+      "status": 200,
+      "headers": {
+        "Content-Type": "application/json; charset=utf-8",
+        "Cache-Control": "no-store",
+        "Bitcode-Protocols": "1"
+      },
+      "schema": "WalletStateResponse",
+      "body": {
+        "sharing": true,
+        "revision": 41,
+        "receivedAt": 1798390800000
+      }
+    }
+  },
+  {
+    "name": "share state again after a lost answer",
+    "request": {
+      "method": "PUT",
+      "path": "/api/v1/wallet/state",
+      "headers": {
+        "Bitcode-App": "android/1.4.0",
+        "Authorization": "Bearer 1aFcdNNlzfgh76sVKT3nrhg_lnMEoI9Qr5h7WDsXSZ4",
+        "Content-Type": "application/json"
+      },
+      "schema": "WalletStateRequest",
+      "body": {
+        "sharing": true,
+        "revision": 41,
+        "walletId": "ERPwqU9FxLBoh26RdfaHsA",
+        "network": "mutinynet",
+        "refreshedAgoMs": 4200,
+        "assets": [
+          {
+            "assetId": "btc",
+            "ticker": "BTC",
+            "name": "Bitcoin",
+            "precision": 8,
+            "spendable": "152300",
+            "incoming": "0",
+            "reserved": "10000"
+          },
+          {
+            "assetId": "rgb:rHl0WnFw-o_q5Ms6-iBo5mbV-v4V_Wmg-_UY93Ya-fQLQ7Vo",
+            "ticker": "USDT",
+            "name": "Tether USD",
+            "precision": 6,
+            "spendable": "20000000",
+            "incoming": "1000000",
+            "reserved": "0"
+          }
+        ],
+        "assetsTruncated": false,
+        "movements": [
+          {
+            "id": "KuLw3suB_B7Hsdy8GZErGQ",
+            "assetId": "rgb:rHl0WnFw-o_q5Ms6-iBo5mbV-v4V_Wmg-_UY93Ya-fQLQ7Vo",
+            "direction": "in",
+            "amount": "1000000",
+            "state": "pending",
+            "at": 1798390740000
+          },
+          {
+            "id": "t0PL4bsQcDNFhpR3StcUbQ",
+            "assetId": "btc",
+            "direction": "out",
+            "amount": "25000",
+            "state": "confirmed",
+            "at": 1798383600000
+          }
+        ],
+        "latestCopy": {
+          "copyId": "c_3925a19d3768aafaf12bd48c7d69e631",
+          "outdated": true
+        }
+      }
+    },
+    "response": {
+      "status": 200,
+      "headers": {
+        "Content-Type": "application/json; charset=utf-8",
+        "Cache-Control": "no-store",
+        "Bitcode-Protocols": "1"
+      },
+      "schema": "WalletStateResponse",
+      "body": {
+        "sharing": true,
+        "revision": 41,
+        "receivedAt": 1798390800000
+      }
+    }
+  },
+  {
+    "name": "stop sharing",
+    "request": {
+      "method": "PUT",
+      "path": "/api/v1/wallet/state",
+      "headers": {
+        "Bitcode-App": "android/1.4.0",
+        "Authorization": "Bearer 1aFcdNNlzfgh76sVKT3nrhg_lnMEoI9Qr5h7WDsXSZ4",
+        "Content-Type": "application/json"
+      },
+      "schema": "WalletStateRequest",
+      "body": {
+        "sharing": false,
+        "revision": 42
+      }
+    },
+    "response": {
+      "status": 200,
+      "headers": {
+        "Content-Type": "application/json; charset=utf-8",
+        "Cache-Control": "no-store",
+        "Bitcode-Protocols": "1"
+      },
+      "schema": "WalletStateResponse",
+      "body": {
+        "sharing": false,
+        "revision": 42,
+        "receivedAt": 1798390805000
+      }
+    }
+  },
+  {
+    "name": "late state after sharing stopped",
+    "request": {
+      "method": "PUT",
+      "path": "/api/v1/wallet/state",
+      "headers": {
+        "Bitcode-App": "android/1.4.0",
+        "Authorization": "Bearer 1aFcdNNlzfgh76sVKT3nrhg_lnMEoI9Qr5h7WDsXSZ4",
+        "Content-Type": "application/json"
+      },
+      "schema": "WalletStateRequest",
+      "body": {
+        "sharing": true,
+        "revision": 41,
+        "walletId": "ERPwqU9FxLBoh26RdfaHsA",
+        "network": "mutinynet",
+        "refreshedAgoMs": 4200,
+        "assets": [
+          {
+            "assetId": "btc",
+            "ticker": "BTC",
+            "name": "Bitcoin",
+            "precision": 8,
+            "spendable": "152300",
+            "incoming": "0",
+            "reserved": "10000"
+          },
+          {
+            "assetId": "rgb:rHl0WnFw-o_q5Ms6-iBo5mbV-v4V_Wmg-_UY93Ya-fQLQ7Vo",
+            "ticker": "USDT",
+            "name": "Tether USD",
+            "precision": 6,
+            "spendable": "20000000",
+            "incoming": "1000000",
+            "reserved": "0"
+          }
+        ],
+        "assetsTruncated": false,
+        "movements": [
+          {
+            "id": "KuLw3suB_B7Hsdy8GZErGQ",
+            "assetId": "rgb:rHl0WnFw-o_q5Ms6-iBo5mbV-v4V_Wmg-_UY93Ya-fQLQ7Vo",
+            "direction": "in",
+            "amount": "1000000",
+            "state": "pending",
+            "at": 1798390740000
+          },
+          {
+            "id": "t0PL4bsQcDNFhpR3StcUbQ",
+            "assetId": "btc",
+            "direction": "out",
+            "amount": "25000",
+            "state": "confirmed",
+            "at": 1798383600000
+          }
+        ],
+        "latestCopy": {
+          "copyId": "c_3925a19d3768aafaf12bd48c7d69e631",
+          "outdated": true
+        }
+      }
+    },
+    "response": {
+      "status": 200,
+      "headers": {
+        "Content-Type": "application/json; charset=utf-8",
+        "Cache-Control": "no-store",
+        "Bitcode-Protocols": "1"
+      },
+      "schema": "WalletStateResponse",
+      "body": {
+        "sharing": false,
+        "revision": 42,
+        "receivedAt": 1798390805000
+      }
+    }
+  },
+  {
+    "name": "state with an address",
+    "request": {
+      "method": "PUT",
+      "path": "/api/v1/wallet/state",
+      "headers": {
+        "Bitcode-App": "android/1.4.0",
+        "Authorization": "Bearer 1aFcdNNlzfgh76sVKT3nrhg_lnMEoI9Qr5h7WDsXSZ4",
+        "Content-Type": "application/json"
+      },
+      "schema": "WalletStateRequest",
+      "invalid": true,
+      "body": {
+        "sharing": true,
+        "revision": 41,
+        "walletId": "ERPwqU9FxLBoh26RdfaHsA",
+        "network": "mutinynet",
+        "refreshedAgoMs": 4200,
+        "assets": [
+          {
+            "assetId": "btc",
+            "ticker": "BTC",
+            "name": "Bitcoin",
+            "precision": 8,
+            "spendable": "152300",
+            "incoming": "0",
+            "reserved": "10000"
+          },
+          {
+            "assetId": "rgb:rHl0WnFw-o_q5Ms6-iBo5mbV-v4V_Wmg-_UY93Ya-fQLQ7Vo",
+            "ticker": "USDT",
+            "name": "Tether USD",
+            "precision": 6,
+            "spendable": "20000000",
+            "incoming": "1000000",
+            "reserved": "0"
+          }
+        ],
+        "assetsTruncated": false,
+        "movements": [
+          {
+            "id": "KuLw3suB_B7Hsdy8GZErGQ",
+            "assetId": "rgb:rHl0WnFw-o_q5Ms6-iBo5mbV-v4V_Wmg-_UY93Ya-fQLQ7Vo",
+            "direction": "in",
+            "amount": "1000000",
+            "state": "pending",
+            "at": 1798390740000
+          },
+          {
+            "id": "t0PL4bsQcDNFhpR3StcUbQ",
+            "assetId": "btc",
+            "direction": "out",
+            "amount": "25000",
+            "state": "confirmed",
+            "at": 1798383600000
+          }
+        ],
+        "latestCopy": {
+          "copyId": "c_3925a19d3768aafaf12bd48c7d69e631",
+          "outdated": true
+        },
+        "address": "example"
+      }
+    },
+    "response": {
+      "status": 400,
+      "headers": {
+        "Content-Type": "application/json; charset=utf-8",
+        "Cache-Control": "no-store",
+        "Bitcode-Protocols": "1"
+      },
+      "schema": "mobile#ErrorResponse",
+      "body": {
+        "error": {
+          "code": "INVALID_REQUEST",
+          "message": "Unknown or invalid field"
+        }
+      }
+    }
+  },
+  {
+    "name": "state too often",
+    "request": {
+      "method": "PUT",
+      "path": "/api/v1/wallet/state",
+      "headers": {
+        "Bitcode-App": "android/1.4.0",
+        "Authorization": "Bearer 1aFcdNNlzfgh76sVKT3nrhg_lnMEoI9Qr5h7WDsXSZ4",
+        "Content-Type": "application/json"
+      },
+      "schema": "WalletStateRequest",
+      "body": {
+        "sharing": true,
+        "revision": 41,
+        "walletId": "ERPwqU9FxLBoh26RdfaHsA",
+        "network": "mutinynet",
+        "refreshedAgoMs": 4200,
+        "assets": [
+          {
+            "assetId": "btc",
+            "ticker": "BTC",
+            "name": "Bitcoin",
+            "precision": 8,
+            "spendable": "152300",
+            "incoming": "0",
+            "reserved": "10000"
+          },
+          {
+            "assetId": "rgb:rHl0WnFw-o_q5Ms6-iBo5mbV-v4V_Wmg-_UY93Ya-fQLQ7Vo",
+            "ticker": "USDT",
+            "name": "Tether USD",
+            "precision": 6,
+            "spendable": "20000000",
+            "incoming": "1000000",
+            "reserved": "0"
+          }
+        ],
+        "assetsTruncated": false,
+        "movements": [
+          {
+            "id": "KuLw3suB_B7Hsdy8GZErGQ",
+            "assetId": "rgb:rHl0WnFw-o_q5Ms6-iBo5mbV-v4V_Wmg-_UY93Ya-fQLQ7Vo",
+            "direction": "in",
+            "amount": "1000000",
+            "state": "pending",
+            "at": 1798390740000
+          },
+          {
+            "id": "t0PL4bsQcDNFhpR3StcUbQ",
+            "assetId": "btc",
+            "direction": "out",
+            "amount": "25000",
+            "state": "confirmed",
+            "at": 1798383600000
+          }
+        ],
+        "latestCopy": {
+          "copyId": "c_3925a19d3768aafaf12bd48c7d69e631",
+          "outdated": true
+        }
+      }
+    },
+    "response": {
+      "status": 429,
+      "headers": {
+        "Content-Type": "application/json; charset=utf-8",
+        "Cache-Control": "no-store",
+        "Bitcode-Protocols": "1",
+        "Retry-After": "12"
+      },
+      "schema": "mobile#ErrorResponse",
+      "body": {
+        "error": {
+          "code": "RATE_LIMITED",
+          "message": "Too many requests",
+          "retryAfterMs": 12000
+        }
+      }
+    }
+  },
+  {
+    "name": "state from a revoked phone",
+    "request": {
+      "method": "PUT",
+      "path": "/api/v1/wallet/state",
+      "headers": {
+        "Bitcode-App": "android/1.4.0",
+        "Authorization": "Bearer 1aFcdNNlzfgh76sVKT3nrhg_lnMEoI9Qr5h7WDsXSZ4",
+        "Content-Type": "application/json"
+      },
+      "schema": "WalletStateRequest",
+      "body": {
+        "sharing": true,
+        "revision": 41,
+        "walletId": "ERPwqU9FxLBoh26RdfaHsA",
+        "network": "mutinynet",
+        "refreshedAgoMs": 4200,
+        "assets": [
+          {
+            "assetId": "btc",
+            "ticker": "BTC",
+            "name": "Bitcoin",
+            "precision": 8,
+            "spendable": "152300",
+            "incoming": "0",
+            "reserved": "10000"
+          },
+          {
+            "assetId": "rgb:rHl0WnFw-o_q5Ms6-iBo5mbV-v4V_Wmg-_UY93Ya-fQLQ7Vo",
+            "ticker": "USDT",
+            "name": "Tether USD",
+            "precision": 6,
+            "spendable": "20000000",
+            "incoming": "1000000",
+            "reserved": "0"
+          }
+        ],
+        "assetsTruncated": false,
+        "movements": [
+          {
+            "id": "KuLw3suB_B7Hsdy8GZErGQ",
+            "assetId": "rgb:rHl0WnFw-o_q5Ms6-iBo5mbV-v4V_Wmg-_UY93Ya-fQLQ7Vo",
+            "direction": "in",
+            "amount": "1000000",
+            "state": "pending",
+            "at": 1798390740000
+          },
+          {
+            "id": "t0PL4bsQcDNFhpR3StcUbQ",
+            "assetId": "btc",
+            "direction": "out",
+            "amount": "25000",
+            "state": "confirmed",
+            "at": 1798383600000
+          }
+        ],
+        "latestCopy": {
+          "copyId": "c_3925a19d3768aafaf12bd48c7d69e631",
+          "outdated": true
+        }
+      }
+    },
+    "response": {
+      "status": 401,
+      "headers": {
+        "Content-Type": "application/json; charset=utf-8",
+        "Cache-Control": "no-store",
+        "Bitcode-Protocols": "1"
+      },
+      "schema": "mobile#ErrorResponse",
+      "body": {
+        "error": {
+          "code": "TOKEN_INVALID",
+          "message": "Token expired or unknown"
+        }
+      }
+    }
+  },
+  {
+    "name": "state sent to Desktop 1.3",
+    "request": {
+      "method": "PUT",
+      "path": "/api/v1/wallet/state",
+      "headers": {
+        "Bitcode-App": "android/1.4.0",
+        "Authorization": "Bearer 1aFcdNNlzfgh76sVKT3nrhg_lnMEoI9Qr5h7WDsXSZ4",
+        "Content-Type": "application/json"
+      },
+      "schema": "WalletStateRequest",
+      "body": {
+        "sharing": true,
+        "revision": 41,
+        "walletId": "ERPwqU9FxLBoh26RdfaHsA",
+        "network": "mutinynet",
+        "refreshedAgoMs": 4200,
+        "assets": [
+          {
+            "assetId": "btc",
+            "ticker": "BTC",
+            "name": "Bitcoin",
+            "precision": 8,
+            "spendable": "152300",
+            "incoming": "0",
+            "reserved": "10000"
+          },
+          {
+            "assetId": "rgb:rHl0WnFw-o_q5Ms6-iBo5mbV-v4V_Wmg-_UY93Ya-fQLQ7Vo",
+            "ticker": "USDT",
+            "name": "Tether USD",
+            "precision": 6,
+            "spendable": "20000000",
+            "incoming": "1000000",
+            "reserved": "0"
+          }
+        ],
+        "assetsTruncated": false,
+        "movements": [
+          {
+            "id": "KuLw3suB_B7Hsdy8GZErGQ",
+            "assetId": "rgb:rHl0WnFw-o_q5Ms6-iBo5mbV-v4V_Wmg-_UY93Ya-fQLQ7Vo",
+            "direction": "in",
+            "amount": "1000000",
+            "state": "pending",
+            "at": 1798390740000
+          },
+          {
+            "id": "t0PL4bsQcDNFhpR3StcUbQ",
+            "assetId": "btc",
+            "direction": "out",
+            "amount": "25000",
+            "state": "confirmed",
+            "at": 1798383600000
+          }
+        ],
+        "latestCopy": {
+          "copyId": "c_3925a19d3768aafaf12bd48c7d69e631",
+          "outdated": true
+        }
+      }
+    },
+    "response": {
+      "status": 404,
+      "headers": {
+        "Content-Type": "application/json; charset=utf-8",
+        "Cache-Control": "no-store",
+        "Bitcode-Protocols": "1"
+      },
+      "schema": "mobile#ErrorResponse",
+      "body": {
+        "error": {
+          "code": "ROUTE_NOT_FOUND",
+          "message": "Unknown route"
+        }
+      }
+    }
+  },
+  {
+    "name": "store a copy",
+    "request": {
+      "method": "PUT",
+      "path": "/api/v1/wallet/backup",
+      "headers": {
+        "Bitcode-App": "android/1.4.0",
+        "Authorization": "Bearer 1aFcdNNlzfgh76sVKT3nrhg_lnMEoI9Qr5h7WDsXSZ4",
+        "Content-Type": "application/json"
+      },
+      "schema": "WalletBackupRequest",
+      "body": {
+        "walletId": "ERPwqU9FxLBoh26RdfaHsA",
+        "madeAt": 1798304400000,
+        "sha256": "OSWhnTdoqvrxK9SMfWnmMWSloXB6cEL9TIUuXvcqqZs",
+        "data": "ZXhhbXBsZSBieXRlcyBvZiBhbiBlbmNyeXB0ZWQgY29weSwgb25l"
+      }
+    },
+    "response": {
+      "status": 201,
+      "headers": {
+        "Content-Type": "application/json; charset=utf-8",
+        "Cache-Control": "no-store",
+        "Bitcode-Protocols": "1"
+      },
+      "schema": "WalletBackupResponse",
+      "body": {
+        "copyId": "c_3925a19d3768aafaf12bd48c7d69e631",
+        "receivedAt": 1798304401000,
+        "duplicate": false
+      }
+    }
+  },
+  {
+    "name": "store the same copy again",
+    "request": {
+      "method": "PUT",
+      "path": "/api/v1/wallet/backup",
+      "headers": {
+        "Bitcode-App": "android/1.4.0",
+        "Authorization": "Bearer 1aFcdNNlzfgh76sVKT3nrhg_lnMEoI9Qr5h7WDsXSZ4",
+        "Content-Type": "application/json"
+      },
+      "schema": "WalletBackupRequest",
+      "body": {
+        "walletId": "ERPwqU9FxLBoh26RdfaHsA",
+        "madeAt": 1798304400000,
+        "sha256": "OSWhnTdoqvrxK9SMfWnmMWSloXB6cEL9TIUuXvcqqZs",
+        "data": "ZXhhbXBsZSBieXRlcyBvZiBhbiBlbmNyeXB0ZWQgY29weSwgb25l"
+      }
+    },
+    "response": {
+      "status": 200,
+      "headers": {
+        "Content-Type": "application/json; charset=utf-8",
+        "Cache-Control": "no-store",
+        "Bitcode-Protocols": "1"
+      },
+      "schema": "WalletBackupResponse",
+      "body": {
+        "copyId": "c_3925a19d3768aafaf12bd48c7d69e631",
+        "receivedAt": 1798304401000,
+        "duplicate": true
+      }
+    }
+  },
+  {
+    "name": "copy that does not match its hash",
+    "request": {
+      "method": "PUT",
+      "path": "/api/v1/wallet/backup",
+      "headers": {
+        "Bitcode-App": "android/1.4.0",
+        "Authorization": "Bearer 1aFcdNNlzfgh76sVKT3nrhg_lnMEoI9Qr5h7WDsXSZ4",
+        "Content-Type": "application/json"
+      },
+      "schema": "WalletBackupRequest",
+      "breaksRule": "copy hash",
+      "body": {
+        "walletId": "ERPwqU9FxLBoh26RdfaHsA",
+        "madeAt": 1798304400000,
+        "sha256": "BcpokC4ypxBY82M6mpPEwwp7wcwEOjziYpjY-MijVqc",
+        "data": "ZXhhbXBsZSBieXRlcyBvZiBhbiBlbmNyeXB0ZWQgY29weSwgb25l"
+      }
+    },
+    "response": {
+      "status": 400,
+      "headers": {
+        "Content-Type": "application/json; charset=utf-8",
+        "Cache-Control": "no-store",
+        "Bitcode-Protocols": "1"
+      },
+      "schema": "mobile#ErrorResponse",
+      "body": {
+        "error": {
+          "code": "INVALID_REQUEST",
+          "message": "Unknown or invalid field"
+        }
+      }
+    }
+  },
+  {
+    "name": "copy not written",
+    "request": {
+      "method": "PUT",
+      "path": "/api/v1/wallet/backup",
+      "headers": {
+        "Bitcode-App": "android/1.4.0",
+        "Authorization": "Bearer 1aFcdNNlzfgh76sVKT3nrhg_lnMEoI9Qr5h7WDsXSZ4",
+        "Content-Type": "application/json"
+      },
+      "schema": "WalletBackupRequest",
+      "body": {
+        "walletId": "ERPwqU9FxLBoh26RdfaHsA",
+        "madeAt": 1798304400000,
+        "sha256": "BcpokC4ypxBY82M6mpPEwwp7wcwEOjziYpjY-MijVqc",
+        "data": "ZXhhbXBsZSBieXRlcyBvZiBhbiBlbmNyeXB0ZWQgY29weSwgdHdv"
+      }
+    },
+    "response": {
+      "status": 503,
+      "headers": {
+        "Content-Type": "application/json; charset=utf-8",
+        "Cache-Control": "no-store",
+        "Bitcode-Protocols": "1"
+      },
+      "schema": "mobile#ErrorResponse",
+      "body": {
+        "error": {
+          "code": "UNAVAILABLE",
+          "message": "Temporarily unavailable"
+        }
+      }
+    }
+  },
+  {
+    "name": "list copies",
+    "request": {
+      "method": "GET",
+      "path": "/api/v1/wallet/backup",
+      "headers": {
+        "Bitcode-App": "android/1.4.0",
+        "Authorization": "Bearer 1aFcdNNlzfgh76sVKT3nrhg_lnMEoI9Qr5h7WDsXSZ4"
+      }
+    },
+    "response": {
+      "status": 200,
+      "headers": {
+        "Content-Type": "application/json; charset=utf-8",
+        "Cache-Control": "no-store",
+        "Bitcode-Protocols": "1"
+      },
+      "schema": "WalletBackupsResponse",
+      "body": {
+        "copies": [
+          {
+            "copyId": "c_3925a19d3768aafaf12bd48c7d69e631",
+            "walletId": "ERPwqU9FxLBoh26RdfaHsA",
+            "origin": "this_phone",
+            "madeAt": 1798304400000,
+            "receivedAt": 1798304401000,
+            "bytes": 39,
+            "sha256": "OSWhnTdoqvrxK9SMfWnmMWSloXB6cEL9TIUuXvcqqZs",
+            "outdated": true
+          }
+        ]
+      }
+    }
+  },
+  {
+    "name": "list copies on a new phone",
+    "request": {
+      "method": "GET",
+      "path": "/api/v1/wallet/backup",
+      "headers": {
+        "Bitcode-App": "android/1.4.0",
+        "Authorization": "Bearer 1aFcdNNlzfgh76sVKT3nrhg_lnMEoI9Qr5h7WDsXSZ4"
+      }
+    },
+    "response": {
+      "status": 200,
+      "headers": {
+        "Content-Type": "application/json; charset=utf-8",
+        "Cache-Control": "no-store",
+        "Bitcode-Protocols": "1"
+      },
+      "schema": "WalletBackupsResponse",
+      "body": {
+        "copies": [
+          {
+            "copyId": "c_3925a19d3768aafaf12bd48c7d69e631",
+            "walletId": "ERPwqU9FxLBoh26RdfaHsA",
+            "origin": "other_phone",
+            "madeAt": 1798304400000,
+            "receivedAt": 1798304401000,
+            "bytes": 39,
+            "sha256": "OSWhnTdoqvrxK9SMfWnmMWSloXB6cEL9TIUuXvcqqZs",
+            "outdated": null
+          }
+        ]
+      }
+    }
+  },
+  {
+    "name": "list without copies",
+    "request": {
+      "method": "GET",
+      "path": "/api/v1/wallet/backup",
+      "headers": {
+        "Bitcode-App": "android/1.4.0",
+        "Authorization": "Bearer 1aFcdNNlzfgh76sVKT3nrhg_lnMEoI9Qr5h7WDsXSZ4"
+      }
+    },
+    "response": {
+      "status": 200,
+      "headers": {
+        "Content-Type": "application/json; charset=utf-8",
+        "Cache-Control": "no-store",
+        "Bitcode-Protocols": "1"
+      },
+      "schema": "WalletBackupsResponse",
+      "body": {
+        "copies": []
+      }
+    }
+  },
+  {
+    "name": "read a copy",
+    "request": {
+      "method": "GET",
+      "path": "/api/v1/wallet/backup?copy=c_3925a19d3768aafaf12bd48c7d69e631",
+      "headers": {
+        "Bitcode-App": "android/1.4.0",
+        "Authorization": "Bearer 1aFcdNNlzfgh76sVKT3nrhg_lnMEoI9Qr5h7WDsXSZ4"
+      }
+    },
+    "response": {
+      "status": 200,
+      "headers": {
+        "Content-Type": "application/json; charset=utf-8",
+        "Cache-Control": "no-store",
+        "Bitcode-Protocols": "1"
+      },
+      "schema": "WalletBackupDataResponse",
+      "body": {
+        "copy": {
+          "copyId": "c_3925a19d3768aafaf12bd48c7d69e631",
+          "walletId": "ERPwqU9FxLBoh26RdfaHsA",
+          "origin": "this_phone",
+          "madeAt": 1798304400000,
+          "receivedAt": 1798304401000,
+          "bytes": 39,
+          "sha256": "OSWhnTdoqvrxK9SMfWnmMWSloXB6cEL9TIUuXvcqqZs",
+          "outdated": true
+        },
+        "data": "ZXhhbXBsZSBieXRlcyBvZiBhbiBlbmNyeXB0ZWQgY29weSwgb25l"
+      }
+    }
+  },
+  {
+    "name": "copy of a phone that was not released",
+    "request": {
+      "method": "GET",
+      "path": "/api/v1/wallet/backup?copy=c_05ca68902e32a71058f3633a9a93c4c3",
+      "headers": {
+        "Bitcode-App": "android/1.4.0",
+        "Authorization": "Bearer 1aFcdNNlzfgh76sVKT3nrhg_lnMEoI9Qr5h7WDsXSZ4"
+      }
+    },
+    "response": {
+      "status": 404,
+      "headers": {
+        "Content-Type": "application/json; charset=utf-8",
+        "Cache-Control": "no-store",
+        "Bitcode-Protocols": "1"
+      },
+      "schema": "ErrorResponse",
+      "body": {
+        "error": {
+          "code": "COPY_NOT_FOUND",
+          "message": "Unknown copy"
+        }
+      }
+    }
+  }
+]
