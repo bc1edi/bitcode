@@ -26,7 +26,7 @@ const SEND_RAILS = new Set(['rgb', 'rgb-bitcoin']);
 // A proposal saved by an earlier version may lack the figures the review shows.
 const isReviewable = p => p.feeLimitSats != null && (p.rail === 'rgb-bitcoin' ? p.balanceSats : p.spendableBaseUnits) != null;
 const UNSETTLED = new Set(['executing', 'submitted', 'unknown']);
-const ASSET_STATES = { Initiated: 'waiting', WaitingCounterparty: 'waiting', WaitingConfirmations: 'confirming', Settled: 'done', Failed: 'failed' };
+const ASSET_STATES = { Initiated: 'waiting', WaitingCounterparty: 'waiting', WaitingBroadcast: 'waiting', WaitingConfirmations: 'confirming', Settled: 'done', Failed: 'failed' };
 // A send that left the computer, or may have, but that the node does not list yet.
 const UNLISTED_STATES = { executing: 'uncertain', unknown: 'uncertain', submitted: 'waiting', failed: 'failed' };
 
@@ -95,6 +95,17 @@ function unlistedMovement(proposal, assets, now) {
   };
 }
 
+// The rule of rails/rgb-bitcoin.mjs: the node does not list recipients, so a send that lost its answer is recognised by its amount.
+function findInterruptedSends(proposals, transactions) {
+  const isLookedFor = (p, t) => t.transaction_type === 'SendBtc' && t.sent - t.received - t.fee === p.amountSats && t.fee <= p.feeLimitSats && !p.earlierTxids?.includes(t.txid) && !proposals.some(x => x.txid === t.txid);
+  const found = new Map();
+  for (const p of proposals.filter(x => x.rail === 'rgb-bitcoin' && !x.txid && ['executing', 'unknown'].includes(x.status))) {
+    const matches = transactions.filter(t => isLookedFor(p, t));
+    if (matches.length === 1) found.set(matches[0].txid, p.id);
+  }
+  return found;
+}
+
 // Asset rows absorb the bitcoin transaction that carried them, and keep its fee.
 export function mergeMovements({ transfers, transactions, proposals, assets, at }) {
   const byTxid = new Map(transactions.map(t => [t.txid, t]));
@@ -114,10 +125,12 @@ export function mergeMovements({ transfers, transactions, proposals, assets, at 
     return { ...row, proposalId: proposal?.id || null, feeSats: row.direction === 'out' && fee != null ? String(units(fee)) : null };
   });
   const carried = new Set(assetRows.map(row => row.txid).filter(Boolean));
+  const interrupted = findInterruptedSends(proposals, transactions);
   const bitcoinRows = transactions.filter(t => !carried.has(t.txid)).map(transaction => {
-    const proposal = take(p => !!p.txid && p.txid === transaction.txid);
+    const proposal = take(p => (!!p.txid && p.txid === transaction.txid) || interrupted.get(transaction.txid) === p.id);
     const row = bitcoinMovement(transaction, proposal ? proposalTime(proposal) : at);
-    return { ...row, proposalId: proposal?.id || null };
+    // Until the engine settles it, the payment stays to be checked, in one row only.
+    return { ...row, proposalId: proposal?.id || null, ...(proposal && !proposal.txid ? { state: 'uncertain' } : {}) };
   });
   const unlisted = [...unmatched].filter(p => !p.txid || !carried.has(p.txid)).map(p => unlistedMovement(p, assets, at)).filter(Boolean);
   return [...assetRows, ...bitcoinRows, ...unlisted].sort((a, b) => b.at - a.at).slice(0, MAX_MOVEMENTS);

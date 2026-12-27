@@ -44,7 +44,7 @@ export function createNodePage({ kit, parts, wallet, nodeView, rerender, openPag
     const env = V.data.rgb?.env;
     if (!V.data.rgb) return section('n-proofs', t('nd_proofs'), {}, h('div', { class: 'wbox wpad', role: 'status' }, t('nd_loading')));
     const isConnected = env?.status === 'connected', isTest = isConnected && env.environment === 'test', isMutinynet = isTest && overview()?.computer.network === 'mutinynet';
-    const [title, body] = isMutinynet ? ['nd_proofMutinynet', 'nd_proofRule'] : isTest ? ['nd_proofTest', 'nd_proofTestBody'] : isConnected ? ['nd_proofReal', 'nd_proofRealBody'] : ['nd_proofFailed', 'nd_proofFailedBody'];
+    const [title, body] = isMutinynet ? ['nd_proofMutinynet', 'nd_proofRule'] : isTest ? ['nd_proofTest', 'nd_proofTestBody'] : isConnected ? ['nd_proofReal', 'nd_proofRealBody'] : env?.status === 'not_configured' ? ['nd_proofNone', 'nd_proofNoneBody'] : ['nd_proofFailed', 'nd_proofFailedBody'];
     const rows = [...(env?.evidence || []).map(({ source, value }) => [source, value]), ...(env?.at ? [[t('nd_lastCheck'), capital(when(new Date(env.at).getTime()))]] : [])];
     return section('n-proofs', t('nd_proofs'), {}, h('div', { class: 'wbox' }, h('div', { class: 'wkeys' }, isTest ? mark('shield') : glyph('warning'), h('span', {}, h('b', {}, t(title)), ' ', t(body))),
       rows.length ? h('div', { class: 'wblock' }, h('dl', { class: 'wlines' }, rows.map(([source, value]) => parts.line(source, String(value), { wraps: true })))) : null));

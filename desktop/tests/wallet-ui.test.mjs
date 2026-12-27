@@ -7,6 +7,7 @@ import { amountInput, amountText, dayOf, euroText, parseAmount, satsText } from 
 import { checkLimits } from '../ui/wallet/limits.js';
 import { checkDraft, largestAmount, outcomeOf } from '../ui/wallet/review.js';
 import { walletTexts } from '../ui/wallet/texts.js';
+import { KNOWN_REFUSALS, refusalKey } from '../ui/wallet/refusals.js';
 import { choicesOf, describeMovement, kindOf } from '../ui/wallet/tokens.js';
 
 const fixture = JSON.parse(readFileSync(new URL('../../tests/fixtures/wallet/overview.json', import.meta.url), 'utf8'));
@@ -92,6 +93,19 @@ test('"use all" leaves room for the highest fee and the reserve', () => {
 test('an outcome the page does not know is uncertain, never failed', () => {
   assert.deepEqual(['submitted', 'confirmed', 'failed', 'rejected', 'unknown', 'executing', undefined].map(outcomeOf), ['sent', 'done', 'failed', 'notSent', 'uncertain', 'uncertain', 'uncertain']);
   assert.deepEqual(['prepared', 'rejected_by_user'].map(outcomeOf), ['notSent', 'notSent']);
+});
+
+test('a refusal of the engine is told in the language of the user', () => {
+  assert.equal(refusalKey('fee exceeds maximum: up to 795 sats, the limit is 100'), 'wa_noFee');
+  assert.equal(refusalKey('insufficient spendable BTC (have 10 sats, need up to 20 with the network fee)'), 'wa_noBtc');
+  assert.equal(refusalKey('something the page does not know'), null);
+  assert.equal(refusalKey(undefined), null);
+  const engine = ['finance/engine.mjs', 'finance/store.mjs', 'finance/rails/rgb.mjs', 'finance/rails/rgb-bitcoin.mjs', 'rgb/node-api.mjs', 'rgb/send-fee.mjs', 'rgb/test-address.mjs'].map(name => `../../src/${name}`)
+    .concat('../core/rgb.mjs').map(name => readFileSync(new URL(name, import.meta.url), 'utf8')).join('');
+  for (const message of KNOWN_REFUSALS) {
+    assert.ok(engine.includes(message), `the engine no longer says "${message}"`);
+    assert.ok(walletTexts.it[refusalKey(message)], message);
+  }
 });
 
 test('limits accept whole numbers only, and zero only for the reserve', () => {

@@ -4,7 +4,7 @@ import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { config, setup } from './helpers.mjs';
-import { MUTINYNET_HEIGHT_URL, createWalletOverview } from '../core/wallet.mjs';
+import { MUTINYNET_HEIGHT_URL, createWalletOverview, mergeMovements } from '../core/wallet.mjs';
 import { PRICE_URL, createPriceReader } from '../core/prices.mjs';
 import { openFinanceStore, proposalId } from '../../src/finance/store.mjs';
 import { setFinancePolicy } from '../../src/finance/engine.mjs';
@@ -132,6 +132,14 @@ test('the page gets balances and movements in the shape of the contract', async 
   } finally { c.shutdown(); }
 });
 
+test('a token that the payer has not broadcast yet is on its way, not a payment to check', async t => {
+  const transfer = { idx: 7, status: 'WaitingBroadcast', kind: 'ReceiveBlind', txid: txid('d'), assignments: [fungible(4_000_000)], requested_assignment: fungible(4_000_000), created_at: SECS, updated_at: SECS };
+  const { fetch } = node();
+  const chain = { fetch: async (url, init) => (new URL(url).pathname === '/listtransfers' ? answer({ transfers: [transfer] }) : fetch(url, init)) };
+  const { movements } = (await direct(t, { chain }).overview()).computer;
+  assert.deepEqual(movements.filter(m => m.assetId === USDT).map(m => [m.direction, m.state]), [['in', 'waiting']]);
+});
+
 test('with the euro value off no price request leaves the computer', async t => {
   isolateHome(t);
   const web = publicWeb();
@@ -237,6 +245,22 @@ test('open sends are reconciled on refresh and shown once', async t => {
   assert.equal((await page.overview()).computer.openProposal.origin, 'agent');
   assert.deepEqual([computer.openProposal.review.amount, computer.openProposal.review.assetLeft, computer.openProposal.review.maxFeeSats], ['1', '9', '900']);
   assert.deepEqual(computer.spendBlockers, ['no_policy']);
+});
+
+test('a BTC send that lost its answer is one row to check, not two payments', () => {
+  const sent = { transaction_type: 'SendBtc', txid: txid('d'), sent: 100_000, received: 72_363, fee: 637, confirmation_time: null };
+  const proposal = { id: 'p1', rail: 'rgb-bitcoin', status: 'executing', amountSats: 27_000, feeLimitSats: 968, earlierTxids: [], sendStartedAt: new Date(NOW).toISOString() };
+  const rows = (transactions, change = {}) => mergeMovements({ transfers: [], transactions, proposals: [{ ...proposal, ...change }], assets: [], at: NOW })
+    .map(({ txid: id, state, proposalId, feeSats }) => [id, state, proposalId, feeSats]);
+  assert.deepEqual(rows([sent]), [[sent.txid, 'uncertain', 'p1', '637']]);
+  assert.deepEqual(rows([sent], { status: 'submitted', txid: sent.txid }), [[sent.txid, 'confirming', 'p1', '637']]);
+  const apart = [[null, 'uncertain', 'p1', null], [sent.txid, 'confirming', null, '637']];
+  const sorted = found => found.sort((a, b) => String(a[2]) < String(b[2]) ? 1 : -1);
+  assert.deepEqual(sorted(rows([sent], { earlierTxids: [sent.txid] })), apart);
+  assert.deepEqual(sorted(rows([sent], { feeLimitSats: 600 })), apart);
+  assert.equal(rows([sent, { ...sent, txid: txid('e') }]).length, 3);
+  const settled = { ...proposal, id: 'p2', status: 'confirmed', txid: sent.txid };
+  assert.deepEqual(mergeMovements({ transfers: [], transactions: [sent], proposals: [proposal, settled], assets: [], at: NOW }).map(row => [row.txid, row.proposalId]).sort(), [[null, 'p1'], [sent.txid, 'p2']].sort());
 });
 
 test('a transfer made before a payment to the same request does not hide that payment', async t => {

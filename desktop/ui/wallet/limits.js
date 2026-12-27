@@ -11,12 +11,12 @@ export function checkLimits(draft) {
   return errors;
 }
 
-export function createLimits({ parts, W, api, toast, guard, refresh, rerender }) {
+export function createLimits({ parts, W, api, toast, errorText, refresh, rerender }) {
   const { h, t, fill, mark, glyph, button, sats, field } = parts;
   const draftFrom = policy => Object.fromEntries(LIMITS.map(name => [name, String(policy?.[name] ?? (name === 'minReserveSats' ? 0 : ''))]));
   function edit(policy) { W.limits = { open: true, draft: draftFrom(policy), errors: {}, saving: false }; }
 
-  const save = guard(async event => {
+  async function save(event) {
     event.preventDefault();
     const { limits } = W;
     limits.errors = checkLimits(limits.draft);
@@ -24,11 +24,13 @@ export function createLimits({ parts, W, api, toast, guard, refresh, rerender })
     if (invalid) { rerender(); document.getElementById(`w-limit-${invalid}`)?.focus(); return; }
     limits.saving = true; rerender();
     try { await api('finance.bitcoin.policy', Object.fromEntries(LIMITS.map(name => [name, Number(limits.draft[name])]))); }
-    catch (error) { limits.saving = false; rerender(); throw error; }
-    W.limits = { open: true, draft: null };
+    catch (error) { limits.saving = false; rerender(); toast(errorText(error), true); return; }
     toast(t('wa_limitsSaved'));
+    // The form closes once the page has read the new limits: without them it would open again, empty.
     await refresh();
-  });
+    W.limits = { open: true, draft: null };
+    if (W.page === 'home') rerender();
+  }
 
   function form(policy) {
     const { draft, errors, saving } = W.limits;

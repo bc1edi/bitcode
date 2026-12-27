@@ -33,7 +33,7 @@ export function createFinanceView({ h, api, toast, guard, t, icon, errorText, co
     if (page === 'old') kit.load('bitcoin', { quiet: true });
   }
 
-  const wallet = createWalletView({ h, t, api, toast, guard, errorText, copyText, language, showsEuro, openFixTerminal, linkPhone: openRemote, openProtocols, openNode,
+  const wallet = createWalletView({ h, t, api, toast, errorText, copyText, language, showsEuro, openFixTerminal, linkPhone: openRemote, openProtocols, openNode,
     openOldWallet: () => { openNode(); document.getElementById('n-old')?.scrollIntoView({ block: 'center' }); },
     isShown: () => isShown('wallet') && open.wallet === 'home', rerender: () => { if (isShown('node') ? open.node === 'home' : isShown('wallet') && open.wallet === 'home') rerender(); } });
   const list = createProtocolList({ kit, parts: wallet.parts, goHome: openWallet, openList: openProtocols, openProtocol, openConnection });
