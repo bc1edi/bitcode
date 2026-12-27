@@ -40,6 +40,16 @@ export async function readRecipientKeys(request, { invoice, recipientId }) {
   return { publicKey: decoded.public_key, encryption: decoded.encryption, expirationTimestamp: decoded.expiration_timestamp };
 }
 
+/**
+ * kaleido-mcp 0.5.0 lists transfers with a request that the node rejects.
+ * @param {(route: string, body: any) => Promise<any>} request
+ * @param {string} assetId
+ */
+export async function listNodeTransfers(request, assetId) {
+  const { transfers = [] } = await request("/listtransfers", { asset_filter: { type: "Id", value: assetId } });
+  return transfers.map(transfer => ({ ...transfer, amount_raw: transfer.requested_assignment?.value ?? null }));
+}
+
 /** @param {any} proposal @param {number} [nowSecs] */
 export function sendRgbBody(proposal, nowSecs = Math.floor(Date.now() / 1000)) {
   const { publicKey, encryption, expirationTimestamp } = proposal.recipientKeys;

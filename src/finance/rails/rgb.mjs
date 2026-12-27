@@ -1,7 +1,7 @@
 // @ts-check
 import { mcpConnect, mcpResult } from "../../mcp.mjs";
 import { formatUnits, parseRgbInvoiceDetails, parseUnits } from "../../rgb/format.mjs";
-import { readRecipientKeys, rlnRequest, sendRgbBody } from "../../rgb/node-api.mjs";
+import { listNodeTransfers, readRecipientKeys, rlnRequest, sendRgbBody } from "../../rgb/node-api.mjs";
 import { ACTIVE_STATES, railOf } from "../store.mjs";
 import { notExecuted } from "../engine.mjs";
 
@@ -443,7 +443,7 @@ export function createRgbRail({ mcpImpl, fetchImpl = fetch } = {}) {
 
     async reconcile(ctx, p) {
       await ctx.mcp.refreshTransfers({ skip_sync: false }).catch(() => {});
-      const transfers = await ctx.mcp.listTransfers({ asset_id: p.assetId });
+      const transfers = ctx.nodeRequest ? await listNodeTransfers(ctx.nodeRequest, p.assetId) : await ctx.mcp.listTransfers({ asset_id: p.assetId });
       const tr = matchTransfer(transfers, p);
       if (!tr) throw new Error("the node has no RGB transfer for this proposal yet");
       if (tr.amount_raw != null && BigInt(tr.amount_raw) !== BigInt(p.baseUnits)) {
