@@ -1,5 +1,5 @@
 // Opens the real Electron app on throwaway folders and drives the Wallet page as a person would.
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { PROXY } from './regtest.mjs';
@@ -13,6 +13,21 @@ export function prepareHome(temp, { nodeUrl, kaleidoMcp, lang = 'it' }) {
   writeFileSync(path.join(state, 'config.json'), JSON.stringify({ mcp: { kaleido: { command: kaleidoMcp, timeoutMs: 60_000, env: { HOME: home, RLN_NODE_URL: nodeUrl, RGB_PROXY_ENDPOINT: PROXY } } } }));
   writeFileSync(path.join(state, 'desktop/settings.json'), JSON.stringify({ lang }));
   return { temp, home, state };
+}
+
+const financeFile = state => path.join(state, 'finance/state.json');
+export const readProposals = ({ state }) => JSON.parse(readFileSync(financeFile(state), 'utf8')).proposals;
+/** Makes a payment look older, for the actions that open only after a while. */
+export function ageProposal({ state }, id, ms) {
+  const saved = JSON.parse(readFileSync(financeFile(state), 'utf8')), proposal = saved.proposals.find(p => p.id === id);
+  proposal.sendStartedAt = new Date(Date.parse(proposal.sendStartedAt) - ms).toISOString();
+  writeFileSync(financeFile(state), JSON.stringify(saved));
+}
+/** Points the open app to another node, as an edit of the configuration would. */
+export function useNode({ state }, nodeUrl) {
+  const file = path.join(state, 'config.json'), config = JSON.parse(readFileSync(file, 'utf8'));
+  config.mcp.kaleido.env.RLN_NODE_URL = nodeUrl;
+  writeFileSync(file, JSON.stringify(config));
 }
 
 export async function openApp({ temp, home, state }, { eur = 90_000 } = {}) {

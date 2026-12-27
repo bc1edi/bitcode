@@ -1,13 +1,14 @@
 // Optional live test of the Wallet page: the real Electron app, its real backend and two RGB nodes on a throwaway regtest.
 // Needs Docker, a built desktop (npm run build:desktop), Playwright (BITCODE_PLAYWRIGHT_MODULE) and kaleido-mcp (BITCODE_KALEIDO_MCP).
 // It touches no other node, home folder or container, and removes its own at the end (BITCODE_SMOKE_KEEP=1 leaves the nodes up).
+// BITCODE_SMOKE_ONLY=payments,lostAnswers runs only those groups, after the limits.
 import assert from 'node:assert/strict';
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { openApp, prepareHome } from './wallet-live/app.mjs';
-import { createInvoice, mine, node, onChain, pay, payInvoice, removeRegtest, settle, sleep, startNode, startRegtest, startRelay, stopNode, unlockNode, until } from './wallet-live/regtest.mjs';
+import { ageProposal, openApp, prepareHome, readProposals, useNode } from './wallet-live/app.mjs';
+import { NODES, createInvoice, failLastTransfer, mine, node, onChain, pay, payInvoice, removeRegtest, settle, sleep, startNode, startRegtest, startRelay, stopNode, unlockNode, until } from './wallet-live/regtest.mjs';
 
 const TEST_USDT = 'rgb:lX~ToKsO-Iup7dJ5-UM794sA-9WD21ge-VHYzBGb-E9PA_h0';
 const kaleidoMcp = process.env.BITCODE_KALEIDO_MCP || fileURLToPath(new URL('../../integrations/kaleido/node_modules/.bin/kaleido-mcp', import.meta.url));
@@ -26,7 +27,8 @@ const satsOf = (text, pattern) => { const found = pattern.exec(text); assert.ok(
 const grouped = sats => String(sats).replace(/\B(?=(\d{3})+$)/g, '.');
 const bitcoin = sats => (sats / 1e8).toFixed(8).replace('.', ',');
 const vanilla = async id => (await node(id, '/btcbalance', { skip_sync: false })).vanilla.spendable;
-const tokens = async id => (await node(id, '/assetbalance', { asset_id: usdt })).spendable;
+const tokens = async id => (await node(id, '/assetbalance', { asset_id: usdt }).catch(error => { if (error.nodeError === 'UnknownContractId') return { spendable: 0 }; throw error; })).spendable;
+const freeOutputs = async id => { await node(id, '/createutxos', { up_to: false, num: 3, size: 32_000, fee_rate: 2, skip_sync: false }); await mine(); };
 const lastTxid = route => JSON.parse(relay.sends(route).at(-1).text).txid;
 
 async function assertBalances() {
@@ -37,6 +39,13 @@ async function assertBalances() {
   assert.equal(Number(shown[1].replaceAll('.', '')) * 1e6 + Number(shown[2].padEnd(6, '0')), units);
 }
 async function movement(start) { const rows = await wallet.movements(); return rows.find(row => start.every(part => row.includes(part))) || assert.fail(`no movement with ${start}: ${rows.join(' | ')}`); }
+
+// After a confirmation: the reason nothing left, or the page that follows a send.
+async function confirmOutcome() {
+  const answer = wallet.page.locator('[role=alert] .walert, [data-place="wallet:sent"] .wempty').first();
+  await answer.waitFor();
+  return answer.innerText();
+}
 
 const limits = { maxPaymentSats: 60_000, dailyLimitSats: 900_000, maxFeeSats: 3_000, minReserveSats: 10_000 };
 const temp = mkdtempSync(path.join(os.tmpdir(), 'bitcode-wallet-ui-'));
@@ -77,7 +86,7 @@ async function assertBtcSent({ to, amountSats, maxFee }) {
   return `fee ${chain.feeSats} sat, shown up to ${maxFee}`;
 }
 async function sendUsdt({ units, amount, witness }) {
-  const before = await tokens(2).catch(() => 0), invoice = await createInvoice(2, { units, witness });
+  const before = await tokens(2), invoice = await createInvoice(2, { units, witness });
   const review = await wallet.review({ asset: 'USDT', to: relay.toShown(invoice), amount });
   const maxFee = satsOf(review, /Commissione di rete[\s\S]*?fino a ([\d.]+) sat/), delivery = satsOf(review, /Costo di consegna[\s\S]*?([\d.]+) sat/);
   assert.equal(delivery, witness ? 1000 : 0);
@@ -129,7 +138,7 @@ async function payments() {
   });
   await step('send USDT to a witness request', () => sendUsdt({ units: 12_500_000, amount: '12,50', witness: true }));
   await step('send USDT to a blinded request', async () => {
-    await node(2, '/createutxos', { up_to: false, num: 3, size: 32_000, fee_rate: 2, skip_sync: false }); await mine();
+    await freeOutputs(2);
     return sendUsdt({ units: 7_250_000, amount: '7,25', witness: false });
   });
   await step('receive USDT on a blinded request', () => receiveUsdt({ units: 1_100_000, amount: '1,10', kind: 'utxob' }));
@@ -206,12 +215,9 @@ async function nodeDown() {
     await sendBtc(25_000); const before = relay.sends('/sendbtc').length;
     await relay.close(); stopNode(1);
     await wallet.page.click('#w-confirm');
-    // Nothing left. The page may say so or call it uncertain, but never sent.
-    const answer = wallet.page.locator('[role=alert] .walert, [data-place="wallet:sent"] .wempty').first();
-    await answer.waitFor();
-    const message = await answer.innerText();
+    const message = await confirmOutcome();
     await shot('it-node-down-review');
-    assert.doesNotMatch(message, /Pagamento inviato/);
+    assert.match(message, /Non è partito nulla\s+Il nodo è spento/);
     assert.equal(relay.sends('/sendbtc').length, before);
     return message.replaceAll('\n', ' ');
   });
@@ -290,6 +296,139 @@ async function neverArrived() {
   });
 }
 
+// The request is paid twice: the first transfer fails on the node, the answer to the second is lost.
+async function sameRequestTwice() {
+  for (const witness of [true, false]) await step(`USDT: a failed send does not decide a later one to the same ${witness ? 'witness' : 'blinded'} request`, async () => {
+    if (!witness) await freeOutputs(2);
+    const before = await tokens(2), invoice = await createInvoice(2, { units: 4_000_000, witness });
+    const send = { asset: 'USDT', to: relay.toShown(invoice), amount: '4' };
+    await wallet.review(send);
+    assert.match(await wallet.confirm(), /In attesa di chi riceve/);
+    assert.equal(await failLastTransfer(1, usdt), true);
+    await wallet.refresh();
+    const first = readProposals(home).at(-1);
+    assert.equal(first.status, 'failed');
+    await shot('it-usdt-failed');
+    await wallet.review(send);
+    const count = relay.sends('/sendrgb').length;
+    relay.loseNextAnswer('/sendrgb', () => relay.close());
+    assert.match(await wallet.confirm(), /Non sappiamo ancora se è partito/);
+    await relay.open();
+    const second = readProposals(home).at(-1), answer = relay.sends('/sendrgb').at(-1);
+    assert.notEqual(second.id, first.id);
+    assert.equal(relay.sends('/sendrgb').length, count + 1);
+    await wallet.page.click('#w-recheck'); await sleep(2500);
+    const page = await wallet.text('[data-place="wallet:sent"]'), status = readProposals(home).at(-1).status;
+    await shot(`it-usdt-second-${witness ? 'witness' : 'blinded'}`);
+    assert.notEqual(status, 'failed'); assert.doesNotMatch(page, /Pagamento non riuscito/);
+    const accepted = answer.status === 200;
+    if (accepted) { assert.match(page, /In attesa di chi riceve/); await settle(); assert.equal(await tokens(2) - before, 4_000_000); await assertBalances(); }
+    else assert.equal(status, 'unknown');
+    return `the node answered ${answer.status} to the second send (${answer.text}); first ${first.status}, second ${status}, received ${await tokens(2) - before}`;
+  });
+}
+
+async function fixedAmount() {
+  await step('USDT: a request with a fixed amount refuses another one', async () => {
+    const fixed = await createInvoice(2, { units: 5_000_000, witness: true }), open = await createInvoice(2, { units: null, witness: true });
+    const shape = async invoice => JSON.stringify((await node(1, '/decodergbinvoice', { invoice })).assignment);
+    const proposals = readProposals(home).length;
+    for (const amount of ['20', '4,999999']) {
+      assert.match(await wallet.refusal({ asset: 'USDT', to: relay.toShown(fixed), amount }), /La richiesta chiede esattamente 5(,0+)? USDT/);
+      assert.match(await wallet.page.inputValue('#w-amount'), /^5(,0+)?$/);
+      await shot('it-request-amount');
+    }
+    assert.equal(readProposals(home).length, proposals);
+    await wallet.page.click('#w-check'); await wallet.page.locator('#w-confirm').waitFor();
+    assert.equal(readProposals(home).at(-1).baseUnits, 5_000_000);
+    await wallet.page.click('#w-edit'); await wallet.page.locator('#w-check').waitFor();
+    await wallet.review({ asset: 'USDT', to: relay.toShown(open), amount: '1,5' });
+    await wallet.page.click('#w-edit'); await wallet.page.locator('#w-check').waitFor();
+    return `fixed ${await shape(fixed)}, open ${await shape(open)}`;
+  });
+}
+
+async function editedReview() {
+  await step('Edit gives up the review, and the same request can be reviewed again', async () => {
+    const before = await tokens(2), count = relay.sends('/sendrgb').length, to = relay.toShown(await createInvoice(2, { units: 2_000_000, witness: true }));
+    await wallet.review({ asset: 'USDT', to, amount: '2' });
+    const first = readProposals(home).at(-1).id;
+    await wallet.page.click('#w-edit'); await wallet.page.locator('#w-check').waitFor();
+    assert.deepEqual([await wallet.page.inputValue('#w-to'), await wallet.page.inputValue('#w-amount')], [to, '2']);
+    await shot('it-edited');
+    assert.equal(readProposals(home).find(p => p.id === first).status, 'rejected');
+    await wallet.page.selectOption('#w-fee', 'own'); await wallet.page.fill('#w-rate', '7');
+    await wallet.page.click('#w-check'); await wallet.page.locator('#w-confirm').waitFor();
+    const second = readProposals(home).at(-1);
+    assert.ok(second.id !== first && second.status === 'prepared' && second.feeRate === 7);
+    assert.match(await wallet.confirm(), /In attesa di chi riceve/);
+    await settle();
+    assert.deepEqual([relay.sends('/sendrgb').length, await tokens(2) - before], [count + 1, 2_000_000]);
+    await wallet.refresh(); await assertBalances();
+    assert.equal(await wallet.page.getByText('C’è un pagamento da confermare').count(), 0);
+  });
+}
+
+async function lostBtcSend(amountSats) {
+  const { to } = await sendBtc(amountSats);
+  relay.dropNextRequest('/sendbtc');
+  assert.match(await wallet.confirm(), /Non sappiamo ancora se è partito/);
+  return { to, id: readProposals(home).at(-1).id };
+}
+const statusOf = id => readProposals(home).find(p => p.id === id).status;
+
+async function closedByUser() {
+  await step('a payment that never arrived can be closed, and counts again if the node lists it later', async () => {
+    const amountSats = 28_500, { to, id } = await lostBtcSend(amountSats);
+    await wallet.refresh();
+    assert.equal(await wallet.page.locator(`#w-close-${id}`).count(), 0, 'too early to close');
+    ageProposal(home, id, 61 * 60_000);
+    await wallet.refresh();
+    await wallet.page.click(`#w-close-${id}`); await shot('it-close');
+    await wallet.page.getByRole('button', { name: 'Sì, chiudi pagamento' }).click();
+    await wallet.page.getByText('Pagamento chiuso').waitFor();
+    assert.equal(statusOf(id), 'failed');
+    await shot('it-closed');
+    const closed = await movement(['−0,00028500']);
+    await node(1, '/sendbtc', { amount: amountSats, address: to, fee_rate: 3, skip_sync: false });
+    await wallet.home(); await wallet.refresh();
+    assert.equal(statusOf(id), 'submitted');
+    const rows = (await wallet.movements()).filter(row => row.includes('−0,00028500'));
+    assert.equal(rows.length, 1);
+    await mine(); await wallet.refresh(); await assertBalances();
+    return `closed as "${closed.replaceAll('\n', ' ')}", then "${rows[0].replaceAll('\n', ' ')}"`;
+  });
+}
+
+async function anotherNode() {
+  await step('the configuration changes to another node while the app is open', async () => {
+    const amountSats = 29_100, { id } = await lostBtcSend(amountSats);
+    await sendBtc(29_200); const prepared = readProposals(home).at(-1).id;
+    const sent = async () => (await node(2, '/listtransactions', { skip_sync: false })).transactions.filter(t => t.transaction_type === 'SendBtc').length;
+    // The other node pays the same amount: it must not pass for the payment of the first one.
+    await node(2, '/sendbtc', { amount: amountSats, address: (await node(1, '/address', {})).address, fee_rate: 3, skip_sync: false });
+    const before = await sent(), calls = relay.sends('/sendbtc').length;
+    useNode(home, NODES[2]);
+    await wallet.page.click('#w-confirm');
+    const said = await confirmOutcome();
+    await shot('it-other-node-confirm');
+    assert.match(said, /Non è partito nulla\s+Questo pagamento appartiene a un altro nodo RGB/);
+    assert.deepEqual([await sent(), relay.sends('/sendbtc').length], [before, calls]);
+    await wallet.home(); await wallet.refresh();
+    await shot('it-other-node');
+    assert.ok((await wallet.assets())[0].includes(bitcoin(await vanilla(2))), 'the balance of the other node');
+    assert.equal((await wallet.movements()).filter(row => row.includes('Da verificare')).length, 0);
+    assert.equal(statusOf(id), 'unknown');
+    const received = await wallet.request('BTC');
+    useNode(home, relay.url);
+    await wallet.home(); await wallet.refresh(); await assertBalances();
+    await movement(['Da verificare', '−0,00029100']);
+    assert.deepEqual([statusOf(id), statusOf(prepared)], ['unknown', 'prepared']);
+    assert.ok(received.startsWith('bcrt1'));
+    return said.replaceAll('\n', ' ');
+  });
+}
+
 async function english() {
   await step('the same pages in English', async () => {
     await reopen({}, { lang: 'en' });
@@ -316,7 +455,9 @@ try {
   relay = await startRelay({ realId: usdt, shownId: TEST_USDT });
   home = prepareHome(temp, { nodeUrl: relay.url, kaleidoMcp });
   await reopen();
-  for (const part of [limitsAndReceive, payments, refusals, confirmation, withoutPrice, nodeDown, lostAnswers, closedWhileSending, neverArrived, english]) {
+  const wanted = process.env.BITCODE_SMOKE_ONLY?.split(',');
+  const parts = [limitsAndReceive, payments, refusals, confirmation, withoutPrice, nodeDown, lostAnswers, closedWhileSending, sameRequestTwice, fixedAmount, editedReview, neverArrived, closedByUser, anotherNode, english];
+  for (const part of parts.filter(({ name }) => !wanted || name === 'limitsAndReceive' || wanted.includes(name))) {
     await part().catch(error => { failures.push(part.name); console.log(`FAIL ${part.name}: ${error.stack}`); });
   }
   assert.deepEqual(wallet.errors, []);

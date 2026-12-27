@@ -73,6 +73,17 @@ export async function settle() {
   }
 }
 
+/** Gives up the last transfer of a node, as it does by itself when the recipient lets it expire. */
+export async function failLastTransfer(id, assetId) {
+  const { transfers } = await node(id, '/listtransfers', { asset_filter: { type: 'Id', value: assetId } });
+  // The node numbers batches apart and does not list the numbers: the last one that exists is this transfer.
+  for (let batch = Math.max(...transfers.map(({ idx }) => idx)) + 5; batch > 0; batch--) {
+    const answer = await node(id, '/failtransfers', { batch_transfer_idx: batch, no_asset_only: false, skip_sync: false }).catch(() => null);
+    if (answer) return answer.transfers_changed;
+  }
+  return false;
+}
+
 /** Pays an RGB invoice from a node, as another wallet would. */
 export async function payInvoice(id, { invoice, assetId, units }) {
   const target = await node(id, '/decodergbinvoice', { invoice });
@@ -81,7 +92,7 @@ export async function payInvoice(id, { invoice, assetId, units }) {
     recipient_map: { [assetId]: [{ recipient_id: target.recipient_id, ...(isWitness ? { witness_data: { amount_sat: 1000 } } : {}), assignment: { type: 'Fungible', value: units },
       transport_endpoints: target.transport_endpoints, public_key: target.public_key, encryption: target.encryption, expiration_timestamp: target.expiration_timestamp }] } });
 }
-export const createInvoice = async (id, { units, witness }) => (await node(id, '/rgbinvoice', { min_confirmations: 1, asset_id: null, assignment: { type: 'Fungible', value: units }, witness, expiration_timestamp: Math.floor(Date.now() / 1000) + 86_400, transport_endpoints: [PROXY] })).invoice;
+export const createInvoice = async (id, { units, witness }) => (await node(id, '/rgbinvoice', { min_confirmations: 1, asset_id: null, assignment: units == null ? { type: 'Any' } : { type: 'Fungible', value: units }, witness, expiration_timestamp: Math.floor(Date.now() / 1000) + 86_400, transport_endpoints: [PROXY] })).invoice;
 
 /** What the chain says of a transaction: the fee really paid and what each address got. */
 export function onChain(txid) {
