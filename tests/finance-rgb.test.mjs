@@ -517,6 +517,12 @@ test("a blinded RGB send of 0 sats keeps the daily limit and the minimum reserve
   assert.equal(requests.some(([route]) => route === "/sendrgb"), false);
 });
 
+test("an RGB node that cannot state its identity is not treated as another wallet", async t => {
+  const x = setup(t);
+  const rail = createRgbRail({ mcpImpl: { ...x.mcp, getNodeInfo: async () => { throw new Error("node busy"); } } });
+  await assert.rejects(prepareProposal(rail, {}, { assetId: USDT, invoice: INVOICE, amount: "1" }, { root: x.root }), /node busy/);
+});
+
 test("the policy checks the daily limit and the reserve even when a proposal needs no sats", () => {
   const policy = { maxPaymentSats: 1_000, dailyLimitSats: 1_000, maxFeeSats: 100, minReserveSats: 5_000 };
   const free = { rail: "rgb", wallet: "node", amountSats: 0, feeLimitSats: 0 };

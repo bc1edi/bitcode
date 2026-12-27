@@ -45,6 +45,25 @@ test("two processes cannot exceed the daily budget together", async t => {
   assert.equal(financeStatus({ root: x.root }).proposals.length, 1);
 });
 
+const railOn = (rail, wallet, balanceSats) => ({
+  ...fakeRail(), rail,
+  prepare: async (ctx, { to, amountSats }) => ({ wallet, to, amountSats, feeSats: 10, balanceSats }),
+  live: async () => ({ balanceSats }),
+});
+
+test("rails that spend from the same wallet share its reserve, other wallets do not", async t => {
+  const x = setup(t, { maxPaymentSats: 20_000, dailyLimitSats: 90_000, maxFeeSats: 1_000, minReserveSats: 5_000 });
+  const assetRail = railOn("rgb", "node-a", 20_000), bitcoinRail = railOn("bitcoin", "node-a", 20_000), otherRail = railOn("bitcoin", "wallet-b", 20_000);
+  const first = await prepareProposal(assetRail, {}, { to: "a", amountSats: 8_000 }, { root: x.root });
+  await assert.rejects(prepareProposal(bitcoinRail, {}, { to: "b", amountSats: 8_000 }, { root: x.root }), /minimum reserve/);
+  await prepareProposal(bitcoinRail, {}, { to: "c", amountSats: 6_980 }, { root: x.root });
+  await prepareProposal(otherRail, {}, { to: "d", amountSats: 14_990 }, { root: x.root });
+
+  const poorer = { ...assetRail, live: async () => ({ balanceSats: 19_999 }) };
+  await assert.rejects(executeProposal({ rgb: poorer }, {}, first.id, { root: x.root, approve: () => true }), /minimum reserve/);
+  assert.equal((await executeProposal({ rgb: assetRail }, {}, first.id, { root: x.root, approve: () => true })).status, "submitted");
+});
+
 test("every state change is in the audit log before execution", async t => {
   const x = setup(t);
   const rail = fakeRail();

@@ -153,6 +153,8 @@ export function proposalId(proposal) {
 }
 
 export const railOf = proposal => proposal.rail || "bitcoin";
+// Rails that spend from the same node or wallet file share one balance.
+const walletOf = proposal => proposal.wallet || `rail:${railOf(proposal)}`;
 export const reservedSats = proposal => BigInt(proposal.amountSats ?? 0) + BigInt(proposal.feeLimitSats ?? proposal.feeSats ?? 0);
 
 export function checkPolicy(policy, proposal, state, now = new Date()) {
@@ -165,7 +167,7 @@ export function checkPolicy(policy, proposal, state, now = new Date()) {
   const spent = state.proposals.filter(p => !RELEASED_STATES.has(p.status) && (p.createdAt?.startsWith(day) || ACTIVE_STATES.has(p.status)))
     .reduce((sum, p) => sum + reservedSats(p), 0n);
   if (spent + satsNeeded > BigInt(policy.dailyLimitSats)) throw new Error("daily limit or existing reservations exceeded");
-  const reserved = state.proposals.filter(p => ACTIVE_STATES.has(p.status) && railOf(p) === railOf(proposal))
+  const reserved = state.proposals.filter(p => ACTIVE_STATES.has(p.status) && walletOf(p) === walletOf(proposal))
     .reduce((sum, p) => sum + reservedSats(p), 0n);
   if (BigInt(proposal.balanceSats) - reserved - satsNeeded < BigInt(policy.minReserveSats)) throw new Error("minimum reserve would be breached");
 }

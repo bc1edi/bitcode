@@ -264,7 +264,7 @@ export function createRgbRail({ mcpImpl, fetchImpl = fetch } = {}) {
           throw new Error(`RGB node reports ${network}, contradicting KALEIDO_NETWORK=${server.env.KALEIDO_NETWORK}`);
         }
       }
-      const nodeInfo = await mcp.getNodeInfo().catch(() => null);
+      const nodeInfo = await mcp.getNodeInfo();
       const identity = String(nodeInfo?.pubkey || nodeUrl || `rgb-${network}`);
       const nodeRequest = mcpImpl?.nodeRequest || (nodeUrl ? rlnRequest(nodeUrl, fetchImpl) : null);
       return { network, mcp, identity, nodeRequest };
