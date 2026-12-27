@@ -29,5 +29,6 @@ export function useMoney() {
       const text = about(value, asset);
       if (!text || !price) return null;
       return price.stale ? t('euro_stale', { value: text, time: longMoment(price.at, Date.now(), locale) }) : t('euro_indicative', { value: text });
-    },  };
+    },
+  };
 }

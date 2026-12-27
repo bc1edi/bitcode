@@ -48,6 +48,6 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row' },
   half: { flex: 1 },
   track: { marginHorizontal: space.base, padding: space.xxs, borderRadius: radii.xl },
-  option: { minHeight: TOUCH, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: space.xs, borderWidth: 1, borderColor: 'transparent', borderRadius: radii.lg, paddingHorizontal: space.xs },
+  option: { minHeight: TOUCH, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: space.xs, borderWidth: 1, borderColor: 'transparent', borderRadius: radii.lg, paddingHorizontal: space.xs, paddingVertical: space.xs },
   label: { flexShrink: 1 },
 });
