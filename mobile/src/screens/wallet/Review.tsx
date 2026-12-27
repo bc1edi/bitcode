@@ -15,6 +15,7 @@ import { FAILURE_TEXTS } from '../../ui/wallet/failures.ts';
 import { groupAddress } from '../../ui/wallet/money.ts';
 import { Hint } from '../../ui/wallet/Paragraph';
 import { reviewTotals } from '../../ui/wallet/reviewTotals.ts';
+import { SecurityMark } from '../../ui/wallet/SecurityMark';
 import { useAnnounced } from '../../ui/wallet/useAnnounced';
 import { useMoney } from '../../ui/wallet/useMoney';
 import { useWalletText } from '../../ui/wallet/useWalletText';
@@ -83,11 +84,19 @@ export default function Review({ review, isConfirming, onConfirm, onCancel, onRe
         )}
         <Fact label={t('network')} value={t('network_name')} />
       </Group>
-      <Hint>{`${t(isBitcoin ? 'review_compare' : 'review_feeInBitcoin')} ${t('review_final')} ${t('review_until', { time: clock(expiresAt, locale) })}`}</Hint>
+      <View style={styles.final}>
+        <SecurityMark icon="shield" />
+        <View style={styles.finalText}>
+          <Hint>{`${t(isBitcoin ? 'review_compare' : 'review_feeInBitcoin')} ${t('review_final')} ${t('review_until', { time: clock(expiresAt, locale) })}`}</Hint>
+        </View>
+      </View>
     </WalletScreen>
   );
 }
 
 const styles = StyleSheet.create({
   amount: { paddingHorizontal: space.base + space.xxs },
+  /** The hint brings its own side space. */
+  final: { flexDirection: 'row', alignItems: 'flex-start', paddingLeft: space.base + space.xxs },
+  finalText: { flex: 1, marginLeft: -space.xs },
 });

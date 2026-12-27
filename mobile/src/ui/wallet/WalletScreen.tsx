@@ -9,6 +9,8 @@ import { TestBadge } from './TestNetwork';
 type WalletScreenProps = {
   title: string;
   onBack?: () => void;
+  /** Before the title. */
+  avatar?: ReactNode;
   /** After the badge of the test network. */
   trailing?: ReactNode;
   /** At the bottom of the screen, or after the content when it is taller. */
@@ -18,13 +20,14 @@ type WalletScreenProps = {
 };
 
 /** The badge of the test network is part of the frame, so no screen can forget it. */
-export function WalletBar({ title, onBack, trailing }: Pick<WalletScreenProps, 'title' | 'onBack' | 'trailing'>) {
+export function WalletBar({ title, onBack, avatar, trailing }: Pick<WalletScreenProps, 'title' | 'onBack' | 'avatar' | 'trailing'>) {
   const isLarge = useWindowDimensions().fontScale >= LARGE_TEXT;
   return (
     <>
       <AppBar
         title={title}
         onBack={onBack}
+        avatar={avatar}
         trailing={
           <View style={[styles.trailing, !trailing && styles.edge]}>
             {isLarge ? null : <TestBadge />}
@@ -41,11 +44,11 @@ export function WalletBar({ title, onBack, trailing }: Pick<WalletScreenProps, '
   );
 }
 
-export function WalletScreen({ title, onBack, trailing, actions, refreshControl, children }: WalletScreenProps) {
+export function WalletScreen({ title, onBack, avatar, trailing, actions, refreshControl, children }: WalletScreenProps) {
   const insets = useSafeAreaInsets();
   return (
     <Screen>
-      <WalletBar title={title} onBack={onBack} trailing={trailing} />
+      <WalletBar title={title} onBack={onBack} avatar={avatar} trailing={trailing} />
       <KeyboardAvoidingView behavior="padding" keyboardVerticalOffset={insets.top} style={styles.fill}>
         <ScrollView
           refreshControl={refreshControl}

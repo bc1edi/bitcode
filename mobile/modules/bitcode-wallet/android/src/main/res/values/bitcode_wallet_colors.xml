@@ -11,5 +11,6 @@
   <color name="bitcode_wallet_danger">#CF2D56</color>
   <color name="bitcode_wallet_accent">#F7931A</color>
   <color name="bitcode_wallet_accent_soft">#24F7931A</color>
+  <color name="bitcode_wallet_hash">#B6F500</color>
   <color name="bitcode_wallet_on_accent">#181A20</color>
 </resources>

@@ -63,6 +63,7 @@ export default function Balance({ onReceive, onSend, onMovements, onMovement, on
   return (
     <WalletScreen
       title={t('tab_wallet')}
+      avatar={<ChatFace sat="hash" size={32} />}
       trailing={<IconButton icon="settings" label={t('settings')} onPress={onSettings} />}
       refreshControl={<RefreshControl refreshing={isPulled} onRefresh={() => void pull()} colors={[theme.onAccent]} progressBackgroundColor={theme.accent} />}
     >
@@ -90,7 +91,7 @@ export default function Balance({ onReceive, onSend, onMovements, onMovement, on
         </View>
       ) : (
         <>
-          <Alert icon="key" title={t('unconfirmed_title')} body={t('unconfirmed_body')} />
+          <Alert security icon="key" title={t('unconfirmed_title')} body={t('unconfirmed_body')} />
           <View style={styles.actions}>
             <ActionButton primary busy={isBusy} label={t('unconfirmed_action')} onPress={() => void run(actions.showPhrase)} />
             <Problem text={problem} />
@@ -99,7 +100,7 @@ export default function Balance({ onReceive, onSend, onMovements, onMovement, on
       )}
       {status.assetsMissing ? <Alert icon="warning" title={t('assets_missing')} body={t('assets_missingBody')} /> : null}
       {hasUncertainSend(state) ? <Alert icon="warning" title={t('uncertain_pending')} body={t('uncertain_pendingBody')} onPress={onMovements} /> : null}
-      {reminder ? <Alert icon="file" title={t(reminder === 'never' ? 'backup_missing' : 'backup_update')} body={t('backup_why')} onPress={onBackup} /> : null}
+      {reminder ? <Alert security icon="file" title={t(reminder === 'never' ? 'backup_missing' : 'backup_update')} body={t('backup_why')} onPress={onBackup} /> : null}
       {movements.length ? (
         <View>
           <View style={styles.headline}>
@@ -122,7 +123,7 @@ export default function Balance({ onReceive, onSend, onMovements, onMovement, on
         </View>
       ) : isKnown && isReady && !state.error ? (
         <View style={styles.empty}>
-          <ChatFace sat="script" size={88} />
+          <ChatFace sat="hash" size={88} />
           <Heading style={styles.centered}>{t('empty_title')}</Heading>
           <Text tone="secondary" style={styles.centered}>
             {t('empty_body')}

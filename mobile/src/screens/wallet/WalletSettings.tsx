@@ -13,6 +13,7 @@ import { Text } from '../../ui/Text';
 import { useTheme } from '../../ui/theme';
 import { space } from '../../ui/tokens.ts';
 import { longDate } from '../../ui/wallet/days.ts';
+import { SecurityMark } from '../../ui/wallet/SecurityMark';
 import { MutinynetMark } from '../../ui/wallet/TestNetwork';
 import { useRequest } from '../../ui/wallet/useRequest';
 import { useWalletText } from '../../ui/wallet/useWalletText';
@@ -49,14 +50,14 @@ export default function WalletSettings({ onBack, onBackup, onServer, onApp, onEr
       <View style={styles.cards}>
         <Card title={t('set_recovery')}>
           <CardRow
-            icon={icon('key')}
+            icon={<SecurityMark icon="key" />}
             label={t('set_phrase')}
             detail={t(phase === 'unconfirmed' ? 'set_phraseUnconfirmed' : 'set_phraseBody')}
             disabled={phrase.isBusy}
             trailing={more}
             onPress={() => void phrase.run(actions.showPhrase)}
           />
-          <CardRow icon={icon('file')} label={t('backup')} detail={backupDetail} trailing={more} onPress={onBackup} />
+          <CardRow icon={<SecurityMark icon="file" />} label={t('backup')} detail={backupDetail} trailing={more} onPress={onBackup} />
         </Card>
         <Problem text={phrase.problem} style={styles.problem} />
         <Card title={t('network')}>
