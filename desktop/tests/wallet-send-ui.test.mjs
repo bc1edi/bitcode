@@ -14,7 +14,11 @@ const drawing = { setAttribute() {}, append() {} };
 globalThis.document = { createElementNS: () => drawing, createTextNode: () => drawing, getElementById: () => null };
 
 function page() {
-  const h = (tag, attributes, ...children) => ({ tag, ...attributes, children });
+  const h = (tag, attributes, ...children) => {
+    const node = { tag, ...attributes, children };
+    for (const child of children.flat(Infinity)) if (child && typeof child === 'object') child.parent = node;
+    return node;
+  };
   const parts = {
     h, t, fill, glyph: () => null, mark: () => null, clock: String, sats: String, bitcoin: String, unitOf: ({ ticker }) => ticker, withUnit: (units, { ticker }) => `${units} ${ticker}`, euroLine: () => null, language: () => 'it',
     button: (label, attributes) => h('button', attributes, label), page: (place, name, ...children) => h('main', { place }, children), flowHeader: (title, onBack) => h('button', { id: 'back', onClick: onBack }, title),
@@ -28,7 +32,7 @@ function page() {
   const nodesOf = node => (Array.isArray(node) ? node.flatMap(nodesOf) : node && typeof node === 'object' ? [node, ...nodesOf(node.children ?? [])] : []);
   const textOf = node => (Array.isArray(node) ? node.map(textOf).join(' ') : node && typeof node === 'object' ? textOf(node.children) : node ?? '');
   const find = id => nodesOf(send.views[W.page]()).find(node => node.id === id);
-  return { W, send, calls, replies, find, text: () => textOf(send.views[W.page]()), click: id => find(id).onClick() };
+  return { W, send, calls, replies, find, text: () => textOf(send.views[W.page]()).replace(/\s+/g, ' '), click: id => find(id).onClick() };
 }
 const proposal = (asset, extra = {}) => ({ id: 'p1', ...extra, review: { amount: '1000', assetId: asset.assetId, to: 'recipient', deliverySats: '0', maxFeeSats: '759', maxTotalSats: '1759', assetLeft: '1', expiresAt: Date.now() + 60_000 } });
 const refusal = (code, message = 'refused') => () => { throw Object.assign(new Error(message), { code }); };
@@ -46,6 +50,15 @@ test('a payment refused before it leaves says that nothing left, and the review 
     assert.equal(x.find('w-confirm'), undefined);
     assert.ok(x.find('w-redo'));
   }
+});
+
+test('the review of a token says that the limits count only its bitcoin', () => {
+  const x = page();
+  x.send.openReview(proposal(usdt));
+  assert.match(x.text(), /limiti di spesa contano i BTC: consegna e commissione\. La quantità di token non ha un limite/);
+  assert.doesNotMatch(x.text(), /Dentro i limiti di spesa/);
+  x.send.openReview(proposal(btc));
+  assert.match(x.text(), /Dentro i limiti di spesa\. 1000 sat su un massimo di 100000/);
 });
 
 test('a payment whose outcome nobody knows is still shown as uncertain', async () => {

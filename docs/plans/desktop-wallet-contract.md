@@ -64,6 +64,8 @@ Solo il nodo che ha inviato può riconciliare o chiudere: se quello raggiunto è
 
 La connessione MCP si riapre quando cambia la configurazione del nodo. Prima di ogni invio la chiave pubblica letta da MCP e quella dichiarata all'indirizzo `RLN_NODE_URL` devono coincidere, quindi `rln_get_node_info` deve essere tra gli strumenti ammessi.
 
+I limiti di spesa contano solo i BTC: per un token la consegna e la commissione, mai la quantità. Il riepilogo di un token lo dice.
+
 C'è una sola conferma, nel riepilogo.
 
 ## Valore in euro

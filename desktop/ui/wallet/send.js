@@ -92,10 +92,10 @@ export function createSend({ parts, W, api, toast, errorText, rerender, rerender
       line(t('wa_fee'), fill('wa_upTo', { n: sats(review.maxFeeSats) }), { note: t('wa_feeBody') }),
       line(t(isBitcoin ? 'wa_total' : 'wa_totalBtc'), fill('wa_upTo', { n: sats(total) }), { total: true, detail: [h('small', {}, fill('wa_upToBtc', { n: bitcoin(total) })), price ? h('small', {}, euroLine(total, price)) : null] })));
   }
-  function withinLimits(review, asset) {
-    const moved = asset.assetId === 'btc' ? review.amount : review.deliverySats, max = W.data.policy?.maxPaymentSats;
-    if (!max || BigInt(moved) > BigInt(max)) return null;
-    return h('div', { class: 'wkeys' }, mark('shield'), h('span', {}, h('b', {}, t('wa_withinBold')), ' ', fill('wa_within', { n: sats(moved), max: sats(max) })));
+  function limits(review, asset) {
+    const max = W.data.policy?.maxPaymentSats, row = (bold, text) => h('div', { class: 'wkeys' }, mark('shield'), h('span', {}, h('b', {}, t(bold)), ' ', text));
+    if (asset.assetId !== 'btc') return row('wa_tokenLimitsBold', t('wa_tokenLimits'));
+    return max && BigInt(review.amount) <= BigInt(max) ? row('wa_withinBold', fill('wa_within', { n: sats(review.amount), max: sats(max) })) : null;
   }
   function reviewView() {
     const { review, sending, failure } = W.send, { asset } = review, isBitcoin = review.assetId === 'btc', isExpired = review.expiresAt <= Date.now();
@@ -106,7 +106,7 @@ export function createSend({ parts, W, api, toast, errorText, rerender, rerender
       h('div', { class: 'wheadline' }, h('p', {}, t('wa_aboutToSend')), h('div', { class: 'wamount' }, amountOf(review.amount, asset)), isBitcoin && W.data.price ? h('p', {}, euroLine(review.amount, W.data.price)) : null,
         kindOf(asset) === 'unknown' ? h('p', { class: 'mono wbreak' }, `${t('wa_unknownToken')}: ${asset.assetId}`) : null, h('p', {}, fill('wa_leftAfter', { n: withUnit(review.assetLeft, asset) }))),
       h('div', { class: 'wblock' }, h('h3', {}, t(isBitcoin ? 'wa_toAddress' : 'wa_toRequest')), h('div', { class: 'wcode mono' }, review.to), h('p', { class: 'wnote' }, t(isBitcoin ? 'wa_compareAddress' : 'wa_compareRequest'))),
-      costs(review, asset), withinLimits(review, asset)),
+      costs(review, asset), limits(review, asset)),
     failure ? h('div', { role: 'alert' }, alert({ lead: glyph('warning'), title: t('wa_notSentTitle'), body: failure })) : null,
     failure ? h('div', { class: 'wactions' }, button(t('wa_redo'), { variant: 'primary big', id: 'w-redo', onClick: goBack })) : [h('div', { class: 'wactions' }, button(t('wa_edit'), { variant: 'big', id: 'w-edit', disabled: !!sending, onClick: goBack }), button(t('wa_confirm'), { variant: 'primary big', id: 'w-confirm', busy: !!sending, disabled: isExpired, onClick: confirm })),
     h('p', { class: 'wnote', role: isExpired ? 'alert' : false }, isExpired ? t('wa_reviewExpired') : fill('wa_noUndo', { time: clock(review.expiresAt) }))]));
