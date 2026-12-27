@@ -523,6 +523,15 @@ test("a 0.11 node receives the recipient key, encryption and expiry that kaleido
   }] });
 });
 
+test("a request that fixes an amount is paid with that amount or not at all", async t => {
+  const x = setup(t), pay = (decoded, amount) => prepareProposal(sealedNode(x, decoded).rail, {}, { assetId: USDT, invoice: SEALED_INVOICE, amount }, { root: x.root });
+  const assignment = { type: "Fungible", value: 5_000_000 };
+  for (const decoded of [{ assignment }, { assignment, encryption: undefined }])
+    await assert.rejects(pay(decoded, "20"), { code: "REQUEST_AMOUNT", message: "the request asks for exactly 5 USDT, not 20", details: { amount: "5000000" } });
+  assert.equal(financeStatus({ root: x.root }).proposals.length, 0);
+  assert.equal((await pay({ assignment }, "5")).baseUnits, 5_000_000);
+});
+
 test("a receiver without a bitcoin output gets 1000 sats next to the exact amount", async t => {
   const x = setup(t);
   x.mcp.getBalances = async () => ({ btc_onchain: { vanilla_spendable_sats: 500, colored_spendable_sats: 2_500 } });

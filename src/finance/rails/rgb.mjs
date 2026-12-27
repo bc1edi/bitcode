@@ -1,7 +1,7 @@
 // @ts-check
 import { mcpConnect, mcpResult } from "../../mcp.mjs";
 import { formatUnits, parseRgbInvoiceDetails, parseUnits } from "../../rgb/format.mjs";
-import { FEE_RATE, deliverySatsFor, listNodeOutgoing, listNodeTransfers, listNodeUnspents, neverStarted, parseFeeRate, readNodeKey, readRecipientKeys, rlnRequest, sendRgbBody } from "../../rgb/node-api.mjs";
+import { FEE_RATE, decodeInvoice, deliverySatsFor, listNodeOutgoing, listNodeTransfers, listNodeUnspents, neverStarted, parseFeeRate, readNodeKey, recipientKeysOf, requestedUnits, rlnRequest, sendRgbBody } from "../../rgb/node-api.mjs";
 import { maxSendFeeSats } from "../../rgb/send-fee.mjs";
 import { isSameNetwork } from "../../bitcoin/signet.mjs";
 import { ACTIVE_STATES, railOf } from "../store.mjs";
@@ -451,7 +451,13 @@ export function createRgbRail(impls = {}) {
         throw new Error(`insufficient spendable ${asset.ticker || asset.asset_id} balance (have ${formatUnits(spendable, precision) || spendable}, need ${displayAmount})`);
       }
 
-      const recipientKeys = ctx.nodeRequest ? await readRecipientKeys(ctx.nodeRequest, intent) : null;
+      const decoded = ctx.nodeRequest ? await decodeInvoice(ctx.nodeRequest, intent) : null;
+      const recipientKeys = recipientKeysOf(decoded, intent.recipientId);
+      const requested = requestedUnits(decoded);
+      if (requested != null && requested !== units) {
+        const message = `the request asks for exactly ${formatUnits(requested, precision)} ${asset.ticker || "units"}, not ${displayAmount}`;
+        throw Object.assign(new Error(message), { code: "REQUEST_AMOUNT", details: { amount: String(requested) } });
+      }
       if (intent.amountSats && !recipientKeys) {
         throw new Error("this invoice needs a sender on rgb-lightning-node 0.11 or later; upgrade the node or ask the receiver for a blinded (utxob) invoice");
       }

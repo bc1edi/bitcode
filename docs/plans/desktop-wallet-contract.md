@@ -49,6 +49,7 @@ Una richiesta USDT usa un UTXO del nodo quando almeno un altro resta libero. Alt
 ## Inviare
 
 1. `wallet.prepareSend` riceve `{ assetId, to, amount, feeRate?: number }` e restituisce la proposta del motore comune, con in più `review`: `{ amount, assetId, to, deliverySats, maxFeeSats, maxTotalSats, assetLeft, expiresAt }`.
+   Se la richiesta fissa un importo e quello indicato è diverso, risponde con il codice `REQUEST_AMOUNT` e `details.amount` contiene l'importo richiesto. La pagina lo scrive nel campo e non prepara nulla.
 2. `wallet.send` riceve `{ proposalId, confirmedId }`. È un metodo umano, come `finance.rgb.execute`: l'agente non può chiamarlo.
 3. `wallet.refreshSend` riceve `{ proposalId }` e riconcilia. `wallet.overview` con `refresh` lo fa da sola per gli invii aperti.
 

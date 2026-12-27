@@ -51,12 +51,17 @@ export function createSend({ parts, W, api, toast, errorText, rerender, rerender
       const proposal = await api('wallet.prepareSend', { assetId, to, amount: units, ...(feeRate ? { feeRate: Number(feeRate) } : {}) });
       W.send.checking = false;
       if (W.page === 'send' && W.send.assetId === assetId) openReview(proposal, { fromForm: true });
-    } catch (error) { W.send.checking = false; draft.failure = errorText(error); if (W.page === 'send') rerender(); }
+    } catch (error) {
+      W.send.checking = false;
+      if (error.code === 'REQUEST_AMOUNT') Object.assign(draft, { requested: error.details.amount, amount: amountInput(error.details.amount, asset, language()), errors: { amount: 'wa_errRequestAmount' } });
+      else draft.failure = errorText(error);
+      if (W.page === 'send') rerender();
+    }
   }
 
   function form() {
     const choices = choicesOf(assets(), t), asset = assetById(W.send.assetId), draft = draftOf(asset.assetId), isBitcoin = asset.assetId === 'btc', busy = !!W.send.checking;
-    const { errors } = draft, message = name => errors[name] && fill(errors[name], { max: sats(W.data.policy?.maxPaymentSats ?? 0) });
+    const { errors } = draft, message = name => errors[name] && fill(errors[name], { max: sats(W.data.policy?.maxPaymentSats ?? 0), n: withUnit(draft.requested ?? 0, asset) });
     const input = (name, attributes, extra) => h('input', { ...attributes, type: 'text', autocomplete: 'off', readonly: busy, value: draft[name], onInput: event => { draft[name] = event.target.value; }, ...extra });
     const useAll = () => { draft.amount = amountInput(largestAmount(asset, W.data.policy), asset, language()); delete errors.amount; rerender(); document.getElementById('w-amount')?.focus(); };
     return h('form', { class: 'wstack', novalidate: true, onSubmit: check },

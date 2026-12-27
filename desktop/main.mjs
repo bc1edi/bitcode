@@ -484,7 +484,7 @@ ipcMain.handle('bitcode:invoke', async (event, message) => {
     if (message.method === 'project.open') watchProject(result);
     if (message.method === 'settings.set' && params.key === 'remoteMode') await syncLan();
     return { ok: true, result: result === undefined ? null : result };
-  } catch (e) { return { ok: false, error: { code: e.code || 'INTERNAL', message: e.message } }; }
+  } catch (e) { return { ok: false, error: { code: e.code || 'INTERNAL', message: e.message, details: e.code === 'REQUEST_AMOUNT' ? e.details : undefined } }; }
 });
 
 app.whenReady().then(() => {

@@ -75,6 +75,17 @@ test('"Edit" gives up the prepared payment and keeps what was typed; only lookin
   assert.deepEqual([other.W.page, other.calls.at(-1)], ['home', ['toast', 'proposal is submitted']]);
 });
 
+test('an amount different from the one in the request is corrected in the form', async () => {
+  const x = page();
+  x.replies['wallet.prepareSend'] = () => { throw Object.assign(new Error('the request asks for exactly 5 USDT, not 20'), { code: 'REQUEST_AMOUNT', details: { amount: '5000000' } }); };
+  x.send.open(usdt.assetId);
+  x.text();
+  Object.assign(x.W.send.drafts[usdt.assetId], { to: 'rgb:request', amount: '20' });
+  await x.find('w-check').parent.onSubmit({ preventDefault() {} });
+  assert.deepEqual([x.W.page, x.find('w-amount').value], ['send', '5,00']);
+  assert.equal(x.find('w-amount').parent.parent.error, 'La richiesta chiede esattamente 5000000 USDT. Ho corretto l’importo: controlla e riprova.');
+});
+
 test('the review of a token says that the limits count only its bitcoin', () => {
   const x = page();
   x.send.openReview(proposal(usdt));
