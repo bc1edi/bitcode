@@ -1,4 +1,5 @@
 import { t } from './i18n.js';
+import { icon } from './icons.js';
 import { badge, progressBar } from './kit/feedback.js';
 
 export function createNodesView({ h, api, guard, toast, copyText, runInTerminal, assist }) {
@@ -32,10 +33,30 @@ export function createNodesView({ h, api, guard, toast, copyText, runInTerminal,
   async function execute(action, input, redraw) {
     await api('node.execute', { action, input, confirmed: true }); state.preview = null; await refresh(); redraw();
   }
-  function page(redraw) {
-    const root = h('section', { class: 'node-page' }, h('h1', {}, label('Nodo Bitcoin', 'Bitcoin node')),
+  async function readInstances(redraw) {
+    if (state.reading) return;
+    state.reading = true;
+    try { await refresh(); state.error = null; } catch (error) { state.error = error.message; state.loaded = true; } finally { state.reading = false; }
+    redraw();
+  }
+  // What the Node page shows of each instance; everything else stays in the manager below.
+  const summary = () => ({ loaded: state.loaded || state.instances.length > 0, error: state.error, candidates: state.candidates || [], instances: state.instances.map(i => {
+    const s = state.status[i.id] || {};
+    return { id: i.id, network: i.network, mode: i.mode, phase: i.phase, ready: !!s.ready, tone: phaseTone(i, s), hasExplorer: !!s.explorerStatus?.ready, progress: [coreSync(i, s.core), s.explorerStatus?.enabled ? explorerIndex(i, s) : null] };
+  }) });
+  function openExplorer(id) { state.selected = state.instances.find(i => i.id === id) || null; }
+  function focusForm(open) { open(); const form = document.getElementById('node-form'); form?.scrollIntoView({ block: 'start' }); form?.querySelector('input, select')?.focus({ preventScroll: true }); }
+  // Reads again while root is on screen, and never redraws under a field in use, a review or an open explorer.
+  function watch(root, redraw) {
+    if (!state.loaded) readInstances(redraw);
+    clearInterval(state.timer);
+    state.timer = setInterval(async () => { if (!root.isConnected) { clearInterval(state.timer); return; } if (state.polling) return; state.polling = true; try { await refresh(); if (root.isConnected && !state.selected && !state.preview && !root.querySelector('input:focus,select:focus,textarea:focus')) redraw(); } catch (error) { state.error = error.message; } finally { state.polling = false; } }, 10_000);
+  }
+  function page(redraw, { onBack, backLabel } = {}) {
+    const back = onBack ? h('button', { class: 'btn', type: 'button', id: 'node-back', onClick: () => { state.selected = null; onBack(); } }, icon('back', { size: 16 }), backLabel) : null;
+    const root = h('section', { class: 'node-page', 'data-place': 'node:bitcoin' }, back, h('h1', { tabindex: '-1' }, label('Nodo Bitcoin', 'Bitcoin node')),
       h('p', {}, label('Installa e gestisci il tuo nodo. Il wizard funziona anche senza AI.', 'Install and manage your node. The wizard also works without AI.')));
-    if (!state.loaded) { refresh().then(redraw).catch(e => { state.error = e.message; state.loaded = true; redraw(); }); return h('section', { class: 'node-page' }, root, label('Caricamento…', 'Loading…')); }
+    if (!state.loaded) { refresh().then(redraw).catch(e => { state.error = e.message; state.loaded = true; redraw(); }); root.append(label('Caricamento…', 'Loading…')); return root; }
     root.append(h('div', { class: 'row' }, button(label('Aggiorna stato', 'Refresh'), async () => { await refresh(); redraw(); }),
       button(label('Assistenza Merkle', 'Merkle assistance'), () => assist('Use the bitcoin-fullnode skill. Coordinate NODE, SCRIPT and HASH to inspect my local node installation. Read status before proposing changes.'))));
     if (state.error) root.append(h('p', { role: 'alert' }, state.error));
@@ -58,7 +79,7 @@ export function createNodesView({ h, api, guard, toast, copyText, runInTerminal,
     }
     if (state.selected) root.append(h('section', {}, button(label('Chiudi explorer', 'Close explorer'), () => { state.selected = null; redraw(); }),
       h('iframe', { class: 'node-explorer', title: 'bitcode Bitcoin explorer', src: `http://127.0.0.1:${state.selected.ports.web}/${english() ? '' : 'it/'}`, sandbox: 'allow-scripts allow-same-origin allow-forms', referrerpolicy: 'no-referrer' })));
-    const form = h('section', { class: 'node-card' }, h('h2', {}, label('Nuovo nodo o nodo esistente', 'New or existing node')));
+    const form = h('section', { class: 'node-card', id: 'node-form' }, h('h2', {}, label('Nuovo nodo o nodo esistente', 'New or existing node')));
     function field(title, key, items) {
       const control = items ? h('select', { 'aria-label': title, onChange: e => { if (key === 'network' && state.input.id === state.input.network) state.input.id = e.target.value; state.input[key] = e.target.value; if (key === 'profile' && e.target.value === 'pruned') state.input.explorer = false; updateCommands(redraw); redraw(); } }, items.map(value => h('option', { value, selected: value === state.input[key] }, key === 'network' && value === 'testnet' ? label('Testnet3 · solo collegamento', 'Testnet3 · connection only') : value)))
         : h('input', { 'aria-label': title, value: state.input[key], onInput: e => { state.input[key] = e.target.value; state.preview = null; } });
@@ -84,9 +105,8 @@ export function createNodesView({ h, api, guard, toast, copyText, runInTerminal,
       ...Object.entries(commands || {}).map(([name, command]) => h('div', {}, h('strong', {}, name), h('pre', {}, command), button(label('Copia', 'Copy'), () => copyText(command)), h('button', { class: 'btn', type: 'button', onClick: event => runInTerminal(command, event.currentTarget, event) }, label('Esegui nel Terminale', 'Run in Terminal')))),
       button(label('Installa dipendenze con autenticazione di sistema', 'Install dependencies with system authentication'), () => execute('dependencies', values(), redraw))));
     if (state.jobs.length) root.append(h('section', { class: 'node-card' }, h('h2', {}, label('Operazioni', 'Operations')), ...state.jobs.map(j => h('p', { role: 'status' }, `${j.action} · ${j.id} · ${j.status}${j.error ? ' · ' + j.error.message : ''}`))));
-    clearInterval(state.timer);
-    state.timer = setInterval(async () => { if (!root.isConnected) { clearInterval(state.timer); return; } if (state.polling) return; state.polling = true; try { await refresh(); if (root.isConnected && !state.selected && !state.preview && !root.querySelector('input:focus,select:focus,textarea:focus')) redraw(); } catch (error) { state.error = error.message; } finally { state.polling = false; } }, 10_000);
+    watch(root, redraw);
     return root;
   }
-  return { page, refresh, invalidate: () => { state.loaded = false; } };
+  return { page, refresh, summary, refreshSummary: readInstances, watch, openExplorer, focusForm, invalidate: () => { state.loaded = false; } };
 }

@@ -18,14 +18,14 @@ export function createWorkbench({ S, h, fill, api, toast, guard, t, icon, md, di
     ['wb_stPlan', () => actions.draft('/plan ')],
     ['wb_stDebug', () => actions.draft(t('wb_stDebugPrompt'))],
     ['wb_stReview', () => actions.draft(t('wb_stReviewPrompt'))],
-    ['wb_stWallet', () => actions.view('bitcoin')],
+    ['wb_stWallet', () => actions.view('wallet')],
     ['wb_stRgb', () => actions.draft('/profile rgb')]
   ];
   const starters = () => h('div', { class: 'starters' }, STARTERS.map(([key, run]) => h('button', { class: 'starter', type: 'button', onClick: run }, t(key))));
 
   // ---- command palette (Ctrl+P): actions, projects, chats and slash commands ----
   function paletteItems() {
-    const views = [['wb_newChat', 'compose', actions.newChat], ['openFolder', 'folderPlus', actions.openFolder], ['bitcoin', 'bitcoin', () => actions.view('bitcoin')],
+    const views = [['wb_newChat', 'compose', actions.newChat], ['openFolder', 'folderPlus', actions.openFolder], ['wa_title', 'wallet', () => actions.view('wallet')], ['nd_title', 'server', () => actions.view('node')],
       ['activity', 'activity', () => actions.view('activity')], ['wb_stats', 'chart', () => actions.view('stats')], ['wb_archive', 'archive', () => actions.view('archive')],
       ['wb_issues', 'activity', () => actions.view('issues')], ['wb_remote', 'remote', () => actions.view('remote')], ['wb_miniChat', 'compose', () => api('window.miniChat', { projectId: S.projectId || undefined })], ['wb_schedules', 'clock', () => actions.view('schedules')], ['wb_integrations', 'plug', () => actions.view('integrations')], ['wb_multirun', 'chart', () => openMultirun().catch(e => toast(e.message, true))],
       ['settings', 'settings', () => actions.view('settings')], ['scTitle', 'more', actions.shortcuts]];
