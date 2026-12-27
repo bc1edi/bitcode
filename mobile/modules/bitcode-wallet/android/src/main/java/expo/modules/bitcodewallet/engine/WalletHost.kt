@@ -22,7 +22,8 @@ import kotlinx.coroutines.withContext
 
 /** Joins the vault, the engine and the native screens. There is one for the whole process. */
 internal class WalletHost(
-  private val context: Context, private val vault: WalletVault, private val catalog: TokenCatalog, buildCore: (onChange: () -> Unit) -> WalletCore
+  private val context: Context, private val vault: WalletVault, private val catalog: TokenCatalog,
+  private val verifications: TokenVerifications, buildCore: (onChange: () -> Unit) -> WalletCore
 ) {
   @Volatile var style = ScreenStyle()
   @Volatile var onChange: () -> Unit = {}
@@ -31,6 +32,10 @@ internal class WalletHost(
 
   /** Works without a wallet too. */
   suspend fun tokens(): List<AssetInfo> = withContext(Dispatchers.IO) { catalog.receivable() }
+
+  suspend fun verifiedTokens(): List<TokenVerification> = withContext(Dispatchers.IO) { verifications.all() }
+  suspend fun verifyToken(assetId: String, publishedId: String) = withContext(Dispatchers.IO) { verifications.verify(assetId, publishedId) }
+  suspend fun unverifyToken(assetId: String) = withContext(Dispatchers.IO) { verifications.forget(assetId) }
 
   suspend fun status(): Map<String, Any?> = withContext(Dispatchers.IO) {
     val state = vault.state()
@@ -198,9 +203,11 @@ internal class WalletHost(
         VaultStorage(File(context.noBackupFilesDir, TOKENS_DIRECTORY), ::syncDirectory), { TestAssets.download() },
         { TestAssets.download { httpGet(it, QUICK_MS, QUICK_MS) } }
       )
-      return WalletHost(context, WalletVault.get(context), catalog) { onChange ->
+      val directory = File(context.noBackupFilesDir, DIRECTORY)
+      val verifications = TokenVerifications(VaultStorage(directory, ::syncDirectory), System::currentTimeMillis)
+      return WalletHost(context, WalletVault.get(context), catalog, verifications) { onChange ->
         WalletCore(
-          EngineFiles(File(context.noBackupFilesDir, DIRECTORY), ::syncDirectory), RgbLibLibrary(), Network.mutinynet,
+          EngineFiles(directory, ::syncDirectory), RgbLibLibrary(), Network.mutinynet,
           { EsploraServer(it) }, catalog, System::currentTimeMillis, ::randomId, onChange
         )
       }
