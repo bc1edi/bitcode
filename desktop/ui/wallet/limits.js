@@ -25,9 +25,11 @@ export function createLimits({ parts, W, api, toast, errorText, refresh, rerende
     limits.saving = true; rerender();
     try { await api('finance.bitcoin.policy', Object.fromEntries(LIMITS.map(name => [name, Number(limits.draft[name])]))); }
     catch (error) { limits.saving = false; rerender(); toast(errorText(error), true); return; }
-    W.limits = { open: true, draft: null };
     toast(t('wa_limitsSaved'));
+    // The form closes once the page has read the new limits: without them it would open again, empty.
     await refresh();
+    W.limits = { open: true, draft: null };
+    if (W.page === 'home') rerender();
   }
 
   function form(policy) {
