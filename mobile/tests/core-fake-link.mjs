@@ -1,4 +1,5 @@
 // A BitcodeLink that lives in memory, with a clock the tests move by hand.
+import { randomBytes } from 'node:crypto';
 import { createEngine } from '../src/core/engine.ts';
 
 export const CHAT = 'chat-1';
@@ -61,7 +62,7 @@ export function harness({ linked = true, sealed = {}, lock = false, wallet = fal
   const files = new Map(Object.entries(sealed).map(([name, value]) => [name, JSON.stringify(value)]));
   const listeners = {};
   const calls = [];
-  let status = { phase: 'connected', reason: null, desktopVersion: '1.2.0', minAppVersion: null, ...startStatus };
+  let status = { phase: 'connected', reason: null, desktopVersion: '1.2.0', features: [], minAppVersion: null, ...startStatus };
   let link = linked ? { deviceId: 'd_1', hosts: ['192.168.1.20'], port: 7341 } : null;
   let resumeId = null;
   let time = 1_000_000;
@@ -151,6 +152,7 @@ export function harness({ linked = true, sealed = {}, lock = false, wallet = fal
       files.delete(name);
     },
     elapsedRealtimeMs: () => time,
+    randomKey: () => randomBytes(32).toString('base64url'),
     phoneName: () => 'Test phone',
     takeActivityFinished() {
       const finished = phone.activityFinished;

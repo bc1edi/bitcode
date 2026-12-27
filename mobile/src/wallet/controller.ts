@@ -22,10 +22,23 @@ export type WalletViewState = {
   refreshing: boolean;
   error: WalletErrorCode | null;
   sendError: WalletErrorCode | null;
+  /** The proposal that is using the send, or null for a payment typed by the user. */
+  sendOwner: string | null;
+  /** Balances and movements have both been read since the wallet opened. */
+  loaded: boolean;
+};
+
+export type SendEnd = { state: 'sent' | 'uncertain'; txid: string | null } | { state: 'failed'; code: WalletErrorCode };
+
+/** Hears of the payments the user typed, so that a proposal can be compared with them. */
+export type PaymentWatcher = {
+  /** Just before the signature. It is awaited, and it cannot stop the payment. */
+  sending(review: SendReview): Promise<unknown>;
+  ended(review: SendReview, end: SendEnd): void;
 };
 
 const INITIAL: WalletViewState = {
-  status: null, balances: [], movements: [], send: { step: 'idle' }, refreshing: false, error: null, sendError: null,
+  status: null, balances: [], movements: [], send: { step: 'idle' }, refreshing: false, error: null, sendError: null, sendOwner: null, loaded: false,
 };
 
 /** After these the transaction was not sent and the same review can be approved again. */
@@ -65,6 +78,7 @@ export function createWalletController(engine: WalletEngine, { now = Date.now }:
   // One counter per slice: an answer is applied only if nothing newer touched its slice since it was asked.
   const versions = { status: 0, balances: 0, movements: 0, send: 0 };
   const listeners = new Set<() => void>();
+  let watcher: PaymentWatcher | null = null;
 
   function update(change: Partial<WalletViewState>): void {
     state = { ...state, ...change };
@@ -86,7 +100,7 @@ export function createWalletController(engine: WalletEngine, { now = Date.now }:
     if (!hasData(status)) {
       versions.balances += 1;
       versions.movements += 1;
-      update({ balances: [], movements: [] });
+      update({ balances: [], movements: [], loaded: false });
     }
     if (status.phase !== 'ready') discard();
     // The outcome belongs to a wallet that is no longer on the phone.
@@ -107,7 +121,11 @@ export function createWalletController(engine: WalletEngine, { now = Date.now }:
   const loadHistory = () => read('movements', () => engine.history(), (movements) => update({ movements }));
 
   async function load(): Promise<void> {
-    await Promise.all([read('balances', () => engine.balances(), (balances) => update({ balances })), loadHistory()]);
+    const [hasBalances, hasMovements] = await Promise.all([
+      read('balances', () => engine.balances(), (balances) => update({ balances })),
+      loadHistory(),
+    ]);
+    if (hasBalances && hasMovements && !state.loaded && hasData(state.status)) update({ loaded: true });
   }
 
   function discard(): void {
@@ -118,10 +136,11 @@ export function createWalletController(engine: WalletEngine, { now = Date.now }:
   }
 
   /** Replaces the draft in progress with a new one. Null when something newer took its place or it failed. */
-  async function draft<T extends { id: string }>(call: () => Promise<WalletResult<T>>): Promise<T | null> {
+  async function draft<T extends { id: string }>(owner: string | null, call: () => Promise<WalletResult<T>>): Promise<T | null> {
     const { send } = state;
     if (send.step === 'confirming' || send.step === 'uncertain' || (send.step === 'reserve' && send.isConfirming)) return null;
     const version = setSend({ step: 'preparing' });
+    update({ sendOwner: owner });
     if (send.step === 'review' || send.step === 'reserve') await drop(send.review);
     if (version !== versions.send) return null;
     const result = await settle(call);
@@ -149,6 +168,9 @@ export function createWalletController(engine: WalletEngine, { now = Date.now }:
   }
 
   return {
+    watchPayments(next: PaymentWatcher): void {
+      watcher = next;
+    },
     getState: (): WalletViewState => state,
     subscribe(listener: () => void): () => void {
       listeners.add(listener);
@@ -193,8 +215,8 @@ export function createWalletController(engine: WalletEngine, { now = Date.now }:
     },
 
     /** A newer request replaces the one in progress. Nothing replaces a send being signed or left in doubt. */
-    async prepare(request: SendRequest): Promise<void> {
-      const review = await draft(() => engine.prepareSend(request));
+    async prepare(request: SendRequest, owner: string | null = null): Promise<void> {
+      const review = await draft(owner, () => engine.prepareSend(request));
       if (!review) return;
       if (review.asset.id !== request.assetId || review.amount !== request.amount) {
         setSend({ step: 'idle' }, 'REVIEW_MISMATCH');
@@ -204,17 +226,22 @@ export function createWalletController(engine: WalletEngine, { now = Date.now }:
       setSend({ step: 'review', review });
     },
 
-    async confirm(): Promise<void> {
+    /** Only whoever prepared the review can confirm it. Null when there was nothing to confirm. */
+    async confirm(owner: string | null = null): Promise<SendEnd | null> {
       const { send } = state;
-      if (send.step !== 'review') return;
+      if (send.step !== 'review' || state.sendOwner !== owner) return null;
       const { review } = send;
       if (now() >= review.expiresAt) {
         await expire(review);
-        return;
+        return { state: 'failed', code: 'REQUEST_EXPIRED' };
       }
       // Set before the first await: a second tap finds no review to confirm.
       setSend({ step: 'confirming', review });
+      if (owner === null) await watcher?.sending(review).catch(() => undefined);
       const result = await settle(() => engine.confirmSend(review.id));
+      const end: SendEnd = result.ok ? result.value
+        : result.code === 'INTERNAL' ? { state: 'uncertain', txid: null } : { state: 'failed', code: result.code };
+      if (owner === null) watcher?.ended(review, end);
       if (result.ok) {
         setSend(result.value.state === 'sent'
           ? { step: 'sent', review, txid: result.value.txid }
@@ -226,10 +253,11 @@ export function createWalletController(engine: WalletEngine, { now = Date.now }:
         setSend(KEEPS_REVIEW.includes(result.code) ? { step: 'review', review } : { step: 'idle' }, result.code);
       }
       if (hasData(state.status)) await load();
+      return end;
     },
 
     async prepareReserve(feeRate: FeeRate): Promise<void> {
-      const review = await draft(() => engine.prepareReserve(feeRate));
+      const review = await draft(null, () => engine.prepareReserve(feeRate));
       if (review) setSend({ step: 'reserve', review, isConfirming: false });
     },
 
@@ -249,10 +277,14 @@ export function createWalletController(engine: WalletEngine, { now = Date.now }:
       setSend(canRetry ? { step: 'reserve', review, isConfirming: false } : { step: 'idle' }, result.ok ? null : result.code);
     },
 
-    discard,
+    /** The screen of a typed payment cannot drop the review of a proposal, and the other way round. */
+    discard(owner: string | null = null): void {
+      if (state.sendOwner === owner) discard();
+    },
 
     /** Leaves the result of a send. It never sends anything. */
-    dismiss(): void {
+    dismiss(owner: string | null = null): void {
+      if (state.sendOwner !== owner) return;
       if (state.send.step === 'sent' || state.send.step === 'uncertain' || state.send.step === 'idle') setSend({ step: 'idle' });
     },
   };

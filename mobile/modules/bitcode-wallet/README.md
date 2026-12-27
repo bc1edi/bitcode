@@ -26,6 +26,7 @@ The rest is in the `engine` package.
 | `Ledger.kt`, `RgbLibLedger.kt` | What the engine asks of rgb-lib, and rgb-lib itself |
 | `WalletHost.kt`, `Turns.kt` | Joins vault, engine and screens; one operation at a time |
 | `CopyActivity.kt`, `CopyDocument.kt` | Password of the encrypted copy, and the file of the user |
+| `CopyKeys.kt` | Key and format of the copies kept on the computer |
 
 ## How a send works
 
@@ -56,6 +57,18 @@ The 12 words bring back the bitcoin and not the assets, which exist only in the 
 A copy is compared with the chain before use. If its coins were spent later, the phase is `blocked` and the data stays as it is. The same happens when the server contradicts the data of a wallet already in use. In this phase `refresh`, `setServers` and `erase` work and every other operation fails with `BACKUP_OUTDATED`. A refresh that finds no contradiction ends it. The phase `damaged` is only for data that cannot be read.
 
 An export encrypts the copy before it asks where to save it, so a failure until then touches no file. If the chosen file already had content, the engine keeps it in the cache and puts it back when the writing fails. It deletes only a file that was empty. The error `BACKUP_LOST` means that the old content could not be put back.
+
+## Copies on the computer
+
+`chooseCopyPassword` asks for the password once. The phone keeps a key made from it (PBKDF2 with SHA-512, 210,000 rounds and a random salt), sealed by Keystore, and not the password. `makeStoredCopy` uses that key without asking anything, and rgb-lib encrypts every copy with a new nonce. The salt travels at the start of the copy, so a new phone can make the same key from the password.
+
+`restoreStoredCopy` checks the SHA-256, then asks for the password and the 12 words, and never uses the stored key. `forgetCopyKey` deletes the key, and `erase` does too. A key that Keystore cannot open gives `COPY_KEY_MISSING`, and the user has to type the password again.
+
+The key does not ask for the fingerprint, because copies are made while the user does something else. Whoever can run code inside the app can use it to read the asset data, but a copy holds no phrase and cannot sign.
+
+A copy over 5 MiB comes back without its bytes. The user can still save it as a file.
+
+`walletId` is random and changes at every creation or restore. `contents` changes when the asset data does, and tells whether a copy is old.
 
 ## For the engine
 

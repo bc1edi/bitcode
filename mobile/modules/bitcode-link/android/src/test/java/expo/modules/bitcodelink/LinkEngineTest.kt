@@ -158,6 +158,45 @@ class LinkEngineTest {
   }
 
   @Test
+  fun onlyTheWalletRoutesOfTheContractAreCalled() = runBlocking {
+    link()
+    val proposal = "/wallet/proposals/7b1f0c52-6a3d-4e8f-9c21-0d4e5f6a7b8c/outcome"
+    val copy = "/wallet/backup?copy=c_3925a19d3768aafaf12bd48c7d69e631"
+    val known = listOf("PUT" to "/wallet/state", "PUT" to "/wallet/backup", "GET" to "/wallet/backup", "GET" to copy, "GET" to "/wallet/proposals", "POST" to proposal)
+    known.forEach { (method, path) ->
+      assertEquals("ROUTE_NOT_FOUND", codeOf { engine.request(method, path, if (method == "GET") null else "{}") })
+      assertEquals(method, computer.requests.last().method)
+      assertEquals(path, computer.paths().last())
+    }
+    val before = computer.server.requestCount
+    val refused = listOf("POST" to "/wallet/state", "PUT" to "/wallet/proposals", "PUT" to "/chats", "GET" to "/wallet/backup?copy=c_1", "GET" to "$copy&x=1", "POST" to "/wallet/proposals/x/outcome")
+    refused.forEach { (method, path) -> assertEquals("INVALID_REQUEST", codeOf { engine.request(method, path, null) }) }
+    assertEquals(before, computer.server.requestCount)
+  }
+
+  @Test
+  fun theHelloNamesTheFeaturesAndADisconnectionForgetsThem() = runBlocking {
+    link()
+    computer.hello = """{"protocol":1,"desktopVersion":"1.4.0","pingMs":25000,"features":["wallet.read",7,"wallet.propose"]}"""
+    computer.streams += closing("shutdown")
+    engine.startStream(inForeground)
+    eventually("features") { platform.statuses.any { it.features == listOf("wallet.read", "wallet.propose") } }
+    eventually("disconnection") { platform.statuses.last().phase != "connected" }
+    assertTrue(platform.statuses.last().features.isEmpty())
+  }
+
+  @Test
+  fun aProposalIsAnnouncedWithoutTheScreen() = runBlocking {
+    link()
+    val id = "7b1f0c52-6a3d-4e8f-9c21-0d4e5f6a7b8c"
+    computer.streams += event(42, "wallet.proposal", """{"proposalId":"$id","state":"open"}""") +
+      event(43, "wallet.proposal", """{"proposalId":"$id","state":"closed"}""")
+    engine.startStream(inBackground)
+    eventually("notices") { platform.notices.size == 2 }
+    assertEquals(listOf(Notice(id, NoticeKind.PROPOSAL_OPEN), Notice(id, NoticeKind.PROPOSAL_CLOSED)), platform.notices.toList())
+  }
+
+  @Test
   fun theNextAddressIsTriedWhenOneDoesNotAnswer() = runBlocking {
     // The server listens on 127.0.0.1 only.
     engine.beginPairing(request(listOf("127.0.0.9", "127.0.0.1")))

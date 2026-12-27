@@ -90,6 +90,15 @@ class BitcodeWalletModule : Module() {
       }
     }
     AsyncFunction("exportBackup") Coroutine { -> answer { host.exportCopy(activity).toMap() } }
+
+    AsyncFunction("chooseCopyPassword") Coroutine { -> done { host.chooseCopyPassword(activity) } }
+    AsyncFunction("forgetCopyKey") Coroutine { -> done { host.forgetCopyKey() } }
+    AsyncFunction("makeStoredCopy") Coroutine { -> answer { host.makeStoredCopy() } }
+    AsyncFunction("restoreStoredCopy") Coroutine { servers: ServersRecord, data: String, sha256: String ->
+      change { host.importStored(activity, servers.toServers(), data, sha256) }
+    }
+    AsyncFunction("readRecords") Coroutine { -> answer { host.readRecords() } }
+    AsyncFunction("writeRecords") Coroutine { text: String -> done { host.writeRecords(text) } }
   }
 
   private suspend fun change(block: suspend () -> Unit): Map<String, Any?> = answer {
@@ -99,6 +108,11 @@ class BitcodeWalletModule : Module() {
       announce()
     }
     host.status()
+  }
+
+  private suspend fun done(block: suspend () -> Unit): Map<String, Any?> = answer {
+    block()
+    null
   }
 
   private suspend fun answer(block: suspend () -> Any?): Map<String, Any?> = try {

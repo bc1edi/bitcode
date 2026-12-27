@@ -39,6 +39,10 @@ export type WalletStatus = {
   backup: BackupState;
   /** Some coins may carry assets that this phone does not know, as after a restore from the words. Only bitcoin can be used. */
   assetsMissing: boolean;
+  /** 16 random bytes in base64url, new for every wallet created or restored. It says nothing about its keys. */
+  walletId: string | null;
+  /** Changes when a copy made earlier would lose assets. Null when the words bring back everything. */
+  contents: string | null;
 };
 
 export type BackupState = {
@@ -116,6 +120,21 @@ export type SendReview = {
   /** Sats that come back to this wallet. */
   changeSats: Amount;
   expiresAt: number;
+  /** The transaction this review would send, so that its outcome can be found in the history. */
+  txid: string;
+};
+
+/** A copy for the computer, encrypted before it leaves the native side. */
+export type StoredCopy = {
+  walletId: string | null;
+  madeAt: number;
+  /** The `contents` of the wallet that are inside. */
+  contents: string | null;
+  bytes: number;
+  /** Of the encrypted bytes, in base64url like `data`. */
+  sha256: string;
+  /** Null when the copy is over the limit of the protocol. */
+  data: string | null;
 };
 
 /** The cost of the sats that must stay in the wallet before an asset can be sent. */
@@ -179,6 +198,8 @@ export type WalletErrorCode =
   | 'BACKUP_OUTDATED'
   /** The copy that was in the chosen file is gone and the new one was not written. */
   | 'BACKUP_LOST'
+  /** The copies for the computer are off, or Android lost their key: the password has to be typed again. */
+  | 'COPY_KEY_MISSING'
   | 'STORAGE_FAILED'
   | 'INTERNAL';
 
@@ -248,6 +269,18 @@ export interface WalletEngine {
   /** The password is typed on a native screen. Resolves once the system has written the file. */
   exportBackup(): Promise<WalletResult<BackupState>>;
   importBackup(servers: WalletServers): Promise<WalletResult<WalletStatus>>;
+
+  /** The password of the copies for the computer, typed once. Only a key made from it stays, protected by Keystore. */
+  chooseCopyPassword(): Promise<WalletResult<null>>;
+  forgetCopyKey(): Promise<WalletResult<null>>;
+  /** Asks nothing. Each copy is encrypted anew, also when the wallet has not changed. */
+  makeStoredCopy(): Promise<WalletResult<StoredCopy>>;
+  /** Like `importBackup` with a copy that the computer kept. It never uses the stored key. */
+  restoreStoredCopy(servers: WalletServers, data: string, sha256: string): Promise<WalletResult<WalletStatus>>;
+
+  /** Notes of the interface about this wallet. They are deleted with it, and not with the link. */
+  readRecords(): Promise<WalletResult<string | null>>;
+  writeRecords(text: string): Promise<WalletResult<null>>;
 
   addListener<Name extends WalletEventName>(name: Name, listener: WalletEvents[Name]): WalletSubscription;
 }

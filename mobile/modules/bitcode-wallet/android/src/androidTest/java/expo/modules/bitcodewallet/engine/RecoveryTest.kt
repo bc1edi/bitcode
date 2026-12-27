@@ -54,7 +54,7 @@ class RecoveryTest {
     val phone = TestPhone(known = { listOf(other.asset) }).also { open += it }
     val storage = VaultStorage(File(phone.root, "host"), WalletHost::syncDirectory)
     val catalog = TokenCatalog(storage, { listOf(other.asset) })
-    val host = WalletHost(Device.context, WalletVault.get(Device.context), catalog, TokenVerifications(storage, System::currentTimeMillis)) { phone.core }
+    val host = WalletHost(Device.context, WalletVault.get(Device.context), catalog, TokenVerifications(storage, System::currentTimeMillis), CopyKeys(storage, KeystoreSealer())) { phone.core }
     host.style = screens.style
 
     val restoring = start { host.restore(root, Regtest.servers) }

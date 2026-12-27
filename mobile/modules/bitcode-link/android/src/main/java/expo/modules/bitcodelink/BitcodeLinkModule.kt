@@ -18,6 +18,7 @@ import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
 import expo.modules.kotlin.records.Field
 import expo.modules.kotlin.records.Record
+import java.security.SecureRandom
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -38,8 +39,10 @@ internal class NotificationTextsRecord : Record {
   @Field val reconnecting: String = ""
   @Field val answerReady: String = ""
   @Field val confirmationNeeded: String = ""
+  @Field val proposalOpen: String = ""
 
-  fun toTexts() = NotificationTexts(channelStatus, channelUpdates, connected, reconnecting, answerReady, confirmationNeeded)
+  fun toTexts() =
+    NotificationTexts(channelStatus, channelUpdates, connected, reconnecting, answerReady, confirmationNeeded, proposalOpen)
 }
 
 internal class StreamOptionsRecord : Record {
@@ -136,6 +139,8 @@ class BitcodeLinkModule : Module() {
     AsyncFunction("writeSealed") Coroutine { name: String, text: String -> withFile(name) { hub.sealed.write(it, text) } }
     AsyncFunction("deleteSealed") Coroutine { name: String -> withFile(name) { hub.sealed.delete(it) } }
 
+    Function("randomKey") { ByteArray(KEY_BYTES).also(SecureRandom()::nextBytes).toBase64Url() }
+
     Function("phoneName") { phoneName() }
     Function("elapsedRealtimeMs") { SystemClock.elapsedRealtime().toDouble() }
     AsyncFunction("copyText") Coroutine { text: String -> withContext(Dispatchers.Main) { copy(text) } }
@@ -220,7 +225,8 @@ class BitcodeLinkModule : Module() {
   }
 
   private fun LinkStatus.toMap() = mapOf(
-    "phase" to phase, "reason" to reason, "desktopVersion" to desktopVersion, "minAppVersion" to minAppVersion
+    "phase" to phase, "reason" to reason, "desktopVersion" to desktopVersion, "minAppVersion" to minAppVersion,
+    "features" to features
   )
 
   private fun LinkFailure.toMap() = mapOf(
@@ -231,6 +237,7 @@ class BitcodeLinkModule : Module() {
     // Of the process: the service keeps it alive after the activity is closed.
     @Volatile var isActivityFinished = false
 
+    const val KEY_BYTES = 32
     const val PERMISSION_REQUEST = 7341
     // The value of ClipDescription.EXTRA_IS_SENSITIVE, which exists from Android 13; some keyboards read it before that.
     const val EXTRA_IS_SENSITIVE = "android.content.extra.IS_SENSITIVE"

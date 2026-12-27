@@ -1,3 +1,4 @@
+import { createHash, randomBytes } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 
 const fixture = JSON.parse(readFileSync(new URL('./fixtures/wallet/engine.json', import.meta.url), 'utf8'));
@@ -9,6 +10,9 @@ const DUST_SATS = 330n;
 const CARRIER_SATS = 1_000n;
 const RESERVE_SATS = 10_000n;
 
+const MAX_COPY_BYTES = 5 * 1024 * 1024;
+
+const newWalletId = () => randomBytes(16).toString('base64url');
 const ok = (value) => ({ ok: true, value });
 const failure = (code) => ({ ok: false, code, detail: null });
 
@@ -26,13 +30,17 @@ export function createFakeEngine({ phase = 'none', sats = '0', usdt = '0', hasRe
   const calls = [];
   let outcome = 'sent';
   let counter = 0;
+  let copyBytes = 400;
   let funds = { btc: BigInt(sats), usdt: BigInt(usdt) };
   let movements = [];
   let verified = [];
   let state = {
     phase, network: 'mutinynet', servers: phase === 'none' ? null : servers, refreshedAt: null,
     backup: { madeAt: null, outdated: BigInt(usdt) > 0n }, assetsMissing,
+    walletId: phase === 'none' ? null : newWalletId(), contents: BigInt(usdt) > 0n ? 'contents-0' : null,
   };
+  let records = null;
+  let hasCopyKey = false;
 
   const emit = (name, value) => { for (const listener of listeners[name]) listener(value); };
   const setState = (change) => { state = { ...state, ...change }; emit('onStatus', structuredClone(state)); };
@@ -58,7 +66,8 @@ export function createFakeEngine({ phase = 'none', sats = '0', usdt = '0', hasRe
   const open = (chosen) => {
     if (state.phase !== 'none' && state.phase !== 'key_lost') return failure('WALLET_EXISTS');
     if (!chosen.esploraUrl.startsWith('https://') || !chosen.rgbProxyUrl.startsWith('rpcs://')) return failure('SERVER_NOT_HTTPS');
-    setState({ phase: 'ready', servers: chosen });
+    if (state.phase === 'none') records = null;
+    setState({ phase: 'ready', servers: chosen, walletId: state.phase === 'none' ? newWalletId() : state.walletId });
     return ok(structuredClone(state));
   };
 
@@ -77,7 +86,7 @@ export function createFakeEngine({ phase = 'none', sats = '0', usdt = '0', hasRe
     if (change < 0n) return failure(isBitcoin ? 'INSUFFICIENT_FUNDS' : 'INSUFFICIENT_SATS');
     const review = {
       id: `review-${++counter}`, asset, destination, amount, feeSats: String(fee), carrierSats: String(carrier),
-      changeSats: String(change), expiresAt: now() + REVIEW_LIFE_MS,
+      changeSats: String(change), expiresAt: now() + REVIEW_LIFE_MS, txid: String(counter).padStart(64, '0'),
     };
     reviews.set(review.id, review);
     return ok(structuredClone(review));
@@ -117,12 +126,13 @@ export function createFakeEngine({ phase = 'none', sats = '0', usdt = '0', hasRe
     funds = { btc: BigInt(review.changeSats), usdt: isBitcoin ? funds.usdt : funds.usdt - BigInt(review.amount) };
     const isSent = outcome === 'sent';
     outcome = 'sent';
-    const txid = String(counter).padStart(64, '0');
+    const { txid } = review;
     movements = [{
       id: `movement-${review.id}`, kind: 'payment', asset: review.asset, direction: 'out', amount: review.amount, feeSats: review.feeSats,
-      state: isSent ? 'pending' : 'uncertain', txid: isSent ? txid : null, at: now(),
+      state: isSent ? 'pending' : 'uncertain', txid, at: now(),
     }, ...movements];
     if (!isBitcoin || funds.usdt > 0n) setState({ backup: { ...state.backup, outdated: true } });
+    if (!isBitcoin) setState({ contents: `contents-${counter}` });
     emit('onBalances', balances());
     emit('onMovements');
     return ok(isSent ? { state: 'sent', txid } : { state: 'uncertain', txid: null });
@@ -161,7 +171,9 @@ export function createFakeEngine({ phase = 'none', sats = '0', usdt = '0', hasRe
       movements = [];
       verified = [];
       funds = { btc: 0n, usdt: 0n };
-      setState({ phase: 'none', servers: null, refreshedAt: null, backup: { madeAt: null, outdated: false } });
+      records = null;
+      hasCopyKey = false;
+      setState({ phase: 'none', servers: null, walletId: null, contents: null, refreshedAt: null, backup: { madeAt: null, outdated: false } });
       return ok(null);
     }),
     refresh: method('refresh', true, () => {
@@ -183,6 +195,20 @@ export function createFakeEngine({ phase = 'none', sats = '0', usdt = '0', hasRe
       return ok(structuredClone(state.backup));
     }),
     importBackup: method('importBackup', false, open),
+    chooseCopyPassword: method('chooseCopyPassword', true, () => { hasCopyKey = true; return ok(null); }),
+    forgetCopyKey: method('forgetCopyKey', false, () => { hasCopyKey = false; return ok(null); }),
+    makeStoredCopy: method('makeStoredCopy', true, () => {
+      if (!hasCopyKey) return failure('COPY_KEY_MISSING');
+      const bytes = randomBytes(copyBytes);
+      return ok({
+        walletId: state.walletId, madeAt: now(), contents: state.contents, bytes: bytes.length,
+        sha256: createHash('sha256').update(bytes).digest('base64url'), data: bytes.length > MAX_COPY_BYTES ? null : bytes.toString('base64url'),
+      });
+    }),
+    restoreStoredCopy: method('restoreStoredCopy', false, (chosen, data, sha256) =>
+      (createHash('sha256').update(Buffer.from(data, 'base64url')).digest('base64url') === sha256 ? open(chosen) : failure('BACKUP_INVALID'))),
+    readRecords: method('readRecords', false, () => ok(records)),
+    writeRecords: method('writeRecords', true, (text) => { records = text; return ok(null); }),
     addListener(name, listener) {
       listeners[name].add(listener);
       return { remove: () => listeners[name].delete(listener) };
@@ -194,6 +220,12 @@ export function createFakeEngine({ phase = 'none', sats = '0', usdt = '0', hasRe
     calls,
     failNext: (name, code) => failures.set(name, code),
     nextOutcome: (value) => { outcome = value; },
+    records: () => JSON.parse(records),
+    hasCopyKey: () => hasCopyKey,
+    copyOf: (bytes) => { copyBytes = bytes; },
+    /** Something that a review of this phone did not cause: a payment received, or one that failed later. */
+    setMovements: (change) => { movements = change(movements); emit('onMovements'); },
+    setState,
     hold(name) {
       let release;
       holds.set(name, new Promise((resolve) => { release = resolve; }));

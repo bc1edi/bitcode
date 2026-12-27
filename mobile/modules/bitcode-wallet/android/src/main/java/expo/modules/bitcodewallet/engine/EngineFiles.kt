@@ -25,7 +25,9 @@ internal data class EngineState(
   /** The asset data inside the last copy. */
   val copyDigest: String? = null,
   /** When a transaction was first seen, for those without a block yet. */
-  val firstSeen: Map<String, Long> = emptyMap()
+  val firstSeen: Map<String, Long> = emptyMap(),
+  /** Tells this wallet from another one on the computer. Null in the data of an app that did not have it. */
+  val walletId: String? = null
 )
 
 internal enum class SendState {
@@ -64,6 +66,11 @@ internal class EngineFiles(val root: File, syncDirectory: (File) -> Unit) {
   fun writeSends(sends: List<SendRecord>) = storage.write(SENDS, JSONArray(sends.map(::jsonOf)).toString().toByteArray())
   fun clearSends() = storage.delete(SENDS)
 
+  /** Notes of JavaScript about this wallet, which end with it. */
+  fun readRecords(): String? = storage.read(RECORDS)?.let { String(it) }
+  fun writeRecords(text: String) = storage.write(RECORDS, text.toByteArray())
+  fun clearRecords() = storage.delete(RECORDS)
+
   fun folder(name: String) = File(root, name)
 
   /** Keeps nothing of the wallet. The caller has closed it. */
@@ -84,6 +91,7 @@ internal class EngineFiles(val root: File, syncDirectory: (File) -> Unit) {
     .put("folder", state.folder).put("origin", state.origin.name).put("servers", JSONObject(state.servers.toMap()))
     .putOpt("refreshedAt", state.refreshedAt).put("isBlocked", state.isBlocked).put("isMissingAssets", state.isMissingAssets)
     .putOpt("copyMadeAt", state.copyMadeAt).putOpt("copyDigest", state.copyDigest)
+    .putOpt("walletId", state.walletId)
     .put("firstSeen", JSONObject(state.firstSeen))
 
   private fun stateOf(json: JSONObject): EngineState {
@@ -98,7 +106,8 @@ internal class EngineFiles(val root: File, syncDirectory: (File) -> Unit) {
       isMissingAssets = json.getBoolean("isMissingAssets"),
       copyMadeAt = json.longOrNull("copyMadeAt"),
       copyDigest = json.textOrNull("copyDigest"),
-      firstSeen = seen.keys().asSequence().associateWith(seen::getLong)
+      firstSeen = seen.keys().asSequence().associateWith(seen::getLong),
+      walletId = json.textOrNull("walletId")
     )
   }
 
@@ -121,6 +130,7 @@ internal class EngineFiles(val root: File, syncDirectory: (File) -> Unit) {
   companion object {
     private const val STATE = "state.json"
     private const val SENDS = "sends.json"
+    private const val RECORDS = "records.json"
     private const val CHOSEN_SERVERS = "servers.json"
     val FOLDER = Regex("wallet-[0-9a-f]{16}")
   }

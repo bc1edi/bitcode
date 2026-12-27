@@ -40,9 +40,19 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
+/** What the screen asks for: a password, new or not, and the file of the user or none. */
+internal enum class CopyTask(val isNewPassword: Boolean, val file: FileUse, val lead: Int, val action: Int) {
+  EXPORT(true, FileUse.CREATE, R.string.bitcode_wallet_copy_export_lead, R.string.bitcode_wallet_copy_save),
+  IMPORT(false, FileUse.OPEN, R.string.bitcode_wallet_copy_import_lead, R.string.bitcode_wallet_copy_open),
+  CHOOSE_PASSWORD(true, FileUse.NONE, R.string.bitcode_wallet_copy_computer_lead, R.string.bitcode_wallet_copy_computer_start),
+  OPEN_STORED(false, FileUse.NONE, R.string.bitcode_wallet_copy_import_lead, R.string.bitcode_wallet_copy_open);
+
+  enum class FileUse { NONE, OPEN, CREATE }
+}
+
 /** Some file apps offer less than what is asked for, and then the first use of the file reports the failure. */
-private fun accessOf(task: CopyRequest.Task?) =
-  if (task == CopyRequest.Task.EXPORT) Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+private fun accessOf(task: CopyTask?) =
+  if (task == CopyTask.EXPORT) Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
   else Intent.FLAG_GRANT_READ_URI_PERMISSION
 
 /**
@@ -50,9 +60,7 @@ private fun accessOf(task: CopyRequest.Task?) =
  * waits, so nobody keeps it. An import has its document by then. An export asks for one only after that work, so a
  * failure leaves the files of the user alone.
  */
-internal class CopyRequest(val task: Task, val style: ScreenStyle, val onPassword: suspend CopyRequest.(password: String) -> Unit) {
-  enum class Task { EXPORT, IMPORT }
-
+internal class CopyRequest(val task: CopyTask, val style: ScreenStyle, val onPassword: suspend CopyRequest.(password: String) -> Unit) {
   private val visit = ScreenVisit()
   var document: Uri? = null
   var isComplete = false
@@ -69,12 +77,12 @@ internal class CopyRequest(val task: Task, val style: ScreenStyle, val onPasswor
     runCatching { context.contentResolver.releasePersistableUriPermission(document, accessOf(task)) }
   }
 
-  suspend fun runOn(context: Context): Uri = withContext(Dispatchers.Main) {
+  suspend fun runOn(context: Context) = withContext(Dispatchers.Main) {
     if (current != null) fail(WalletErrorCode.WALLET_BUSY)
     current = this@CopyRequest
     try {
       visit.run { context.startActivity(Intent(context, CopyActivity::class.java)) }
-      document ?: fail(WalletErrorCode.AUTH_CANCELLED)
+      if (task.file != CopyTask.FileUse.NONE && document == null) fail(WalletErrorCode.AUTH_CANCELLED)
     } finally {
       current = null
     }
@@ -116,11 +124,10 @@ internal class CopyActivity : Activity() {
     request = current
     current.attach { finish() }
     buildScreen(current.task)
-    if (current.task == CopyRequest.Task.IMPORT) pick(Intent(Intent.ACTION_OPEN_DOCUMENT))
+    if (current.task.file == CopyTask.FileUse.OPEN) pick(Intent(Intent.ACTION_OPEN_DOCUMENT))
   }
 
-  private fun buildScreen(task: CopyRequest.Task) {
-    val isExport = task == CopyRequest.Task.EXPORT
+  private fun buildScreen(task: CopyTask) {
     setContentView(R.layout.bitcode_wallet_phrase)
     fonts = PhraseFonts(this)
     note = findViewById(R.id.bitcode_wallet_note)
@@ -132,8 +139,8 @@ internal class CopyActivity : Activity() {
     }
     val content = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
     form = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-    content.addView(label(if (isExport) R.string.bitcode_wallet_copy_export_lead else R.string.bitcode_wallet_copy_import_lead))
-    val labels = listOf(R.string.bitcode_wallet_copy_password) + if (isExport) listOf(R.string.bitcode_wallet_copy_repeat) else emptyList()
+    content.addView(label(task.lead))
+    val labels = listOf(R.string.bitcode_wallet_copy_password) + if (task.isNewPassword) listOf(R.string.bitcode_wallet_copy_repeat) else emptyList()
     fields = labels.mapIndexed { index, text -> passwordField(isLast = index == labels.lastIndex).also { field ->
       form.addView(label(text).apply { labelFor = field.id })
       form.addView(field)
@@ -141,7 +148,7 @@ internal class CopyActivity : Activity() {
     content.addView(form)
     findViewById<FrameLayout>(R.id.bitcode_wallet_body).addView(content)
     button.typeface = fonts.semiBold
-    button.setText(if (isExport) R.string.bitcode_wallet_copy_save else R.string.bitcode_wallet_copy_open)
+    button.setText(task.action)
     button.isEnabled = false
     button.setOnClickListener { proceed() }
     if (Build.VERSION.SDK_INT >= 30) {
@@ -185,7 +192,7 @@ internal class CopyActivity : Activity() {
     val password = fields.first().text.toString()
     when {
       isReadyToSave -> pickTarget()
-      current.task == CopyRequest.Task.IMPORT -> use(current, password)
+      !current.task.isNewPassword -> use(current, password)
       password.length < MIN_PASSWORD -> showNote(getString(R.string.bitcode_wallet_copy_short, MIN_PASSWORD))
       password != fields.last().text.toString() -> showNote(getString(R.string.bitcode_wallet_copy_different))
       else -> use(current, password)
@@ -206,7 +213,7 @@ internal class CopyActivity : Activity() {
         finish()
         return@launch
       }
-      if (current.task == CopyRequest.Task.IMPORT) complete() else {
+      if (current.task.file != CopyTask.FileUse.CREATE) complete() else {
         isReadyToSave = true
         form.visibility = View.GONE
         button.isEnabled = true
@@ -237,9 +244,9 @@ internal class CopyActivity : Activity() {
         request?.document = chosen
         // The permission of the picker ends with this screen, and the file is used after it.
         runCatching { contentResolver.takePersistableUriPermission(chosen, accessOf(request?.task)) }
-        if (request?.task == CopyRequest.Task.EXPORT) complete() else fields.firstOrNull()?.requestFocus()
+        if (request?.task == CopyTask.EXPORT) complete() else fields.firstOrNull()?.requestFocus()
       }
-      request?.task == CopyRequest.Task.IMPORT -> finish()
+      request?.task == CopyTask.IMPORT -> finish()
     }
   }
 

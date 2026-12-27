@@ -31,6 +31,9 @@ Only the last two rows import Android classes. The rest is tested on the JVM.
 - Notifications appear only while the app is not on screen and `background` is on. JavaScript must not show its own.
 - `notificationsEnabled` is false when Android blocks the app's notifications or only the channel about the chats. The user can change both in the settings, so read it again when the app comes back to the screen.
 - `onNotificationOpened` waits for a listener, so a tap that starts the app is not lost.
+- `getStatus().features` lists the optional parts the computer named in its last `hello`. It is empty without a connection and with Desktop 1.3, so ask for a wallet route only when its part is there.
+- A payment proposal gives one notification, with no amount and no recipient. It goes away when the proposal is closed.
+- `randomKey` returns 32 random bytes in base64url.
 - `setHosts`, `watchChat` and the sealed file calls reject on invalid input. File names may use letters, digits, `.`, `_` and `-`, up to 64 characters, and cannot start with a dot.
 - The preview saved for the recent apps view is blank until `setContentHidden(false)`. Android still shows the live window when the user goes to that view straight from the app. Before Android 13 the setting also blocks screenshots.
 
