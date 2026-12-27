@@ -132,6 +132,6 @@ The device tests set and remove the PIN, so they run only on an emulator without
 ./gradlew :bitcode-wallet:connectedDebugAndroidTest
 ```
 
-`RegtestTest` moves real transactions on a local regtest. It expects, on the computer that runs the emulator, Esplora on port 13002, bitcoind on 19443 with a wallet called `miner`, and rgb-proxy-server 0.4.0 on 3000. `RecoveryTest` uses the same servers and deletes the real key from Keystore. `WalletHostTest` uses the public Mutinynet servers with an empty wallet of its own.
+`RegtestTest` moves real transactions on a local regtest. It expects, on the computer that runs the emulator, Esplora on port 13002, bitcoind on 19443 with a wallet called `miner`, and rgb-proxy-server 0.4.0 on 3000. `RecoveryTest` uses the same servers and deletes the real key from Keystore. `StoredCopyTest` uses them too: it makes the copies for the computer with a key in Keystore and restores them in a new wallet. `WalletHostTest` uses the public Mutinynet servers with an empty wallet of its own.
 
 `RestartTest` needs two runs with a restart in between. Its comment has the arguments.
