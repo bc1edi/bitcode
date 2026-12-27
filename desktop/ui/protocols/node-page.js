@@ -7,15 +7,15 @@ import { createRgb } from './rgb.js';
 const RGB_TONES = { connected: 'success', error: 'danger', stopped: 'neutral' };
 
 export function createNodePage({ kit, parts, wallet, nodeView, rerender, openPage }) {
-  const { V, h, t, load, loadingCard, fixButton } = kit, { page, heading, flowHeader, section, network, squareButton, button, glyph, mark, when, capital, fill, bitcoin, readOnly } = parts;
+  const { V, h, t, load, loadingCard, fixButton } = kit, { page, heading, flowHeader, section, network, squareButton, button, glyph, mark, when, capital, fill, bitcoin, readOnly, nameOf, imitationLine } = parts;
   const connections = createConnections({ kit, parts });
-  const details = { rgb: createRgb({ ...kit, tokenName: verifiedName }), old: createBitcoin(kit) };
+  const details = { rgb: createRgb({ ...kit, tokenName }), old: createBitcoin(kit) };
   const overview = () => wallet.state.data;
 
-  // The technical view keeps the rule of the Wallet: a token is named only when its identifier is verified.
-  function verifiedName(assetId) {
-    const known = overview()?.computer.assets.find(asset => asset.assetId === assetId);
-    return known && known.source !== 'unknown' ? `${known.ticker} · ${known.name}` : t('wa_unknownToken');
+  // The technical view names tokens as the Wallet does.
+  function tokenName(assetId) {
+    const assets = overview()?.computer.assets || [], asset = assets.find(listed => listed.assetId === assetId) || { assetId };
+    return [h('bdi', {}, nameOf(asset, assets)), imitationLine(asset)];
   }
 
   function bitcoinNodes() {

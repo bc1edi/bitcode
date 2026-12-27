@@ -41,17 +41,12 @@ export function createRgb({ V, h, api, toast, guard, t, sats, short, copy, envCh
         : emptyState(h, { key: 'rgb-assets', title: t('fin_noAssets'), description: t('fin_noAssetsP') }));
     const transfers = h('div', { class: 'card flush' }, h('h3', { class: 'pad' }, t('fin_rgbTransfers')),
       d.transfers.length ? h('table', { class: 'list' }, h('tr', {}, h('th', {}, t('fin_asset')), h('th', {}, t('fin_rgbKind')), h('th', {}, t('fin_amount')), h('th', {}, t('state')), h('th', {}, 'txid'), h('th', {}, t('fin_date'))),
-        d.transfers.map(x => h('tr', {}, h('td', {}, transferToken(x.ticker, d.assets)), h('td', {}, x.kind), h('td', { class: `num ${/^Receive/.test(x.kind) ? 'up' : x.kind === 'Send' ? 'down' : ''}` }, x.amount),
-          h('td', {}, badge(h, { key: `rgb-transfer:${x.ticker}:${x.txid || `${x.kind}:${x.amount}`}`, tone: RGB_TRANSFER_TONES[x.status] || 'pending', dot: true, label: x.status })),
+        d.transfers.map(x => h('tr', {}, h('td', {}, tokenName(x.assetId)), h('td', {}, x.kind), h('td', { class: `num ${/^Receive/.test(x.kind) ? 'up' : x.kind === 'Send' ? 'down' : ''}` }, x.amount),
+          h('td', {}, badge(h, { key: `rgb-transfer:${x.assetId}:${x.txid || `${x.kind}:${x.amount}`}`, tone: RGB_TRANSFER_TONES[x.status] || 'pending', dot: true, label: x.status })),
           h('td', { class: 'num', title: x.txid || '', style: x.txid ? 'cursor:copy' : '', onClick: () => x.txid && copy(x.txid) }, x.txid ? short(x.txid) : '—'),
           h('td', { class: 'num' }, new Date(x.updatedAt).toLocaleString()))))
         : emptyState(h, { key: 'rgb-transfers', title: t('fin_noTxs'), description: t('fin_rgbNoTransfersP') }));
     return [top, assets, proposals(d), transfers, h('p', { class: 'status' }, t('fin_rgbHowTo'))];
-  }
-  // A transfer reports only a ticker, which any token can copy: it is trusted when every token with that ticker is verified.
-  function transferToken(ticker, assets) {
-    const names = new Set(assets.filter(a => (a.ticker || a.name) === ticker).map(a => tokenName(a.assetId)));
-    return names.size === 1 ? [...names][0] : t('wa_unknownToken');
   }
   function proposals(d) {
     if (!d.proposals?.length) return null;

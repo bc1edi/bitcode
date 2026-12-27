@@ -180,7 +180,7 @@ export function createRgb({ config, fetchImpl = fetch, mcpToolsImpl = mcpTools, 
         assetId: a.asset_id, ticker: a.ticker || null, name: a.name, schema: a.schema, precision: a.precision,
         settled: formatUnits(a.balance?.settled ?? 0, a.precision), spendable: formatUnits(a.balance?.spendable ?? 0, a.precision), future: formatUnits(a.balance?.future ?? 0, a.precision) }));
       const transfers = (await Promise.all(assets.map(async a => ((await listTransfers(account, a.assetId)).transfers || []).map(x => ({
-        ticker: a.ticker || a.name, kind: x.kind, status: x.status, txid: x.txid || null, updatedAt: (x.updated_at || x.created_at) * 1000,
+        assetId: a.assetId, kind: x.kind, status: x.status, txid: x.txid || null, updatedAt: (x.updated_at || x.created_at) * 1000,
         amount: formatUnits((x.requested_assignment?.value ?? x.assignments?.reduce((n, y) => n + (y.value || 0), 0)) || 0, a.precision) })))))
         .flat().sort((a, b) => b.updatedAt - a.updatedAt).slice(0, 20);
       let fin = { policy: null, proposals: [] };
