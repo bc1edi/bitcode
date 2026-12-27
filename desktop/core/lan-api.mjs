@@ -29,7 +29,7 @@ const checkChoice = ({ sat, model }) => {
 };
 
 const PROTOCOL_ERRORS = new Set([
-  ...EXPECTED_ERRORS, 'INTERNAL', 'INVALID_REQUEST', 'OUTCOME_UNKNOWN', 'REQUEST_ID_REUSED', 'ROUTE_NOT_FOUND', 'RUN_NOT_FOUND',
+  ...EXPECTED_ERRORS, 'COPY_NOT_FOUND', 'COPY_WALLET_LIMIT', 'INTERNAL', 'INVALID_REQUEST', 'OUTCOME_UNKNOWN', 'REQUEST_ID_REUSED', 'ROUTE_NOT_FOUND', 'RUN_NOT_FOUND',
 ]);
 
 export function createDeviceApi({ controller, requests, hub }) {
@@ -159,11 +159,22 @@ export function createDeviceApi({ controller, requests, hub }) {
     },
   };
 
+  // The fake Desktop of the phone tests has no phone wallet, like Desktop 1.3.
+  const wallet = controller.phoneWallet;
+  if (wallet) Object.assign(routes, {
+    'PUT /wallet/state': ({ body, deviceId }) => ok(wallet.putState(deviceId, body)),
+    'PUT /wallet/backup': ({ body, deviceId }) => {
+      const stored = wallet.putCopy(deviceId, body);
+      return ok(stored, stored.duplicate ? 200 : 201);
+    },
+    'GET /wallet/backup': ({ query, deviceId }) => ok(query.copy ? wallet.readCopy(deviceId, query.copy) : wallet.listCopies(deviceId)),
+  });
+
   const call = async ({ route, params = {}, query = {}, body, deviceId, path, isActive }) => {
     const handler = Object.hasOwn(routes, route) ? routes[route] : null;
     if (!handler) throw fail('ROUTE_NOT_FOUND', 'Unknown route');
-    if (new URLSearchParams(query).size) throw invalid();
-    try { return await handler({ params, body, deviceId, path, isActive }); }
+    if (route !== 'GET /wallet/backup' && Object.keys(query).length) throw invalid();
+    try { return await handler({ params, query, body, deviceId, path, isActive }); }
     catch (e) { throw PROTOCOL_ERRORS.has(e.code) ? e : fail('INTERNAL', 'Internal error'); }
   };
 

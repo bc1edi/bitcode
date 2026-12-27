@@ -15,7 +15,8 @@ const EVENT_ID = /^([0-9a-f]{16})\.(0|[1-9][0-9]{0,15})$/;
 
 const frame = (event, data, id) => `${id ? `id: ${id}\n` : ''}event: ${event}\ndata: ${JSON.stringify(data)}\n\n`;
 
-export function createEventHub({ controller, now = Date.now, epoch = randomBytes(8).toString('hex') }) {
+/** `features` names the optional parts of the protocol this Desktop supports, for the app to find out. */
+export function createEventHub({ controller, features = [], now = Date.now, epoch = randomBytes(8).toString('hex') }) {
   const streams = new Map(); // deviceId -> stream
   const kept = [], deltas = new Map(), sentChats = new Map();
   let sequence = 0, droppedSequence = 0, keptBytes = 0;
@@ -123,7 +124,7 @@ export function createEventHub({ controller, now = Date.now, epoch = randomBytes
     const previous = streams.get(deviceId);
     if (previous) close(previous, 'replaced');
     const stream = { deviceId, chatId, write, end, bufferedBytes, closed: false };
-    send(stream, frame('hello', { protocol: 1, desktopVersion: VERSION, pingMs: STREAM_LIMITS.pingMs }));
+    send(stream, frame('hello', { protocol: 1, desktopVersion: VERSION, pingMs: STREAM_LIMITS.pingMs, ...(features.length ? { features } : {}) }));
     const events = missed(lastEventId, chatId);
     if (events) for (const event of events) send(stream, event.text);
     else send(stream, frame('resync', {}, eventId(sequence)));

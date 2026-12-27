@@ -15,15 +15,16 @@ const ERRORS = {
   CHAT_READ_ONLY: [403, 'Unattended chats are read-only from a phone'], MODE_NOT_ALLOWED: [403, 'This mode is not available from a phone'],
   MODEL_NOT_ALLOWED: [403, 'This model is not ready on the computer'], SAT_NOT_ALLOWED: [403, 'Sats are not available in this chat'],
   ROUTE_NOT_FOUND: [404, 'Unknown route'], PAIRING_NOT_FOUND: [404, 'Unknown pairing request'], PROJECT_NOT_FOUND: [404, 'Unknown project'],
-  CHAT_NOT_FOUND: [404, 'Unknown chat'], RUN_NOT_FOUND: [404, 'Unknown run'], METHOD_NOT_ALLOWED: [405, 'Method not allowed'],
+  CHAT_NOT_FOUND: [404, 'Unknown chat'], RUN_NOT_FOUND: [404, 'Unknown run'], COPY_NOT_FOUND: [404, 'Unknown copy'], METHOD_NOT_ALLOWED: [405, 'Method not allowed'],
   PAIRING_CODE_USED: [409, 'Pairing code already used'], CHAT_BUSY: [409, 'A run is already active in this chat'], OUTCOME_UNKNOWN: [409, 'This request may already have been executed'],
+  COPY_WALLET_LIMIT: [409, 'Copies of two other wallets are already stored'],
   PAIRING_CODE_EXPIRED: [410, 'Pairing code expired'], TOO_LARGE: [413, 'Body too large'], UNSUPPORTED_MEDIA_TYPE: [415, 'Use application/json'],
   REQUEST_ID_REUSED: [422, 'Request id already used for another request'], RATE_LIMITED: [429, 'Too many requests'],
   INTERNAL: [500, 'Unexpected error'], RUN_UNAVAILABLE: [503, 'The agent cannot start'], UNAVAILABLE: [503, 'Temporarily unavailable'],
 };
 const MINUTE = 60_000, MAX_FAILURES = 5, MAX_ADDRESSES = 1000, REQUESTS_PER_PHONE = 120, OPEN_ANSWERS_PER_PHONE = 8;
 const KIB = 1024, MAX_BUFFERED_BYTES = 1024 * KIB, MAX_DISCARDED_BYTES = 1024 * KIB, CLOSE_GRACE_MS = 1000, ANSWER_CHUNK_BYTES = 64 * KIB;
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/, CHAT_ID = /^[A-Za-z0-9_-]{1,80}$/, PROJECT_ID = /^p_[0-9a-f]{16}$/;
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/, CHAT_ID = /^[A-Za-z0-9_-]{1,80}$/, PROJECT_ID = /^p_[0-9a-f]{16}$/, COPY_ID = /^c_[0-9a-f]{32}$/;
 const PARAMETERS = { chatId: CHAT_ID, runId: UUID };
 
 const matches = (pattern, value) => typeof value === 'string' && pattern.test(value);
@@ -58,7 +59,10 @@ const ROUTES = [
   { route: 'POST /chats/:chatId/messages', maxBytes: 256 * KIB, perMinute: 20, check: checkMessage },
   { route: 'POST /chats/:chatId/options', maxBytes: KIB, perMinute: 20, check: checkOptions },
   { route: 'POST /runs/:runId/cancel', maxBytes: KIB, check: body => requireFields(body, []) },
-  { route: 'GET /events', perMinute: 30, stream: true },
+  { route: 'PUT /wallet/state', maxBytes: 64 * KIB, perMinute: 30 },
+  { route: 'PUT /wallet/backup', maxBytes: 7 * 1024 * KIB, perMinute: 6, bodyMs: MINUTE },
+  { route: 'GET /wallet/backup', perMinute: 12, query: { copy: COPY_ID } },
+  { route: 'GET /events', perMinute: 30, stream: true, query: { chat: CHAT_ID } },
 ].map(entry => {
   const [method, pattern] = entry.route.split(' ');
   return { ...entry, method, path: new RegExp(`^${pattern.replace(/:(\w+)/g, '(?<$1>[^/]+)')}$`) };
@@ -80,8 +84,9 @@ function checkAppVersion(header, minimum) {
 function checkQuery(route, search) {
   const given = [...new URLSearchParams(search)];
   if (!given.length) return {};
-  requireValid(route.stream && given.length === 1 && given[0][0] === 'chat' && CHAT_ID.test(given[0][1]));
-  return { chat: given[0][1] };
+  const [name, value] = given[0];
+  requireValid(given.length === 1 && Object.hasOwn(route.query || {}, name) && route.query[name].test(value));
+  return { [name]: value };
 }
 
 // Sliding window over the last minute. Refused attempts are not counted.
@@ -238,7 +243,7 @@ export function createDeviceHttp({ devices, api, minAppVersion = MIN_APP_VERSION
     streams.set(res, { deviceId, socket: req.socket, end });
     res.once('close', () => { streams.delete(res); try { close?.(); } catch {} });
   }
-  async function handlePhoneRoute(req, res, { route, params, path, search }) {
+  async function handlePhoneRoute(req, res, { route, params, path, search, allowBody }) {
     const token = /^Bearer ([A-Za-z0-9_-]{43})$/.exec(req.headers.authorization || '')?.[1];
     const phone = devices.authenticate(token);
     if (!phone) throw fail('TOKEN_INVALID');
@@ -246,6 +251,7 @@ export function createDeviceHttp({ devices, api, minAppVersion = MIN_APP_VERSION
     rememberConnection(deviceId, req.socket);
     takePhoneSlots(deviceId, route);
     if (!route.stream) reserveAnswer(deviceId, res);
+    if (route.bodyMs) allowBody(route.bodyMs);
     const body = route.maxBytes ? await readJSON(req, route.maxBytes) : undefined;
     for (const [name, value] of Object.entries(params)) requireValid(PARAMETERS[name].test(value));
     const query = checkQuery(route, search);
@@ -258,8 +264,9 @@ export function createDeviceHttp({ devices, api, minAppVersion = MIN_APP_VERSION
 
   async function handle(req, res) {
     res.setHeader('cache-control', 'no-store'); res.setHeader('bitcode-protocols', '1');
-    const slowBody = setTimeout(() => { if (!req.complete) req.socket.destroy(); }, bodyTimeoutMs);
-    slowBody.unref(); req.once('close', () => clearTimeout(slowBody)); req.on('error', () => {});
+    let slowBody;
+    const allowBody = ms => { clearTimeout(slowBody); slowBody = setTimeout(() => { if (!req.complete) req.socket.destroy(); }, ms).unref(); };
+    allowBody(bodyTimeoutMs); req.once('close', () => clearTimeout(slowBody)); req.on('error', () => {});
     if (req.method === 'GET') discardBody(req);
     try {
       const address = (req.socket.remoteAddress || '').replace(/^::ffff:/i, '');
@@ -270,7 +277,7 @@ export function createDeviceHttp({ devices, api, minAppVersion = MIN_APP_VERSION
       checkAppVersion(req.headers['bitcode-app'], minAppVersion);
       const { route, params } = findRoute(req.method, versioned[1] || '');
       if (route.open) return await handleOpenRoute(req, res, { route, address, search });
-      await handlePhoneRoute(req, res, { route, params, path, search });
+      await handlePhoneRoute(req, res, { route, params, path, search, allowBody });
     } catch (e) {
       if (e?.code === 'CONNECTION_LOST') return;
       refuse(res, e);
