@@ -232,7 +232,9 @@ test('open sends are reconciled on refresh and shown once', async t => {
   assert.ok(paid[0].proposalId);
   const lost = computer.movements.find(m => m.state === 'uncertain' && m.assetId === 'btc');
   assert.deepEqual([lost.assetId, lost.amount, lost.proposalId], ['btc', '7000', reconciled[0]]);
-  assert.equal(computer.openProposal.to, 'sbc:wvout:next');
+  assert.deepEqual([computer.openProposal.to, computer.openProposal.origin], ['sbc:wvout:next', 'user']);
+  addProposals(page.root, proposal({ status: 'prepared', origin: 'agent', assetId: USDT, precision: 6, baseUnits: 1, spendableBaseUnits: 10, to: 'sbc:wvout:agent' }));
+  assert.equal((await page.overview()).computer.openProposal.origin, 'agent');
   assert.deepEqual([computer.openProposal.review.amount, computer.openProposal.review.assetLeft, computer.openProposal.review.maxFeeSats], ['1', '9', '900']);
   assert.deepEqual(computer.spendBlockers, ['no_policy']);
 });

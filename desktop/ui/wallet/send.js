@@ -21,7 +21,7 @@ export function createSend({ parts, W, api, toast, errorText, rerender, rerender
     rerender();
   }
   function openReview(proposal, { fromForm = false } = {}) {
-    W.send.review = { proposalId: proposal.id, fromForm, ...proposal.review, asset: assetById(proposal.review.assetId) };
+    W.send.review = { proposalId: proposal.id, fromForm, origin: proposal.origin, ...proposal.review, asset: assetById(proposal.review.assetId) };
     W.send.assetId = W.send.review.assetId; W.send.failure = null;
     W.page = 'review'; rerender();
   }
@@ -118,7 +118,8 @@ export function createSend({ parts, W, api, toast, errorText, rerender, rerender
     const goBack = () => { if (review.fromForm) edit(); else if (!sending) goHome(); };
     if (!asset) return page('wallet:review', 'wflow', header(t('wa_review'), goHome), alert({ lead: glyph('warning'), title: t('wa_unknownToken'), body: t('wa_errorBody') }));
     if (!sending) rerenderAt(review.expiresAt);
-    return page('wallet:review', 'wflow', header(t('wa_review'), goBack), h('div', { class: 'wstack' }, h('div', { class: 'wbox' },
+    return page('wallet:review', 'wflow', header(t('wa_review'), goBack), h('div', { class: 'wstack' },
+      review.origin === 'agent' ? alert({ lead: glyph('info'), title: t('wa_byAgentTitle'), body: t('wa_byAgentBody') }) : null, h('div', { class: 'wbox' },
       h('div', { class: 'wheadline' }, h('p', {}, t('wa_aboutToSend')), h('div', { class: 'wamount' }, amountOf(review.amount, asset)), isBitcoin && W.data.price ? h('p', {}, euroLine(review.amount, W.data.price)) : null,
         kindOf(asset) === 'unknown' ? h('p', { class: 'mono wbreak' }, `${t('wa_unknownToken')}: ${asset.assetId}`) : null, h('p', {}, fill('wa_leftAfter', { n: withUnit(review.assetLeft, asset) }))),
       h('div', { class: 'wblock' }, h('h3', {}, t(isBitcoin ? 'wa_toAddress' : 'wa_toRequest')), h('div', { class: 'wcode mono' }, review.to), h('p', { class: 'wnote' }, t(isBitcoin ? 'wa_compareAddress' : 'wa_compareRequest'))),

@@ -69,9 +69,9 @@ export function financeStatus({ root = process.cwd() } = {}) {
  * @param {RailAdapter} adapter
  * @param {any} config
  * @param {any} input
- * @param {{ root?: string, now?: Date }} [options]
+ * @param {{ root?: string, now?: Date, origin?: "agent" }} [options] `origin` marks a proposal that the agent prepared
  */
-export async function prepareProposal(adapter, config, input, { root = process.cwd(), now = new Date() } = {}) {
+export async function prepareProposal(adapter, config, input, { root = process.cwd(), now = new Date(), origin } = {}) {
   const ctx = await adapter.context(config);
   const store = openFinanceStore(root);
   const { policy, policyVersion } = store.read();
@@ -87,7 +87,7 @@ export async function prepareProposal(adapter, config, input, { root = process.c
   if (lifetimeEnd <= now.getTime()) throw new Error("payment request has already expired");
   /** @type {Record<string, any>} */
   const proposal = {
-    rail: adapter.rail, network: ctx.network, ...draft, policyVersion,
+    rail: adapter.rail, network: ctx.network, ...draft, ...(origin ? { origin } : {}), policyVersion,
     createdAt: now.toISOString(), expiresAt: new Date(lifetimeEnd).toISOString(), status: "prepared",
   };
   proposal.id = proposalId(proposal);

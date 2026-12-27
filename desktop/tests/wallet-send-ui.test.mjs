@@ -86,6 +86,14 @@ test('an amount different from the one in the request is corrected in the form',
   assert.equal(x.find('w-amount').parent.parent.error, 'La richiesta chiede esattamente 5000000 USDT. Ho corretto l’importo: controlla e riprova.');
 });
 
+test('the review says when the agent prepared the payment', () => {
+  const x = page();
+  x.send.openReview(proposal(btc, { origin: 'agent' }));
+  assert.match(x.text(), /Lo ha preparato l’agente/);
+  x.send.openReview(proposal(btc, { origin: 'user' }));
+  assert.doesNotMatch(x.text(), /agente/);
+});
+
 test('the review of a token says that the limits count only its bitcoin', () => {
   const x = page();
   x.send.openReview(proposal(usdt));

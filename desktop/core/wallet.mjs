@@ -244,7 +244,7 @@ export function createWalletOverview({
       status: 'ready', network: await provenNetwork(env), nodeUrl: env.nodeUrl, fix: null, error: errors[0] || null,
       assets: balances(btc, tokens, movements), movements,
       canReceive: true, canSpend: !spendBlockers.length, spendBlockers,
-      openProposal: open ? { ...open, fields: proposalFields(open), review: sendReview(open) } : null,
+      openProposal: open ? { ...open, origin: open.origin === 'agent' ? 'agent' : 'user', fields: proposalFields(open), review: sendReview(open) } : null,
     };
   }
 

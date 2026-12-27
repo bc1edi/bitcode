@@ -28,7 +28,7 @@ export function createHome({ parts, W, limits, actions }) {
 
   function openProposal(proposal) {
     if (!proposal) return null;
-    return alert({ lead: glyph('clock'), title: t('wa_openTitle'), body: fill('wa_openBody', { time: clock(proposal.review.expiresAt) }), actions: [button(t('wa_openReview'), { onClick: () => actions.openReview(proposal) })] });
+    return alert({ lead: glyph('clock'), title: t(proposal.origin === 'agent' ? 'wa_openAgentTitle' : 'wa_openTitle'), body: fill('wa_openBody', { time: clock(proposal.review.expiresAt) }), actions: [button(t('wa_openReview'), { onClick: () => actions.openReview(proposal) })] });
   }
   function movements(computer) {
     // A payment still to check is never left behind "See all".

@@ -22,7 +22,7 @@ type WalletOverview = {
     canReceive: boolean;
     canSpend: boolean;
     spendBlockers: string[];       // stessi codici di fin_block_*
-    openProposal: object | null;   // proposta "prepared" ancora valida
+    openProposal: object | null;   // proposta "prepared" ancora valida, con origin: 'agent' | 'user'
   };
   phone: { status: 'not_linked' | 'not_shared' | 'shared'; name: string | null; at: number | null; assets: Balance[]; movements: Movement[] };
   policy: { maxPaymentSats: number; dailyLimitSats: number; maxFeeSats: number; minReserveSats: number } | null;
