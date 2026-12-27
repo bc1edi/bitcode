@@ -3,6 +3,7 @@ import { createBitcoinRail } from "./bitcoin.mjs";
 import { createLightningRail } from "./lightning.mjs";
 import { createCashuRail } from "./cashu.mjs";
 import { createRgbRail } from "./rgb.mjs";
+import { createRgbBitcoinRail } from "./rgb-bitcoin.mjs";
 import { parseRgbInvoice } from "../../rgb/format.mjs";
 
 const BOLT11 = /^(lightning:)?ln(bc|tb|tbs|bcrt)[0-9]*[munp]?1[02-9ac-hj-np-z]+$/i;
@@ -18,5 +19,6 @@ export function createRails({ walletImpl, apiImpl, lndImpl, cashuWalletImpl, min
     lightning: createLightningRail({ lndImpl }),
     cashu: createCashuRail({ walletImpl: cashuWalletImpl, mintImpl }),
     rgb: createRgbRail({ mcpImpl, fetchImpl }),
+    "rgb-bitcoin": createRgbBitcoinRail({ mcpImpl, fetchImpl }),
   };
 }
