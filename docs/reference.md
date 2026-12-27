@@ -79,12 +79,13 @@ and `session list`.
 
 ## Financial proposals (test networks only)
 
-The unified finance engine (`src/finance/engine.mjs`) supports four rails, all restricted to test networks:
+The unified finance engine (`src/finance/engine.mjs`) supports five rails, all restricted to test networks:
 
 - Bitcoin on-chain: signet, testnet and testnet4, through an explicitly configured local Esplora-compatible HTTP endpoint in `bitcoin.esploraUrl`. Mainnet, remote indexers and implicit public endpoints are refused.
 - Lightning: the LND node in `config.lightning`, when its `getinfo` reports a test network (signet, which includes Mutinynet, testnet or regtest). Paying needs a macaroon that can send payments.
 - Cashu: verified test mints (`send` ecash token emission and `melt` BOLT11 invoice payment). Mainnet mints and mainnet invoices are refused, and emitted bearer tokens (`cashuA...`, `cashuB...`) and proof secrets are redacted in `src/secrets.mjs` and excluded from `audit.jsonl` and broadcast events.
 - RGB: verified test RGB Lightning Nodes via `kaleido-mcp` (`/networkinfo` proof, blinded `utxob` recipients, and witness `wvout` recipients from node 0.11). Bitcode converts display amounts into exact `BigInt` base units using authoritative asset precision from the node and verifies spendable balance before preparation. A `wvout` receiver has no bitcoin output ready for the asset, so the sender adds 1,000 sats that stay with the receiver. The review shows them apart from the invoice amount, and they count toward the spending limits.
+- BTC of the RGB node: payments prepared on the Wallet page of Desktop. The terminal can review, execute and reconcile them, but not prepare them.
 
 Keep `BITCODE_HOME` outside the project workspace. Both CLI `/undo` (`src/checkpoint.mjs`) and Desktop timeline snapshots/reverts exclude `.bitcode`, `finance/{state.json,audit.jsonl,lock}`, secret directories (`.aws`, `.ssh`, `.gnupg`), and `BITCODE_HOME`, so rolling back code edits cannot resurrect approvals or spending budgets.
 
@@ -98,6 +99,7 @@ bitcode finance prepare cashu send <amount-sats> [locktime-seconds]
 bitcode finance prepare cashu melt <bolt11-invoice> [max-fee-sats]
 bitcode finance prepare <rgb-invoice> <asset-id> <amount>
 bitcode finance status
+bitcode finance wallet                       # balances and activity of the test RGB node
 bitcode finance execute <full-proposal-id>
 bitcode finance reconcile <full-proposal-id>
 bitcode finance recover <full-proposal-id>   # interrupted execution only
@@ -108,7 +110,23 @@ bitcode finance unlock                       # stale lock inspection and removal
 
 The agent's `wallet_send`, `ln_invoice_pay`, `cashu_send`, `cashu_melt`, and RGB `send_asset` tools only prepare proposals through this path and return the proposal ID. A one-shot run (`-p`) can prepare a proposal but never approves a tool that moves value; `--allow-payments` was removed. Desktop shows the same canonical fields in its Bitcoin, Lightning, Cashu, and RGB review cards.
 
-For local model assistance, run `bitcode --finance -m ollama/<installed-model> -p "prepare 10000 sats to <testnet-address>"`. This fresh one-shot session exposes only `finance_status` and the configured `finance_prepare*` tools (`finance_prepare`, `finance_prepare_invoice`, `finance_prepare_cashu_send`, `finance_prepare_cashu_melt`, `finance_prepare_rgb`), with no plugins, shell, file tools, `web_search`, payment execution, or model fallback, and saves no transcript. It requires a loopback HTTP model endpoint. The model's proposal is not human approval; execute it separately with `bitcode finance execute <id>` or Desktop.
+### Tokens and the RGB node wallet
+
+`bitcode finance wallet` reads the same balances and movements as the Wallet page of Desktop, through the same code (`src/rgb/wallet.mjs`). It needs `RLN_NODE_URL` in the RGB MCP server and refuses nodes outside the test networks. Piped output and `--json` follow the shape in `docs/plans/desktop-wallet-contract.md`, plus exact amounts in `display` and the state of each token in `check`. The network keeps the name the node reports: only Desktop compares its height with Mutinynet.
+
+The issuer of a token chooses its ticker and name. bitcode removes invisible characters, limits their length and shows the full contract ID. A token outside the catalog is counted in "tokens", never in the unit its ticker claims, and has one of these states:
+
+- `asset to verify`: nobody has compared its ID yet.
+- `created by this node`: the node lists its issuance.
+- `verified by its ID`: a person compared the ID in Desktop. It reads `ID compared` when the name imitates another asset.
+
+If the ticker or name looks like USDT or BTC, the warning stays after the comparison. The terminal and the agent read the comparisons from `BITCODE_HOME/desktop/verified-tokens.json`; only the Desktop window has a command to write them. The agent gets these facts in the RGB asset list, in the payment proposal and in `finance_wallet`.
+
+Before an RGB payment, `execute` shows the state of the token, the delivery cost, the highest network fee and the highest total in BTC. `finance prepare` returns the same figures in `review`.
+
+A payment with an unknown outcome that the node does not list can be closed after one hour, but only on the Wallet page of Desktop. A shell command can give itself a terminal, for example with `script`, so the CLI cannot prove that a person is typing. `bitcode finance reconcile <id>` still looks the payment up.
+
+For local model assistance, run `bitcode --finance -m ollama/<installed-model> -p "prepare 10000 sats to <testnet-address>"`. This fresh one-shot session exposes only `finance_status`, `finance_wallet` (when an RGB node is configured) and the configured `finance_prepare*` tools (`finance_prepare`, `finance_prepare_invoice`, `finance_prepare_cashu_send`, `finance_prepare_cashu_melt`, `finance_prepare_rgb`), with no plugins, shell, file tools, `web_search`, payment execution, or model fallback, and saves no transcript. It requires a loopback HTTP model endpoint. The model's proposal is not human approval; execute it separately with `bitcode finance execute <id>` or Desktop.
 
 This path does not yet provide OS-isolated signing or a WDK wallet backend. Taproot Assets, CoinJoin and `btc_broadcast` still use per-call approval and do not go through the proposal engine. Use only testnet funds until the external security review (`docs/security-audit-1.0.md`) is completed.
 

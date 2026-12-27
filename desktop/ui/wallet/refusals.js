@@ -1,4 +1,6 @@
 // The payment engine explains a refusal in English, without a code. These are the ones a person can act on.
+import { REQUEST_USED } from '../../../src/finance/refusals.mjs';
+
 const REFUSALS = [
   ['daily limit or existing reservations exceeded', 'wa_noDaily'],
   ['fee exceeds maximum', 'wa_noFee'],
@@ -7,8 +9,7 @@ const REFUSALS = [
   ['insufficient spendable BTC', 'wa_noBtc'],
   ['the RGB node has too few sats in the outputs reserved for assets', 'wa_noAssetSats'],
   ['asset spendable balance is already reserved by another proposal', 'wa_noAssetFree'],
-  ['this RGB recipient invoice already has an open or settled proposal', 'wa_noReuse'],
-  ['this request has already been used for a payment', 'wa_noReuse'],
+  [REQUEST_USED, 'wa_noReuse'],
   ['a payment of the same amount has an unknown outcome', 'wa_noTwin'],
   ['the RGB invoice expires too soon', 'wa_noTime'],
   ['payment request has already expired', 'wa_noTime'],

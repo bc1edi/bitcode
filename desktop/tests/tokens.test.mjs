@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { test } from 'node:test';
-import { cleanLabel, cleanTicker, describeToken, imitatedName } from '../core/tokens.mjs';
+import { cleanLabel, cleanTicker, describeToken, imitatedName } from '../../src/rgb/tokens.mjs';
 import { config, sessionIn, setup, until } from './helpers.mjs';
 
 const UI = 'ui:1', NODE = 'http://node.invalid:3001', NOW = 1_798_376_400_000;

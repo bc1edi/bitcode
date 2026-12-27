@@ -131,7 +131,7 @@ test('a refusal of the engine is told in the language of the user', () => {
   assert.match(walletTexts.en[usedRequest], /request has already been used/);
   assert.equal(refusalKey('something the page does not know'), null);
   assert.equal(refusalKey(undefined), null);
-  const engine = ['finance/engine.mjs', 'finance/store.mjs', 'finance/rails/rgb.mjs', 'finance/rails/rgb-bitcoin.mjs', 'rgb/node-api.mjs', 'rgb/send-fee.mjs', 'rgb/test-address.mjs'].map(name => `../../src/${name}`)
+  const engine = ['finance/engine.mjs', 'finance/store.mjs', 'finance/refusals.mjs', 'finance/rails/rgb.mjs', 'finance/rails/rgb-bitcoin.mjs', 'rgb/node-api.mjs', 'rgb/send-fee.mjs', 'rgb/test-address.mjs'].map(name => `../../src/${name}`)
     .concat('../core/rgb.mjs').map(name => readFileSync(new URL(name, import.meta.url), 'utf8')).join('');
   for (const message of KNOWN_REFUSALS) {
     assert.ok(engine.includes(message), `the engine no longer says "${message}"`);
