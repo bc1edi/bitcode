@@ -1,4 +1,6 @@
 // UI strings only: tool names, commands, identifiers and file content are never translated.
+import { walletTexts } from './wallet/texts.js';
+
 const it = {
   moreL: 'Altro', removeProject: 'Rimuovi progetto', removeProjectTitle: 'Rimuovere «{p}» da bitcode?', removeProjectBody: 'Il progetto esce dalla barra laterale. La cartella e i suoi file restano sul disco: puoi riaprirla quando vuoi.', removeProjectChats: 'Elimina anche le sue {n} chat', removeProjectChat: 'Elimina anche la sua chat', removeProjectKept: '{n} chat tenute con ★ restano comunque.', projectRemoved: '«{p}» rimosso da bitcode', modelsN: 'modelli', modelN: 'modello', cloudKeyHint: 'Aggiungi la chiave in Impostazioni → Credenziali per vedere i modelli.', modelSection: 'Modello', panelL: 'Pannello', planModeL: 'Piano', buildModeL: 'Build', modeHintBuild: 'Build: bitcode modifica il progetto secondo i permessi della chat', modeHintPlan: 'Piano: indaga in sola lettura e salva un piano; poi /build', useSat: 'Usa {sat} in questa chat', aboutSat: 'Informazioni su {sat}', useBitcode: 'Usa bitcode (nessun Sat)', permissionsL: 'Permessi', setupTitle: 'Primi passi', setupModel: 'Scegli un modello', setupModelDone: 'Modello: {m}', setupFolder: 'Apri una cartella di progetto', setupSandbox: 'Sandbox pronta', setupSandboxMissing: 'Installa bubblewrap: sudo apt install bubblewrap', toolsMore: 'altri', approvalAllowed: 'Consentito una volta', approvalDenied: 'Negato', approvalExpiresAt: 'Scade alle {time}', statusTodo: 'Da fare', statusDone: 'Fatto',
   selectChats: 'Seleziona chat', selectAll: 'Seleziona tutte', chatsDeleted: 'Chat eliminate: {n}.', deleteSelectedConfirm: 'Eliminare definitivamente le chat selezionate ({n})? Spariscono anche dalla CLI.',
@@ -269,7 +271,7 @@ const en = {
   cmd_export: 'export the chat as Markdown', cmd_tools: 'tools available to the agent', cmd_settings: 'providers, keys and defaults', cmd_setting: 'provider and model status', cmd_config: 'settings',
   cmd_login: 'configure a provider key', cmd_provider: 'providers and keys', cmd_doctor: 'diagnostics'
 };
-const dicts = { it, en };
+const dicts = { it: { ...it, ...walletTexts.it }, en: { ...en, ...walletTexts.en } };
 let lang = 'en';
 export const setLang = l => { lang = dicts[l] ? l : 'en'; document.documentElement.lang = lang; };
 export const t = key => dicts[lang][key] ?? dicts.en[key] ?? dicts.it[key] ?? key;
