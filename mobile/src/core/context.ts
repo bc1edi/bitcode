@@ -1,7 +1,17 @@
 import { createContext, useContext } from 'react';
 import type { Bitcode } from './types';
+import type { WalletLink } from './walletLink';
 
 export const BitcodeContext = createContext<Bitcode | null>(null);
+
+/** Never changes, so what the wallet does with the computer does not draw the chats again. */
+export const WalletLinkContext = createContext<WalletLink | null>(null);
+
+export function useWalletLink(): WalletLink {
+  const value = useContext(WalletLinkContext);
+  if (!value) throw new Error('WalletLinkContext is missing');
+  return value;
+}
 
 export function useBitcode(): Bitcode {
   const value = useContext(BitcodeContext);

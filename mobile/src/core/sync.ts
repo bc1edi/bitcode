@@ -21,6 +21,7 @@ export type SyncHooks = {
   chatGone(chatId: string): void;
   connected(): void;
   eventsLost(): void;
+  proposalChanged(): void;
 };
 
 /** Runs one read at a time; a call made during a read asks for one more. */
@@ -153,7 +154,7 @@ export class Sync {
       return;
     }
     if (event.type === 'hello') {
-      this.core.update({ link: { ...data.link, desktopVersion: event.desktopVersion } });
+      this.core.update({ link: { ...data.link, desktopVersion: event.desktopVersion, features: event.features } });
       this.hello();
       return;
     }
@@ -170,6 +171,10 @@ export class Sync {
       return;
     }
     if (cursor) this.lastSeen = cursor;
+    if (event.type === 'wallet.proposal') {
+      this.hooks.proposalChanged();
+      return;
+    }
     // A resumed stream can repeat text that the snapshot of the chat already has.
     if (event.type === 'message.delta' && this.isInSnapshot(event.chatId, cursor)) return;
     const open = data.open ? applyToOpen(data.open, event) : null;

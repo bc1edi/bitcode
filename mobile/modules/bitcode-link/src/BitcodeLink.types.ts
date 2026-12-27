@@ -12,6 +12,8 @@ export type LinkStatus = {
   phase: LinkPhase;
   reason: LinkReason | null;
   desktopVersion: string | null;
+  /** The optional parts of the protocol that the computer announced. Empty while there is no connection. */
+  features: string[];
   minAppVersion: string | null;
 };
 
@@ -53,6 +55,7 @@ export type NotificationTexts = {
   reconnecting: string;
   answerReady: string;
   confirmationNeeded: string;
+  proposalOpen: string;
 };
 
 export type BitcodeLinkEvents = {
@@ -80,7 +83,7 @@ export interface BitcodeLink {
   unlink(): Promise<void>;
 
   /** Authenticated call. `path` starts after /api/v1. Opens a session when needed and retries once. */
-  request(method: 'GET' | 'POST', path: string, body: string | null): Promise<LinkResponse>;
+  request(method: 'GET' | 'POST' | 'PUT', path: string, body: string | null): Promise<LinkResponse>;
 
   startStream(options: { background: boolean; texts: NotificationTexts }): Promise<void>;
   /** False when the user has turned off the notifications of the app or only those about the chats. */
@@ -96,6 +99,9 @@ export interface BitcodeLink {
   readSealed(name: string): Promise<string | null>;
   writeSealed(name: string, text: string): Promise<void>;
   deleteSealed(name: string): Promise<void>;
+
+  /** 32 bytes of the secure generator of the phone, in base64url. */
+  randomKey(): string;
 
   /** Hides the content in the recent apps view. */
   setContentHidden(hidden: boolean): Promise<void>;
