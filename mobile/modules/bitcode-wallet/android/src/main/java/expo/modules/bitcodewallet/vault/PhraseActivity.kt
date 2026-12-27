@@ -1,6 +1,7 @@
 package expo.modules.bitcodewallet.vault
 
 import android.app.Activity
+import android.app.AlertDialog
 import android.content.Context
 import android.os.Build
 import android.os.Bundle
@@ -50,6 +51,7 @@ internal class PhraseActivity : Activity() {
   private var isWorking = false
   private var isVisible = false
   private var hiddenSince = 0L
+  private var leaveNotice: AlertDialog? = null
 
   private lateinit var fonts: PhraseFonts
   private lateinit var title: TextView
@@ -116,6 +118,7 @@ internal class PhraseActivity : Activity() {
   override fun onDestroy() {
     leaveLater.removeCallbacksAndMessages(null)
     hideLater.removeCallbacksAndMessages(null)
+    leaveNotice?.dismiss()
     blankViews()
     holder.shut()
     val job = scope.coroutineContext[Job]
@@ -130,8 +133,23 @@ internal class PhraseActivity : Activity() {
     when {
       isWorking -> Unit
       step == Step.QUIZ -> showWords()
+      holder.hasReceived -> work { if (isConfirmed()) finish() else showLeaveNotice() }
       else -> finish()
     }
+  }
+
+  /** The wallet exists from the moment the words are shown, even if the user leaves before the check. */
+  private fun showLeaveNotice() {
+    val notice = AlertDialog.Builder(this)
+      .setTitle(R.string.bitcode_wallet_leave_title)
+      .setMessage(R.string.bitcode_wallet_leave_why)
+      .setPositiveButton(R.string.bitcode_wallet_leave_stay, null)
+      .setNegativeButton(R.string.bitcode_wallet_leave) { _, _ -> finish() }
+      .show()
+    listOf(AlertDialog.BUTTON_POSITIVE, AlertDialog.BUTTON_NEGATIVE).forEach {
+      notice.getButton(it).setTextColor(getColor(R.color.bitcode_wallet_ink))
+    }
+    leaveNotice = notice
   }
 
   private fun buildFrame() {

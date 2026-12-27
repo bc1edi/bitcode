@@ -21,6 +21,10 @@
   <string name="bitcode_wallet_words_protected">Screenshots are blocked and the words cannot be copied.</string>
   <string name="bitcode_wallet_words_written">I wrote them down</string>
   <string name="bitcode_wallet_word_hidden">Word %1$d, hidden. Double tap to hear it aloud.</string>
+  <string name="bitcode_wallet_leave_title">Phrase not checked yet</string>
+  <string name="bitcode_wallet_leave_why">The wallet is created, but you cannot receive or send until you check the words. You can also do it later from the wallet screen.</string>
+  <string name="bitcode_wallet_leave_stay">Stay here</string>
+  <string name="bitcode_wallet_leave">Leave</string>
   <string name="bitcode_wallet_quiz_lead">Type the three words requested.</string>
   <string name="bitcode_wallet_word_right">Correct</string>
   <string name="bitcode_wallet_word_wrong">Wrong</string>

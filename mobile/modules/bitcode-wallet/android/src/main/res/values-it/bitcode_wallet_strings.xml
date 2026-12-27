@@ -21,6 +21,10 @@
   <string name="bitcode_wallet_words_protected">Gli screenshot sono bloccati e le parole non si possono copiare.</string>
   <string name="bitcode_wallet_words_written">Le ho scritte</string>
   <string name="bitcode_wallet_word_hidden">Parola %1$d, nascosta. Tocca due volte per ascoltarla ad alta voce.</string>
+  <string name="bitcode_wallet_leave_title">Frase non ancora verificata</string>
+  <string name="bitcode_wallet_leave_why">Il wallet è creato, ma non puoi ricevere o inviare finché non verifichi le parole. Puoi farlo anche dopo, dalla schermata del wallet.</string>
+  <string name="bitcode_wallet_leave_stay">Resta qui</string>
+  <string name="bitcode_wallet_leave">Esci</string>
   <string name="bitcode_wallet_quiz_lead">Scrivi le tre parole richieste.</string>
   <string name="bitcode_wallet_word_right">Corretta</string>
   <string name="bitcode_wallet_word_wrong">Errata</string>

@@ -16,7 +16,9 @@ You need a screen lock on the phone.
    see your addresses and your IP. With **Your own** you give the address of an
    Esplora server over HTTPS and of an RGB proxy (`rpcs`).
 3. Write down the 12 words on paper, in order. The app then asks for three of
-   them. You cannot receive or send until you have answered.
+   them. You cannot receive or send until you have answered. If you leave before,
+   the app reminds you: the wallet stays, and **Check the phrase** on the wallet
+   screen shows the same words again.
 
 The words are hidden from screenshots and from other apps. bitcode never asks for
 them in a chat.
