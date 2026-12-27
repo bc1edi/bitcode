@@ -82,6 +82,7 @@ internal class FakeComputer : Dispatcher() {
   @Volatile var pauseMs = 0L
   @Volatile var token = ""
   @Volatile var chats = """{"cursor":"9f2c4e6a8b0d1f35.41","chats":[],"truncated":false}"""
+  @Volatile var hello = """{"protocol":1,"desktopVersion":"1.2.0","pingMs":25000}"""
   val server = MockWebServer().apply {
     protocols = listOf(Protocol.HTTP_1_1)
     useHttps(HandshakeCertificates.Builder().heldCertificate(certificate).build().sslSocketFactory(), false)
@@ -111,9 +112,10 @@ internal class FakeComputer : Dispatcher() {
   private fun data(path: String): MockResponse = when (path) {
     "/chats" -> json(chats)
     "/events" -> if (isMute) MockResponse().setSocketPolicy(SocketPolicy.NO_RESPONSE) else {
-      val text = HELLO + streams.poll().orEmpty()
+      val greeting = "event: hello\ndata: $hello\n\n"
+      val text = greeting + streams.poll().orEmpty()
       val response = MockResponse().setHeader("Content-Type", "text/event-stream; charset=utf-8").setBody(text)
-      if (pauseMs > 0) response.throttleBody(HELLO.length.toLong(), pauseMs, TimeUnit.MILLISECONDS)
+      if (pauseMs > 0) response.throttleBody(greeting.length.toLong(), pauseMs, TimeUnit.MILLISECONDS)
       // A length that never arrives keeps the connection open.
       if (text.contains("event: closing")) response.setSocketPolicy(SocketPolicy.DISCONNECT_AT_END)
       else response.setHeader("Content-Length", 1_000_000)
@@ -127,7 +129,4 @@ internal class FakeComputer : Dispatcher() {
 
   private fun error(status: Int, code: String) = json("""{"error":{"code":"$code","message":"m"}}""", status)
 
-  private companion object {
-    const val HELLO = "event: hello\ndata: {\"protocol\":1,\"desktopVersion\":\"1.2.0\",\"pingMs\":25000}\n\n"
-  }
 }

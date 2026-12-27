@@ -86,8 +86,9 @@ internal class LinkHub private constructor(private val context: Context) : LinkP
 
   override fun onNotice(notice: Notice) {
     when (notice.kind) {
-      NoticeKind.CHAT_OPENED -> notifications.closeChat(notice.chatId)
-      NoticeKind.CONFIRMATION_CLOSED -> notifications.closeConfirmation(notice.chatId)
+      NoticeKind.CHAT_OPENED -> notifications.closeChat(notice.subject)
+      NoticeKind.CONFIRMATION_CLOSED -> notifications.closeConfirmation(notice.subject)
+      NoticeKind.PROPOSAL_CLOSED -> notifications.closeProposal(notice.subject)
       // An open app already shows the state of every chat.
       else -> if (!isAppVisible) engine.streamOptions?.let { notifications.show(notice, it.texts) }
     }

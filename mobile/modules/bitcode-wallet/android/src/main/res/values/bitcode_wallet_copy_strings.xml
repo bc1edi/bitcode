@@ -8,5 +8,7 @@
   <string name="bitcode_wallet_copy_short">Use at least %1$d characters.</string>
   <string name="bitcode_wallet_copy_different">The two passwords are different.</string>
   <string name="bitcode_wallet_copy_save">Choose where to save it</string>
+  <string name="bitcode_wallet_copy_computer_lead">Choose a password for the copies kept on the computer. The phone makes a key from it and does not keep the password. To restore a copy you need this password and the 12 words, and nobody can recover them for you.</string>
+  <string name="bitcode_wallet_copy_computer_start">Turn on the copies</string>
   <string name="bitcode_wallet_copy_open">Open the copy</string>
 </resources>

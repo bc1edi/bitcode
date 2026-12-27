@@ -22,7 +22,8 @@ import kotlinx.coroutines.withContext
 
 /** Joins the vault, the engine and the native screens. There is one for the whole process. */
 internal class WalletHost(
-  private val context: Context, private val vault: WalletVault, private val catalog: TokenCatalog, buildCore: (onChange: () -> Unit) -> WalletCore
+  private val context: Context, private val vault: WalletVault, private val catalog: TokenCatalog, private val copyKeys: CopyKeys,
+  buildCore: (onChange: () -> Unit) -> WalletCore
 ) {
   @Volatile var style = ScreenStyle()
   @Volatile var onChange: () -> Unit = {}
@@ -69,16 +70,30 @@ internal class WalletHost(
     }
   }
 
-  suspend fun importCopy(activity: Activity, servers: WalletServers) = open(servers) {
+  suspend fun importCopy(activity: Activity, servers: WalletServers) = importFrom(activity, servers, CopyTask.IMPORT) { request, file ->
+    CopyFiles.fetch(PickedDocument(context.contentResolver, request.document!!), file)
+  }
+
+  /** A copy that the computer kept. The stored key is not used: the password is typed again. */
+  suspend fun importStored(activity: Activity, servers: WalletServers, data: String, sha256: String) {
+    val bytes = withContext(Dispatchers.Default) { Base64Url.decode(data)?.takeIf { StoredCopies.hashOf(it) == sha256 } }
+      ?: fail(WalletErrorCode.BACKUP_INVALID, "hash")
+    importFrom(activity, servers, CopyTask.OPEN_STORED) { _, file -> file.writeBytes(bytes) }
+  }
+
+  private suspend fun importFrom(
+    activity: Activity, servers: WalletServers, task: CopyTask, fetch: (CopyRequest, File) -> Unit
+  ) = open(servers) {
     withTemporaryFolder { folder ->
       var copy: UnpackedCopy? = null
       try {
-        val request = CopyRequest(CopyRequest.Task.IMPORT, style) { password ->
+        val request = CopyRequest(task, style) { password ->
+          val request = this
           val file = File(folder, "copy")
-          withContext(Dispatchers.IO) { CopyFiles.fetch(PickedDocument(context.contentResolver, document!!), file) }
+          withContext(Dispatchers.IO) { fetch(request, file) }
           copy = core.unpack(file, password)
         }
-        withDocument(request, activity) { }
+        try { request.runOn(activity) } finally { request.release(context) }
         vault.restore(activity, style) { phrase -> phrase.useAsString { core.startFrom(copy!!, it, servers) } }
       } finally {
         withContext(NonCancellable + Dispatchers.IO) { copy?.let(core::discard) }
@@ -99,7 +114,7 @@ internal class WalletHost(
     return withTemporaryFolder { folder ->
       val file = File(folder, "copy")
       lateinit var made: MadeCopy
-      withDocument(CopyRequest(CopyRequest.Task.EXPORT, style) { password -> made = core.makeCopy(file, password) }, activity) { document ->
+      withDocument(CopyRequest(CopyTask.EXPORT, style) { password -> made = core.makeCopy(file, password) }, activity) { document ->
         withContext(NonCancellable + Dispatchers.IO) {
           CopyFiles.replace(PickedDocument(context.contentResolver, document), file, File(folder, "previous"))
           core.copySaved(made)
@@ -108,11 +123,45 @@ internal class WalletHost(
     }
   }
 
+  /** Asks for a password once and keeps only the key made from it, until [forgetCopyKey]. */
+  suspend fun chooseCopyPassword(activity: Activity) {
+    requirePhrase()
+    CopyRequest(CopyTask.CHOOSE_PASSWORD, style) { password ->
+      withContext(Dispatchers.Default) { copyKeys.save(CopyKey.derive(password)) }
+    }.runOn(activity)
+  }
+
+  suspend fun forgetCopyKey() = withContext(Dispatchers.IO) { copyKeys.forget() }
+
+  /** A copy for the computer, made without asking. A copy over the limit comes without its data. */
+  suspend fun makeStoredCopy(): Map<String, Any?> {
+    requirePhrase()
+    if (!hasData()) fail(WalletErrorCode.NO_WALLET, "engine data")
+    val key = withContext(Dispatchers.IO) { copyKeys.read() } ?: fail(WalletErrorCode.COPY_KEY_MISSING)
+    return withTemporaryFolder(STORED_COPY_FOLDER) { folder ->
+      val file = File(folder, "copy")
+      val made = core.makeCopy(file, key.password)
+      withContext(Dispatchers.IO) {
+        val bytes = StoredCopies.wrap(key, file.readBytes())
+        mapOf(
+          "walletId" to core.status().walletId, "madeAt" to made.at, "contents" to made.digest, "bytes" to bytes.size,
+          "sha256" to StoredCopies.hashOf(bytes), "data" to if (bytes.size <= StoredCopies.MAX_BYTES) Base64Url.encode(bytes) else null
+        )
+      }
+    }
+  }
+
+  suspend fun readRecords(): String? = withContext(Dispatchers.IO) { core.readRecords() }
+  suspend fun writeRecords(text: String) = withContext(Dispatchers.IO) { core.writeRecords(text) }
+
   suspend fun showPhrase(activity: Activity) {
     vault.show(activity, style)
   }
 
-  suspend fun erase(activity: Activity) = core.whileErasing { deleteData -> vault.erase(activity, style, deleteData) }
+  suspend fun erase(activity: Activity) {
+    core.whileErasing { deleteData -> vault.erase(activity, style, deleteData) }
+    forgetCopyKey()
+  }
 
   /** The engine, once the vault can sign and the data is there. */
   suspend fun ready(activity: Activity): WalletCore {
@@ -144,7 +193,10 @@ internal class WalletHost(
   }
 
   private suspend fun <T> withDocument(request: CopyRequest, activity: Activity, use: suspend (Uri) -> T): T =
-    try { use(request.runOn(activity)) } finally { request.release(context) }
+    try {
+      request.runOn(activity)
+      use(request.document!!)
+    } finally { request.release(context) }
 
   private suspend fun requirePhrase() {
     when (vault.state()) {
@@ -167,8 +219,8 @@ internal class WalletHost(
   private suspend fun hasData() = withContext(Dispatchers.IO) { core.hasData() }
   private fun hasPhrase(state: VaultState) = state == VaultState.READY || state == VaultState.UNCONFIRMED
 
-  private suspend fun <T> withTemporaryFolder(block: suspend (File) -> T): T {
-    val folder = File(context.cacheDir, "bitcode-wallet-copy")
+  private suspend fun <T> withTemporaryFolder(name: String = "bitcode-wallet-copy", block: suspend (File) -> T): T {
+    val folder = File(context.cacheDir, name)
     withContext(Dispatchers.IO) {
       folder.deleteRecursively()
       if (!folder.mkdirs()) fail(WalletErrorCode.STORAGE_FAILED, "temporary folder")
@@ -178,12 +230,15 @@ internal class WalletHost(
 
   private fun statusOf(phase: String, engine: EngineStatus): Map<String, Any?> = mapOf(
     "phase" to phase, "network" to "mutinynet", "servers" to engine.servers?.toMap(), "refreshedAt" to engine.refreshedAt,
-    "backup" to engine.backup.toMap(), "assetsMissing" to engine.isMissingAssets
+    "backup" to engine.backup.toMap(), "assetsMissing" to engine.isMissingAssets,
+    "walletId" to engine.walletId, "contents" to engine.contents
   )
 
   companion object {
     private const val DIRECTORY = "bitcode-wallet-engine"
     private const val TOKENS_DIRECTORY = "bitcode-wallet-tokens"
+    private const val COPY_KEY_DIRECTORY = "bitcode-wallet-copies"
+    private const val STORED_COPY_FOLDER = "bitcode-wallet-stored-copy"
     private const val QUICK_MS = 3_000
     private val EMPTY = EngineStatus(null, null, BackupState(null, false), false, false)
     private val PUBLIC_SERVERS = WalletServers("public", "https://mutinynet.com/api", "rpcs://proxy.iriswallet.com/1.0/json-rpc")
@@ -198,7 +253,8 @@ internal class WalletHost(
         VaultStorage(File(context.noBackupFilesDir, TOKENS_DIRECTORY), ::syncDirectory), { TestAssets.download() },
         { TestAssets.download { httpGet(it, QUICK_MS, QUICK_MS) } }
       )
-      return WalletHost(context, WalletVault.get(context), catalog) { onChange ->
+      val copyKeys = CopyKeys(VaultStorage(File(context.noBackupFilesDir, COPY_KEY_DIRECTORY), ::syncDirectory), KeystoreSealer())
+      return WalletHost(context, WalletVault.get(context), catalog, copyKeys) { onChange ->
         WalletCore(
           EngineFiles(File(context.noBackupFilesDir, DIRECTORY), ::syncDirectory), RgbLibLibrary(), Network.mutinynet,
           { EsploraServer(it) }, catalog, System::currentTimeMillis, ::randomId, onChange

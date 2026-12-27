@@ -27,7 +27,7 @@ export function rememberMessages(cache: CachedMessages[], entry: CachedMessages)
   return [trimmed, ...cache.filter((other) => other.chatId !== entry.chatId)].slice(0, CACHED_CHATS_WITH_MESSAGES);
 }
 
-type Name = 'list' | 'messages' | 'queue' | 'settings' | 'drafts';
+type Name = 'list' | 'messages' | 'queue' | 'settings' | 'drafts' | 'wallet';
 
 /** Writes encrypted files one at a time, so none can land after a wipe. */
 export function createStore(link: LinkPort) {

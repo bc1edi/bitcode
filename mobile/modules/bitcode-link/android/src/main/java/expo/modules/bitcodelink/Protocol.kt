@@ -65,4 +65,4 @@ internal data class EventId(val epoch: String, val sequence: Long) {
 
 /** The route as it may appear in logs, without ids. */
 internal fun routePattern(path: String): String =
-  path.substringBefore('?').replace(Regex("^/(chats|runs)/[^/]+"), "/$1/:id")
+  path.substringBefore('?').replace(Regex("^/(chats|runs|wallet/proposals)/[^/]+"), "/$1/:id")

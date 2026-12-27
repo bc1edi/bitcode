@@ -1,5 +1,6 @@
 // The native module of the app, in Node: certificate pinning, key, session, event stream and reconnection,
 // built on the phone double of the Desktop tests. JavaScript of mobile/src/core runs on it unchanged.
+import { randomBytes } from 'node:crypto';
 import { createPhone } from '../../desktop/tests/mobile-client.mjs';
 
 const POLL_MS = 5;
@@ -13,7 +14,7 @@ const unreachable = error => failure(error.code === 'FINGERPRINT_MISMATCH' ? 'CE
 
 export function createNodeLink() {
   const sealed = new Map(), listeners = {};
-  let phone = null, info = null, status = { phase: 'unlinked', reason: null, desktopVersion: null, minAppVersion: null };
+  let phone = null, info = null, status = { phase: 'unlinked', reason: null, desktopVersion: null, features: [], minAppVersion: null };
   let stream = null, wanted = false, watched = null, resumeId = null, generation = 0, attempt = 0, retry = null;
 
   const emit = (name, value) => listeners[name]?.(value);
@@ -110,6 +111,10 @@ export function createNodeLink() {
     for (; next < opened.events.length && current === generation; next++) {
       const { id, event, data } = opened.events[next];
       if (event === 'closing' && data.reason === 'token_expired') phone.token = null;
+      if (event === 'hello') {
+        status = { ...status, desktopVersion: data.desktopVersion ?? null, features: data.features ?? [] };
+        emit('onStatus', status);
+      }
       emit('onStreamEvent', { id, event, data: JSON.stringify(data) });
       if (event === 'closing' && data.reason === 'revoked') return notLinked();
     }
@@ -161,7 +166,7 @@ export function createNodeLink() {
       closeStream();
       info = phone = null;
       sealed.clear();
-      status = { phase: 'unlinked', reason: null, desktopVersion: null, minAppVersion: null };
+      status = { phase: 'unlinked', reason: null, desktopVersion: null, features: [], minAppVersion: null };
     },
 
     request: (method, path, text) => (info ? call(method, path, text) : Promise.resolve(failure('NOT_LINKED'))),
@@ -201,6 +206,7 @@ export function createNodeLink() {
     notificationsEnabled: () => true,
     takeActivityFinished: () => false,
     phoneName: () => 'Test phone',
+    randomKey: () => randomBytes(32).toString('base64url'),
     async setContentHidden() {},
 
     /** The id the next connection resumes from, for the tests. */
