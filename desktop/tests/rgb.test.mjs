@@ -40,6 +40,7 @@ function fakeNode(network) {
   const unspents = [{ utxo: { outpoint: `${'ee'.repeat(32)}:0`, btc_amount: 14_000, colorable: true, exists: true }, rgb_allocations: [{ asset_id: USDT, assignment: { type: 'Fungible', value: 93000000 }, settled: true }], pending_blinded: 0 }];
   return {
     calls,
+    send: args => tools.find(({ name }) => name.endsWith('rln_send_asset')).run(args),
     setTransferStatus: s => { transferStatus = s; },
     rgbFetch: async url => ({ ok: true, json: async () => String(url).endsWith('/listtransfers') ? { transfers: nodeTransfers() } : String(url).endsWith('/listunspents') ? { unspents } : { network, height: 3493975, pubkey: '02' + 'aa'.repeat(32) } }),
     rgbMcpTools: async () => ({ tools, servers: [{ name: 'kaleido', ok: true }] }),
@@ -178,6 +179,96 @@ test('desktop finance.rgb prepares, reviews with canonical fields, executes once
       await assert.rejects(mainnetCtrl.c.invoke('finance.rgb.prepare', { assetId: USDT, invoice: INVOICE, amount: '1' }, 'ui:1'), { code: 'ENV_READ_ONLY' });
     } finally { mainnetCtrl.c.shutdown(); }
   } finally { c.shutdown(); }
+});
+
+const FIRST_NODE = 'http://127.0.0.1:3001', OTHER_NODE = 'http://127.0.0.1:3999';
+const NODE_KEYS = { [FIRST_NODE]: '02' + 'aa'.repeat(32), [OTHER_NODE]: '03' + 'bb'.repeat(32) };
+const WITNESS_INVOICE = `rgb:~/~/~/sbc:wvout:_witnessRecipient-abcdef012345?expiry=${FUTURE_EXPIRY}&endpoints=rpcs://proxy.iriswallet.com/1.0/json-rpc`;
+const SEND_ROUTES = [['the node API', WITNESS_INVOICE], ['the MCP server', INVOICE]];
+
+/** Two nodes that hold the same asset; `paidBy` lists the address behind every send. */
+function twoNodes(t) {
+  const env = { RLN_NODE_URL: FIRST_NODE };
+  const node = { env, keys: { ...NODE_KEYS }, opened: [], closed: [], paidBy: [], onRequest: () => {} };
+  const unspents = [{ utxo: { outpoint: `${'ee'.repeat(32)}:0`, btc_amount: 14_000, colorable: true, exists: true }, rgb_allocations: [{ asset_id: USDT, assignment: { type: 'Fungible', value: 93000000 }, settled: true }], pending_blinded: 0 }];
+  const routes = {
+    '/networkinfo': () => ({ network: 'SignetCustom', height: 10 }),
+    '/nodeinfo': origin => ({ pubkey: node.keys[origin] }),
+    '/listunspents': () => ({ unspents }),
+    '/listtransactions': () => ({ transactions: [] }),
+    '/listtransfers': () => ({ transfers: [] }),
+    '/decodergbinvoice': (_, { invoice }) => invoice === WITNESS_INVOICE
+      ? { recipient_id: 'sbc:wvout:_witnessRecipient-abcdef012345', encryption: 'Required', public_key: '4a'.repeat(32), expiration_timestamp: FUTURE_EXPIRY } : {},
+    '/sendrgb': origin => { node.paidBy.push(origin); return { txid: 'cd'.repeat(32) }; },
+  };
+  const rgbFetch = async (url, { body } = {}) => ({ ok: true, json: async () => {
+    const { origin, pathname } = new URL(url);
+    node.onRequest(pathname);
+    return routes[pathname](origin, body ? JSON.parse(body) : undefined);
+  } });
+  const toolsOf = url => Object.entries({
+    get_node_info: () => ({ pubkey: NODE_KEYS[url] }),
+    list_assets: () => [{ asset_id: USDT, ticker: 'USDT', precision: 6, balance: { spendable: 93000000 } }],
+    get_balances: () => ({ btc_onchain: { vanilla_spendable_sats: 21_000, colored_spendable_sats: 14_000 } }),
+    send_asset: ({ amount }) => { node.paidBy.push(url); return { txid: 'ab'.repeat(32), amount_raw: amount }; },
+  }).map(([name, answerTo]) => ({ name: `mcp_kaleido_rln_${name}`, mcpServer: 'kaleido', run: async args => JSON.stringify(answerTo(args)) }));
+  const { c, home } = setup({ config: { ...config, mcp: { kaleido: { command: '/bin/false', env } } }, rgbFetch, rgbMcpTools: async ({ mcp }) => {
+    const url = mcp.kaleido.env.RLN_NODE_URL;
+    node.opened.push(url);
+    return { tools: toolsOf(url), servers: [{ name: 'kaleido', ok: true }], close: async () => { node.closed.push(url); } };
+  } });
+  isolateFinanceHome(t, home);
+  t.after(() => c.shutdown());
+  const root = path.join(home, 'desktop');
+  setFinancePolicy({ maxPaymentSats: 20_000, dailyLimitSats: 30_000, maxFeeSats: 1_000, minReserveSats: 0 }, { root });
+  return Object.assign(node, {
+    prepare: invoice => c.invoke('finance.rgb.prepare', { assetId: USDT, invoice, amount: '1' }, 'ui:1'),
+    send: p => c.invoke('finance.rgb.execute', { proposalId: p.id, confirmedId: p.id }, 'ui:1'),
+    status: () => financeStatus({ root }).proposals[0].status,
+  });
+}
+
+for (const [route, invoice] of SEND_ROUTES) {
+  test(`a payment through ${route} reviewed on one node never leaves from another`, async t => {
+    const node = twoNodes(t), p = await node.prepare(invoice);
+    node.env.RLN_NODE_URL = OTHER_NODE;
+    await assert.rejects(node.send(p), /different RGB node/);
+    assert.deepEqual([node.paidBy, node.status(), node.opened, node.closed], [[], 'prepared', [FIRST_NODE, OTHER_NODE], [FIRST_NODE]]);
+    node.env.RLN_NODE_URL = FIRST_NODE;
+    node.keys[FIRST_NODE] = NODE_KEYS[OTHER_NODE];
+    await assert.rejects(node.send(p), /two different RGB nodes/);
+    node.keys[FIRST_NODE] = undefined;
+    await assert.rejects(node.send(p), /did not state its identity/);
+    assert.deepEqual([node.paidBy, node.status()], [[], 'prepared']);
+  });
+
+  test(`a configuration changed during a payment through ${route} does not move it to another node`, async t => {
+    const node = twoNodes(t), p = await node.prepare(invoice);
+    node.onRequest = pathname => { if (pathname === '/listunspents') node.env.RLN_NODE_URL = OTHER_NODE; };
+    assert.equal((await node.send(p)).status, 'submitted');
+    assert.deepEqual(node.paidBy, [FIRST_NODE]);
+  });
+}
+
+test('Desktop and the agent both read why a used request is refused', async t => {
+  const node = fakeNode('SignetCustom');
+  const { c, home, root, workers } = setup({ config: rgbConfig, ...node });
+  isolateFinanceHome(t, home);
+  t.after(() => c.shutdown());
+  const financeRoot = path.join(home, 'desktop');
+  setFinancePolicy({ maxPaymentSats: 20_000, dailyLimitSats: 30_000, maxFeeSats: 1_000, minReserveSats: 0 }, { root: financeRoot });
+  await node.send({ asset_id: USDT, amount: 1_000_000, recipient_id: 'sbc:utxob:_secondRecipientId-abcdef012345' });
+  node.setTransferStatus('Failed');
+  const reason = 'this request has already been used for a payment; ask the receiver for a new one';
+  await assert.rejects(c.invoke('finance.rgb.prepare', { assetId: USDT, invoice: INVOICE_2, amount: '1' }, 'ui:1'), { message: reason });
+  const { s } = await sessionIn(c, root);
+  await c.invoke('chat.submit', { sessionId: s.sessionId, text: '/profile rgb' }, 'ui:1');
+  await c.invoke('session.update', { sessionId: s.sessionId, satId: '', model: 'ollama/test' }, 'device');
+  await c.invoke('chat.submit', { sessionId: s.sessionId, text: 'invia 1 USDT' }, 'ui:1');
+  await until(() => workers.length);
+  const refused = await workers[0].request('rgb.call', { name: 'mcp_kaleido_rln_send_asset', args: { asset_id: USDT, amount: '1', recipient_id: INVOICE_2 } });
+  assert.ok(refused.error.endsWith(reason), refused.error);
+  assert.deepEqual(financeStatus({ root: financeRoot }).proposals, []);
 });
 
 test('rgb tools are refused outside the rgb profile', async () => {
