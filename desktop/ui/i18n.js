@@ -118,7 +118,7 @@ const it = {
   cancel: 'Annulla', open: 'Apri', integrate: 'Integra', discard: 'Scarta', none: 'Nessuna.',
 
   adapterMissing: 'Adapter non ancora disponibile in questa build (fase D4). Nessuna connessione e nessuna operazione finanziaria.',
-  language: 'Lingua', theme: 'Tema', light: 'Chiaro', dark: 'Scuro', system: 'Sistema', maxActive: 'Attività simultanee', maxLocal: 'Inferenze locali simultanee',
+  language: 'Lingua', theme: 'Tema', light: 'Chiaro', dark: 'Scuro', system: 'Sistema', satMotion: 'Movimento Sats', satMotionCurrent: 'Attuale', satMotionReduced: 'Ridotte', satMotionStrong: 'Forti', maxActive: 'Attività simultanee', maxLocal: 'Inferenze locali simultanee',
   defaultModel: 'Modello predefinito', satModel: 'Modello di', inherit: 'eredita dalla sessione', localOnly: 'Solo modelli locali', credentials: 'Credenziali provider',
   save: 'Salva', saveKey: 'Salva chiave', secretInsecure: 'Portachiavi non sicuro: le chiavi restano solo in memoria fino all\'uscita.', secretSecure: 'Chiavi cifrate nel portachiavi di sistema',
   diagnostics: 'Diagnostica', sandboxOk: 'bwrap disponibile', sandboxMissing: 'bwrap non disponibile: nessun agente può essere avviato.', dataDir: 'Cartella dati',
@@ -222,7 +222,7 @@ const en = {
   cancel: 'Cancel', open: 'Open', integrate: 'Integrate', discard: 'Discard', none: 'None.',
 
   adapterMissing: 'Adapter not yet available in this build (phase D4). No connection and no financial operation.',
-  language: 'Language', theme: 'Theme', light: 'Light', dark: 'Dark', system: 'System', maxActive: 'Concurrent runs', maxLocal: 'Concurrent local inferences',
+  language: 'Language', theme: 'Theme', light: 'Light', dark: 'Dark', system: 'System', satMotion: 'Sats motion', satMotionCurrent: 'Current', satMotionReduced: 'Reduced', satMotionStrong: 'Strong', maxActive: 'Concurrent runs', maxLocal: 'Concurrent local inferences',
   defaultModel: 'Default model', satModel: 'Model for', inherit: 'inherit from session', localOnly: 'Local models only', credentials: 'Provider credentials',
   save: 'Save', saveKey: 'Save key', secretInsecure: 'Keyring not secure: keys stay in memory until exit.', secretSecure: 'Keys encrypted in the system keyring',
   diagnostics: 'Diagnostics', sandboxOk: 'bwrap available', sandboxMissing: 'bwrap unavailable: no agent can start.', dataDir: 'Data folder',

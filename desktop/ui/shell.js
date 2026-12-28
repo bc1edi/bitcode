@@ -88,7 +88,7 @@ export function renderTopbar() {
     } }, icon('more')) : null,
     h('span', { class: 'spacer' }),
     s ? h('div', { class: 'satrow' }, SATS.map(x => h('button', { class: `iconbtn satbtn${S.agent === x ? ' on' : ''}`, 'aria-label': `${satName(x)} · ${t(`role_${x}`)}`, onClick: e => satMenu(x, e) },
-      sat(x, { size: 26, state: S.sats[x].st, title: `${satName(x)} · ${t(`role_${x}`)}${satLabel(x, S.sats[x].st).text ? ` — ${satLabel(x, S.sats[x].st).text}` : ''}` })))) : null,
+      sat(x, { size: 26, state: S.sats[x].st, slot: `topbar-${x}`, title: `${satName(x)} · ${t(`role_${x}`)}${satLabel(x, S.sats[x].st).text ? ` — ${satLabel(x, S.sats[x].st).text}` : ''}` })))) : null,
     S.mini ? h('button', { class: `iconbtn${S.pinned ? ' on' : ''}`, title: t('wb_pin'), 'aria-label': t('wb_pin'), onClick: guard(async () => { S.pinned = await api('window.pin', { pinned: !S.pinned }); renderTopbar(); }) }, '📌')
       : h('button', { class: 'iconbtn', title: t('wb_miniChat'), 'aria-label': t('wb_miniChat'), onClick: guard(() => api('window.miniChat', { projectId: S.projectId || undefined, sessionId: S.sessionId || undefined })) }, '◳'),
     p && !S.mini ? h('button', { class: `btn sm panelbtn${S.panel ? ' on' : ''}`, title: `${t('panelL')} (Ctrl+1…7)`, 'aria-expanded': S.panel ? 'true' : 'false',
