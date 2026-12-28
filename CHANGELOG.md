@@ -1,6 +1,8 @@
 # Changelog
 
-## [1.4.0]
+## [Unreleased]
+
+## [1.4.0] - 2026-12-28
 
 Desktop gets a Wallet page, the phone can share its wallet with Desktop, and the
 agent can propose payments that you sign on the phone. Commands run by the agent
