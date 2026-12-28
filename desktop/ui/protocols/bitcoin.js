@@ -1,9 +1,16 @@
 // The wallet used before Mutinynet: balance, history and the payments still to reconcile. It never receives or sends.
 import { badge, emptyState } from '../kit/feedback.js';
-import { sparkline } from '../kit/charts.js';
+import { graphBtc } from '../kit/graph-btc.js';
 import { confirmedBalanceHistory } from './history.js';
 
+const HISTORY_HEIGHT = 150;
+
 export function createBitcoin({ V, h, api, toast, guard, t, sats, btc, short, copy, envChip, load, evidence, statusCard, refreshButton }) {
+  const chartKeys = new Map();
+  const chartKey = id => {
+    if (!chartKeys.has(id)) chartKeys.set(id, {});
+    return chartKeys.get(id);
+  };
   function page(d) {
     if (!d.env) return [statusCard(d, 'bitcoin')];
     const env = d.env;
@@ -36,10 +43,19 @@ export function createBitcoin({ V, h, api, toast, guard, t, sats, btc, short, co
   function balanceHistoryChart(d) {
     const history = confirmedBalanceHistory(d.transactions, d.balance?.confirmedSats);
     if (!history) return null;
-    const dateText = time => (time ? new Date(time).toLocaleDateString(document.documentElement.lang === 'en' ? 'en-GB' : 'it-IT', { day: 'numeric', month: 'short' }) : '—');
+    const locale = () => (document.documentElement.lang === 'en' ? 'en-GB' : 'it-IT');
+    const shortDate = time => (time ? new Date(time).toLocaleDateString(locale(), { day: 'numeric', month: 'short' }) : '—');
+    const longDate = time => (time ? new Date(time).toLocaleDateString(locale(), { day: 'numeric', month: 'long', year: 'numeric' }) : '—');
+    const hasTimes = history.every(point => Number.isFinite(point.time) && point.time > 0);
     return h('div', { class: 'bhistory' }, h('div', { class: 'blabel' }, t('fin_history')),
-      sparkline(h, { key: `btc-history:${d.network}`, label: t('fin_history'), hint: t('fin_historyHint'), format: value => `${sats(value)} sat`,
-        points: history.map(point => ({ value: point.sats, label: `${dateText(point.time)} · ${t('fin_height')} ${point.height}` })) }));
+      graphBtc(h, {
+        label: t('fin_history'), hint: t('fin_historyHint'), height: HISTORY_HEIGHT, axis: false, step: true, timeScale: hasTimes,
+        playKey: chartKey(d.network || 'bitcoin'),
+        points: history.map(point => ({ time: point.time, sats: BigInt(point.sats), height: point.height })),
+        series: [{ key: 'sats', name: t('fin_balance'), format: value => `${sats(value)} sat`, tone: 'accent' }],
+        notes: [{ key: 'height', name: t('fin_height'), format: value => String(value) }],
+        shortDate, longDate
+      }));
   }
   return page;
 }
