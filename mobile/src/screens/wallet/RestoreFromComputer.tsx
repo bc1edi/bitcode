@@ -25,7 +25,7 @@ export type RestoreFromComputerProps = {
   onBack(): void;
   /** Opens the camera for the QR code. This screen is still below it when the phone is linked. */
   onLink(): void;
-  onRestored(madeAt: number): void;
+  onRestored(): void;
 };
 
 /** Password and words are typed on the native screens. Nothing here can touch a wallet that is already on the phone. */
@@ -64,7 +64,7 @@ export default function RestoreFromComputer({ onBack, onLink, onRestored }: Rest
   }, [computer, load]);
 
   const selected = copies?.find(({ copyId }) => copyId === selectedId) ?? copies?.[0];
-  const restore = async ({ copyId, madeAt }: RemoteCopy) => {
+  const restore = async ({ copyId }: RemoteCopy) => {
     if (isRunning.current) return;
     isRunning.current = true;
     setRestoring(true);
@@ -72,7 +72,7 @@ export default function RestoreFromComputer({ onBack, onLink, onRestored }: Rest
     const result = await actions.restoreCopy(copyId, chosenServers);
     isRunning.current = false;
     setRestoring(false);
-    if (result.ok) return onRestored(madeAt);
+    if (result.ok) return onRestored();
     setFailure(result.failure.code);
     if (result.failure.code === 'COPY_NOT_FOUND') void load();
   };

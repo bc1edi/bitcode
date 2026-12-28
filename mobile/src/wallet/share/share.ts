@@ -38,6 +38,8 @@ export type WalletShareState = {
   };
   proposals: { on: boolean };
   proposal: ProposalView | null;
+  /** The copy of the computer that this run of the app has restored. */
+  restored: { madeAt: number } | null;
   /** The phone could not write the last choices. It keeps trying, and an app closed before that goes back to the old ones. */
   unsaved: boolean;
 };
@@ -52,6 +54,7 @@ export function createWalletShare(link: WalletLink, engine: WalletEngine, contro
   let hiddenIds = new Map<string, string>();
   let hiddenWith: string | null = null;
   let started: Promise<void> | null = null;
+  let restored: WalletShareState['restored'] = null;
   let state: WalletShareState;
 
   const saved = createSavedShare(link, publish);
@@ -102,6 +105,7 @@ export function createWalletShare(link: WalletLink, engine: WalletEngine, contro
       },
       proposals: { on: areProposalsOn },
       proposal: proposals.view(),
+      restored,
       unsaved: saved.isUnsaved(),
     };
   }
@@ -152,6 +156,7 @@ export function createWalletShare(link: WalletLink, engine: WalletEngine, contro
     const { status } = controller.getState();
     if (status?.phase === 'none') {
       openWallet = null;
+      restored = null;
       records.forget();
       const { sharing, copies: areCopiesOn, proposals: areProposalsOn } = saved.get();
       if (sharing || areCopiesOn || areProposalsOn) void turnOff({ sharing: false, copies: false, proposals: false });
@@ -295,7 +300,11 @@ export function createWalletShare(link: WalletLink, engine: WalletEngine, contro
         if (status && status.phase !== 'none') return failed('WALLET_EXISTS');
         const result = await copies.restore(copyId, servers);
         if (!result.ok) return result;
+        // An older status, still without a wallet, would take the result away.
+        await controller.reopen();
+        restored = { madeAt: result.value.madeAt };
         void controller.refresh();
+        publish();
         return success(undefined);
       },
 

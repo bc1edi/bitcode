@@ -4,9 +4,9 @@ import { chooseTab } from '../../ui/chosenTab';
 
 export default function RestoreFromComputerRoute() {
   const router = useRouter();
-  const showResult = (madeAt: number) => {
+  const showResult = () => {
     router.dismissTo('/');
-    router.push({ pathname: '/wallet/restored', params: { madeAt: String(madeAt) } });
+    router.push('/wallet/restored');
   };
   /** A phone that has just been linked opens on the chats, unless a tab was chosen. */
   const linkComputer = () => {

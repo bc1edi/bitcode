@@ -205,7 +205,7 @@ export function createCopies(
     },
 
     /** Asks for the password and the 12 words on native screens. The native side checks the hash first. */
-    async restore(copyId: string, servers: WalletServers): Promise<Result<WalletStatus>> {
+    async restore(copyId: string, servers: WalletServers): Promise<Result<RemoteCopy>> {
       if (!COPY_ID.test(copyId)) return failed('COPY_NOT_FOUND');
       const result = await link.call<{ copy: unknown; data: unknown }>('GET', `/wallet/backup?copy=${copyId}`);
       if (!result.ok) return result;
@@ -213,7 +213,7 @@ export function createCopies(
       const { data } = result.value;
       if (copy?.copyId !== copyId || typeof data !== 'string') return failed('BACKUP_INVALID');
       const restored = await settle(() => engine.restoreStoredCopy(servers, data, copy.sha256));
-      return restored.ok ? success(restored.value) : failed(restored.code);
+      return restored.ok ? success(copy) : failed(restored.code);
     },
   };
 }

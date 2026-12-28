@@ -241,6 +241,29 @@ test('a copy is restored only with the hash the computer declared', async (t) =>
   assert.equal(world.state().copies.on, false);
 });
 
+async function erased(t) {
+  const world = await withCopies(t);
+  const { copyId, madeAt } = world.state().copies.stored;
+  await world.wallet.engine.erase();
+  await world.settle();
+  return { world, copyId, madeAt };
+}
+
+test('only a restore that has happened has a result, until the wallet is deleted', async (t) => {
+  const { world, copyId, madeAt } = await erased(t);
+  assert.equal(world.state().restored, null);
+  world.wallet.failNext('restoreStoredCopy', 'PHRASE_INVALID');
+  await world.share.actions.restoreCopy(copyId, servers);
+  assert.equal(world.state().restored, null);
+  await world.share.actions.restoreCopy(copyId, servers);
+  assert.equal(world.state().restored.madeAt, madeAt);
+  await world.settle();
+  assert.equal(world.state().restored.madeAt, madeAt);
+  await world.wallet.engine.erase();
+  await world.settle();
+  assert.equal(world.state().restored, null);
+});
+
 test('a copy asked for by the user is made again, also when the one on the computer is good', async (t) => {
   const world = await withCopies(t);
   world.share.actions.saveCopy();

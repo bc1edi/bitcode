@@ -36,7 +36,7 @@ const closed = (change: Partial<ProposalView>): ProposalView => ({ ...proposal, 
 
 const off: WalletShareState = {
   ready: true, computer: 'ready', canPropose: true, sharing: { on: false, computerHasOldData: false, sentAt: null, failure: null },
-  copies: { on: false, sending: false, stored: null, problem: null }, proposals: { on: false }, proposal: null, unsaved: false,
+  copies: { on: false, sending: false, stored: null, problem: null }, proposals: { on: false }, proposal: null, restored: null, unsaved: false,
 };
 const stored = { copyId: 'c_1', walletId: 'preview', contents: 'now', madeAt: NOW - 30 * MINUTE, receivedAt: NOW - 30 * MINUTE, bytes: 48_000, outdated: false };
 const on: WalletShareState = { ...off, sharing: { ...off.sharing, on: true, sentAt: NOW - 3 * MINUTE }, copies: { ...off.copies, on: true, stored }, proposals: { on: true } };
