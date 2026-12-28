@@ -67,7 +67,7 @@ export default function WalletSettings({ onBack, onBackup, onDesktop, onServer, 
         <Problem text={phrase.problem} style={styles.problem} />
         {computer === 'not_linked' ? null : (
           <Card title={t('desk_linked')}>
-            <CardRow icon="remote" label={t('desk')} detail={shared.length ? shared.map((key) => t(key)).join(', ') : t('desk_setNone')} trailing={more} onPress={onDesktop} />
+            <CardRow icon="remote" label={t('desk')} detail={shared.length ? shared.map((key, index) => (index ? t(key).toLowerCase() : t(key))).join(', ') : t('desk_setNone')} trailing={more} onPress={onDesktop} />
           </Card>
         )}
         <Card title={t('network')}>
