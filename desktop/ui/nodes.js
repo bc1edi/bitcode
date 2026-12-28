@@ -6,17 +6,22 @@ export function createNodesView({ h, api, guard, toast, copyText, runInTerminal,
   const english = () => document.documentElement.lang === 'en';
   const height = value => Number(value).toLocaleString(english() ? 'en-US' : 'it-IT');
   const phaseTone = (instance, status) => (status.ready ? 'success' : ['error', 'interrupted'].includes(instance.phase) ? 'danger' : 'warning');
+  const isSyncingPhase = instance => !['error', 'interrupted', 'stopped'].includes(instance.phase);
   function coreSync(instance, core) {
     if (core?.blocks == null) return h('p', {}, label('Core non raggiungibile', 'Core unavailable'));
-    return progressBar(h, { key: `${instance.id}:core`, label: t('node_coreSync'), value: core.blocks, max: core.headers || core.blocks,
-      valueText: `${height(core.blocks)} / ${height(core.headers)}`, tone: core.ready ? 'success' : 'accent' });
+    const max = core.headers || core.blocks;
+    return progressBar(h, { key: `${instance.id}:core`, label: t('node_coreSync'), value: core.blocks, max,
+      valueText: `${height(core.blocks)} / ${height(core.headers)}`, tone: core.ready ? 'success' : 'accent',
+      light: !core.ready && isSyncingPhase(instance) && core.blocks < max });
   }
   function explorerIndex(instance, status) {
     const explorer = status.explorerStatus;
     if (!explorer?.enabled) return h('p', {}, label('Explorer disabilitato', 'Explorer disabled'));
     if (explorer.indexedHeight == null || status.core?.blocks == null) return h('p', {}, `electrs: ${explorer.indexedHeight ?? '…'} · API: ${explorer.apiHeight ?? '…'}`);
-    return progressBar(h, { key: `${instance.id}:explorer`, label: t('node_explorerIndex'), value: explorer.indexedHeight, max: status.core.blocks,
-      valueText: `${height(explorer.indexedHeight)} / ${height(status.core.blocks)} · API ${explorer.apiHeight == null ? '…' : height(explorer.apiHeight)}`, tone: explorer.ready ? 'success' : 'accent' });
+    const max = status.core.blocks;
+    return progressBar(h, { key: `${instance.id}:explorer`, label: t('node_explorerIndex'), value: explorer.indexedHeight, max,
+      valueText: `${height(explorer.indexedHeight)} / ${height(max)} · API ${explorer.apiHeight == null ? '…' : height(explorer.apiHeight)}`, tone: explorer.ready ? 'success' : 'accent',
+      light: !explorer.ready && isSyncingPhase(instance) && explorer.indexedHeight < max });
   }
   const label = (it, en) => english() ? en : it;
   const warningText = code => ({ EXPERIMENTAL_MUTINYNET: label('Mutinynet è una rete sperimentale.', 'Mutinynet is an experimental network.'), CURATED_SOURCE_HASH_NOT_GUIX_ATTESTED: label('Compilazione locale da sorgenti fissate; nessuna attestazione Guix multi-builder.', 'Local build from pinned source; no Guix multi-builder attestation.'), BUILD_HAS_NO_WALLET: label('Questo nodo Mutinynet non include funzioni wallet.', 'This Mutinynet node has no wallet functionality.') })[code] || code;
