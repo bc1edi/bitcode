@@ -93,6 +93,7 @@ internal class LinkStore(private val files: TextFiles) {
       .put("channelStatus", texts.channelStatus).put("channelUpdates", texts.channelUpdates)
       .put("connected", texts.connected).put("reconnecting", texts.reconnecting)
       .put("answerReady", texts.answerReady).put("confirmationNeeded", texts.confirmationNeeded)
+      .put("proposalOpen", texts.proposalOpen)
   )
 
   private fun parseStream(saved: JSONObject): StreamOptions? = runCatching {
@@ -101,7 +102,8 @@ internal class LinkStore(private val files: TextFiles) {
       saved.getBoolean("background"),
       NotificationTexts(
         texts.getString("channelStatus"), texts.getString("channelUpdates"), texts.getString("connected"),
-        texts.getString("reconnecting"), texts.getString("answerReady"), texts.getString("confirmationNeeded")
+        texts.getString("reconnecting"), texts.getString("answerReady"), texts.getString("confirmationNeeded"),
+        texts.optString("proposalOpen")
       )
     )
   }.getOrNull()

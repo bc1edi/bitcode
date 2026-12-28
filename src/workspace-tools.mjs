@@ -5,10 +5,12 @@ import { loadSkills, readSkillResource } from "./context.mjs";
 import { formatResult } from "./runtime.mjs";
 import { projectRoot, resolveWorkspacePath } from "./project.mjs";
 import { redactSecrets } from "./secrets.mjs";
+import { confinedGit } from "./shell-boundary.mjs";
 
 const execFileAsync = promisify(execFile);
 async function git(args, signal, root) {
-  const { stdout, stderr } = await execFileAsync("git", ["--no-pager", ...args], { cwd: root, signal, timeout: 20_000, maxBuffer: 2 * 1024 * 1024, env: { ...process.env, GIT_OPTIONAL_LOCKS: "0", GIT_TERMINAL_PROMPT: "0" } });
+  const command = confinedGit(["--no-pager", ...args], root, { ...process.env, GIT_OPTIONAL_LOCKS: "0", GIT_TERMINAL_PROMPT: "0" });
+  const { stdout, stderr } = await execFileAsync(command.file, command.args, { cwd: root, signal, timeout: 20_000, maxBuffer: 2 * 1024 * 1024, env: command.env });
   return formatResult(stdout || stderr || "[no changes]");
 }
 

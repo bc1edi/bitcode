@@ -1,7 +1,8 @@
 // @ts-check
 import { financeStatus, prepareProposal } from "./engine.mjs";
 import { createRails } from "./rails/index.mjs";
-import { rgbServer } from "../rgb/tools.mjs";
+import { rgbNodeUrl, rgbServer } from "../rgb/tools.mjs";
+import { readFinanceWallet, withReview } from "./wallet.mjs";
 
 export function assertFinanceModel(target) {
   if (target.provider?.api !== "openai") throw new Error("finance mode requires a local OpenAI-compatible model endpoint");
@@ -10,7 +11,8 @@ export function assertFinanceModel(target) {
     throw new Error("finance mode requires a loopback HTTP model endpoint");
 }
 
-export function financeAgentTools(config, root = process.cwd(), rails = createRails()) {
+export function financeAgentTools(config, root = process.cwd(), rails = createRails(), { fetchImpl = fetch } = {}) {
+  const prepare = (rail, input) => prepareProposal(rail, config, input, { root, origin: "agent" });
   /** @type {any[]} */
   const tools = [
     {
@@ -27,7 +29,7 @@ export function financeAgentTools(config, root = process.cwd(), rails = createRa
         amount_sats: { type: "integer", minimum: 1 },
         fee_rate: { type: "number", exclusiveMinimum: 0 },
       }, required: ["to", "amount_sats"], additionalProperties: false },
-      run: ({ to, amount_sats, fee_rate }) => prepareProposal(rails.bitcoin, config, { to, amountSats: amount_sats, feeRate: fee_rate }, { root }),
+      run: ({ to, amount_sats, fee_rate }) => prepare(rails.bitcoin, { to, amountSats: amount_sats, feeRate: fee_rate }),
     },
   ];
   if (config.lightning?.lndRestUrl) tools.push({
@@ -37,7 +39,7 @@ export function financeAgentTools(config, root = process.cwd(), rails = createRa
       invoice: { type: "string", minLength: 1 },
       max_fee_sats: { type: "integer", minimum: 0 },
     }, required: ["invoice"], additionalProperties: false },
-    run: ({ invoice, max_fee_sats }) => prepareProposal(rails.lightning, config, { invoice, maxFeeSats: max_fee_sats }, { root }),
+    run: ({ invoice, max_fee_sats }) => prepare(rails.lightning, { invoice, maxFeeSats: max_fee_sats }),
   });
   if (config.cashu) tools.push(
     {
@@ -47,7 +49,7 @@ export function financeAgentTools(config, root = process.cwd(), rails = createRa
         amount_sats: { type: "integer", minimum: 1 },
         locktime_seconds: { type: "integer", minimum: 1 },
       }, required: ["amount_sats"], additionalProperties: false },
-      run: ({ amount_sats, locktime_seconds }) => prepareProposal(rails.cashu, config, { action: "send", amountSats: amount_sats, locktimeSeconds: locktime_seconds }, { root }),
+      run: ({ amount_sats, locktime_seconds }) => prepare(rails.cashu, { action: "send", amountSats: amount_sats, locktimeSeconds: locktime_seconds }),
     },
     {
       name: "finance_prepare_cashu_melt", mutating: true,
@@ -56,7 +58,7 @@ export function financeAgentTools(config, root = process.cwd(), rails = createRa
         invoice: { type: "string", minLength: 1 },
         max_fee_sats: { type: "integer", minimum: 0 },
       }, required: ["invoice"], additionalProperties: false },
-      run: ({ invoice, max_fee_sats }) => prepareProposal(rails.cashu, config, { action: "melt", invoice, maxFeeSats: max_fee_sats }, { root }),
+      run: ({ invoice, max_fee_sats }) => prepare(rails.cashu, { action: "melt", invoice, maxFeeSats: max_fee_sats }),
     },
   );
   if (config.mcp?.[rgbServer(config)]) tools.push({
@@ -67,7 +69,13 @@ export function financeAgentTools(config, root = process.cwd(), rails = createRa
       invoice: { type: "string", minLength: 1 },
       amount: { type: ["string", "number"] },
     }, required: ["asset_id", "invoice", "amount"], additionalProperties: false },
-    run: ({ asset_id, invoice, amount }) => prepareProposal(rails.rgb, config, { assetId: asset_id, invoice, amount }, { root }),
+    run: async ({ asset_id, invoice, amount }) => withReview(config, await prepare(rails.rgb, { assetId: asset_id, invoice, amount }), { fetchImpl }),
+  });
+  if (rgbNodeUrl(config)) tools.push({
+    name: "finance_wallet", mutating: false,
+    description: "Read the balances and movements of the test RGB node: BTC and tokens with their full contract ID, whether that ID was verified, and whether the name imitates USDT or BTC. Cannot verify a token, close a payment or send.",
+    parameters: { type: "object", properties: {} },
+    run: () => readFinanceWallet(config, { root, fetchImpl }),
   });
   return tools;
 }

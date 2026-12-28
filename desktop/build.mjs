@@ -4,10 +4,10 @@
 // dist/cli carries the unbundled terminal CLI for the package's /usr/bin/bitcode.
 import { build } from 'esbuild';
 import { chmodSync, cpSync, existsSync, mkdirSync, rmSync, readFileSync, writeFileSync } from 'node:fs';
-import { deflateSync } from 'node:zlib';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { BRAND, THEME } from '../src/design-tokens.mjs';
+import { iconPng, readMark } from '../brand/icon.mjs';
+import { THEME } from '../src/design-tokens.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const repo = path.resolve(here, '..');
@@ -35,10 +35,13 @@ cpSync(path.join(here, 'ui/styles.css'), path.join(dist, 'ui/styles.css'));
 cpSync(path.join(here, 'ui/felt'), path.join(dist, 'ui/felt'), { recursive: true });
 cpSync(path.join(here, 'node_modules/@xterm/xterm/css/xterm.css'), path.join(dist, 'ui/xterm.css'));
 cpSync(path.join(repo, 'ui/sats/fonts'), path.join(dist, 'ui/fonts'), { recursive: true });
-writeFileSync(path.join(dist, 'ui/icon.png'), iconPng(256));
+writeFileSync(path.join(dist, 'ui/icon.png'), appIcon(256));
+// Electron picks tray@2x.png by itself on dense screens.
+writeFileSync(path.join(dist, 'ui/tray.png'), appIcon(22));
+writeFileSync(path.join(dist, 'ui/tray@2x.png'), appIcon(44));
 // electron-builder installs a directory of NxN.png files as the hicolor icon theme sizes.
 mkdirSync(path.join(dist, 'icons'));
-for (const size of [16, 24, 32, 48, 64, 128, 256, 512]) writeFileSync(path.join(dist, 'icons', `${size}x${size}.png`), iconPng(size));
+for (const size of [16, 24, 32, 48, 64, 128, 256, 512]) writeFileSync(path.join(dist, 'icons', `${size}x${size}.png`), appIcon(size));
 for (const dir of ['agents', 'commands', 'sats', 'skills']) cpSync(path.join(repo, 'content', dir), path.join(dist, dir), { recursive: true });
 cpSync(path.join(repo, 'src/node'), path.join(dist, 'node-resources'), { recursive: true });
 copyCli(path.join(dist, 'cli'));
@@ -77,25 +80,9 @@ function copyCli(out) {
   chmodSync(launcher, 0o755);
 }
 
-// App/tray icon drawn from the 4×5 pixel "b": orange body, ink base, on a
-// cream rounded tile. Encoded as PNG with zlib so no raster asset is shipped.
-function iconPng(size) {
-  const px = Buffer.alloc(size * size * 4), cell = Math.floor(size / 8), ox = (size - 4 * cell) / 2, oy = (size - 5 * cell) / 2, r = size * 0.22;
-  const rgb = hex => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16));
-  const orange = rgb(BRAND.accent), ink = rgb(BRAND.markBase), cream = rgb(THEME.light.canvas);
-  const b = [[0, 0, 1, 4], [1, 0, 2, 1], [2, 1, 1, 1], [1, 2, 1, 1], [3, 2, 1, 2]], base = [0, 4, 2, 1];
-  const inRect = (x, y, [cx, cy, w, h]) => x >= ox + cx * cell && x < ox + (cx + w) * cell && y >= oy + cy * cell && y < oy + (cy + h) * cell;
-  for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
-    const dx = Math.max(r - x, x - (size - 1 - r), 0), dy = Math.max(r - y, y - (size - 1 - r), 0);
-    if (dx * dx + dy * dy > r * r) continue;
-    const c = b.some(q => inRect(x, y, q)) ? orange : inRect(x, y, base) ? ink : cream;
-    px.set([...c, 255], (y * size + x) * 4);
-  }
-  const raw = Buffer.alloc((size * 4 + 1) * size);
-  for (let y = 0; y < size; y++) px.copy(raw, y * (size * 4 + 1) + 1, y * size * 4, (y + 1) * size * 4);
-  const crcTable = Array.from({ length: 256 }, (_, n) => { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; return c >>> 0; });
-  const crc = buf => { let c = 0xffffffff; for (const v of buf) c = crcTable[(c ^ v) & 0xff] ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0; };
-  const chunk = (type, data) => { const len = Buffer.alloc(4); len.writeUInt32BE(data.length); const td = Buffer.concat([Buffer.from(type), data]); const c = Buffer.alloc(4); c.writeUInt32BE(crc(td)); return Buffer.concat([len, td, c]); };
-  const ihdr = Buffer.alloc(13); ihdr.writeUInt32BE(size, 0); ihdr.writeUInt32BE(size, 4); ihdr.set([8, 6, 0, 0, 0], 8);
-  return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk('IHDR', ihdr), chunk('IDAT', deflateSync(raw)), chunk('IEND', Buffer.alloc(0))]);
+function appIcon(size) {
+  return iconPng({
+    mark: readMark('mark.svg'), size, cell: Math.floor(size / 7), background: THEME.light.card, radius: size * 0.22,
+    border: { color: THEME.light.hairlineStrong, width: Math.max(1, Math.round(size / 128)) },
+  });
 }

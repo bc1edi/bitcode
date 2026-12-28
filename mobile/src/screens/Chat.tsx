@@ -15,6 +15,8 @@ import { AppBar, Centered, Screen } from '../ui/Screen';
 import { Heading, Text } from '../ui/Text';
 import { useTheme } from '../ui/theme';
 import { space } from '../ui/tokens.ts';
+import { ProposalAlert } from '../ui/wallet/ProposalAlert';
+import { useWalletShare } from '../ui/wallet/WalletShareProvider';
 import { ChatOptions } from './chat/ChatOptions';
 import { Composer } from './chat/Composer';
 import { placeAfter, START } from './chat/place.ts';
@@ -24,13 +26,13 @@ import { RunStrip } from './chat/RunStrip';
 import { useChatOptions } from './chat/useChatOptions';
 
 /** Shows state.openChat: the route opens and closes the chat. */
-export type ChatProps = { onBack(): void };
+export type ChatProps = { onBack(): void; onProposal(): void };
 
-export default function Chat({ onBack }: ChatProps) {
+export default function Chat({ onBack, onProposal }: ChatProps) {
   const t = useText();
   const theme = useTheme();
   const { openChat: open, openChatError: failure } = useBitcode().state;
-  if (open) return <Conversation key={open.chat.chatId} open={open} onBack={onBack} />;
+  if (open) return <Conversation key={open.chat.chatId} open={open} onBack={onBack} onProposal={onProposal} />;
   if (failure) {
     const isGone = failure.code === 'CHAT_NOT_FOUND';
     return (
@@ -55,7 +57,7 @@ export default function Chat({ onBack }: ChatProps) {
   );
 }
 
-function Conversation({ open, onBack }: { open: OpenChat; onBack: () => void }) {
+function Conversation({ open, onBack, onProposal }: { open: OpenChat } & ChatProps) {
   const t = useText();
   const theme = useTheme();
   const insets = useSafeAreaInsets();
@@ -131,7 +133,18 @@ function Conversation({ open, onBack }: { open: OpenChat; onBack: () => void }) 
     choice.forget();
     setOptionsOpen(true);
   };
-  const strip = <RunStrip chat={chat} isConnected={isConnected} isBrief={isWriting} />;
+  const { proposal } = useWalletShare().state;
+  const proposed = proposal?.chatId === chat.chatId && proposal.step !== 'closed' ? proposal : null;
+  const strip = (
+    <>
+      {proposed ? (
+        <View style={styles.proposal}>
+          <ProposalAlert isInItsChat proposal={proposed} onPress={onProposal} />
+        </View>
+      ) : null}
+      <RunStrip chat={chat} isConnected={isConnected} isBrief={isWriting} />
+    </>
+  );
   // With large text the notice and the strip scroll with the messages, whole. The keyboard leaves room for one line of each.
   const isInList = isCramped && !isWriting;
   const isEmpty = chat.canSend && chat.state === 'idle' && !open.stale;
@@ -167,7 +180,7 @@ function Conversation({ open, onBack }: { open: OpenChat; onBack: () => void }) 
         contentContainerStyle={styles.list}
       />
     ),
-    [rows, shown, start, listKey, chat, isInList, isConnected, isEmpty, t],
+    [rows, shown, start, listKey, chat, isInList, isConnected, isEmpty, proposed, t],
   );
   const project = state.projects.find(({ projectId }) => projectId === chat.projectId)?.name;
   return (
@@ -216,5 +229,6 @@ const styles = StyleSheet.create({
   list: { flexGrow: 1, justifyContent: 'flex-end', padding: space.base },
   footer: { marginHorizontal: -space.base },
   problem: { paddingHorizontal: space.base, paddingTop: space.xs },
+  proposal: { paddingTop: space.xs },
   jump: { position: 'absolute', right: space.base, bottom: space.xs },
 });

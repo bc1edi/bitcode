@@ -13,7 +13,7 @@ const rotate = (word: number, bits: number): number => (word >>> bits) | (word <
 
 type State = [number, number, number, number, number, number, number, number];
 
-/** FIPS 180-4, for base58check only: nothing secret goes through it. */
+/** FIPS 180-4, for base58check and for the ids sent to the computer. It is not written to resist timing. */
 export function sha256(message: Uint8Array): Uint8Array {
   const padded = new Uint8Array(Math.ceil((message.length + 9) / 64) * 64);
   padded.set(message);

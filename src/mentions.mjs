@@ -6,9 +6,9 @@
 // appended after the message, so the model sees both the mention and the
 // content. Unmatched "@something" tokens (not a real path) are silently
 // left alone, same as how a plain "@" in prose shouldn't break anything.
-import { readFileSync, statSync } from "node:fs";
+import { existsSync, statSync } from "node:fs";
 import path from "node:path";
-import { projectRoot, relativeProjectPath, resolveWorkspacePath } from "./project.mjs";
+import { projectRoot, readProjectBytes, relativeProjectPath, reportRefused, resolveProjectPath } from "./project-files.mjs";
 
 const MAX_MENTION_CHARS = 20_000;
 const MAX_TEXT_FILE_BYTES = 10 * 1024 * 1024;
@@ -36,14 +36,9 @@ export const IMAGE_MEDIA_TYPES = Object.freeze({
 const MENTION_RE = /@(\S+)/g;
 const utf8Decoder = new TextDecoder("utf-8", { fatal: true });
 
-function readTextSafe(abs) {
-  let buf;
-  try {
-    buf = readFileSync(abs);
-  } catch {
-    return null;
-  }
-  if (buf.includes(0)) return null;
+function readTextSafe(root, abs) {
+  const buf = readProjectBytes(root, abs);
+  if (!buf || buf.includes(0)) return null;
   try {
     return utf8Decoder.decode(buf);
   } catch {
@@ -74,9 +69,10 @@ function expand(text, cwd = process.cwd(), { includeImages = false, maxImageByte
     let abs;
     try {
       if (!root) root = projectRoot(cwd);
-      abs = resolveWorkspacePath(root, rel);
+      abs = resolveProjectPath(root, rel);
       if (isDeniedMentionPath(relativeProjectPath(root, abs))) continue;
-    } catch {
+    } catch (error) {
+      if (root && existsSync(path.resolve(root, rel))) reportRefused(path.resolve(root, rel), error.message);
       continue;
     }
     let stat;
@@ -96,12 +92,8 @@ function expand(text, cwd = process.cwd(), { includeImages = false, maxImageByte
       if (images.length >= maxImages) {
         throw new Error(`too many images in message (max ${maxImages})`);
       }
-      let buf;
-      try {
-        buf = readFileSync(abs);
-      } catch {
-        continue;
-      }
+      const buf = readProjectBytes(root, abs);
+      if (!buf) continue;
       images.push({
         path: abs,
         relPath: rel,
@@ -113,7 +105,7 @@ function expand(text, cwd = process.cwd(), { includeImages = false, maxImageByte
     }
 
     if (stat.size > MAX_TEXT_FILE_BYTES || blocks.length > MAX_TOTAL_TEXT_CHARS) continue;
-    let content = readTextSafe(abs);
+    let content = readTextSafe(root, abs);
     if (content == null) continue;
     if (content.length > MAX_MENTION_CHARS) {
       content = content.slice(0, MAX_MENTION_CHARS) + `\n…[truncated ${content.length - MAX_MENTION_CHARS} chars]`;

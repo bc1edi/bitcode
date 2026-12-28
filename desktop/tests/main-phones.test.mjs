@@ -14,7 +14,7 @@ const linkedPhonesSource = /^function linkedPhones\(\) \{$[\s\S]*?^\}$/m.exec(so
 
 test('a certificate created again while Desktop is open reaches the next QR code', () => {
   const home = mkdtempSync(path.join(tmpdir(), 'bitcode-main-')), lan = { server: null, api: null };
-  const dependencies = { path, home, lan, ensureCertificate, createDevices, createRequestLog, createPairingAlert, send: () => {}, notify: () => {}, words: () => ({}) };
+  const dependencies = { path, home, lan, ensureCertificate, createDevices, createRequestLog, createPairingAlert, send: () => {}, notify: () => {}, words: () => ({}), controller: {} };
   const linkedPhones = new Function(...Object.keys(dependencies), `let phones = null;\n${linkedPhonesSource}\nreturn linkedPhones;`)(...Object.values(dependencies));
   const scanned = () => JSON.parse(linkedPhones().devices.openPairing({ hosts: ['192.168.1.20'], port: 7341 }).text).f;
   const onDisk = () => Buffer.from(ensureCertificate(path.join(home, 'desktop')).fingerprint.replaceAll(':', ''), 'hex').toString('base64url');

@@ -1,0 +1,1386 @@
+[
+  {
+    "name": "txid in a movement",
+    "schema": "WalletStateRequest",
+    "refusedBy": "schema",
+    "value": {
+      "sharing": true,
+      "revision": 41,
+      "walletId": "ERPwqU9FxLBoh26RdfaHsA",
+      "network": "mutinynet",
+      "refreshedAgoMs": 4200,
+      "assets": [
+        {
+          "assetId": "btc",
+          "ticker": "BTC",
+          "name": "Bitcoin",
+          "precision": 8,
+          "spendable": "152300",
+          "incoming": "0",
+          "reserved": "10000"
+        },
+        {
+          "assetId": "rgb:rHl0WnFw-o_q5Ms6-iBo5mbV-v4V_Wmg-_UY93Ya-fQLQ7Vo",
+          "ticker": "USDT",
+          "name": "Tether USD",
+          "precision": 6,
+          "spendable": "20000000",
+          "incoming": "1000000",
+          "reserved": "0"
+        }
+      ],
+      "assetsTruncated": false,
+      "movements": [
+        {
+          "id": "KuLw3suB_B7Hsdy8GZErGQ",
+          "assetId": "rgb:rHl0WnFw-o_q5Ms6-iBo5mbV-v4V_Wmg-_UY93Ya-fQLQ7Vo",
+          "direction": "in",
+          "amount": "1000000",
+          "state": "pending",
+          "at": 1798390740000,
+          "txid": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        }
+      ],
+      "latestCopy": {
+        "copyId": "c_3925a19d3768aafaf12bd48c7d69e631",
+        "outdated": true
+      }
+    }
+  },
+  {
+    "name": "address in a movement",
+    "schema": "WalletStateRequest",
+    "refusedBy": "schema",
+    "value": {
+      "sharing": true,
+      "revision": 41,
+      "walletId": "ERPwqU9FxLBoh26RdfaHsA",
+      "network": "mutinynet",
+      "refreshedAgoMs": 4200,
+      "assets": [
+        {
+          "assetId": "btc",
+          "ticker": "BTC",
+          "name": "Bitcoin",
+          "precision": 8,
+          "spendable": "152300",
+          "incoming": "0",
+          "reserved": "10000"
+        },
+        {
+          "assetId": "rgb:rHl0WnFw-o_q5Ms6-iBo5mbV-v4V_Wmg-_UY93Ya-fQLQ7Vo",
+          "ticker": "USDT",
+          "name": "Tether USD",
+          "precision": 6,
+          "spendable": "20000000",
+          "incoming": "1000000",
+          "reserved": "0"
+        }
+      ],
+      "assetsTruncated": false,
+      "movements": [
+        {
+          "id": "KuLw3suB_B7Hsdy8GZErGQ",
+          "assetId": "rgb:rHl0WnFw-o_q5Ms6-iBo5mbV-v4V_Wmg-_UY93Ya-fQLQ7Vo",
+          "direction": "in",
+          "amount": "1000000",
+          "state": "pending",
+          "at": 1798390740000,
+          "address": "example"
+        }
+      ],
+      "latestCopy": {
+        "copyId": "c_3925a19d3768aafaf12bd48c7d69e631",
+        "outdated": true
+      }
+    }
+  },
+  {
+    "name": "fee in a movement",
+    "schema": "WalletStateRequest",
+    "refusedBy": "schema",
+    "value": {
+      "sharing": true,
+      "revision": 41,
+      "walletId": "ERPwqU9FxLBoh26RdfaHsA",
+      "network": "mutinynet",
+      "refreshedAgoMs": 4200,
+      "assets": [
+        {
+          "assetId": "btc",
+          "ticker": "BTC",
+          "name": "Bitcoin",
+          "precision": 8,
+          "spendable": "152300",
+          "incoming": "0",
+          "reserved": "10000"
+        },
+        {
+          "assetId": "rgb:rHl0WnFw-o_q5Ms6-iBo5mbV-v4V_Wmg-_UY93Ya-fQLQ7Vo",
+          "ticker": "USDT",
+          "name": "Tether USD",
+          "precision": 6,
+          "spendable": "20000000",
+          "incoming": "1000000",
+          "reserved": "0"
+        }
+      ],
+      "assetsTruncated": false,
+      "movements": [
+        {
+          "id": "KuLw3suB_B7Hsdy8GZErGQ",
+          "assetId": "rgb:rHl0WnFw-o_q5Ms6-iBo5mbV-v4V_Wmg-_UY93Ya-fQLQ7Vo",
+          "direction": "in",
+          "amount": "1000000",
+          "state": "pending",
+          "at": 1798390740000,
+          "feeSats": "593"
+        }
+      ],
+      "latestCopy": {
+        "copyId": "c_3925a19d3768aafaf12bd48c7d69e631",
+        "outdated": true
+      }
+    }
+  },
+  {
+    "name": "amount as a number",
+    "schema": "WalletStateRequest",
+    "refusedBy": "schema",
+    "value": {
+      "sharing": true,
+      "revision": 41,
+      "walletId": "ERPwqU9FxLBoh26RdfaHsA",
+      "network": "mutinynet",
+      "refreshedAgoMs": 4200,
+      "assets": [
+        {
+          "assetId": "btc",
+          "ticker": "BTC",
+          "name": "Bitcoin",
+          "precision": 8,
+          "spendable": "152300",
+          "incoming": "0",
+          "reserved": "10000"
+        },
+        {
+          "assetId": "rgb:rHl0WnFw-o_q5Ms6-iBo5mbV-v4V_Wmg-_UY93Ya-fQLQ7Vo",
+          "ticker": "USDT",
+          "name": "Tether USD",
+          "precision": 6,
+          "spendable": "20000000",
+          "incoming": "1000000",
+          "reserved": "0"
+        }
+      ],
+      "assetsTruncated": false,
+      "movements": [
+        {
+          "id": "KuLw3suB_B7Hsdy8GZErGQ",
+          "assetId": "rgb:rHl0WnFw-o_q5Ms6-iBo5mbV-v4V_Wmg-_UY93Ya-fQLQ7Vo",
+          "direction": "in",
+          "amount": 1000000,
+          "state": "pending",
+          "at": 1798390740000
+        }
+      ],
+      "latestCopy": {
+        "copyId": "c_3925a19d3768aafaf12bd48c7d69e631",
+        "outdated": true
+      }
+    }
+  },
+  {
+    "name": "amount with decimals",
+    "schema": "WalletStateRequest",
+    "refusedBy": "schema",
+    "value": {
+      "sharing": true,
+      "revision": 41,
+      "walletId": "ERPwqU9FxLBoh26RdfaHsA",
+      "network": "mutinynet",
+      "refreshedAgoMs": 4200,
+      "assets": [
+        {
+          "assetId": "btc",
+          "ticker": "BTC",
+          "name": "Bitcoin",
+          "precision": 8,
+          "spendable": "152300",
+          "incoming": "0",
+          "reserved": "10000"
+        },
+        {
+          "assetId": "rgb:rHl0WnFw-o_q5Ms6-iBo5mbV-v4V_Wmg-_UY93Ya-fQLQ7Vo",
+          "ticker": "USDT",
+          "name": "Tether USD",
+          "precision": 6,
+          "spendable": "20000000",
+          "incoming": "1000000",
+          "reserved": "0"
+        }
+      ],
+      "assetsTruncated": false,
+      "movements": [
+        {
+          "id": "KuLw3suB_B7Hsdy8GZErGQ",
+          "assetId": "rgb:rHl0WnFw-o_q5Ms6-iBo5mbV-v4V_Wmg-_UY93Ya-fQLQ7Vo",
+          "direction": "in",
+          "amount": "1.5",
+          "state": "pending",
+          "at": 1798390740000
+        }
+      ],
+      "latestCopy": {
+        "copyId": "c_3925a19d3768aafaf12bd48c7d69e631",
+        "outdated": true
+      }
+    }
+  },
+  {
+    "name": "amount with a leading zero",
+    "schema": "WalletStateRequest",
+    "refusedBy": "schema",
+    "value": {
+      "sharing": true,
+      "revision": 41,
+      "walletId": "ERPwqU9FxLBoh26RdfaHsA",
+      "network": "mutinynet",
+      "refreshedAgoMs": 4200,
+      "assets": [
+        {
+          "assetId": "btc",
+          "ticker": "BTC",
+          "name": "Bitcoin",
+          "precision": 8,
+          "spendable": "152300",
+          "incoming": "0",
+          "reserved": "10000"
+        },
+        {
+          "assetId": "rgb:rHl0WnFw-o_q5Ms6-iBo5mbV-v4V_Wmg-_UY93Ya-fQLQ7Vo",
+          "ticker": "USDT",
+          "name": "Tether USD",
+          "precision": 6,
+          "spendable": "20000000",
+          "incoming": "1000000",
+          "reserved": "0"
+        }
+      ],
+      "assetsTruncated": false,
+      "movements": [
+        {
+          "id": "KuLw3suB_B7Hsdy8GZErGQ",
+          "assetId": "rgb:rHl0WnFw-o_q5Ms6-iBo5mbV-v4V_Wmg-_UY93Ya-fQLQ7Vo",
+          "direction": "in",
+          "amount": "01",
+          "state": "pending",
+          "at": 1798390740000
+        }
+      ],
+      "latestCopy": {
+        "copyId": "c_3925a19d3768aafaf12bd48c7d69e631",
+        "outdated": true
+      }
+    }
+  },
+  {
+    "name": "negative amount",
+    "schema": "WalletStateRequest",
+    "refusedBy": "schema",
+    "value": {
+      "sharing": true,
+      "revision": 41,
+      "walletId": "ERPwqU9FxLBoh26RdfaHsA",
+      "network": "mutinynet",
+      "refreshedAgoMs": 4200,
+      "assets": [
+        {
+          "assetId": "btc",
+          "ticker": "BTC",
+          "name": "Bitcoin",
+          "precision": 8,
+          "spendable": "152300",
+          "incoming": "0",
+          "reserved": "10000"
+        },
+        {
+          "assetId": "rgb:rHl0WnFw-o_q5Ms6-iBo5mbV-v4V_Wmg-_UY93Ya-fQLQ7Vo",
+          "ticker": "USDT",
+          "name": "Tether USD",
+          "precision": 6,
+          "spendable": "20000000",
+          "incoming": "1000000",
+          "reserved": "0"
+        }
+      ],
+      "assetsTruncated": false,
+      "movements": [
+        {
+          "id": "KuLw3suB_B7Hsdy8GZErGQ",
+          "assetId": "rgb:rHl0WnFw-o_q5Ms6-iBo5mbV-v4V_Wmg-_UY93Ya-fQLQ7Vo",
+          "direction": "in",
+          "amount": "-1",
+          "state": "pending",
+          "at": 1798390740000
+        }
+      ],
+      "latestCopy": {
+        "copyId": "c_3925a19d3768aafaf12bd48c7d69e631",
+        "outdated": true
+      }
+    }
+  },
+  {
+    "name": "txid as movement id",
+    "schema": "WalletStateRequest",
+    "refusedBy": "schema",
+    "value": {
+      "sharing": true,
+      "revision": 41,
+      "walletId": "ERPwqU9FxLBoh26RdfaHsA",
+      "network": "mutinynet",
+      "refreshedAgoMs": 4200,
+      "assets": [
+        {
+          "assetId": "btc",
+          "ticker": "BTC",
+          "name": "Bitcoin",
+          "precision": 8,
+          "spendable": "152300",
+          "incoming": "0",
+          "reserved": "10000"
+        },
+        {
+          "assetId": "rgb:rHl0WnFw-o_q5Ms6-iBo5mbV-v4V_Wmg-_UY93Ya-fQLQ7Vo",
+          "ticker": "USDT",
+          "name": "Tether USD",
+          "precision": 6,
+          "spendable": "20000000",
+          "incoming": "1000000",
+          "reserved": "0"
+        }
+      ],
+      "assetsTruncated": false,
+      "movements": [
+        {
+          "id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "assetId": "rgb:rHl0WnFw-o_q5Ms6-iBo5mbV-v4V_Wmg-_UY93Ya-fQLQ7Vo",
+          "direction": "in",
+          "amount": "1000000",
+          "state": "pending",
+          "at": 1798390740000
+        }
+      ],
+      "latestCopy": {
+        "copyId": "c_3925a19d3768aafaf12bd48c7d69e631",
+        "outdated": true
+      }
+    }
+  },
+  {
+    "name": "ticker in place of the contract ID",
+    "schema": "WalletStateRequest",
+    "refusedBy": "schema",
+    "value": {
+      "sharing": true,
+      "revision": 41,
+      "walletId": "ERPwqU9FxLBoh26RdfaHsA",
+      "network": "mutinynet",
+      "refreshedAgoMs": 4200,
+      "assets": [
+        {
+          "assetId": "btc",
+          "ticker": "BTC",
+          "name": "Bitcoin",
+          "precision": 8,
+          "spendable": "152300",
+          "incoming": "0",
+          "reserved": "10000"
+        },
+        {
+          "assetId": "USDT",
+          "ticker": "USDT",
+          "name": "Tether USD",
+          "precision": 6,
+          "spendable": "20000000",
+          "incoming": "1000000",
+          "reserved": "0"
+        }
+      ],
+      "assetsTruncated": false,
+      "movements": [
+        {
+          "id": "KuLw3suB_B7Hsdy8GZErGQ",
+          "assetId": "rgb:rHl0WnFw-o_q5Ms6-iBo5mbV-v4V_Wmg-_UY93Ya-fQLQ7Vo",
+          "direction": "in",
+          "amount": "1000000",
+          "state": "pending",
+          "at": 1798390740000
+        },
+        {
+          "id": "t0PL4bsQcDNFhpR3StcUbQ",
+          "assetId": "btc",
+          "direction": "out",
+          "amount": "25000",
+          "state": "confirmed",
+          "at": 1798383600000
+        }
+      ],
+      "latestCopy": {
+        "copyId": "c_3925a19d3768aafaf12bd48c7d69e631",
+        "outdated": true
+      }
+    }
+  },
+  {
+    "name": "shortened contract ID",
+    "schema": "WalletStateRequest",
+    "refusedBy": "schema",
+    "value": {
+      "sharing": true,
+      "revision": 41,
+      "walletId": "ERPwqU9FxLBoh26RdfaHsA",
+      "network": "mutinynet",
+      "refreshedAgoMs": 4200,
+      "assets": [
+        {
+          "assetId": "btc",
+          "ticker": "BTC",
+          "name": "Bitcoin",
+          "precision": 8,
+          "spendable": "152300",
+          "incoming": "0",
+          "reserved": "10000"
+        },
+        {
+          "assetId": "rgb:rHl0WnFw...fQLQ7Vo",
+          "ticker": "USDT",
+          "name": "Tether USD",
+          "precision": 6,
+          "spendable": "20000000",
+          "incoming": "1000000",
+          "reserved": "0"
+        }
+      ],
+      "assetsTruncated": false,
+      "movements": [
+        {
+          "id": "KuLw3suB_B7Hsdy8GZErGQ",
+          "assetId": "rgb:rHl0WnFw-o_q5Ms6-iBo5mbV-v4V_Wmg-_UY93Ya-fQLQ7Vo",
+          "direction": "in",
+          "amount": "1000000",
+          "state": "pending",
+          "at": 1798390740000
+        },
+        {
+          "id": "t0PL4bsQcDNFhpR3StcUbQ",
+          "assetId": "btc",
+          "direction": "out",
+          "amount": "25000",
+          "state": "confirmed",
+          "at": 1798383600000
+        }
+      ],
+      "latestCopy": {
+        "copyId": "c_3925a19d3768aafaf12bd48c7d69e631",
+        "outdated": true
+      }
+    }
+  },
+  {
+    "name": "contract ID without hyphens",
+    "schema": "WalletStateRequest",
+    "refusedBy": "schema",
+    "value": {
+      "sharing": true,
+      "revision": 41,
+      "walletId": "ERPwqU9FxLBoh26RdfaHsA",
+      "network": "mutinynet",
+      "refreshedAgoMs": 4200,
+      "assets": [
+        {
+          "assetId": "btc",
+          "ticker": "BTC",
+          "name": "Bitcoin",
+          "precision": 8,
+          "spendable": "152300",
+          "incoming": "0",
+          "reserved": "10000"
+        },
+        {
+          "assetId": "rgb:rHl0WnFwo_q5Ms6iBo5mbVv4V_Wmg_UY93YafQLQ7Vo",
+          "ticker": "USDT",
+          "name": "Tether USD",
+          "precision": 6,
+          "spendable": "20000000",
+          "incoming": "1000000",
+          "reserved": "0"
+        }
+      ],
+      "assetsTruncated": false,
+      "movements": [
+        {
+          "id": "KuLw3suB_B7Hsdy8GZErGQ",
+          "assetId": "rgb:rHl0WnFw-o_q5Ms6-iBo5mbV-v4V_Wmg-_UY93Ya-fQLQ7Vo",
+          "direction": "in",
+          "amount": "1000000",
+          "state": "pending",
+          "at": 1798390740000
+        },
+        {
+          "id": "t0PL4bsQcDNFhpR3StcUbQ",
+          "assetId": "btc",
+          "direction": "out",
+          "amount": "25000",
+          "state": "confirmed",
+          "at": 1798383600000
+        }
+      ],
+      "latestCopy": {
+        "copyId": "c_3925a19d3768aafaf12bd48c7d69e631",
+        "outdated": true
+      }
+    }
+  },
+  {
+    "name": "verification decided by the phone",
+    "schema": "WalletStateRequest",
+    "refusedBy": "schema",
+    "value": {
+      "sharing": true,
+      "revision": 41,
+      "walletId": "ERPwqU9FxLBoh26RdfaHsA",
+      "network": "mutinynet",
+      "refreshedAgoMs": 4200,
+      "assets": [
+        {
+          "assetId": "btc",
+          "ticker": "BTC",
+          "name": "Bitcoin",
+          "precision": 8,
+          "spendable": "152300",
+          "incoming": "0",
+          "reserved": "10000"
+        },
+        {
+          "assetId": "rgb:rHl0WnFw-o_q5Ms6-iBo5mbV-v4V_Wmg-_UY93Ya-fQLQ7Vo",
+          "ticker": "USDT",
+          "name": "Tether USD",
+          "precision": 6,
+          "spendable": "20000000",
+          "incoming": "1000000",
+          "reserved": "0",
+          "verification": {
+            "method": "catalog",
+            "at": null
+          }
+        }
+      ],
+      "assetsTruncated": false,
+      "movements": [
+        {
+          "id": "KuLw3suB_B7Hsdy8GZErGQ",
+          "assetId": "rgb:rHl0WnFw-o_q5Ms6-iBo5mbV-v4V_Wmg-_UY93Ya-fQLQ7Vo",
+          "direction": "in",
+          "amount": "1000000",
+          "state": "pending",
+          "at": 1798390740000
+        },
+        {
+          "id": "t0PL4bsQcDNFhpR3StcUbQ",
+          "assetId": "btc",
+          "direction": "out",
+          "amount": "25000",
+          "state": "confirmed",
+          "at": 1798383600000
+        }
+      ],
+      "latestCopy": {
+        "copyId": "c_3925a19d3768aafaf12bd48c7d69e631",
+        "outdated": true
+      }
+    }
+  },
+  {
+    "name": "source decided by the phone",
+    "schema": "WalletStateRequest",
+    "refusedBy": "schema",
+    "value": {
+      "sharing": true,
+      "revision": 41,
+      "walletId": "ERPwqU9FxLBoh26RdfaHsA",
+      "network": "mutinynet",
+      "refreshedAgoMs": 4200,
+      "assets": [
+        {
+          "assetId": "btc",
+          "ticker": "BTC",
+          "name": "Bitcoin",
+          "precision": 8,
+          "spendable": "152300",
+          "incoming": "0",
+          "reserved": "10000"
+        },
+        {
+          "assetId": "rgb:rHl0WnFw-o_q5Ms6-iBo5mbV-v4V_Wmg-_UY93Ya-fQLQ7Vo",
+          "ticker": "USDT",
+          "name": "Tether USD",
+          "precision": 6,
+          "spendable": "20000000",
+          "incoming": "1000000",
+          "reserved": "0",
+          "source": "kaleidoswap-test"
+        }
+      ],
+      "assetsTruncated": false,
+      "movements": [
+        {
+          "id": "KuLw3suB_B7Hsdy8GZErGQ",
+          "assetId": "rgb:rHl0WnFw-o_q5Ms6-iBo5mbV-v4V_Wmg-_UY93Ya-fQLQ7Vo",
+          "direction": "in",
+          "amount": "1000000",
+          "state": "pending",
+          "at": 1798390740000
+        },
+        {
+          "id": "t0PL4bsQcDNFhpR3StcUbQ",
+          "assetId": "btc",
+          "direction": "out",
+          "amount": "25000",
+          "state": "confirmed",
+          "at": 1798383600000
+        }
+      ],
+      "latestCopy": {
+        "copyId": "c_3925a19d3768aafaf12bd48c7d69e631",
+        "outdated": true
+      }
+    }
+  },
+  {
+    "name": "token with reserved units",
+    "schema": "WalletStateRequest",
+    "refusedBy": "schema",
+    "value": {
+      "sharing": true,
+      "revision": 41,
+      "walletId": "ERPwqU9FxLBoh26RdfaHsA",
+      "network": "mutinynet",
+      "refreshedAgoMs": 4200,
+      "assets": [
+        {
+          "assetId": "btc",
+          "ticker": "BTC",
+          "name": "Bitcoin",
+          "precision": 8,
+          "spendable": "152300",
+          "incoming": "0",
+          "reserved": "10000"
+        },
+        {
+          "assetId": "rgb:rHl0WnFw-o_q5Ms6-iBo5mbV-v4V_Wmg-_UY93Ya-fQLQ7Vo",
+          "ticker": "USDT",
+          "name": "Tether USD",
+          "precision": 6,
+          "spendable": "20000000",
+          "incoming": "1000000",
+          "reserved": "1"
+        }
+      ],
+      "assetsTruncated": false,
+      "movements": [
+        {
+          "id": "KuLw3suB_B7Hsdy8GZErGQ",
+          "assetId": "rgb:rHl0WnFw-o_q5Ms6-iBo5mbV-v4V_Wmg-_UY93Ya-fQLQ7Vo",
+          "direction": "in",
+          "amount": "1000000",
+          "state": "pending",
+          "at": 1798390740000
+        },
+        {
+          "id": "t0PL4bsQcDNFhpR3StcUbQ",
+          "assetId": "btc",
+          "direction": "out",
+          "amount": "25000",
+          "state": "confirmed",
+          "at": 1798383600000
+        }
+      ],
+      "latestCopy": {
+        "copyId": "c_3925a19d3768aafaf12bd48c7d69e631",
+        "outdated": true
+      }
+    }
+  },
+  {
+    "name": "bitcoin with six decimals",
+    "schema": "WalletStateRequest",
+    "refusedBy": "schema",
+    "value": {
+      "sharing": true,
+      "revision": 41,
+      "walletId": "ERPwqU9FxLBoh26RdfaHsA",
+      "network": "mutinynet",
+      "refreshedAgoMs": 4200,
+      "assets": [
+        {
+          "assetId": "btc",
+          "ticker": "BTC",
+          "name": "Bitcoin",
+          "precision": 6,
+          "spendable": "152300",
+          "incoming": "0",
+          "reserved": "10000"
+        }
+      ],
+      "assetsTruncated": false,
+      "movements": [
+        {
+          "id": "KuLw3suB_B7Hsdy8GZErGQ",
+          "assetId": "rgb:rHl0WnFw-o_q5Ms6-iBo5mbV-v4V_Wmg-_UY93Ya-fQLQ7Vo",
+          "direction": "in",
+          "amount": "1000000",
+          "state": "pending",
+          "at": 1798390740000
+        },
+        {
+          "id": "t0PL4bsQcDNFhpR3StcUbQ",
+          "assetId": "btc",
+          "direction": "out",
+          "amount": "25000",
+          "state": "confirmed",
+          "at": 1798383600000
+        }
+      ],
+      "latestCopy": {
+        "copyId": "c_3925a19d3768aafaf12bd48c7d69e631",
+        "outdated": true
+      }
+    }
+  },
+  {
+    "name": "mainnet",
+    "schema": "WalletStateRequest",
+    "refusedBy": "schema",
+    "value": {
+      "sharing": true,
+      "revision": 41,
+      "walletId": "ERPwqU9FxLBoh26RdfaHsA",
+      "network": "bitcoin",
+      "refreshedAgoMs": 4200,
+      "assets": [
+        {
+          "assetId": "btc",
+          "ticker": "BTC",
+          "name": "Bitcoin",
+          "precision": 8,
+          "spendable": "152300",
+          "incoming": "0",
+          "reserved": "10000"
+        },
+        {
+          "assetId": "rgb:rHl0WnFw-o_q5Ms6-iBo5mbV-v4V_Wmg-_UY93Ya-fQLQ7Vo",
+          "ticker": "USDT",
+          "name": "Tether USD",
+          "precision": 6,
+          "spendable": "20000000",
+          "incoming": "1000000",
+          "reserved": "0"
+        }
+      ],
+      "assetsTruncated": false,
+      "movements": [
+        {
+          "id": "KuLw3suB_B7Hsdy8GZErGQ",
+          "assetId": "rgb:rHl0WnFw-o_q5Ms6-iBo5mbV-v4V_Wmg-_UY93Ya-fQLQ7Vo",
+          "direction": "in",
+          "amount": "1000000",
+          "state": "pending",
+          "at": 1798390740000
+        },
+        {
+          "id": "t0PL4bsQcDNFhpR3StcUbQ",
+          "assetId": "btc",
+          "direction": "out",
+          "amount": "25000",
+          "state": "confirmed",
+          "at": 1798383600000
+        }
+      ],
+      "latestCopy": {
+        "copyId": "c_3925a19d3768aafaf12bd48c7d69e631",
+        "outdated": true
+      }
+    }
+  },
+  {
+    "name": "no sharing choice",
+    "schema": "WalletStateRequest",
+    "refusedBy": "schema",
+    "value": {
+      "revision": 41,
+      "walletId": "ERPwqU9FxLBoh26RdfaHsA",
+      "network": "mutinynet",
+      "refreshedAgoMs": 4200,
+      "assets": [
+        {
+          "assetId": "btc",
+          "ticker": "BTC",
+          "name": "Bitcoin",
+          "precision": 8,
+          "spendable": "152300",
+          "incoming": "0",
+          "reserved": "10000"
+        },
+        {
+          "assetId": "rgb:rHl0WnFw-o_q5Ms6-iBo5mbV-v4V_Wmg-_UY93Ya-fQLQ7Vo",
+          "ticker": "USDT",
+          "name": "Tether USD",
+          "precision": 6,
+          "spendable": "20000000",
+          "incoming": "1000000",
+          "reserved": "0"
+        }
+      ],
+      "assetsTruncated": false,
+      "movements": [
+        {
+          "id": "KuLw3suB_B7Hsdy8GZErGQ",
+          "assetId": "rgb:rHl0WnFw-o_q5Ms6-iBo5mbV-v4V_Wmg-_UY93Ya-fQLQ7Vo",
+          "direction": "in",
+          "amount": "1000000",
+          "state": "pending",
+          "at": 1798390740000
+        },
+        {
+          "id": "t0PL4bsQcDNFhpR3StcUbQ",
+          "assetId": "btc",
+          "direction": "out",
+          "amount": "25000",
+          "state": "confirmed",
+          "at": 1798383600000
+        }
+      ],
+      "latestCopy": {
+        "copyId": "c_3925a19d3768aafaf12bd48c7d69e631",
+        "outdated": true
+      }
+    }
+  },
+  {
+    "name": "data sent with sharing off",
+    "schema": "WalletStateRequest",
+    "refusedBy": "schema",
+    "value": {
+      "sharing": false,
+      "revision": 41,
+      "walletId": "ERPwqU9FxLBoh26RdfaHsA",
+      "network": "mutinynet",
+      "refreshedAgoMs": 4200,
+      "assets": [
+        {
+          "assetId": "btc",
+          "ticker": "BTC",
+          "name": "Bitcoin",
+          "precision": 8,
+          "spendable": "152300",
+          "incoming": "0",
+          "reserved": "10000"
+        },
+        {
+          "assetId": "rgb:rHl0WnFw-o_q5Ms6-iBo5mbV-v4V_Wmg-_UY93Ya-fQLQ7Vo",
+          "ticker": "USDT",
+          "name": "Tether USD",
+          "precision": 6,
+          "spendable": "20000000",
+          "incoming": "1000000",
+          "reserved": "0"
+        }
+      ],
+      "assetsTruncated": false,
+      "movements": [
+        {
+          "id": "KuLw3suB_B7Hsdy8GZErGQ",
+          "assetId": "rgb:rHl0WnFw-o_q5Ms6-iBo5mbV-v4V_Wmg-_UY93Ya-fQLQ7Vo",
+          "direction": "in",
+          "amount": "1000000",
+          "state": "pending",
+          "at": 1798390740000
+        },
+        {
+          "id": "t0PL4bsQcDNFhpR3StcUbQ",
+          "assetId": "btc",
+          "direction": "out",
+          "amount": "25000",
+          "state": "confirmed",
+          "at": 1798383600000
+        }
+      ],
+      "latestCopy": {
+        "copyId": "c_3925a19d3768aafaf12bd48c7d69e631",
+        "outdated": true
+      }
+    }
+  },
+  {
+    "name": "part B field",
+    "schema": "WalletStateRequest",
+    "refusedBy": "schema",
+    "value": {
+      "sharing": true,
+      "revision": 41,
+      "walletId": "ERPwqU9FxLBoh26RdfaHsA",
+      "network": "mutinynet",
+      "refreshedAgoMs": 4200,
+      "assets": [
+        {
+          "assetId": "btc",
+          "ticker": "BTC",
+          "name": "Bitcoin",
+          "precision": 8,
+          "spendable": "152300",
+          "incoming": "0",
+          "reserved": "10000"
+        },
+        {
+          "assetId": "rgb:rHl0WnFw-o_q5Ms6-iBo5mbV-v4V_Wmg-_UY93Ya-fQLQ7Vo",
+          "ticker": "USDT",
+          "name": "Tether USD",
+          "precision": 6,
+          "spendable": "20000000",
+          "incoming": "1000000",
+          "reserved": "0"
+        }
+      ],
+      "assetsTruncated": false,
+      "movements": [
+        {
+          "id": "KuLw3suB_B7Hsdy8GZErGQ",
+          "assetId": "rgb:rHl0WnFw-o_q5Ms6-iBo5mbV-v4V_Wmg-_UY93Ya-fQLQ7Vo",
+          "direction": "in",
+          "amount": "1000000",
+          "state": "pending",
+          "at": 1798390740000
+        },
+        {
+          "id": "t0PL4bsQcDNFhpR3StcUbQ",
+          "assetId": "btc",
+          "direction": "out",
+          "amount": "25000",
+          "state": "confirmed",
+          "at": 1798383600000
+        }
+      ],
+      "latestCopy": {
+        "copyId": "c_3925a19d3768aafaf12bd48c7d69e631",
+        "outdated": true
+      },
+      "acceptsProposals": true
+    }
+  },
+  {
+    "name": "revision zero",
+    "schema": "WalletStateRequest",
+    "refusedBy": "schema",
+    "value": {
+      "sharing": false,
+      "revision": 0
+    }
+  },
+  {
+    "name": "password sent with a copy",
+    "schema": "WalletBackupRequest",
+    "refusedBy": "schema",
+    "value": {
+      "walletId": "ERPwqU9FxLBoh26RdfaHsA",
+      "madeAt": 1798304400000,
+      "sha256": "OSWhnTdoqvrxK9SMfWnmMWSloXB6cEL9TIUuXvcqqZs",
+      "data": "ZXhhbXBsZSBieXRlcyBvZiBhbiBlbmNyeXB0ZWQgY29weSwgb25l",
+      "password": "example"
+    }
+  },
+  {
+    "name": "copy with a file name",
+    "schema": "WalletBackupRequest",
+    "refusedBy": "schema",
+    "value": {
+      "walletId": "ERPwqU9FxLBoh26RdfaHsA",
+      "madeAt": 1798304400000,
+      "sha256": "OSWhnTdoqvrxK9SMfWnmMWSloXB6cEL9TIUuXvcqqZs",
+      "data": "ZXhhbXBsZSBieXRlcyBvZiBhbiBlbmNyeXB0ZWQgY29weSwgb25l",
+      "fileName": "../copy"
+    }
+  },
+  {
+    "name": "copy in standard base64",
+    "schema": "WalletBackupRequest",
+    "refusedBy": "schema",
+    "value": {
+      "walletId": "ERPwqU9FxLBoh26RdfaHsA",
+      "madeAt": 1798304400000,
+      "sha256": "OSWhnTdoqvrxK9SMfWnmMWSloXB6cEL9TIUuXvcqqZs",
+      "data": "+/8="
+    }
+  },
+  {
+    "name": "movement of a token that is not listed",
+    "schema": "WalletStateRequest",
+    "refusedBy": "rule",
+    "rule": "listed asset",
+    "value": {
+      "sharing": true,
+      "revision": 41,
+      "walletId": "ERPwqU9FxLBoh26RdfaHsA",
+      "network": "mutinynet",
+      "refreshedAgoMs": 4200,
+      "assets": [
+        {
+          "assetId": "btc",
+          "ticker": "BTC",
+          "name": "Bitcoin",
+          "precision": 8,
+          "spendable": "152300",
+          "incoming": "0",
+          "reserved": "10000"
+        }
+      ],
+      "assetsTruncated": false,
+      "movements": [
+        {
+          "id": "KuLw3suB_B7Hsdy8GZErGQ",
+          "assetId": "rgb:rHl0WnFw-o_q5Ms6-iBo5mbV-v4V_Wmg-_UY93Ya-fQLQ7Vo",
+          "direction": "in",
+          "amount": "1000000",
+          "state": "pending",
+          "at": 1798390740000
+        },
+        {
+          "id": "t0PL4bsQcDNFhpR3StcUbQ",
+          "assetId": "btc",
+          "direction": "out",
+          "amount": "25000",
+          "state": "confirmed",
+          "at": 1798383600000
+        }
+      ],
+      "latestCopy": {
+        "copyId": "c_3925a19d3768aafaf12bd48c7d69e631",
+        "outdated": true
+      }
+    }
+  },
+  {
+    "name": "token listed twice",
+    "schema": "WalletStateRequest",
+    "refusedBy": "rule",
+    "rule": "unique asset",
+    "value": {
+      "sharing": true,
+      "revision": 41,
+      "walletId": "ERPwqU9FxLBoh26RdfaHsA",
+      "network": "mutinynet",
+      "refreshedAgoMs": 4200,
+      "assets": [
+        {
+          "assetId": "btc",
+          "ticker": "BTC",
+          "name": "Bitcoin",
+          "precision": 8,
+          "spendable": "152300",
+          "incoming": "0",
+          "reserved": "10000"
+        },
+        {
+          "assetId": "rgb:rHl0WnFw-o_q5Ms6-iBo5mbV-v4V_Wmg-_UY93Ya-fQLQ7Vo",
+          "ticker": "USDT",
+          "name": "Tether USD",
+          "precision": 6,
+          "spendable": "20000000",
+          "incoming": "1000000",
+          "reserved": "0"
+        },
+        {
+          "assetId": "rgb:rHl0WnFw-o_q5Ms6-iBo5mbV-v4V_Wmg-_UY93Ya-fQLQ7Vo",
+          "ticker": "USDT",
+          "name": "Tether USD",
+          "precision": 6,
+          "spendable": "20000000",
+          "incoming": "1000000",
+          "reserved": "0"
+        }
+      ],
+      "assetsTruncated": false,
+      "movements": [
+        {
+          "id": "KuLw3suB_B7Hsdy8GZErGQ",
+          "assetId": "rgb:rHl0WnFw-o_q5Ms6-iBo5mbV-v4V_Wmg-_UY93Ya-fQLQ7Vo",
+          "direction": "in",
+          "amount": "1000000",
+          "state": "pending",
+          "at": 1798390740000
+        },
+        {
+          "id": "t0PL4bsQcDNFhpR3StcUbQ",
+          "assetId": "btc",
+          "direction": "out",
+          "amount": "25000",
+          "state": "confirmed",
+          "at": 1798383600000
+        }
+      ],
+      "latestCopy": {
+        "copyId": "c_3925a19d3768aafaf12bd48c7d69e631",
+        "outdated": true
+      }
+    }
+  },
+  {
+    "name": "movement listed twice",
+    "schema": "WalletStateRequest",
+    "refusedBy": "rule",
+    "rule": "unique movement",
+    "value": {
+      "sharing": true,
+      "revision": 41,
+      "walletId": "ERPwqU9FxLBoh26RdfaHsA",
+      "network": "mutinynet",
+      "refreshedAgoMs": 4200,
+      "assets": [
+        {
+          "assetId": "btc",
+          "ticker": "BTC",
+          "name": "Bitcoin",
+          "precision": 8,
+          "spendable": "152300",
+          "incoming": "0",
+          "reserved": "10000"
+        },
+        {
+          "assetId": "rgb:rHl0WnFw-o_q5Ms6-iBo5mbV-v4V_Wmg-_UY93Ya-fQLQ7Vo",
+          "ticker": "USDT",
+          "name": "Tether USD",
+          "precision": 6,
+          "spendable": "20000000",
+          "incoming": "1000000",
+          "reserved": "0"
+        }
+      ],
+      "assetsTruncated": false,
+      "movements": [
+        {
+          "id": "KuLw3suB_B7Hsdy8GZErGQ",
+          "assetId": "rgb:rHl0WnFw-o_q5Ms6-iBo5mbV-v4V_Wmg-_UY93Ya-fQLQ7Vo",
+          "direction": "in",
+          "amount": "1000000",
+          "state": "pending",
+          "at": 1798390740000
+        },
+        {
+          "id": "KuLw3suB_B7Hsdy8GZErGQ",
+          "assetId": "rgb:rHl0WnFw-o_q5Ms6-iBo5mbV-v4V_Wmg-_UY93Ya-fQLQ7Vo",
+          "direction": "in",
+          "amount": "1000000",
+          "state": "pending",
+          "at": 1798390740000
+        }
+      ],
+      "latestCopy": {
+        "copyId": "c_3925a19d3768aafaf12bd48c7d69e631",
+        "outdated": true
+      }
+    }
+  },
+  {
+    "name": "bitcoin not first",
+    "schema": "WalletStateRequest",
+    "refusedBy": "rule",
+    "rule": "bitcoin first",
+    "value": {
+      "sharing": true,
+      "revision": 41,
+      "walletId": "ERPwqU9FxLBoh26RdfaHsA",
+      "network": "mutinynet",
+      "refreshedAgoMs": 4200,
+      "assets": [
+        {
+          "assetId": "rgb:rHl0WnFw-o_q5Ms6-iBo5mbV-v4V_Wmg-_UY93Ya-fQLQ7Vo",
+          "ticker": "USDT",
+          "name": "Tether USD",
+          "precision": 6,
+          "spendable": "20000000",
+          "incoming": "1000000",
+          "reserved": "0"
+        },
+        {
+          "assetId": "btc",
+          "ticker": "BTC",
+          "name": "Bitcoin",
+          "precision": 8,
+          "spendable": "152300",
+          "incoming": "0",
+          "reserved": "10000"
+        }
+      ],
+      "assetsTruncated": false,
+      "movements": [
+        {
+          "id": "KuLw3suB_B7Hsdy8GZErGQ",
+          "assetId": "rgb:rHl0WnFw-o_q5Ms6-iBo5mbV-v4V_Wmg-_UY93Ya-fQLQ7Vo",
+          "direction": "in",
+          "amount": "1000000",
+          "state": "pending",
+          "at": 1798390740000
+        },
+        {
+          "id": "t0PL4bsQcDNFhpR3StcUbQ",
+          "assetId": "btc",
+          "direction": "out",
+          "amount": "25000",
+          "state": "confirmed",
+          "at": 1798383600000
+        }
+      ],
+      "latestCopy": {
+        "copyId": "c_3925a19d3768aafaf12bd48c7d69e631",
+        "outdated": true
+      }
+    }
+  },
+  {
+    "name": "more bitcoin than can exist",
+    "schema": "WalletStateRequest",
+    "refusedBy": "rule",
+    "rule": "amount range",
+    "value": {
+      "sharing": true,
+      "revision": 41,
+      "walletId": "ERPwqU9FxLBoh26RdfaHsA",
+      "network": "mutinynet",
+      "refreshedAgoMs": 4200,
+      "assets": [
+        {
+          "assetId": "btc",
+          "ticker": "BTC",
+          "name": "Bitcoin",
+          "precision": 8,
+          "spendable": "2100000000000001",
+          "incoming": "0",
+          "reserved": "10000"
+        },
+        {
+          "assetId": "rgb:rHl0WnFw-o_q5Ms6-iBo5mbV-v4V_Wmg-_UY93Ya-fQLQ7Vo",
+          "ticker": "USDT",
+          "name": "Tether USD",
+          "precision": 6,
+          "spendable": "20000000",
+          "incoming": "1000000",
+          "reserved": "0"
+        }
+      ],
+      "assetsTruncated": false,
+      "movements": [
+        {
+          "id": "KuLw3suB_B7Hsdy8GZErGQ",
+          "assetId": "rgb:rHl0WnFw-o_q5Ms6-iBo5mbV-v4V_Wmg-_UY93Ya-fQLQ7Vo",
+          "direction": "in",
+          "amount": "1000000",
+          "state": "pending",
+          "at": 1798390740000
+        },
+        {
+          "id": "t0PL4bsQcDNFhpR3StcUbQ",
+          "assetId": "btc",
+          "direction": "out",
+          "amount": "25000",
+          "state": "confirmed",
+          "at": 1798383600000
+        }
+      ],
+      "latestCopy": {
+        "copyId": "c_3925a19d3768aafaf12bd48c7d69e631",
+        "outdated": true
+      }
+    }
+  },
+  {
+    "name": "token amount over 64 bits",
+    "schema": "WalletStateRequest",
+    "refusedBy": "rule",
+    "rule": "amount range",
+    "value": {
+      "sharing": true,
+      "revision": 41,
+      "walletId": "ERPwqU9FxLBoh26RdfaHsA",
+      "network": "mutinynet",
+      "refreshedAgoMs": 4200,
+      "assets": [
+        {
+          "assetId": "btc",
+          "ticker": "BTC",
+          "name": "Bitcoin",
+          "precision": 8,
+          "spendable": "152300",
+          "incoming": "0",
+          "reserved": "10000"
+        },
+        {
+          "assetId": "rgb:rHl0WnFw-o_q5Ms6-iBo5mbV-v4V_Wmg-_UY93Ya-fQLQ7Vo",
+          "ticker": "USDT",
+          "name": "Tether USD",
+          "precision": 6,
+          "spendable": "18446744073709551616",
+          "incoming": "1000000",
+          "reserved": "0"
+        }
+      ],
+      "assetsTruncated": false,
+      "movements": [
+        {
+          "id": "KuLw3suB_B7Hsdy8GZErGQ",
+          "assetId": "rgb:rHl0WnFw-o_q5Ms6-iBo5mbV-v4V_Wmg-_UY93Ya-fQLQ7Vo",
+          "direction": "in",
+          "amount": "1000000",
+          "state": "pending",
+          "at": 1798390740000
+        },
+        {
+          "id": "t0PL4bsQcDNFhpR3StcUbQ",
+          "assetId": "btc",
+          "direction": "out",
+          "amount": "25000",
+          "state": "confirmed",
+          "at": 1798383600000
+        }
+      ],
+      "latestCopy": {
+        "copyId": "c_3925a19d3768aafaf12bd48c7d69e631",
+        "outdated": true
+      }
+    }
+  },
+  {
+    "name": "copy that does not match its hash",
+    "schema": "WalletBackupRequest",
+    "refusedBy": "rule",
+    "rule": "copy hash",
+    "value": {
+      "walletId": "ERPwqU9FxLBoh26RdfaHsA",
+      "madeAt": 1798304400000,
+      "sha256": "BcpokC4ypxBY82M6mpPEwwp7wcwEOjziYpjY-MijVqc",
+      "data": "ZXhhbXBsZSBieXRlcyBvZiBhbiBlbmNyeXB0ZWQgY29weSwgb25l"
+    }
+  },
+  {
+    "name": "copy in a non-canonical form",
+    "schema": "WalletBackupRequest",
+    "refusedBy": "rule",
+    "rule": "canonical base64url",
+    "value": {
+      "walletId": "ERPwqU9FxLBoh26RdfaHsA",
+      "madeAt": 1798304400000,
+      "sha256": "OSWhnTdoqvrxK9SMfWnmMWSloXB6cEL9TIUuXvcqqZs",
+      "data": "AB"
+    }
+  }
+]

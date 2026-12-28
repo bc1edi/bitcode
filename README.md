@@ -38,7 +38,9 @@ owns `/usr/bin/bitcode`. Each release includes `SHA256SUMS` to check the downloa
 
 The Android app reads and writes your Desktop chats from your home network. Each
 release from 1.2.0 includes the APK. From 1.3.0 it also has a
-[wallet](docs/mobile-wallet.md) for test bitcoin and USDT. See [bitcode for Android](docs/mobile.md).
+[wallet](docs/mobile-wallet.md) for test bitcoin and USDT. From 1.4.0 you can share
+its balance with Desktop, and the agent can propose payments that you sign on the
+phone. See [bitcode for Android](docs/mobile.md).
 
 ## Use it in the terminal
 
@@ -78,11 +80,13 @@ lookups need electrs and `txindex`. See [node setup](docs/fullnode.md).
 ### Payments and RGB assets
 
 bitcode prepares Bitcoin, Lightning, Cashu and RGB payments on test networks.
-You review the amount, the fee and the recipient, then confirm.
+You review the amount, the fee and the recipient, then confirm. In the desktop app,
+the Wallet page shows the BTC and test USDT of your RGB node.
 
 ```bash
 bitcode finance policy 20000 50000 1000 40000   # per payment, per day, fee, reserve (sats)
 bitcode finance status
+bitcode finance wallet                          # balances and activity of the RGB node
 bitcode --profile rgb                           # RGB wallet assistant
 ```
 
@@ -119,16 +123,21 @@ came from. Use a larger one for that work, and check addresses and amounts.
 ## Safety
 
 - Payments run on test networks. Spending on mainnet is disabled.
-- A person confirms each payment. The agent cannot do it.
-- For Bitcoin, Lightning and Cashu, the code checks your limits per payment, per
-  day, on fees and on the reserve.
+- A person confirms each payment prepared by bitcode, on the computer or, for the
+  phone wallet, on the phone.
+- The code checks your limits per payment, per day, on fees and on the reserve. For
+  RGB assets they count the BTC spent on delivery and fees, not the tokens. They do
+  not apply to the phone wallet.
 - In the desktop app and in `full-auto` mode, agent commands run in a sandbox
   with no network access.
 - Private keys, recovery phrases and common API key formats are removed from tool
   results before the model sees them.
 
-In the other terminal modes, commands you approve run directly on your computer,
-and so do plugins. The [execution policy](docs/reference.md#execution-and-approval-policy)
+In the other terminal modes, commands you approve run with your access to files and
+network. On Linux with Bubblewrap they cannot see bitcode's folder, Docker or your
+desktop session, and `sudo` does not work. Without Bubblewrap this protection is
+missing. Plugins run without it. An RGB node without authentication can still be
+called by any program. The [execution policy](docs/reference.md#execution-and-approval-policy)
 and the [security audit package](docs/security-audit-1.0.md) have the details.
 
 ## Development

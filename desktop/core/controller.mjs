@@ -8,6 +8,7 @@ import { callModel } from '../../src/providers.mjs';
 import { loadConfig } from '../../src/config.mjs';
 import { loadSats } from '../../src/sats.mjs';
 import { closeMcpConnections } from '../../src/mcp.mjs';
+import { onRefusedFile } from '../../src/project-files.mjs';
 import { VERSION } from '../../src/version.mjs';
 import { Redactor, Semaphore, atomicJSON, fail, loadJSON } from './primitives.mjs';
 import { attachSocketPath, startAttachServer } from './attach.mjs';
@@ -15,6 +16,9 @@ import { checkForUpdate, verifyReleaseArtifact } from './updater.mjs';
 import { createNodes } from './nodes.mjs';
 import { createFinance } from './finance.mjs';
 import { createRgb } from './rgb.mjs';
+import { createTokenVerifications } from './tokens.mjs';
+import { createPhoneWallet } from './phone-wallet.mjs';
+import { createWalletOverview } from './wallet.mjs';
 import {
   ATTACH_METHODS, BUILTIN_COMMANDS, BURN_WORD, DEFAULT_SETTINGS, HUMAN, HUMAN_METHODS,
   MODES, PROFILES, REMOTE_METHODS, fileVersion, projectIdFor,
@@ -32,7 +36,7 @@ export { MODES, BURN_WORD, PROFILES, BUILTIN_COMMANDS, projectIdFor, fileVersion
 export function createController({
   home, appDir, agents = [], emit = () => {}, sandbox = { available: false }, spawnWorker,
   callModelImpl = callModel, config: configOverride, inventoryHome, financeFetch, githubFetch = fetch,
-  transcribeFetch = fetch, modelsFetch = fetch, rgbFetch, rgbMcpTools, rgbWdkAccount, rgbHome, rgbKaleido,
+  transcribeFetch = fetch, modelsFetch = fetch, walletFetch = fetch, rgbFetch, rgbMcpTools, rgbWdkAccount, rgbHome, rgbKaleido,
   releasePublicKeyPem, secrets = { get: () => undefined }, now = Date.now,
 } = {}) {
   const listeners = new Set(), chatListeners = new Set();
@@ -62,6 +66,7 @@ export function createController({
   const nodes = createNodes({ home, emit: dispatch });
   const dir = path.join(home, 'desktop');
   const sats = loadSats(appDir && existsSync(path.join(appDir, 'sats')) ? { directory: path.join(appDir, 'sats') } : {});
+  onRefusedFile(refusal => dispatch('refused', refusal));
   const files = {
     settings: path.join(dir, 'settings.json'), projects: path.join(dir, 'projects.json'),
     sessions: path.join(dir, 'sessions.json'), worktrees: path.join(dir, 'worktrees.json'),
@@ -91,12 +96,17 @@ export function createController({
   const lockFor = root => { if (!projectLocks.has(root)) projectLocks.set(root, new Semaphore(1)); return projectLocks.get(root); };
   const sessionEvent = (sessionId, type, data) => dispatch('session', { sessionId, type, data });
 
-  const rgb = createRgb({ config, fetchImpl: rgbFetch, mcpToolsImpl: rgbMcpTools, wdkAccountImpl: rgbWdkAccount, kaleidoHome: rgbHome, kaleidoBin: rgbKaleido, financeRoot: path.join(home, 'desktop'), emit: dispatch });
+  const verifications = createTokenVerifications({ file: path.join(home, 'desktop', 'verified-tokens.json'), now });
+  const rgb = createRgb({ config, fetchImpl: rgbFetch, mcpToolsImpl: rgbMcpTools, wdkAccountImpl: rgbWdkAccount, kaleidoHome: rgbHome, kaleidoBin: rgbKaleido, financeRoot: path.join(home, 'desktop'), comparisons: verifications.read, emit: dispatch });
   const finance = createFinance({ home, emit: dispatch, configImpl: configOverride ? () => configOverride : undefined, saveConfigImpl: configOverride ? () => {} : undefined, fetchImpl: financeFetch, rgb });
+
+  const phoneWallet = createPhoneWallet({ home, now, compared: verifications.read, changed: () => dispatch('wallet', { type: 'phone' }), announce: news => chatSignal({ type: 'proposal', ...news }) });
+  onChatSignal(({ type, chatId }) => { if (type === 'removed') phoneWallet.chatRemoved(chatId); });
+  const walletOverview = createWalletOverview({ home, config, rgb, finance, verifications, settings, phoneWallet, fetchImpl: rgbFetch, publicFetch: walletFetch, now });
 
   const ctx = {
     home, appDir, dir, files, agents, emit: dispatch, sandbox, spawnWorker, callModelImpl, configOverride, inventoryHome,
-    githubFetch, transcribeFetch, modelsFetch, secrets, now, sats, nodes, rgb, finance,
+    githubFetch, transcribeFetch, modelsFetch, secrets, now, sats, nodes, rgb, finance, phoneWallet,
     settings, projects, sessions, worktrees, runs, leases, projectLocks, policies, queue, local, redactor,
     config, saveMeta, log, project, session, run, lockFor, sessionEvent, chatSignal,
   };
@@ -109,11 +119,14 @@ export function createController({
   ctx.updateSession = sessionsArea.methods['session.update'];
   const device = createDeviceArea(ctx);
   ctx.collectAnswer = device.collectAnswer;
+  ctx.deviceRead = device.read;
 
-  const human = ['node.execute', 'updater.verify', ...finance.human, ...HUMAN_METHODS];
+  const human = ['node.execute', 'updater.verify', ...finance.human, ...Object.keys(verifications.methods), ...phoneWallet.human, ...HUMAN_METHODS];
   const methods = {
     ...nodes.methods,
     ...finance.methods,
+    ...verifications.methods,
+    ...phoneWallet.methods,
     'updater.check': params => checkForUpdate({
       currentVersion: VERSION, repo: params.repo, arch: params.arch || process.arch,
       format: params.format || 'deb', fetchImpl: githubFetch, publicKeyPem: params.publicKeyPem || releasePublicKeyPem,
@@ -124,6 +137,7 @@ export function createController({
     'rgb.overview': () => rgb.overview(),
     'rgb.nodes': () => rgb.nodes(),
     'rgb.fix': params => rgb.fix(params),
+    'wallet.overview': params => walletOverview(params),
     'app.status': () => ({
       sandbox, settings, defaultModel: ctx.describeModel(ctx.defaultSpec()),
       runs: [...runs.values()].map(ctx.publicRun), pending: ctx.approvals.list(), projects: [...projects.values()],
@@ -180,6 +194,7 @@ export function createController({
     invoke,
     deviceRead: device.read,
     onChatSignal,
+    phoneWallet,
     redactor,
     attachPath: attachSocketPath(home),
     startAttach,
@@ -188,7 +203,7 @@ export function createController({
     settings: () => ({ ...settings }),
     pending: () => ctx.approvals.list(),
     shutdown() {
-      clearInterval(timer); clearInterval(scheduleTimer); ctx.approvals.close(); stopAttach().catch(() => {}); closeMcpConnections().catch(() => {});
+      clearInterval(timer); clearInterval(scheduleTimer); phoneWallet.stop(); ctx.approvals.close(); stopAttach().catch(() => {}); closeMcpConnections().catch(() => {});
       for (const r of runs.values()) if (!r.endedAt) { r.aborter.abort(); r.worker?.stop(); ctx.setState(r, 'interrupted', { error: 'app_exit' }); }
     },
   };

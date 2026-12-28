@@ -1,29 +1,22 @@
 import { useIsFocused, useRouter } from 'expo-router';
-import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useBitcode } from '../core/context';
 import Chats from '../screens/Chats';
 import Wallet from '../screens/wallet/Wallet';
 import Welcome from '../screens/Welcome';
-import { TabScreen, type Tab } from '../ui/TabBar';
-
-/** The tab the user chose, kept outside React for the activity that replaces a recreated one. */
-let chosenTab: Tab | null = null;
+import { chooseTab, useChosenTab } from '../ui/chosenTab';
+import { TabScreen } from '../ui/TabBar';
 
 export default function Index() {
   const { state } = useBitcode();
   const router = useRouter();
   const isFocused = useIsFocused();
-  const [chosen, setChosen] = useState(chosenTab);
+  const chosen = useChosenTab();
   // The welcome screen also says why the computer is gone.
   const isChatFirst = state.linked || state.removedByComputer || state.eraseIncomplete;
   const tab = chosen ?? (isChatFirst ? 'chat' : 'wallet');
-  const select = (next: Tab) => {
-    chosenTab = next;
-    setChosen(next);
-  };
   return (
-    <TabScreen current={tab} onSelect={select}>
+    <TabScreen current={tab} onSelect={chooseTab}>
       {/* Hidden, not unmounted, so the list keeps its place and its search. */}
       <View style={tab === 'chat' ? styles.shown : styles.hidden}>
         {state.linked ? (
@@ -48,6 +41,7 @@ export default function Index() {
           onMovements={() => router.push('/wallet/movements')}
           onMovement={(id) => router.push({ pathname: '/wallet/movement/[id]', params: { id } })}
           onBackup={() => router.push('/wallet/backup')}
+          onProposal={() => router.push('/wallet/proposal')}
           onSettings={() => router.push('/wallet/settings')}
         />
       </View>

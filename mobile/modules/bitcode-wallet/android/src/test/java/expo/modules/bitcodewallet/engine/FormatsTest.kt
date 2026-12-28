@@ -20,7 +20,7 @@ class FormatsTest {
   }
 
   @Test fun `the asset list is read by contract id`() {
-    assertEquals(listOf(tokenInfo), TestAssets.parse(list))
+    assertEquals(listOf(tokenInfo.copy(source = AssetInfo.UNKNOWN)), TestAssets.parse(list))
     assertEquals(emptyList<AssetInfo>(), TestAssets.parse(list.replace(""""is_active":true}
 """, """"is_active":false}
 """)))

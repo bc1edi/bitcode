@@ -7,7 +7,9 @@ import { fileURLToPath } from 'node:url';
 const { _electron } = await import(process.env.BITCODE_PLAYWRIGHT_MODULE || 'playwright');
 const desktop = fileURLToPath(new URL('../', import.meta.url));
 const temp = mkdtempSync(path.join(os.tmpdir(), 'bitcode-node-ui-'));
-const env = { ...process.env, BITCODE_HOME: path.join(temp, 'state') }; delete env.ELECTRON_RUN_AS_NODE;
+// HOME too: the page lists the RGB nodes it finds under ~/.kaleido.
+const env = { ...process.env, HOME: path.join(temp, 'home'), BITCODE_HOME: path.join(temp, 'state') }; delete env.ELECTRON_RUN_AS_NODE;
+mkdirSync(env.HOME);
 mkdirSync(path.join(env.BITCODE_HOME, 'desktop'), { recursive: true });
 writeFileSync(path.join(env.BITCODE_HOME, 'desktop/settings.json'), JSON.stringify({ lang: 'it' }));
 const packaged = process.env.BITCODE_DESKTOP_EXECUTABLE;
@@ -20,7 +22,13 @@ try {
   const commands = await page.evaluate(async () => (await window.bitcode.invoke('node.commands', { network: 'mainnet' })).result);
   assert.ok(commands.bootstrap.includes(packaged ? '/dist/node-resources/node-helper.py' : '/desktop/dist/node-resources/node-helper.py'));
   await page.getByRole('button', { name: 'Nodo', exact: true }).click();
-  await page.getByRole('heading', { name: 'Nodo Bitcoin' }).waitFor();
+  await page.getByRole('heading', { name: 'Nodo', exact: true, level: 1 }).waitFor();
+  for (const name of ['Nodo Bitcoin', 'Nodi RGB', 'Prove della rete', 'Connessioni dei protocolli']) await page.getByRole('heading', { name, exact: true, level: 2 }).waitFor();
+  await page.getByText('Nessun nodo RGB da controllare.').waitFor();
+  const output = path.resolve(desktop, `../artifacts/fullnode/node-wizard${packaged ? '-packaged' : ''}.png`); mkdirSync(path.dirname(output), { recursive: true });
+  await page.screenshot({ path: output.replace('node-wizard', 'node-page'), fullPage: true });
+  await page.getByRole('button', { name: 'Aggiungi un nodo', exact: true }).click();
+  await page.getByRole('heading', { name: 'Nodo Bitcoin', exact: true, level: 1 }).waitFor();
   await page.getByLabel('Rete', { exact: true }).selectOption('signet');
   await page.getByLabel('Archivio', { exact: true }).selectOption('pruned');
   assert.equal(await page.getByRole('checkbox', { name: 'Explorer mempool con tema bitcode' }).isDisabled(), true);
@@ -37,8 +45,10 @@ try {
   assert.match(await review.textContent(), /"p2p": 58333/);
   assert.match(await review.textContent(), /"rpc": 58332/);
   assert.equal((await page.evaluate(async () => (await window.bitcode.invoke('node.jobs')).result)).length, 0);
-  const output = path.resolve(desktop, `../artifacts/fullnode/node-wizard${packaged ? '-packaged' : ''}.png`); mkdirSync(path.dirname(output), { recursive: true });
   await page.screenshot({ path: output, fullPage: true });
+  await page.getByRole('button', { name: 'Annulla', exact: true }).click();
+  await page.getByRole('button', { name: 'Indietro', exact: true }).click();
+  await page.getByRole('heading', { name: 'Nodo', exact: true, level: 1 }).waitFor();
   assert.deepEqual(errors, []);
-  console.log('PASS: node wizard, network/profile selection, explorer constraint, Mainnet ports and read-only preview. Screenshot:', output);
+  console.log('PASS: Node page, node wizard, network/profile selection, explorer constraint, Mainnet ports and read-only preview. Screenshot:', output);
 } finally { await app.evaluate(({ app }) => app.exit(0)); }

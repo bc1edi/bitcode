@@ -2,7 +2,7 @@
   "expo": {
     "name": "bitcode",
     "slug": "bitcode",
-    "version": "1.3.1",
+    "version": "1.4.0",
     "platforms": [
       "android"
     ],
@@ -13,11 +13,11 @@
     "android": {
       "package": "io.github.bc1edi.bitcode",
       "allowBackup": false,
-      "versionCode": 10301,
+      "versionCode": 10400,
       "adaptiveIcon": {
         "foregroundImage": "./assets/app-icon/foreground.png",
         "monochromeImage": "./assets/app-icon/monochrome.png",
-        "backgroundColor": "#F7F5EE"
+        "backgroundColor": "#ffffff"
       },
       "blockedPermissions": [
         "android.permission.SYSTEM_ALERT_WINDOW",

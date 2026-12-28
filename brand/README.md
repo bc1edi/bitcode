@@ -11,11 +11,19 @@ Everything derived is generated (`npm run build:brand`, `npm run check:brand`, t
 | Desktop app | `desktop/ui/styles.css` (dark, light, system) | `--accent`, `--body` (reading text), `--mutedStrong` (secondary), `--sat-*` |
 | /sats web UI | `ui/sats/styles.css` | camelCase, light only |
 | CLI and Node code | `src/design-tokens.mjs` (`TOKEN`, `STAGE`, `SAT`, `BRAND`, `THEME`) | `bitcoinOrange`, `ink`, `body`; `THEME.light/dark` mirror `tokens.json` |
-| Desktop (no CSS) | via `THEME`/`BRAND`: window background, xterm theme, LAN phone page, app icon (`desktop/build.mjs`) | |
-| Site icons | `site/public/`: `favicon.ico`, `apple-touch-icon.png`, `icon-192/512.png` (`site/scripts/render-icons.mjs`), `site.webmanifest` (`build.mjs`) | |
+| Desktop (no CSS) | via `THEME`/`BRAND`: window background, xterm theme, LAN phone page, app and tray icons (`desktop/build.mjs`) | |
+| Site icons | `site/public/`: `favicon.ico`, `apple-touch-icon.png`, `icon-192/512.png` (`node site/scripts/render-icons.mjs`), `site.webmanifest` (`build.mjs`) | |
 | Images and video | site link preview (`site/scripts/render-og.mjs`, cropped from the felt cover); demo videos (`site/scripts/demos/`) read `logo/` and the tokens | |
 
 Names differ per surface for historical reasons; values come from one place. Secondary text on dark is `#929aa5`.
+
+## App icon
+
+The icon of every bitcode app is `logo/mark.svg` on `#ffffff`. `icon.mjs` draws it with whole pixels, so the edges stay sharp at every size.
+
+- Desktop: rounded tile with a thin `#cfcdc4` border, because the white tile would disappear on a light panel.
+- Android: the mark alone as the adaptive foreground, inside the circle that every launcher keeps, and `logo/mark-mono-black.svg` for themed icons. Run `node scripts/mobile/icon.mjs`.
+- Website: white square for the touch icon and the 192 and 512 px icons. `favicon.ico` stays transparent.
 
 ## Layout
 | Path | What |

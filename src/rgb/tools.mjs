@@ -8,13 +8,24 @@ import { prepareProposal } from "../finance/engine.mjs";
 import { createRgbRail } from "../finance/rails/rgb.mjs";
 import { proposalText } from "../finance/review.mjs";
 import { createRgbFormatter, describeRgbSend, formatUnits, parseRgbInvoice, prepareRgbSend } from "./format.mjs";
+import { isRecognised, readComparisons } from "./tokens.mjs";
+import { readToken, readVerifications } from "./wallet.mjs";
 
 export const rgbServer = config => config?.rgb?.mcpServer || "kaleido";
+export const rgbNodeUrl = config => config?.mcp?.[rgbServer(config)]?.env?.RLN_NODE_URL || null;
 
 // Reads that report holdings. An RGB transfer only settles after both nodes
 // refresh, so without it a finished send still shows the sender's whole
 // allocation as unspendable and the receiver's as missing.
 const HOLDINGS = /(list_assets|get_asset_balance|get_balances|list_transfers)$/;
+const ASSET_LIST = /list_assets$/;
+
+function assetIdsIn(listing) {
+  let data;
+  try { data = JSON.parse(listing); } catch { return []; }
+  const assets = Array.isArray(data) ? data : Object.values(data || {}).filter(Array.isArray).flat();
+  return assets.map(asset => asset?.asset_id).filter(id => typeof id === "string");
+}
 const isRgbSendTool = tool => /(?:^|_)(?:rln|wdk)_send_asset$/.test(tool.name) || (!/liquid_send_asset$/.test(tool.name) && /send_asset$/.test(tool.name));
 const isRgbListTransfersTool = tool => /(?:^|_)(?:rln|wdk)_list_transfers$/.test(tool.name);
 
@@ -31,7 +42,7 @@ async function listTransfersFallback(nodeUrl, assetId, assetMeta, fetchImpl) {
     const display = raw != null && assetMeta && Number.isSafeInteger(assetMeta.precision)
       ? (() => {
           const val = formatUnits(raw, assetMeta.precision);
-          return val != null ? (assetMeta.ticker ? `${val} ${assetMeta.ticker}` : val) : null;
+          return val != null ? `${val} ${assetMeta.unit}` : null;
         })()
       : null;
     return {
@@ -50,13 +61,18 @@ async function listTransfersFallback(nodeUrl, assetId, assetMeta, fetchImpl) {
   return JSON.stringify(transfers, null, 2);
 }
 
-export function rgbTools(tools, config = {}, { root = process.cwd(), getNetworkInfo, fetchImpl = globalThis.fetch, onProposal } = {}) {
+export function rgbTools(tools, config = {}, { root = process.cwd(), getNetworkInfo, fetchImpl = globalThis.fetch, onProposal, comparisons = readComparisons } = {}) {
   const server = rgbServer(config);
-  const nodeUrl = config?.mcp?.[server]?.env?.RLN_NODE_URL || null;
-  const format = createRgbFormatter();
+  const nodeUrl = rgbNodeUrl(config);
+  const verifications = new Map();
+  const format = createRgbFormatter({ verifications });
   const own = tools.filter(tool => tool.mcpServer === server);
   const refresh = own.find(tool => /refresh_transfers$/.test(tool.name));
   const rail = createRgbRail({ mcpImpl: { tools: own, getNetworkInfo }, fetchImpl });
+  async function lookUpVerifications(listing) {
+    const found = await readVerifications(nodeUrl, assetIdsIn(listing), { compared: comparisons(), fetchImpl });
+    for (const [assetId, verification] of found) verifications.set(assetId, verification);
+  }
   const knownMeta = () => (format.knownAssetIds().size ? format.assetsMap() : null);
 
   return own.map(tool => {
@@ -70,7 +86,7 @@ export function rgbTools(tools, config = {}, { root = process.cwd(), getNetworkI
         prepare: args => prepareRgbSend(args, knownMeta()),
         preview: args => {
           const prepared = prepareRgbSend(args, knownMeta()), asset = format.asset(prepared.asset_id);
-          return { amount: prepared.amount, unit: asset?.ticker || null, assetId: prepared.asset_id, recipientId: prepared.recipient_id, endpoints: prepared.transport_endpoints || [] };
+          return { amount: prepared.amount, unit: isRecognised(prepared.asset_id) ? asset?.ticker || null : null, assetId: prepared.asset_id, recipientId: prepared.recipient_id, endpoints: prepared.transport_endpoints || [] };
         },
         readback: args => {
           try { const prepared = prepareRgbSend(args, knownMeta()); return describeRgbSend(prepared, format.asset(prepared.asset_id)); }
@@ -85,9 +101,9 @@ export function rgbTools(tools, config = {}, { root = process.cwd(), getNetworkI
             transportEndpoints: prepared.transport_endpoints,
             amount: prepared.amount,
             baseAmount: prepared.base_amount ?? prepared.baseAmount ?? prepared.raw_units ?? prepared.rawUnits,
-          }, { root });
+          }, { root, origin: "agent" });
           onProposal?.(proposal);
-          return proposalText(proposal);
+          return proposalText(proposal, await readToken(nodeUrl, proposal, { compared: comparisons(), fetchImpl }));
         },
       };
     }
@@ -102,6 +118,7 @@ export function rgbTools(tools, config = {}, { root = process.cwd(), getNetworkI
         if (isRgbListTransfersTool(tool) && nodeUrl && fetchImpl && args?.asset_id && typeof out === "string" && out.startsWith("ERROR:") && /reading 'type'|InvalidRequest/i.test(out)) {
           try { out = await listTransfersFallback(nodeUrl, args.asset_id, format.asset(args.asset_id), fetchImpl); } catch { /* keep original error */ }
         }
+        if (ASSET_LIST.test(tool.name)) await lookUpVerifications(out);
         return format(out, args);
       },
     };

@@ -44,7 +44,7 @@ internal object TestAssets {
     if (id !is String || !CONTRACT.matches(id) || entry.getJSONObject("protocol_ids").get("RGB") != id) refused()
     if (ticker !is String || !TICKER.matches(ticker) || name !is String || !NAME.matches(name)) refused()
     if (precision !is Int || precision !in 0..18) refused()
-    return if (isActive) AssetInfo(id, ticker, name, precision, AssetInfo.KALEIDOSWAP_TEST) else null
+    return if (isActive) AssetInfo(id, ticker, name, precision, AssetInfo.UNKNOWN) else null
   }
 
   private fun refused(): Nothing = throw WalletFailure(WalletErrorCode.SERVER_REFUSED, "asset list")

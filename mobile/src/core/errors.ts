@@ -34,6 +34,15 @@ export const ERROR_ACTIONS = {
   UNAVAILABLE: 'retry_later',
 } as const;
 
+/** Mirrors the errors.json of wallet-read and wallet-propose. */
+export const WALLET_ERROR_ACTIONS = {
+  COPY_NOT_FOUND: 'reread',
+  COPY_WALLET_LIMIT: 'tell_user',
+  PROPOSAL_NOT_FOUND: 'reread',
+  PROPOSAL_CLOSED: 'reread',
+  PROPOSAL_EXPIRED: 'reread',
+} as const;
+
 export type ErrorAction = (typeof ERROR_ACTIONS)[keyof typeof ERROR_ACTIONS] | 'offline';
 
 /** Codes the native side or the app produce without a response of the protocol. */
@@ -45,6 +54,7 @@ const APP_CODES: Record<string, ErrorAction> = {
 
 export function actionFor(code: string, status: number): ErrorAction {
   if (Object.hasOwn(ERROR_ACTIONS, code)) return ERROR_ACTIONS[code as keyof typeof ERROR_ACTIONS];
+  if (Object.hasOwn(WALLET_ERROR_ACTIONS, code)) return WALLET_ERROR_ACTIONS[code as keyof typeof WALLET_ERROR_ACTIONS];
   if (Object.hasOwn(APP_CODES, code)) return APP_CODES[code] as ErrorAction;
   if (status === 0) return 'offline';
   return status >= 500 ? 'retry_later' : 'stop';

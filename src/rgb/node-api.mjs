@@ -7,6 +7,9 @@ const SEND_LIFETIME_SECS = 86_400;
 const INVOICE_MARGIN_SECS = 900;
 const MIN_SEND_LIFETIME_SECS = 600;
 export const FEE_RATE = 3;
+const MAX_FEE_RATE = 1_000;
+// Any well-formed recipient works: the node decodes it without looking it up.
+const SAMPLE_INVOICE = "rgb:~/~/~/sbc:utxob:_pnvbOef-ljmgfSr-i0bQvnR-qyC1g6i-IU1Lr9O-DKfmoTF-Cm5ty";
 // Above the dust limit of a Taproot output (330 sats).
 const DELIVERY_SATS = 1_000;
 
@@ -28,10 +31,16 @@ export function rlnRequest(nodeUrl, fetchImpl = fetch) {
     });
     /** @type {any} */
     const data = await res.json().catch(() => ({}));
-    if (!res.ok) throw new Error(data?.error || `RGB node answered HTTP ${res.status}`);
+    if (!res.ok) throw Object.assign(new Error(data?.error || `RGB node answered HTTP ${res.status}`), { nodeError: data?.name || null });
     return data;
   };
 }
+
+// Answers given before the node looks at the request, and a port nobody listens on.
+const NODE_NOT_SERVING = new Set(["LockedNode", "NotInitialized", "ChangingState"]);
+
+/** Whether this failure proves that the node did not start the payment. @param {any} err */
+export const neverStarted = err => NODE_NOT_SERVING.has(err.nodeError) || err.cause?.code === "ECONNREFUSED";
 
 /** The public key the node states at this address. @param {string} nodeUrl @param {typeof fetch} [fetchImpl] */
 export async function readNodeKey(nodeUrl, fetchImpl = fetch) {
@@ -42,14 +51,35 @@ export async function readNodeKey(nodeUrl, fetchImpl = fetch) {
   return String(info.pubkey);
 }
 
+/** The node takes whole sat/vB only. @param {unknown} value */
+export function parseFeeRate(value) {
+  if (value == null || value === "") return FEE_RATE;
+  const rate = Number(value);
+  if (!Number.isSafeInteger(rate) || rate < 1 || rate > MAX_FEE_RATE) throw new Error(`the fee rate must be a whole number from 1 to ${MAX_FEE_RATE} sat/vB`);
+  return rate;
+}
+
 /**
- * Reads what a 0.11 node needs to send to this invoice. Nodes before 0.11
- * report no `encryption` and return null: kaleido-mcp can send for them.
+ * The API reports no version; only nodes from 0.11 return `encryption`.
  * @param {(route: string, body: any) => Promise<any>} request
- * @param {{ invoice?: string | null, recipientId: string }} target
  */
-export async function readRecipientKeys(request, { invoice, recipientId }) {
-  const decoded = await request("/decodergbinvoice", { invoice: invoice || `rgb:~/~/~/${recipientId}` });
+export async function assertNode011(request) {
+  const decoded = await request("/decodergbinvoice", { invoice: SAMPLE_INVOICE });
+  if (!decoded?.encryption) throw new Error("this needs rgb-lightning-node 0.11 or later; upgrade the RGB node");
+}
+
+/** @param {(route: string, body: any) => Promise<any>} request @param {{ invoice?: string | null, recipientId: string }} target */
+export const decodeInvoice = (request, { invoice, recipientId }) => request("/decodergbinvoice", { invoice: invoice || `rgb:~/~/~/${recipientId}` });
+
+/** The amount that the invoice fixes, in base units, or null when the payer chooses it. @param {any} decoded */
+export const requestedUnits = decoded => decoded?.assignment?.type === "Fungible" && decoded.assignment.value > 0 ? BigInt(decoded.assignment.value) : null;
+
+/**
+ * What a 0.11 node needs to send to this invoice. Nodes before 0.11 report no
+ * `encryption` and return null: kaleido-mcp can send for them.
+ * @param {any} decoded @param {string} recipientId
+ */
+export function recipientKeysOf(decoded, recipientId) {
   if (!decoded?.encryption) return null;
   if (!decoded.public_key || !decoded.expiration_timestamp) {
     throw new Error("this RGB node needs the receiver's full invoice, created by a node or wallet that uses RGB proxy protocol 1.0 (rgb-lightning-node 0.11 or later)");
@@ -84,6 +114,13 @@ export async function listNodeOutgoing(request) {
   const { transactions } = await request("/listtransactions", { skip_sync: false });
   if (!Array.isArray(transactions)) throw new Error("the RGB node did not list its transactions");
   return transactions.filter(transaction => transaction.txid && Number(transaction.sent) > 0);
+}
+
+/** Sats in the vanilla outputs, the only ones /sendbtc spends. @param {(route: string, body: any) => Promise<any>} request */
+export async function readVanillaSats(request) {
+  const sats = (await request("/btcbalance", { skip_sync: false }))?.vanilla?.spendable;
+  if (!Number.isSafeInteger(sats) || sats < 0) throw new Error("the RGB node did not report its BTC balance");
+  return sats;
 }
 
 /** @param {any} proposal @param {number} [nowSecs] */

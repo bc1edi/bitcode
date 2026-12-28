@@ -2,11 +2,13 @@
 import { t } from './i18n.js';
 import { sat } from './marks.js';
 import { icon } from './icons.js';
-import { bitcoinPage, wb, nodeView } from './app.js';
+import { finView, wb } from './app.js';
 import { chooseAgent, renderComposer } from './composer.js';
 import { selectProject } from './data.js';
 import { $, activeRun, api, applyTheme, fill, fmt, fmtTime, guard, h, project, satLabel, satName, toast } from './dom.js';
 import { openDiff } from './editor.js';
+import { viewName } from './finance.js';
+import { repaint } from './kit/repaint.js';
 import { openMenu } from './menu.js';
 import { activityPage, settingsPage } from './pages.js';
 import { panelLabel, renderPanel } from './panel.js';
@@ -19,6 +21,7 @@ import { renderThread, showSatInfo } from './thread.js';
 // ---------- shell ----------
 export function renderShell() {
   applyTheme();
+  S.view = viewName(S.view);
   const app = $('app');
   if (!app.dataset.ready) {
     app.dataset.ready = '1'; app.className = 'shell';
@@ -30,6 +33,8 @@ export function renderShell() {
   applyLayout();
   renderSidebar(); renderCenter(); renderPanel();
 }
+// The first page of a view, as opposed to a redraw of the page the user is on.
+export function openView(view) { S.view = viewName(view); finView.reset(S.view); renderShell(); }
 export const goHome = async projectId => { await selectProject(projectId); S.sessionId = null; S.session = null; S.view = 'chat'; renderShell(); setTimeout(() => $('prompt')?.focus(), 0); };
 export const openFolder = guard(async () => {
   const p = await api('dialog.openFolder'); if (!p) return;
@@ -40,6 +45,7 @@ const showSidebarButton = (extraClass = '') => h('button', { class: `ibtn ${extr
 
 export function renderCenter() {
   const el = $('center'); if (!el) return;
+  S.view = viewName(S.view);
   if (S.view === 'chat') {
     el.style.display = '';
     fill(el, h('header', { class: 'topbar', id: 'topbar' }), h('div', { class: 'scroll', id: 'thread' }), h('div', { class: 'composer-wrap', id: 'composer' }),
@@ -49,9 +55,9 @@ export function renderCenter() {
   } else {
     el.style.display = 'block';
     const view = S.view, rerender = () => { if (S.view === view) renderCenter(); };
-    const pages = { node: () => nodeView.page(rerender), activity: activityPage, bitcoin: bitcoinPage, stats: () => wb.statsPage(rerender), archive: () => wb.archivePage(rerender), multirun: () => wb.multirunPage(rerender),
+    const pages = { node: () => finView.nodePage(rerender), wallet: finView.walletPage, activity: activityPage, stats: () => wb.statsPage(rerender), archive: () => wb.archivePage(rerender), multirun: () => wb.multirunPage(rerender),
       schedules: () => wb.schedulesPage(rerender), integrations: () => wb.integrationsPage(rerender), issues: () => wb.issuesPage(rerender), remote: remotePage };
-    fill(el, sidebarHidden() ? showSidebarButton('page-sidebar-toggle') : null, (pages[S.view] || settingsPage)());
+    repaint(el, () => fill(el, sidebarHidden() ? showSidebarButton('page-sidebar-toggle') : null, (pages[S.view] || settingsPage)()));
   }
 }
 

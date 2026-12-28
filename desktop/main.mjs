@@ -17,6 +17,7 @@ import { createDevices } from './core/lan-devices.mjs';
 import { createRequestLog } from './core/lan-requests.mjs';
 import { createDeviceApi } from './core/lan-api.mjs';
 import { createEventHub } from './core/lan-events.mjs';
+import { WALLET_FEATURES } from './core/phone-wallet.mjs';
 import { LAN_PAGE, LAN_SCRIPT } from './core/lan-page.mjs';
 import { HIDDEN_ARG, MIN_WINDOW, autostartEntry, autostartFile, createCrashPolicy, createPairingAlert, restoreBounds, trayModel, mainWords } from './core/shell.mjs';
 import { watchTree } from './core/watcher.mjs';
@@ -113,6 +114,7 @@ function linkedPhones() {
   // The request journal outlives the certificate: two instances must never write the same file.
   const requests = phones?.requests || createRequestLog({ file: path.join(dir, 'lan-requests.jsonl'), now: Date.now });
   devices.onRevoke(deviceId => { lan.api?.hub.closeDevice(deviceId, 'revoked'); requests.forget(deviceId); });
+  devices.onRevoke(deviceId => controller.phoneWallet.forget(deviceId));
   return (phones = { devices, requests, fingerprint });
 }
 // An unreadable list still needs the server, so that phones get UNAVAILABLE and keep their data.
@@ -130,7 +132,7 @@ async function startLan(c) {
   try {
     const tls = ensureCertificate(path.join(home, 'desktop')); lan.fingerprint = tls.fingerprint;
     const { devices, requests } = linkedPhones();
-    hub = createEventHub({ controller, now: Date.now });
+    hub = createEventHub({ controller, features: WALLET_FEATURES, now: Date.now });
     const api = createDeviceApi({ controller, requests, hub, now: Date.now });
     lan.server = await startLanServer({ host, port: c.port, tls, passwordHash: c.passwordHash, page: LAN_PAGE, script: LAN_SCRIPT, invoke: (m, p, origin) => controller.invoke(m, p, origin), devices, deviceApi: api });
     lan.api = api; lan.host = host;
@@ -484,7 +486,7 @@ ipcMain.handle('bitcode:invoke', async (event, message) => {
     if (message.method === 'project.open') watchProject(result);
     if (message.method === 'settings.set' && params.key === 'remoteMode') await syncLan();
     return { ok: true, result: result === undefined ? null : result };
-  } catch (e) { return { ok: false, error: { code: e.code || 'INTERNAL', message: e.message } }; }
+  } catch (e) { return { ok: false, error: { code: e.code || 'INTERNAL', message: e.message, details: e.code === 'REQUEST_AMOUNT' ? e.details : undefined } }; }
 });
 
 app.whenReady().then(() => {
@@ -503,7 +505,7 @@ app.whenReady().then(() => {
     } });
   controller.invoke('project.list').then(list => list.forEach(watchProject));
   autostart.heal();
-  try { tray = new Tray(nativeImage.createFromPath(path.join(appDir, 'ui', 'icon.png')).resize({ width: 22, height: 22 })); tray.on('click', toggle); updateTray(); } catch { tray = null; }
+  try { tray = new Tray(nativeImage.createFromPath(path.join(appDir, 'ui', 'tray.png'))); tray.on('click', toggle); updateTray(); } catch { tray = null; }
   // --hidden (used by autostart) starts in the tray; without a tray the window must stay reachable.
   createWindow({ visible: !(startHidden && tray) && !process.argv.includes('--quake') });
   if (process.argv.includes('--quake')) toggleQuake(); else if (process.argv.includes('--mini-chat')) openMiniChat();

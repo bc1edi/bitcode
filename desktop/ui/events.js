@@ -13,6 +13,7 @@ import { renderCenter, renderShell, renderTopbar } from './shell.js';
 import { renderSidebar } from './sidebar.js';
 import { S, SATS } from './state.js';
 import { earlyPty, ptyExited, ptyId, remoteTerms, term } from './terminal.js';
+import { refreshProposals } from './proposals.js';
 import { renderThread } from './thread.js';
 
 // ---------- events from main ----------
@@ -82,6 +83,8 @@ window.bitcode.subscribe(({ channel, payload }) => {
     if (payload.data) term?.write(payload.data); if (payload.exit !== undefined) { term?.write('\r\n[exit]\r\n'); ptyExited(); }
   } else if (channel === 'pty') { earlyPty(payload);
   } else if (channel === 'node') { nodeView.invalidate(); if (S.view === 'node') renderCenter();
+  } else if (channel === 'refused') { toast(`${t('fileSkipped')}: ${payload.file}`, true);
+  } else if (channel === 'wallet' && payload.type === 'phone') { refreshProposals(); finView.onPhoneChange();
   } else if (channel === 'finance') { finView.onEvent(payload);
   } else if (channel === 'navigate') { if (payload.sessionId && S.sessions.some(x => x.sessionId === payload.sessionId)) openSession(payload.sessionId).then(renderShell, e => toast(errorText(e), true)); else { S.view = payload.view; renderShell(); } }
 });

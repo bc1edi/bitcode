@@ -10,6 +10,7 @@ import { clock } from './days.ts';
 import { LARGE_TEXT } from './layout.ts';
 import { amountMoved, movementState } from './movements.ts';
 import { useMoney } from './useMoney';
+import { useTokens } from './useTokens';
 import { useWalletText } from './useWalletText';
 import { WalletIcon } from './WalletIcon';
 
@@ -35,11 +36,13 @@ export function MovementRow({ movement, isFirst, isLast, timeOnly = false, onPre
   const theme = useTheme();
   const locale = useLocale();
   const money = useMoney();
+  const tokens = useTokens();
   const isLarge = useWindowDimensions().fontScale >= LARGE_TEXT;
   const { asset, direction, state } = movement;
   const isIn = direction === 'in';
   const moved = amountMoved(movement);
-  const title = movement.kind === 'reserve' ? t('movement_reserve') : t(isIn ? 'movement_received' : 'movement_sent', { ticker: money.symbol(asset) });
+  const title = movement.kind === 'reserve' ? t('movement_reserve') : t(isIn ? 'movement_received' : 'movement_sent', { ticker: tokens.label(asset) });
+  const imitation = tokens.imitation(asset);
   const when = timeOnly ? clock(movement.at, locale) : time.moment(movement.at);
   const status = state === 'confirmed' ? when : `${t(movementState(movement))}, ${when}`;
   const amount = `${isIn ? '+' : '−'}${money.amount(moved, asset)}`;
@@ -48,7 +51,7 @@ export function MovementRow({ movement, isFirst, isLast, timeOnly = false, onPre
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={[title, money.amount(moved, asset), euro, t(movementState(movement)), when].filter(Boolean).join('. ')}
+      accessibilityLabel={[title, imitation, money.amount(moved, asset), euro, t(movementState(movement)), when].filter(Boolean).join('. ')}
       onPress={onPress}
       android_ripple={{ color: theme.line }}
       style={[styles.row, { backgroundColor: theme.raised, borderColor: theme.line }, isFirst && styles.first, isLast && styles.last]}
@@ -60,6 +63,7 @@ export function MovementRow({ movement, isFirst, isLast, timeOnly = false, onPre
       <View style={[styles.texts, !isLarge && styles.columns]}>
         <View style={!isLarge && styles.left}>
           <Text>{title}</Text>
+          {imitation ? <Text variant="small">{imitation}</Text> : null}
           <View style={styles.status}>
             {state === 'confirmed' ? null : <StateIcon state={state} size={14} />}
             <Text variant="small" tone={state === 'uncertain' || state === 'failed' ? 'text' : 'secondary'} style={[styles.shrink, state === 'uncertain' && styles.strong]}>

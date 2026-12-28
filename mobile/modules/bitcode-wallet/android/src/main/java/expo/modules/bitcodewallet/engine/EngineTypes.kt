@@ -10,8 +10,14 @@ internal data class WalletServers(val kind: String, val esploraUrl: String, val 
   fun toMap() = mapOf("kind" to kind, "esploraUrl" to esploraUrl, "rgbProxyUrl" to rgbProxyUrl)
 }
 
-internal data class AssetInfo(val id: String, val ticker: String, val name: String, val precision: Int, val source: String) {
-  fun toMap() = mapOf("id" to id, "ticker" to ticker, "name" to name, "precision" to precision, "source" to source)
+/** [issued] and [createdAt], in milliseconds, are declared by whoever issued the asset. They are null until the wallet holds its contract. */
+internal data class AssetInfo(
+  val id: String, val ticker: String, val name: String, val precision: Int, val source: String, val issued: ULong? = null, val createdAt: Long? = null
+) {
+  fun toMap() = mapOf(
+    "id" to id, "ticker" to ticker, "name" to name, "precision" to precision, "source" to source,
+    "issued" to issued?.toString(), "createdAt" to createdAt
+  )
 
   companion object {
     const val UNKNOWN = "unknown"
@@ -49,11 +55,14 @@ internal data class BackupState(val madeAt: Long?, val isOutdated: Boolean) {
 internal data class EngineStatus(
   val servers: WalletServers?, val refreshedAt: Long?, val backup: BackupState, val isBlocked: Boolean,
   /** Sats on the asset keychain that this copy of the data cannot explain: they may carry assets. */
-  val isMissingAssets: Boolean
+  val isMissingAssets: Boolean,
+  val walletId: String? = null,
+  /** Names what a copy must hold. Null when there is nothing that the words cannot bring back. */
+  val contents: String? = null
 )
 
-internal data class ReceiveTarget(val assetId: String, val text: String, val expiresAt: Long?) {
-  fun toMap() = mapOf("assetId" to assetId, "text" to text, "expiresAt" to expiresAt)
+internal data class ReceiveTarget(val assetId: String, val text: String, val expiresAt: Long?, val payerAddsSats: Boolean = false) {
+  fun toMap() = mapOf("assetId" to assetId, "text" to text, "expiresAt" to expiresAt, "payerAddsSats" to payerAddsSats)
 }
 
 /** Blocks within which the transaction should confirm. A Mutinynet block takes thirty seconds. */
@@ -62,12 +71,14 @@ internal enum class FeeRate(val blocks: Int) { SLOW(144), NORMAL(6), FAST(1) }
 internal data class SendRequest(val assetId: String, val destination: String, val amount: String, val feeRate: FeeRate)
 
 internal data class SendReview(
-  val id: String, val asset: AssetInfo, val destination: String, val amount: ULong, val costs: Costs, val expiresAt: Long
+  val id: String, val asset: AssetInfo, val destination: String, val amount: ULong, val costs: Costs, val expiresAt: Long,
+  /** Known before the signature, which does not change it. */
+  val txid: String
 ) {
   fun toMap() = mapOf(
     "id" to id, "asset" to asset.toMap(), "destination" to destination, "amount" to "$amount",
     "feeSats" to "${costs.fee}", "carrierSats" to "${costs.carrier}", "changeSats" to "${costs.change}",
-    "expiresAt" to expiresAt
+    "expiresAt" to expiresAt, "txid" to txid
   )
 }
 

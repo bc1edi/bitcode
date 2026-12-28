@@ -288,7 +288,9 @@ internal class LinkEngine(
       "hello" -> {
         policy.connected()
         wake.tryReceive()
-        publish(LinkStatus("connected", desktopVersion = runCatching { JSONObject(event.data).textOrNull("desktopVersion") }.getOrNull()))
+        val hello = runCatching { JSONObject(event.data) }.getOrNull()
+        val features = hello?.optJSONArray("features")?.let { names -> (0 until names.length()).mapNotNull { names.opt(it) as? String } }
+        publish(LinkStatus("connected", desktopVersion = hello?.textOrNull("desktopVersion"), features = features.orEmpty()))
       }
       "resync" -> resumeId = null
     }
@@ -306,6 +308,11 @@ internal class LinkEngine(
         val chat = data.optJSONObject("chat")?.let(ChatState::from)
         val chatId = chat?.chatId ?: data.textOrNull("chatId")?.takeIf(::isChatId) ?: return
         announce(tracker.onEvent(id, chatId, chat))
+      }
+      "wallet.proposal" -> {
+        val data = try { JSONObject(event.data) } catch (e: JSONException) { return }
+        val proposalId = data.textOrNull("proposalId")?.takeIf(::isProposalId) ?: return
+        announce(tracker.onProposal(proposalId, isOpen = data.textOrNull("state") == "open"))
       }
     }
   }
@@ -449,7 +456,10 @@ internal class LinkEngine(
     const val QUIET_MS = 35_000L
     val DATA_ROUTES = listOf(
       Regex("GET /(projects|models|chats|chats/[A-Za-z0-9_-]{1,128})"),
-      Regex("POST /(chats|chats/[A-Za-z0-9_-]{1,128}/(messages|options)|runs/[A-Za-z0-9_-]{1,128}/cancel)")
+      Regex("POST /(chats|chats/[A-Za-z0-9_-]{1,128}/(messages|options)|runs/[A-Za-z0-9_-]{1,128}/cancel)"),
+      Regex("PUT /wallet/(state|backup)"),
+      Regex("GET /wallet/(proposals|backup(\\?copy=c_[0-9a-f]{32})?)"),
+      Regex("POST /wallet/proposals/$PROPOSAL_ID_FORMAT/outcome")
     )
   }
 }

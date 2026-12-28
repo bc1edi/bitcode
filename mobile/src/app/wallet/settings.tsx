@@ -7,6 +7,7 @@ export default function WalletSettingsRoute() {
     <WalletSettings
       onBack={() => router.back()}
       onBackup={() => router.push('/wallet/backup')}
+      onDesktop={() => router.push('/wallet/desktop')}
       onServer={() => router.push({ pathname: '/wallet/servers', params: { purpose: 'change' } })}
       onApp={() => router.push('/wallet/app')}
       onErased={() => router.dismissTo('/')}

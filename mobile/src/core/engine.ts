@@ -12,6 +12,7 @@ import { DEFAULT_SETTINGS } from './store.ts';
 import type { CachedList, CachedMessages, SavedQueue, SavedSettings } from './store.ts';
 import { Sync } from './sync.ts';
 import { parseChat, parseChats, parseModels } from './validate.ts';
+import { createWalletLink } from './walletLink.ts';
 import type { BitcodeActions, Chat, ChatOptions, NewChat, Result, Settings } from './types.ts';
 import type { LinkStatus } from '../../modules/bitcode-link/src/BitcodeLink.types.ts';
 
@@ -30,6 +31,11 @@ export function createEngine(platform: Platform) {
   let loaded: Promise<void> | null = null;
 
   const drafts = new Drafts(core);
+  let announceLoaded = () => {};
+  const whenLoaded = new Promise<void>((resolve) => {
+    announceLoaded = resolve;
+  });
+  const wallet = createWalletLink(core, whenLoaded);
 
   const sync: Sync = new Sync(core, {
     chatSeen: (chat) => outbox.chatSeen(chat),
@@ -37,8 +43,15 @@ export function createEngine(platform: Platform) {
       outbox.drop(chatId);
       drafts.set(chatId, '');
     },
-    connected: () => outbox.pumpAll(),
-    eventsLost: () => outbox.forgetSent(),
+    connected: () => {
+      outbox.pumpAll();
+      wallet.signal('hello');
+    },
+    eventsLost: () => {
+      outbox.forgetSent();
+      wallet.signal('proposal');
+    },
+    proposalChanged: () => wallet.signal('proposal'),
   });
   const outbox = new Outbox(core, (chatId) => {
     if (core.data.openChatId === chatId) void sync.readOpen();
@@ -77,6 +90,7 @@ export function createEngine(platform: Platform) {
     drafts.hold();
     const { settings, appLockAvailable, hasWallet, locked } = core.data;
     core.update({ ...emptyData(), ready: true, settings: { ...settings, newChatModel: null }, appLockAvailable, hasWallet, locked: locked && hasWallet, removedByComputer });
+    wallet.signal('unlinked');
   }
 
   /** What is left of the settings says nothing about the computer, so they are written again after a wipe. */
@@ -140,7 +154,7 @@ export function createEngine(platform: Platform) {
   /** Saved data without a link is what an interrupted deletion leaves behind. */
   async function isDataLeft(saved: SavedSettings | null): Promise<boolean> {
     if (saved?.eraseIncomplete) return true;
-    const files = await Promise.all((['list', 'messages', 'queue', 'drafts'] as const).map((name) => core.store.read(name)));
+    const files = await Promise.all((['list', 'messages', 'queue', 'drafts', 'wallet'] as const).map((name) => core.store.read(name)));
     return files.some((content) => content !== null);
   }
 
@@ -403,6 +417,7 @@ export function createEngine(platform: Platform) {
     getState: core.getState,
     subscribe: core.subscribe,
     actions,
+    walletLink: wallet.walletLink,
     appState,
     /** Listens to the native side and loads the saved data; safe to call again after stop. */
     start(): Promise<void> {
@@ -415,7 +430,7 @@ export function createEngine(platform: Platform) {
           }),
         ];
       }
-      loaded ??= load();
+      loaded ??= load().finally(announceLoaded);
       // A closed activity locks at once: an unknown time of leaving is always due.
       const wasClosed = link.takeActivityFinished();
       if (wasClosed) backgroundSince = { at: null };

@@ -4,6 +4,6 @@
 import { main } from "./src/cli.mjs";
 
 main(process.argv.slice(2)).catch((err) => {
-  process.stderr.write(`bitcode: ${err?.stack || err?.message || String(err)}\n`);
+  process.stderr.write(`bitcode: ${(!err?.isRefusal && err?.stack) || err?.message || String(err)}\n`);
   process.exit(1);
 });

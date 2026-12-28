@@ -1,7 +1,7 @@
 import { useLayoutEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import type { ReactNode } from 'react';
 import { AppState } from 'react-native';
-import { BitcodeContext } from './context.ts';
+import { BitcodeContext, WalletLinkContext } from './context.ts';
 import { createEngine } from './engine.ts';
 import type { Engine } from './engine.ts';
 import type { LinkPort } from './link.ts';
@@ -36,5 +36,9 @@ export function BitcodeProvider({ link, hasWallet, children }: BitcodeProviderPr
   }, [engine]);
 
   const value = useMemo(() => ({ state, actions: engine.actions }), [state, engine]);
-  return <BitcodeContext.Provider value={value}>{children}</BitcodeContext.Provider>;
+  return (
+    <WalletLinkContext.Provider value={engine.walletLink}>
+      <BitcodeContext.Provider value={value}>{children}</BitcodeContext.Provider>
+    </WalletLinkContext.Provider>
+  );
 }

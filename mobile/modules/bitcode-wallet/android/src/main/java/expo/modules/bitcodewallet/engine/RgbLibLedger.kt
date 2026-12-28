@@ -8,6 +8,7 @@ import org.rgbtools.Address
 import org.rgbtools.AssetFilter
 import org.rgbtools.AssetSchema
 import org.rgbtools.Assignment
+import org.rgbtools.Balance
 import org.rgbtools.BitcoinNetwork
 import org.rgbtools.DatabaseType
 import org.rgbtools.IndexerConfig
@@ -19,6 +20,7 @@ import org.rgbtools.Recipient
 import org.rgbtools.RgbLibException
 import org.rgbtools.SinglesigKeys
 import org.rgbtools.TransactionType
+import org.rgbtools.Transfer
 import org.rgbtools.TransferKind
 import org.rgbtools.TransferScope
 import org.rgbtools.TransferStatus
@@ -68,6 +70,24 @@ internal fun codeOf(e: RgbLibException): WalletErrorCode = when (e) {
   is RgbLibException.FingerprintMismatch -> WalletErrorCode.BACKUP_INVALID
   else -> WalletErrorCode.INTERNAL
 }
+
+/** rgb-lib lists what comes back to this wallet: for a send that is the change. */
+private fun amountOf(transfer: Transfer): ULong {
+  val requested = (transfer.requestedAssignment as? Assignment.Fungible)?.amount ?: 0uL
+  if (transfer.kind == TransferKind.SEND) return requested
+  return transfer.assignments.mapNotNull { (it as? Assignment.Fungible)?.amount }.ifEmpty { listOf(requested) }.sumOrNull() ?: 0uL
+}
+
+internal fun ledgerTransfer(transfer: Transfer, assetId: String?) = LedgerTransfer(
+  transfer.idx, transfer.batchTransferIdx, assetId, transfer.kind != TransferKind.SEND, amountOf(transfer),
+  when (transfer.status) {
+    TransferStatus.INITIATED -> TransferState.PREPARED
+    TransferStatus.SETTLED -> TransferState.SETTLED
+    TransferStatus.FAILED -> TransferState.FAILED
+    else -> TransferState.WAITING
+  },
+  transfer.txid, transfer.createdAt * 1000
+)
 
 internal class RgbLibLibrary(private val network: BitcoinNetwork = BitcoinNetwork.SIGNET_CUSTOM) : LedgerLibrary {
   override fun publicKeys(phrase: String): PublicKeys = translated {
@@ -147,9 +167,11 @@ private class RgbLibLedger(private val wallet: Wallet) : Ledger {
 
   override fun newAddress(): String = translated { wallet.getAddress() }
 
-  override fun newInvoice(assetId: String?, amount: ULong?, expiresAt: Long, proxyUrl: String): String = translated {
+  override fun newInvoice(assetId: String?, amount: ULong?, expiresAt: Long, proxyUrl: String, isBlinded: Boolean): String = translated {
     val assignment = amount?.let { Assignment.Fungible(it) } ?: Assignment.Any
-    wallet.witnessReceive(
+    if (isBlinded) wallet.blindReceive(
+      connected(), assetId, assignment, ReceiveAmountPolicy.WHATEVER, expiresAt.toULong(), listOf(proxyUrl), CONFIRMATIONS, null, null
+    ).invoice else wallet.witnessReceive(
       connected(), assetId, assignment, ReceiveAmountPolicy.WHATEVER, expiresAt.toULong(), listOf(proxyUrl), CONFIRMATIONS, null, null, null
     ).invoice
   }
@@ -160,14 +182,17 @@ private class RgbLibLedger(private val wallet: Wallet) : Ledger {
 
   override fun assets(): List<LedgerAsset> = translated {
     val all = wallet.listAssets(emptyList())
-    all.nia.orEmpty().map { LedgerAsset(it.assetId, it.ticker, it.name, it.precision.toInt(), it.balance.spendable, it.balance.settled, it.balance.future) } +
-      all.cfa.orEmpty().map { LedgerAsset(it.assetId, "", it.name, it.precision.toInt(), it.balance.spendable, it.balance.settled, it.balance.future) } +
-      all.ifa.orEmpty().map { LedgerAsset(it.assetId, it.ticker.orEmpty(), it.name, it.precision.toInt(), it.balance.spendable, it.balance.settled, it.balance.future) }
+    all.nia.orEmpty().map { assetOf(it.assetId, it.ticker, it.name, it.precision, it.balance, it.issuedSupply, it.timestamp) } +
+      all.cfa.orEmpty().map { assetOf(it.assetId, "", it.name, it.precision, it.balance, it.issuedSupply, it.timestamp) } +
+      all.ifa.orEmpty().map { assetOf(it.assetId, it.ticker.orEmpty(), it.name, it.precision, it.balance, it.initialSupply, it.timestamp) }
   }
+
+  private fun assetOf(id: String, ticker: String, name: String, precision: UByte, balance: Balance, issued: ULong, createdAt: Long) =
+    LedgerAsset(id, ticker, name, precision.toInt(), balance.spendable, balance.settled, balance.future, issued, createdAt)
 
   override fun coloredCoins(): List<ColoredCoin> = translated {
     wallet.listUnspents(null, false, true).filter { it.utxo.colorable && it.utxo.exists }
-      .map { ColoredCoin(it.utxo.outpoint.txid, it.rgbAllocations.isNotEmpty()) }
+      .map { ColoredCoin(it.utxo.outpoint.txid, it.utxo.btcAmount, it.rgbAllocations.isNotEmpty(), it.pendingBlinded > 0u) }
   }
 
   override fun transactions(): List<LedgerTransaction> = translated {
@@ -183,23 +208,9 @@ private class RgbLibLedger(private val wallet: Wallet) : Ledger {
   }
 
   override fun transfers(): List<LedgerTransfer> = translated {
-    wallet.listTransfers(AssetFilter.None, TransferScope.All).map { read(it, null) } +
-      assets().flatMap { asset -> wallet.listTransfers(AssetFilter.Id(asset.id), TransferScope.All).map { read(it, asset.id) } }
+    wallet.listTransfers(AssetFilter.None, TransferScope.All).map { ledgerTransfer(it, null) } +
+      assets().flatMap { asset -> wallet.listTransfers(AssetFilter.Id(asset.id), TransferScope.All).map { ledgerTransfer(it, asset.id) } }
   }
-
-  private fun read(transfer: org.rgbtools.Transfer, assetId: String?) = LedgerTransfer(
-    transfer.idx, transfer.batchTransferIdx, assetId, transfer.kind != TransferKind.SEND,
-    transfer.assignments.mapNotNull { (it as? Assignment.Fungible)?.amount }.ifEmpty {
-      listOfNotNull((transfer.requestedAssignment as? Assignment.Fungible)?.amount)
-    }.sumOrNull() ?: 0uL,
-    when (transfer.status) {
-      TransferStatus.INITIATED -> TransferState.PREPARED
-      TransferStatus.SETTLED -> TransferState.SETTLED
-      TransferStatus.FAILED -> TransferState.FAILED
-      else -> TransferState.WAITING
-    },
-    transfer.txid, transfer.createdAt * 1000
-  )
 
   override fun feeRate(blocks: Int): ULong {
     val estimate = try {

@@ -1,0 +1,689 @@
+{
+  "ready": {
+    "at": 1798376400000,
+    "computer": {
+      "status": "ready",
+      "network": "mutinynet",
+      "nodeUrl": "http://127.0.0.1:3001",
+      "fix": null,
+      "error": null,
+      "assets": [
+        {
+          "assetId": "btc",
+          "ticker": "BTC",
+          "name": "Bitcoin",
+          "precision": 8,
+          "source": "bitcoin",
+          "contract": null,
+          "verification": null,
+          "spendable": "184200",
+          "incoming": "0",
+          "reserved": "32000"
+        },
+        {
+          "assetId": "rgb:lX~ToKsO-Iup7dJ5-UM794sA-9WD21ge-VHYzBGb-E9PA_h0",
+          "ticker": "USDT",
+          "name": "Tether USD",
+          "precision": 6,
+          "source": "kaleidoswap-test",
+          "contract": {
+            "issued": "1000000000000000",
+            "createdAt": 1796000000000,
+            "imitates": null
+          },
+          "verification": {
+            "method": "catalog",
+            "at": null
+          },
+          "spendable": "21000000",
+          "incoming": "3000000",
+          "reserved": "0"
+        }
+      ],
+      "movements": [
+        {
+          "id": "m1",
+          "assetId": "rgb:lX~ToKsO-Iup7dJ5-UM794sA-9WD21ge-VHYzBGb-E9PA_h0",
+          "ticker": "USDT",
+          "precision": 6,
+          "direction": "in",
+          "amount": "3000000",
+          "feeSats": null,
+          "state": "waiting",
+          "at": 1798376400000,
+          "txid": null,
+          "proposalId": null,
+          "canClose": false
+        },
+        {
+          "id": "m2",
+          "assetId": "rgb:lX~ToKsO-Iup7dJ5-UM794sA-9WD21ge-VHYzBGb-E9PA_h0",
+          "ticker": "USDT",
+          "precision": 6,
+          "direction": "out",
+          "amount": "4000000",
+          "feeSats": "593",
+          "state": "done",
+          "at": 1798367400000,
+          "txid": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "proposalId": "rgb_example",
+          "canClose": false
+        },
+        {
+          "id": "m3",
+          "assetId": "btc",
+          "ticker": "BTC",
+          "precision": 8,
+          "direction": "in",
+          "amount": "100000",
+          "feeSats": null,
+          "state": "done",
+          "at": 1798306400000,
+          "txid": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+          "proposalId": null,
+          "canClose": false
+        }
+      ],
+      "canReceive": true,
+      "canSpend": true,
+      "spendBlockers": [],
+      "openProposal": null
+    },
+    "phone": {
+      "status": "not_linked",
+      "name": null,
+      "at": null,
+      "assets": [],
+      "movements": []
+    },
+    "policy": {
+      "maxPaymentSats": 100000,
+      "dailyLimitSats": 200000,
+      "maxFeeSats": 2000,
+      "minReserveSats": 0
+    },
+    "oldWallet": {
+      "network": "signet",
+      "confirmedSats": null
+    },
+    "price": {
+      "eurCentsPerBitcoin": "8500000",
+      "at": 1798376400000,
+      "stale": false
+    }
+  },
+  "withPhone": {
+    "at": 1798376400000,
+    "computer": {
+      "status": "ready",
+      "network": "mutinynet",
+      "nodeUrl": "http://127.0.0.1:3001",
+      "fix": null,
+      "error": null,
+      "assets": [
+        {
+          "assetId": "btc",
+          "ticker": "BTC",
+          "name": "Bitcoin",
+          "precision": 8,
+          "source": "bitcoin",
+          "contract": null,
+          "verification": null,
+          "spendable": "184200",
+          "incoming": "0",
+          "reserved": "32000"
+        },
+        {
+          "assetId": "rgb:lX~ToKsO-Iup7dJ5-UM794sA-9WD21ge-VHYzBGb-E9PA_h0",
+          "ticker": "USDT",
+          "name": "Tether USD",
+          "precision": 6,
+          "source": "kaleidoswap-test",
+          "contract": {
+            "issued": "1000000000000000",
+            "createdAt": 1796000000000,
+            "imitates": null
+          },
+          "verification": {
+            "method": "catalog",
+            "at": null
+          },
+          "spendable": "21000000",
+          "incoming": "3000000",
+          "reserved": "0"
+        }
+      ],
+      "movements": [
+        {
+          "id": "m1",
+          "assetId": "rgb:lX~ToKsO-Iup7dJ5-UM794sA-9WD21ge-VHYzBGb-E9PA_h0",
+          "ticker": "USDT",
+          "precision": 6,
+          "direction": "in",
+          "amount": "3000000",
+          "feeSats": null,
+          "state": "waiting",
+          "at": 1798376400000,
+          "txid": null,
+          "proposalId": null,
+          "canClose": false
+        },
+        {
+          "id": "m2",
+          "assetId": "rgb:lX~ToKsO-Iup7dJ5-UM794sA-9WD21ge-VHYzBGb-E9PA_h0",
+          "ticker": "USDT",
+          "precision": 6,
+          "direction": "out",
+          "amount": "4000000",
+          "feeSats": "593",
+          "state": "done",
+          "at": 1798367400000,
+          "txid": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "proposalId": "rgb_example",
+          "canClose": false
+        },
+        {
+          "id": "m3",
+          "assetId": "btc",
+          "ticker": "BTC",
+          "precision": 8,
+          "direction": "in",
+          "amount": "100000",
+          "feeSats": null,
+          "state": "done",
+          "at": 1798306400000,
+          "txid": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+          "proposalId": null,
+          "canClose": false
+        }
+      ],
+      "canReceive": true,
+      "canSpend": true,
+      "spendBlockers": [],
+      "openProposal": null
+    },
+    "phone": {
+      "status": "shared",
+      "name": "Example phone",
+      "at": 1798376400000,
+      "assets": [
+        {
+          "assetId": "btc",
+          "ticker": "BTC",
+          "name": "Bitcoin",
+          "precision": 8,
+          "source": "bitcoin",
+          "contract": null,
+          "verification": null,
+          "spendable": "48800",
+          "incoming": "0",
+          "reserved": "0"
+        },
+        {
+          "assetId": "rgb:lX~ToKsO-Iup7dJ5-UM794sA-9WD21ge-VHYzBGb-E9PA_h0",
+          "ticker": "USDT",
+          "name": "Tether USD",
+          "precision": 6,
+          "source": "kaleidoswap-test",
+          "contract": null,
+          "verification": null,
+          "spendable": "2500000",
+          "incoming": "0",
+          "reserved": "0"
+        }
+      ],
+      "movements": [
+        {
+          "id": "p1",
+          "assetId": "rgb:lX~ToKsO-Iup7dJ5-UM794sA-9WD21ge-VHYzBGb-E9PA_h0",
+          "ticker": "USDT",
+          "precision": 6,
+          "direction": "out",
+          "amount": "1500000",
+          "feeSats": null,
+          "state": "done",
+          "at": 1798376400000,
+          "txid": null,
+          "proposalId": null,
+          "canClose": false
+        }
+      ]
+    },
+    "policy": {
+      "maxPaymentSats": 100000,
+      "dailyLimitSats": 200000,
+      "maxFeeSats": 2000,
+      "minReserveSats": 0
+    },
+    "oldWallet": {
+      "network": "signet",
+      "confirmedSats": null
+    },
+    "price": {
+      "eurCentsPerBitcoin": "8500000",
+      "at": 1798376400000,
+      "stale": false
+    }
+  },
+  "empty": {
+    "at": 1798376400000,
+    "computer": {
+      "status": "ready",
+      "network": "mutinynet",
+      "nodeUrl": "http://127.0.0.1:3001",
+      "fix": null,
+      "error": null,
+      "assets": [
+        {
+          "assetId": "btc",
+          "ticker": "BTC",
+          "name": "Bitcoin",
+          "precision": 8,
+          "source": "bitcoin",
+          "contract": null,
+          "verification": null,
+          "spendable": "0",
+          "incoming": "0",
+          "reserved": "0"
+        }
+      ],
+      "movements": [],
+      "canReceive": true,
+      "canSpend": true,
+      "spendBlockers": [],
+      "openProposal": null
+    },
+    "phone": {
+      "status": "not_linked",
+      "name": null,
+      "at": null,
+      "assets": [],
+      "movements": []
+    },
+    "policy": {
+      "maxPaymentSats": 100000,
+      "dailyLimitSats": 200000,
+      "maxFeeSats": 2000,
+      "minReserveSats": 0
+    },
+    "oldWallet": null,
+    "price": {
+      "eurCentsPerBitcoin": "8500000",
+      "at": 1798376400000,
+      "stale": false
+    }
+  },
+  "noPolicy": {
+    "at": 1798376400000,
+    "computer": {
+      "status": "ready",
+      "network": "mutinynet",
+      "nodeUrl": "http://127.0.0.1:3001",
+      "fix": null,
+      "error": null,
+      "assets": [
+        {
+          "assetId": "btc",
+          "ticker": "BTC",
+          "name": "Bitcoin",
+          "precision": 8,
+          "source": "bitcoin",
+          "contract": null,
+          "verification": null,
+          "spendable": "184200",
+          "incoming": "0",
+          "reserved": "32000"
+        },
+        {
+          "assetId": "rgb:lX~ToKsO-Iup7dJ5-UM794sA-9WD21ge-VHYzBGb-E9PA_h0",
+          "ticker": "USDT",
+          "name": "Tether USD",
+          "precision": 6,
+          "source": "kaleidoswap-test",
+          "contract": {
+            "issued": "1000000000000000",
+            "createdAt": 1796000000000,
+            "imitates": null
+          },
+          "verification": {
+            "method": "catalog",
+            "at": null
+          },
+          "spendable": "21000000",
+          "incoming": "3000000",
+          "reserved": "0"
+        }
+      ],
+      "movements": [
+        {
+          "id": "m1",
+          "assetId": "rgb:lX~ToKsO-Iup7dJ5-UM794sA-9WD21ge-VHYzBGb-E9PA_h0",
+          "ticker": "USDT",
+          "precision": 6,
+          "direction": "in",
+          "amount": "3000000",
+          "feeSats": null,
+          "state": "waiting",
+          "at": 1798376400000,
+          "txid": null,
+          "proposalId": null,
+          "canClose": false
+        },
+        {
+          "id": "m2",
+          "assetId": "rgb:lX~ToKsO-Iup7dJ5-UM794sA-9WD21ge-VHYzBGb-E9PA_h0",
+          "ticker": "USDT",
+          "precision": 6,
+          "direction": "out",
+          "amount": "4000000",
+          "feeSats": "593",
+          "state": "done",
+          "at": 1798367400000,
+          "txid": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "proposalId": "rgb_example",
+          "canClose": false
+        },
+        {
+          "id": "m3",
+          "assetId": "btc",
+          "ticker": "BTC",
+          "precision": 8,
+          "direction": "in",
+          "amount": "100000",
+          "feeSats": null,
+          "state": "done",
+          "at": 1798306400000,
+          "txid": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+          "proposalId": null,
+          "canClose": false
+        }
+      ],
+      "canReceive": true,
+      "canSpend": false,
+      "spendBlockers": [
+        "no_policy"
+      ],
+      "openProposal": null
+    },
+    "phone": {
+      "status": "not_linked",
+      "name": null,
+      "at": null,
+      "assets": [],
+      "movements": []
+    },
+    "policy": null,
+    "oldWallet": {
+      "network": "signet",
+      "confirmedSats": null
+    },
+    "price": {
+      "eurCentsPerBitcoin": "8500000",
+      "at": 1798376400000,
+      "stale": false
+    }
+  },
+  "locked": {
+    "at": 1798376400000,
+    "computer": {
+      "status": "locked",
+      "network": null,
+      "nodeUrl": "http://127.0.0.1:3001",
+      "fix": "unlock",
+      "error": "The RGB wallet is locked",
+      "assets": [],
+      "movements": [],
+      "canReceive": false,
+      "canSpend": false,
+      "spendBlockers": [],
+      "openProposal": null
+    },
+    "phone": {
+      "status": "not_linked",
+      "name": null,
+      "at": null,
+      "assets": [],
+      "movements": []
+    },
+    "policy": {
+      "maxPaymentSats": 100000,
+      "dailyLimitSats": 200000,
+      "maxFeeSats": 2000,
+      "minReserveSats": 0
+    },
+    "oldWallet": {
+      "network": "signet",
+      "confirmedSats": null
+    },
+    "price": {
+      "eurCentsPerBitcoin": "8500000",
+      "at": 1798376400000,
+      "stale": false
+    }
+  },
+  "stopped": {
+    "at": 1798376400000,
+    "computer": {
+      "status": "stopped",
+      "network": null,
+      "nodeUrl": "http://127.0.0.1:3001",
+      "fix": "start",
+      "error": "The RGB node is not running",
+      "assets": [],
+      "movements": [],
+      "canReceive": false,
+      "canSpend": false,
+      "spendBlockers": [],
+      "openProposal": null
+    },
+    "phone": {
+      "status": "not_linked",
+      "name": null,
+      "at": null,
+      "assets": [],
+      "movements": []
+    },
+    "policy": {
+      "maxPaymentSats": 100000,
+      "dailyLimitSats": 200000,
+      "maxFeeSats": 2000,
+      "minReserveSats": 0
+    },
+    "oldWallet": {
+      "network": "signet",
+      "confirmedSats": null
+    },
+    "price": {
+      "eurCentsPerBitcoin": "8500000",
+      "at": 1798376400000,
+      "stale": false
+    }
+  },
+  "notConfigured": {
+    "at": 1798376400000,
+    "computer": {
+      "status": "not_configured",
+      "network": null,
+      "nodeUrl": null,
+      "fix": null,
+      "error": "No RGB node configured",
+      "assets": [],
+      "movements": [],
+      "canReceive": false,
+      "canSpend": false,
+      "spendBlockers": [],
+      "openProposal": null
+    },
+    "phone": {
+      "status": "not_linked",
+      "name": null,
+      "at": null,
+      "assets": [],
+      "movements": []
+    },
+    "policy": {
+      "maxPaymentSats": 100000,
+      "dailyLimitSats": 200000,
+      "maxFeeSats": 2000,
+      "minReserveSats": 0
+    },
+    "oldWallet": {
+      "network": "signet",
+      "confirmedSats": null
+    },
+    "price": {
+      "eurCentsPerBitcoin": "8500000",
+      "at": 1798376400000,
+      "stale": false
+    }
+  },
+  "notTest": {
+    "at": 1798376400000,
+    "computer": {
+      "status": "not_test",
+      "network": "mainnet",
+      "nodeUrl": "http://127.0.0.1:3001",
+      "fix": null,
+      "error": null,
+      "assets": [],
+      "movements": [],
+      "canReceive": false,
+      "canSpend": false,
+      "spendBlockers": [
+        "production"
+      ],
+      "openProposal": null
+    },
+    "phone": {
+      "status": "not_linked",
+      "name": null,
+      "at": null,
+      "assets": [],
+      "movements": []
+    },
+    "policy": {
+      "maxPaymentSats": 100000,
+      "dailyLimitSats": 200000,
+      "maxFeeSats": 2000,
+      "minReserveSats": 0
+    },
+    "oldWallet": {
+      "network": "signet",
+      "confirmedSats": null
+    },
+    "price": {
+      "eurCentsPerBitcoin": "8500000",
+      "at": 1798376400000,
+      "stale": false
+    }
+  },
+  "withoutPrice": {
+    "at": 1798376400000,
+    "computer": {
+      "status": "ready",
+      "network": "mutinynet",
+      "nodeUrl": "http://127.0.0.1:3001",
+      "fix": null,
+      "error": null,
+      "assets": [
+        {
+          "assetId": "btc",
+          "ticker": "BTC",
+          "name": "Bitcoin",
+          "precision": 8,
+          "source": "bitcoin",
+          "contract": null,
+          "verification": null,
+          "spendable": "184200",
+          "incoming": "0",
+          "reserved": "32000"
+        },
+        {
+          "assetId": "rgb:lX~ToKsO-Iup7dJ5-UM794sA-9WD21ge-VHYzBGb-E9PA_h0",
+          "ticker": "USDT",
+          "name": "Tether USD",
+          "precision": 6,
+          "source": "kaleidoswap-test",
+          "contract": {
+            "issued": "1000000000000000",
+            "createdAt": 1796000000000,
+            "imitates": null
+          },
+          "verification": {
+            "method": "catalog",
+            "at": null
+          },
+          "spendable": "21000000",
+          "incoming": "3000000",
+          "reserved": "0"
+        }
+      ],
+      "movements": [
+        {
+          "id": "m1",
+          "assetId": "rgb:lX~ToKsO-Iup7dJ5-UM794sA-9WD21ge-VHYzBGb-E9PA_h0",
+          "ticker": "USDT",
+          "precision": 6,
+          "direction": "in",
+          "amount": "3000000",
+          "feeSats": null,
+          "state": "waiting",
+          "at": 1798376400000,
+          "txid": null,
+          "proposalId": null,
+          "canClose": false
+        },
+        {
+          "id": "m2",
+          "assetId": "rgb:lX~ToKsO-Iup7dJ5-UM794sA-9WD21ge-VHYzBGb-E9PA_h0",
+          "ticker": "USDT",
+          "precision": 6,
+          "direction": "out",
+          "amount": "4000000",
+          "feeSats": "593",
+          "state": "done",
+          "at": 1798367400000,
+          "txid": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "proposalId": "rgb_example",
+          "canClose": false
+        },
+        {
+          "id": "m3",
+          "assetId": "btc",
+          "ticker": "BTC",
+          "precision": 8,
+          "direction": "in",
+          "amount": "100000",
+          "feeSats": null,
+          "state": "done",
+          "at": 1798306400000,
+          "txid": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+          "proposalId": null,
+          "canClose": false
+        }
+      ],
+      "canReceive": true,
+      "canSpend": true,
+      "spendBlockers": [],
+      "openProposal": null
+    },
+    "phone": {
+      "status": "not_linked",
+      "name": null,
+      "at": null,
+      "assets": [],
+      "movements": []
+    },
+    "policy": {
+      "maxPaymentSats": 100000,
+      "dailyLimitSats": 200000,
+      "maxFeeSats": 2000,
+      "minReserveSats": 0
+    },
+    "oldWallet": {
+      "network": "signet",
+      "confirmedSats": null
+    },
+    "price": null
+  }
+}

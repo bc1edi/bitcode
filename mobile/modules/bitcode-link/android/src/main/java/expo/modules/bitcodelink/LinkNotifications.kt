@@ -41,23 +41,27 @@ internal class LinkNotifications(private val context: Context) {
     val (id, text) = when (notice.kind) {
       NoticeKind.ANSWER_READY -> ANSWER_ID to texts.answerReady
       NoticeKind.CONFIRMATION_NEEDED -> CONFIRMATION_ID to texts.confirmationNeeded
+      NoticeKind.PROPOSAL_OPEN -> PROPOSAL_ID to texts.proposalOpen.ifEmpty { return }
       else -> return
     }
-    val notification = builder(UPDATES_CHANNEL, text, notice.chatId)
+    val extra = if (notice.kind == NoticeKind.PROPOSAL_OPEN) EXTRA_PROPOSAL_ID else EXTRA_CHAT_ID
+    val notification = builder(UPDATES_CHANNEL, text, extra to notice.subject)
       .setAutoCancel(true)
       .setPriority(NotificationCompat.PRIORITY_HIGH)
       .build()
-    manager.notify(notice.chatId, id, notification)
+    manager.notify(notice.subject, id, notification)
   }
 
   fun closeConfirmation(chatId: String) = manager.cancel(chatId, CONFIRMATION_ID)
+
+  fun closeProposal(proposalId: String) = manager.cancel(proposalId, PROPOSAL_ID)
 
   fun closeChat(chatId: String) {
     manager.cancel(chatId, ANSWER_ID)
     manager.cancel(chatId, CONFIRMATION_ID)
   }
 
-  fun closeAll() = manager.activeNotifications.filter { it.id == ANSWER_ID || it.id == CONFIRMATION_ID }
+  fun closeAll() = manager.activeNotifications.filter { it.id in UPDATE_IDS }
     .forEach { manager.cancel(it.tag, it.id) }
 
   /** Whether an answer or a confirmation would be shown. A channel not created yet is not blocked. */
@@ -69,27 +73,31 @@ internal class LinkNotifications(private val context: Context) {
   /** Without the permission the service still runs, and Android simply shows nothing. */
   private fun isAllowed() = NotificationManagerCompat.from(context).areNotificationsEnabled()
 
-  private fun builder(channel: String, text: String, chatId: String?): NotificationCompat.Builder {
+  /** `opens` is the extra that tells the app which screen to show. */
+  private fun builder(channel: String, text: String, opens: Pair<String, String>?): NotificationCompat.Builder {
     val open = context.packageManager.getLaunchIntentForPackage(context.packageName)
       ?.addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP)
-      ?.putExtra(EXTRA_CHAT_ID, chatId)
+      ?.apply { opens?.let { (extra, id) -> putExtra(extra, id) } }
     return NotificationCompat.Builder(context, channel)
       .setSmallIcon(R.drawable.bitcode_link_notification)
       .setContentTitle(context.applicationInfo.loadLabel(context.packageManager))
       .setContentText(text)
       .setContentIntent(
         open?.let {
-          // Extras do not tell two pending intents apart, so each chat has its own request code.
-          PendingIntent.getActivity(context, chatId.hashCode(), it, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+          // Extras do not tell two pending intents apart, so each subject has its own request code.
+          PendingIntent.getActivity(context, opens?.second.hashCode(), it, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         }
       )
   }
 
   companion object {
     const val EXTRA_CHAT_ID = "expo.modules.bitcodelink.CHAT_ID"
+    const val EXTRA_PROPOSAL_ID = "expo.modules.bitcodelink.PROPOSAL_ID"
     const val STATUS_ID = 7341
     private const val ANSWER_ID = 7342
     private const val CONFIRMATION_ID = 7343
+    private const val PROPOSAL_ID = 7344
+    private val UPDATE_IDS = setOf(ANSWER_ID, CONFIRMATION_ID, PROPOSAL_ID)
     private const val STATUS_CHANNEL = "bitcode-link-status"
     private const val UPDATES_CHANNEL = "bitcode-link-updates"
   }

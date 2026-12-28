@@ -1,12 +1,21 @@
 import { execFile } from 'node:child_process';
-import { mkdirSync, realpathSync } from 'node:fs';
+import { mkdirSync, realpathSync, rmSync } from 'node:fs';
 import path from 'node:path';
+import { confinedGit } from '../../src/shell-boundary.mjs';
 import { fail } from './primitives.mjs';
 
 const env = { ...process.env, GIT_TERMINAL_PROMPT: '0', GIT_OPTIONAL_LOCKS: '0', LC_ALL: 'C' };
-export function git(cwd, args, { input, maxBuffer = 16 * 1024 * 1024 } = {}) {
+const TIMEOUT_SECONDS = 60;
+
+/**
+ * The agent's shell can write .git, whose configuration and hooks name programs that Git starts.
+ * They run without bitcode's folder and, unless the command talks to a remote, without the network.
+ * `worktree` is the Unattended folder the command works on: it lies inside bitcode's folder.
+ */
+export function git(cwd, args, { input, maxBuffer = 16 * 1024 * 1024, network = false, worktree } = {}) {
   return new Promise((resolve, reject) => {
-    const child = execFile('git', ['-C', cwd, ...args], { env, maxBuffer, timeout: 60_000 }, (error, stdout, stderr) => {
+    const command = confinedGit(['-C', cwd, ...args], cwd, env, { offline: !network, exposed: worktree ? [worktree] : [], seconds: TIMEOUT_SECONDS });
+    const child = execFile(command.file, command.args, { env: command.env, maxBuffer, timeout: (TIMEOUT_SECONDS + 5) * 1000 }, (error, stdout, stderr) => {
       if (error) reject(fail('GIT_FAILED', (stderr || error.message).trim().slice(0, 2000))); else resolve(stdout);
     });
     if (input !== undefined) child.stdin.end(input);
@@ -51,18 +60,22 @@ export const worktreeError = readiness => (readiness === 'no_repo' ? fail('WORKT
 export const init = async root => { if (await isRepoRoot(root)) throw fail('INVALID_PARAMS', 'Already a Git repository'); try { await git(root, ['init', '-b', 'main']); } catch { await git(root, ['init']); } };
 export async function addWorktree(root, dir) {
   const problem = worktreeError(await worktreeReadiness(root)); if (problem) throw problem;
-  mkdirSync(path.dirname(dir), { recursive: true, mode: 0o700 });
+  mkdirSync(dir, { recursive: true, mode: 0o700 });
   const head = (await git(root, ['rev-parse', 'HEAD'])).trim();
-  await git(root, ['worktree', 'add', '--detach', dir, head]);
+  try { await git(root, ['worktree', 'add', '--detach', dir, head], { worktree: dir }); } catch (error) { rmSync(dir, { recursive: true, force: true }); throw error; }
   return { dir, base: head };
 }
 export async function worktreePatch(dir) {
-  await git(dir, ['add', '-A']);
-  return git(dir, ['diff', '--cached', '--binary', '--no-color', 'HEAD']);
+  await git(dir, ['add', '-A'], { worktree: dir });
+  return git(dir, ['diff', '--cached', '--binary', '--no-color', 'HEAD'], { worktree: dir });
 }
 export async function integrateWorktree(root, dir) {
   const patch = await worktreePatch(dir);
   if (patch.trim()) await git(root, ['apply', '--3way', '--whitespace=nowarn', '-'], { input: patch });
   return patch;
 }
-export const removeWorktree = (root, dir) => git(root, ['worktree', 'remove', '--force', dir]);
+// Inside the boundary the folder is a mount point, which Git cannot delete.
+export function removeWorktree(root, dir) {
+  rmSync(dir, { recursive: true, force: true });
+  return git(root, ['worktree', 'remove', '--force', dir]);
+}

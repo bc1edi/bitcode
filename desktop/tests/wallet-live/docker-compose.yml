@@ -1,0 +1,31 @@
+# Throwaway regtest for wallet-ui-smoke.mjs: one chain, one RGB proxy and two RGB Lightning Nodes 0.11.1.
+services:
+  esplora:
+    image: bitcoindevkit/esplora:latest
+    command:
+      - /bin/bash
+      - -lc
+      - |
+        CLI="/root/bitcoin-cli -regtest -rpcuser=admin -rpcpassword=passw"
+        /root/bitcoind -regtest -server -daemon -txindex=1 -fallbackfee=0.0002 -rpcuser=admin -rpcpassword=passw -rpcallowip=0.0.0.0/0 -rpcbind=0.0.0.0
+        until $$CLI getblockchaininfo; do sleep 1; done
+        $$CLI createwallet miner
+        $$CLI generatetoaddress 150 "$$($$CLI -rpcwallet=miner getnewaddress)"
+        exec /root/electrs --network regtest -vv --cookie admin:passw --jsonrpc-import --electrum-rpc-addr=0.0.0.0:60401 --http-addr=0.0.0.0:3002 --cors '*'
+    ports: ["127.0.0.1:26002:3002"]
+  proxy:
+    image: ghcr.io/rgb-tools/rgb-proxy-server:0.4.0
+    environment: { MAX_POW_DIFFICULTY: 0 }
+  node1: &node
+    image: kaleidoswap/rgb-lightning-node:0.11.1
+    command: /data/ --daemon-listening-port 3001 --ldk-peer-listening-port 9735 --disable-authentication --network regtest
+    user: "0:0"
+    volumes: ["node1:/data"]
+    ports: ["127.0.0.1:26101:3001"]
+  node2:
+    <<: *node
+    volumes: ["node2:/data"]
+    ports: ["127.0.0.1:26102:3001"]
+volumes:
+  node1:
+  node2:

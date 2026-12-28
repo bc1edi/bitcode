@@ -166,7 +166,9 @@ test("RGB proposal validates before node calls and binds exact base units across
     ["Node", "02" + "aa".repeat(32)],
     ["Asset", `USDT (${USDT})`],
     ["Amount", "12.5 USDT (12500000 base units)"],
+    ["Delivery cost", "0 sats"],
     ["Network fee", "up to 795 sats (3 sat/vB), paid in BTC"],
+    ["Total in BTC", "up to 795 sats"],
     ["Recipient", "sbc:utxob:_pnvbOef-ljmgfSr-i0bQvnR-qyC1g6i-IU1Lr9O-DKfmoTF-Cm5ty"],
     ["Transport endpoints", "rpcs://proxy.iriswallet.com/0.2/json-rpc"],
     ["Policy version", "1"],
@@ -247,7 +249,7 @@ test("RGB conflicts reserve asset balance across open proposals and live check c
   const x = setup(t, { spendable: 93_000_000 });
   const p1 = await prepareProposal(x.rail, {}, { assetId: USDT, invoice: INVOICE, amount: "60" }, { root: x.root });
   // Same invoice cannot be prepared twice while open
-  await assert.rejects(prepareProposal(x.rail, {}, { assetId: USDT, invoice: INVOICE, amount: "10" }, { root: x.root }), /already has an open or settled proposal/);
+  await assert.rejects(prepareProposal(x.rail, {}, { assetId: USDT, invoice: INVOICE, amount: "10" }, { root: x.root }), /already been used for a payment/);
   // Different invoice exceeding remaining 33 USDT is blocked by conflicts
   await assert.rejects(prepareProposal(x.rail, {}, { assetId: USDT, invoice: INVOICE_2, amount: "40" }, { root: x.root }), /already reserved/);
   // Exact remaining 33 USDT fits
@@ -321,7 +323,7 @@ test("an RGB send without an answer keeps its outcome unknown until one transfer
   await loseAnswer(p);
   await assert.rejects(reconcile(p), /no RGB transfer for this proposal yet/);
   assert.equal(statusOf(p), "unknown");
-  await assert.rejects(prepare(INVOICE), /already has an open or settled proposal/);
+  await assert.rejects(prepare(INVOICE), /already been used for a payment/);
   x.setTransfers([transfer(2, "Settled"), transfer(3, "Failed")]);
   await assert.rejects(reconcile(p), /several transfers/);
   assert.equal(statusOf(p), "unknown");
@@ -515,7 +517,7 @@ test("callTool MCP client, probeRlnNetwork, registry and financeAgentTools work 
 
   assert.equal(isRgbTarget(INVOICE), true);
   assert.equal(isRgbTarget("tb1qxyz"), false);
-  assert.deepEqual(Object.keys(createRails()), ["bitcoin", "lightning", "cashu", "rgb"]);
+  assert.deepEqual(Object.keys(createRails()), ["bitcoin", "lightning", "cashu", "rgb", "rgb-bitcoin"]);
   const tools = financeAgentTools({ mcp: { kaleido: { command: "x" } } }, x.root, { ...createRails(), rgb: x.rail });
   const prepTool = tools.find(tool => tool.name === "finance_prepare_rgb");
   assert.ok(prepTool);
@@ -596,6 +598,15 @@ test("a 0.11 node receives the recipient key, encryption and expiry that kaleido
     encryption: "Required",
     expiration_timestamp: SEALED_EXPIRY,
   }] });
+});
+
+test("a request that fixes an amount is paid with that amount or not at all", async t => {
+  const x = setup(t), pay = (decoded, amount) => prepareProposal(sealedNode(x, decoded).rail, {}, { assetId: USDT, invoice: SEALED_INVOICE, amount }, { root: x.root });
+  const assignment = { type: "Fungible", value: 5_000_000 };
+  for (const decoded of [{ assignment }, { assignment, encryption: undefined }])
+    await assert.rejects(pay(decoded, "20"), { code: "REQUEST_AMOUNT", message: "the request asks for exactly 5 USDT, not 20", details: { amount: "5000000" } });
+  assert.equal(financeStatus({ root: x.root }).proposals.length, 0);
+  assert.equal((await pay({ assignment }, "5")).baseUnits, 5_000_000);
 });
 
 test("a receiver without a bitcoin output gets 1000 sats next to the exact amount", async t => {

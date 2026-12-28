@@ -9,7 +9,7 @@ export const BURN_WORD = 'burnall';
 export const DEFAULT_SETTINGS = {
   v: 1, lang: 'en', theme: 'dark', maxActive: 3, maxLocal: 1, model: null, satModels: {},
   localOnly: false, notifyRuns: true, notifyApprovals: true, snippets: [], transcriptionModel: null, remoteMode: 'off',
-  sideWidth: null, panelWidth: null,
+  sideWidth: null, panelWidth: null, showEuro: true,
 };
 export const DEFAULT_POLICY = { version: 1, commands: [], network: { destinations: [] } };
 export const TTL = {
@@ -99,6 +99,7 @@ export const fileVersion = file => {
 };
 
 export const commandArgv = command => {
+  if (typeof command !== 'string' || /[\r\n]/.test(command.trim())) return null;
   const c = normalizeCommand(command);
   return !c || /[|&;<>()`$\\\n\r'"*?~{}[\]]/.test(c) ? null : c.split(' ');
 };

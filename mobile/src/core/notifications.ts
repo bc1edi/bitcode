@@ -8,6 +8,7 @@ const TEXTS: Record<'it' | 'en', NotificationTexts> = {
     reconnecting: 'Riconnessione al computer',
     answerReady: 'Risposta pronta',
     confirmationNeeded: 'Serve la tua conferma sul computer',
+    proposalOpen: 'C\'è una proposta di pagamento da controllare',
   },
   en: {
     channelStatus: 'Connection',
@@ -16,6 +17,7 @@ const TEXTS: Record<'it' | 'en', NotificationTexts> = {
     reconnecting: 'Reconnecting to the computer',
     answerReady: 'Answer ready',
     confirmationNeeded: 'Your confirmation is needed on the computer',
+    proposalOpen: 'There is a payment proposal to check',
   },
 };
 

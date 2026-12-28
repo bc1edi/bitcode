@@ -35,11 +35,11 @@ test('expired and discarded reviews cannot be sent', async () => {
   assert.equal((await engine.balances()).value[0].spendable, '5000');
 });
 
-test('an asset needs sats too, and a namesake is refused', async () => {
+test('an asset needs sats too, and one the engine does not hold is refused', async () => {
   const { engine } = createFakeEngine({ phase: 'ready', sats: '100', usdt: '2000000' });
   const send = { ...toBob, assetId: assets.usdt.id, amount: '1000000' };
   assert.equal((await engine.prepareSend(send)).code, 'INSUFFICIENT_SATS');
-  assert.equal((await engine.prepareSend({ ...send, assetId: assets.namesake.id })).code, 'ASSET_UNKNOWN');
+  assert.equal((await engine.prepareSend({ ...send, assetId: 'rgb:never-seen' })).code, 'ASSET_UNKNOWN');
 });
 
 test('a send in doubt stays in the history without a transaction id', async () => {

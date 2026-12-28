@@ -1,6 +1,6 @@
-import { Stack, useRouter } from 'expo-router';
+import { Stack, usePathname, useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { Modal, View } from 'react-native';
 import { BitcodeProvider } from '../core/BitcodeProvider';
 import { useBitcode } from '../core/context';
@@ -30,6 +30,8 @@ function Routes() {
   const isWalletOpen = phase === undefined || phase === 'ready' || phase === 'unconfirmed';
   const canPay = phase === undefined || phase === 'ready';
   const router = useRouter();
+  const pathname = useRef('/');
+  pathname.current = usePathname();
   const open = state.ready && state.linked;
   const isReduced = useReducedMotion();
   const isJustLinked = useLinkedMoment(state.pairing.step);
@@ -39,8 +41,9 @@ function Routes() {
 
   useEffect(() => {
     if (!open) return;
-    const subscription = nativeLink.addListener('onNotificationOpened', ({ chatId }) => {
-      router.push({ pathname: '/chat/[chatId]', params: { chatId } });
+    const subscription = nativeLink.addListener('onNotificationOpened', (opened) => {
+      if ('chatId' in opened) router.push({ pathname: '/chat/[chatId]', params: { chatId: opened.chatId } });
+      else if (pathname.current !== '/wallet/proposal') router.push('/wallet/proposal');
     });
     return () => subscription.remove();
   }, [open, router]);
@@ -67,12 +70,18 @@ function Routes() {
           </Stack.Protected>
           <Stack.Protected guard={phase === undefined || phase === 'none'}>
             <Stack.Screen name="wallet/restore" />
+            <Stack.Screen name="wallet/restore-computer" />
           </Stack.Protected>
           <Stack.Protected guard={isWalletOpen}>
             <Stack.Screen name="wallet/movements" />
             <Stack.Screen name="wallet/movement/[id]" />
             <Stack.Screen name="wallet/backup" />
             <Stack.Screen name="wallet/settings" />
+            <Stack.Screen name="wallet/proposal" />
+          </Stack.Protected>
+          <Stack.Protected guard={isWalletOpen && state.linked}>
+            <Stack.Screen name="wallet/desktop" />
+            <Stack.Screen name="wallet/copy-password" />
           </Stack.Protected>
         </Stack>
       </View>

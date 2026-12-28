@@ -12,9 +12,9 @@ import { useWallet } from '../../ui/wallet/WalletProvider';
 import type { SendReview } from '../../wallet/types.ts';
 import { AmountFact, FeeFact, StateFact } from './PaymentFacts';
 
-export type OutcomeProps<Txid = string> = { review: SendReview; txid: Txid; onWallet(): void; onMovement(id: string): void };
+type SentProps = { review: SendReview; txid: string; onWallet(): void; onMovement(id: string): void };
 
-export default function Sent({ review, txid, onWallet, onMovement }: OutcomeProps) {
+export default function Sent({ review, txid, onWallet, onMovement }: SentProps) {
   const t = useWalletText();
   const { state } = useWallet();
   const isBitcoin = review.asset.id === 'btc';
@@ -30,7 +30,7 @@ export default function Sent({ review, txid, onWallet, onMovement }: OutcomeProp
       <Text tone="secondary">{t(isBitcoin ? 'sent_body' : 'sent_tokenBody')}</Text>
       <View style={styles.facts}>
         <Group>
-          <AmountFact review={review} />
+          <AmountFact asset={review.asset} amount={review.amount} />
           <FeeFact feeSats={review.feeSats} />
           <StateFact state={movement?.state ?? 'pending'} />
         </Group>

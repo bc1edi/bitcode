@@ -10,21 +10,27 @@
       "ticker": "BTC",
       "name": "Bitcoin",
       "precision": 8,
-      "source": "bitcoin"
+      "source": "bitcoin",
+      "issued": null,
+      "createdAt": null
     },
     "usdt": {
       "id": "rgb:test-usdt",
       "ticker": "USDT",
       "name": "Tether USD",
       "precision": 6,
-      "source": "kaleidoswap-test"
+      "source": "kaleidoswap-test",
+      "issued": null,
+      "createdAt": null
     },
     "namesake": {
       "id": "rgb:test-namesake",
       "ticker": "USDT",
       "name": "Tether USD",
       "precision": 6,
-      "source": "unknown"
+      "source": "unknown",
+      "issued": "10000000000",
+      "createdAt": 1798300000000
     }
   }
 }

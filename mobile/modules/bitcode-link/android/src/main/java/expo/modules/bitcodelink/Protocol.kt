@@ -12,6 +12,8 @@ internal const val TOKEN_BYTES = 32
 
 private val OCTET = Regex("0|[1-9][0-9]{0,2}")
 private val CHAT_ID = Regex("[A-Za-z0-9_-]{1,128}")
+internal const val PROPOSAL_ID_FORMAT = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"
+private val PROPOSAL_ID = Regex(PROPOSAL_ID_FORMAT)
 
 internal fun sha256(bytes: ByteArray): ByteArray = MessageDigest.getInstance("SHA-256").digest(bytes)
 
@@ -29,6 +31,8 @@ internal fun isPrivateIPv4(host: String): Boolean {
 }
 
 internal fun isChatId(text: String): Boolean = CHAT_ID.matches(text)
+
+internal fun isProposalId(text: String): Boolean = PROPOSAL_ID.matches(text)
 
 internal object Statements {
   fun pairing(fingerprint: String, code: String, publicKey: String): ByteArray =
@@ -65,4 +69,4 @@ internal data class EventId(val epoch: String, val sequence: Long) {
 
 /** The route as it may appear in logs, without ids. */
 internal fun routePattern(path: String): String =
-  path.substringBefore('?').replace(Regex("^/(chats|runs)/[^/]+"), "/$1/:id")
+  path.substringBefore('?').replace(Regex("^/(chats|runs|wallet/proposals)/[^/]+"), "/$1/:id")

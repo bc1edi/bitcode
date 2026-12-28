@@ -1,6 +1,6 @@
 # bitcode: full reference
 
-A terminal coding and Bitcoin agent, written in Node.js ESM. CLI and Desktop share one version (`1.3.1`; see [CHANGELOG.md](../CHANGELOG.md) and [docs/releases/1.0.md](releases/1.0.md)). All financial operations run on test networks only until an external security review is completed.
+A terminal coding and Bitcoin agent, written in Node.js ESM. CLI and Desktop share one version (`1.4.0`; see [CHANGELOG.md](../CHANGELOG.md) and [docs/releases/1.0.md](releases/1.0.md)). All financial operations run on test networks only until an external security review is completed.
 
 ## Install and run
 
@@ -79,12 +79,13 @@ and `session list`.
 
 ## Financial proposals (test networks only)
 
-The unified finance engine (`src/finance/engine.mjs`) supports four rails, all restricted to test networks:
+The unified finance engine (`src/finance/engine.mjs`) supports five rails, all restricted to test networks:
 
 - Bitcoin on-chain: signet, testnet and testnet4, through an explicitly configured local Esplora-compatible HTTP endpoint in `bitcoin.esploraUrl`. Mainnet, remote indexers and implicit public endpoints are refused.
 - Lightning: the LND node in `config.lightning`, when its `getinfo` reports a test network (signet, which includes Mutinynet, testnet or regtest). Paying needs a macaroon that can send payments.
 - Cashu: verified test mints (`send` ecash token emission and `melt` BOLT11 invoice payment). Mainnet mints and mainnet invoices are refused, and emitted bearer tokens (`cashuA...`, `cashuB...`) and proof secrets are redacted in `src/secrets.mjs` and excluded from `audit.jsonl` and broadcast events.
 - RGB: verified test RGB Lightning Nodes via `kaleido-mcp` (`/networkinfo` proof, blinded `utxob` recipients, and witness `wvout` recipients from node 0.11). Bitcode converts display amounts into exact `BigInt` base units using authoritative asset precision from the node and verifies spendable balance before preparation. A `wvout` receiver has no bitcoin output ready for the asset, so the sender adds 1,000 sats that stay with the receiver. The review shows them apart from the invoice amount, and they count toward the spending limits.
+- BTC of the RGB node: payments prepared on the Wallet page of Desktop. The terminal can review, execute and reconcile them, but not prepare them.
 
 Keep `BITCODE_HOME` outside the project workspace. Both CLI `/undo` (`src/checkpoint.mjs`) and Desktop timeline snapshots/reverts exclude `.bitcode`, `finance/{state.json,audit.jsonl,lock}`, secret directories (`.aws`, `.ssh`, `.gnupg`), and `BITCODE_HOME`, so rolling back code edits cannot resurrect approvals or spending budgets.
 
@@ -98,6 +99,7 @@ bitcode finance prepare cashu send <amount-sats> [locktime-seconds]
 bitcode finance prepare cashu melt <bolt11-invoice> [max-fee-sats]
 bitcode finance prepare <rgb-invoice> <asset-id> <amount>
 bitcode finance status
+bitcode finance wallet                       # balances and activity of the test RGB node
 bitcode finance execute <full-proposal-id>
 bitcode finance reconcile <full-proposal-id>
 bitcode finance recover <full-proposal-id>   # interrupted execution only
@@ -106,9 +108,25 @@ bitcode finance unlock                       # stale lock inspection and removal
 
 `prepare` selects the rail from its arguments. `execute` shows the canonical proposal fields (`src/finance/review.mjs`: rail, network, wallet/node/mint, asset or amount, fee or fee limit, recipient, policy version, expiry and proposal ID) and requires the full proposal ID typed in a terminal (or confirmed in the Desktop review card with `ui:\d+` origin). Each approval is used once under a cross-process lock (`BITCODE_HOME/finance/lock`) after an `approved` event is fsynced to `BITCODE_HOME/finance/audit.jsonl`.
 
-The agent's `wallet_send`, `ln_invoice_pay`, `cashu_send`, `cashu_melt`, and RGB `send_asset` tools only prepare proposals through this path and return the proposal ID. A one-shot run (`-p`) can prepare a proposal but never approves a tool that moves value; `--allow-payments` was removed. Desktop shows the same canonical fields in its Bitcoin, Lightning, Cashu, and RGB review cards.
+The agent's `wallet_send`, `ln_invoice_pay`, `cashu_send`, `cashu_melt`, and RGB `send_asset` tools only prepare proposals through this path and return the proposal ID. A one-shot run (`-p`) can prepare a proposal but never approves a tool that moves value; `--allow-payments` was removed. Desktop reviews BTC and RGB payments of the RGB node on the Wallet page, and Lightning and Cashu payments under **Other protocols**. The wallet of a linked phone does not use this engine: its payments are reviewed and signed on the phone ([The wallet in the Android app](mobile-wallet.md)).
 
-For local model assistance, run `bitcode --finance -m ollama/<installed-model> -p "prepare 10000 sats to <testnet-address>"`. This fresh one-shot session exposes only `finance_status` and the configured `finance_prepare*` tools (`finance_prepare`, `finance_prepare_invoice`, `finance_prepare_cashu_send`, `finance_prepare_cashu_melt`, `finance_prepare_rgb`), with no plugins, shell, file tools, `web_search`, payment execution, or model fallback, and saves no transcript. It requires a loopback HTTP model endpoint. The model's proposal is not human approval; execute it separately with `bitcode finance execute <id>` or Desktop.
+### Tokens and the RGB node wallet
+
+`bitcode finance wallet` reads the same balances and movements as the Wallet page of Desktop, through the same code (`src/rgb/wallet.mjs`). It needs `RLN_NODE_URL` in the RGB MCP server and refuses nodes outside the test networks. Piped output and `--json` follow the shape in `docs/plans/desktop-wallet-contract.md`, plus exact amounts in `display` and the state of each token in `check`. The network keeps the name the node reports: only Desktop compares its height with Mutinynet.
+
+The issuer of a token chooses its ticker and name. bitcode removes invisible characters, limits their length and shows the full contract ID. A token outside the catalog is counted in "tokens", never in the unit its ticker claims, and has one of these states:
+
+- `asset to verify`: nobody has compared its ID yet.
+- `created by this node`: the node lists its issuance.
+- `verified by its ID`: a person compared the ID in Desktop. It reads `ID compared` when the name imitates another asset.
+
+If the ticker or name looks like USDT or BTC, the warning stays after the comparison. The terminal and the agent read the comparisons from `BITCODE_HOME/desktop/verified-tokens.json`; only the Desktop window has a command to write them. The agent gets these facts in the RGB asset list, in the payment proposal and in `finance_wallet`.
+
+Before an RGB payment, `execute` shows the state of the token, the delivery cost, the highest network fee and the highest total in BTC. `finance prepare` returns the same figures in `review`.
+
+A payment with an unknown outcome that the node does not list can be closed after one hour, but only on the Wallet page of Desktop. A shell command can give itself a terminal, for example with `script`, so the CLI cannot prove that a person is typing. `bitcode finance reconcile <id>` still looks the payment up.
+
+For local model assistance, run `bitcode --finance -m ollama/<installed-model> -p "prepare 10000 sats to <testnet-address>"`. This fresh one-shot session exposes only `finance_status`, `finance_wallet` (when an RGB node is configured) and the configured `finance_prepare*` tools (`finance_prepare`, `finance_prepare_invoice`, `finance_prepare_cashu_send`, `finance_prepare_cashu_melt`, `finance_prepare_rgb`), with no plugins, shell, file tools, `web_search`, payment execution, or model fallback, and saves no transcript. It requires a loopback HTTP model endpoint. The model's proposal is not human approval; execute it separately with `bitcode finance execute <id>` or Desktop.
 
 This path does not yet provide OS-isolated signing or a WDK wallet backend. Taproot Assets, CoinJoin and `btc_broadcast` still use per-call approval and do not go through the proposal engine. Use only testnet funds until the external security review (`docs/security-audit-1.0.md`) is completed.
 
@@ -246,8 +264,9 @@ Liquid, CoinJoin and Wavelength capabilities.
 `permissions.mode` accepts `suggest`, `auto-edit` (default), or `full-auto`.
 In `auto-edit`, file writes inside the initial project root are approved, while
 shell commands need confirmation unless they are in a narrow read-only grammar
-or exactly match `permissions.allow`. `full-auto` runs shell tools in a
-Bubblewrap sandbox (project root and `/tmp` writable, network disabled); if it
+(known options only, no globs, no paths outside the project) or exactly match
+`permissions.allow`. Writes under `.git` always need confirmation. `full-auto` runs shell tools in a
+Bubblewrap sandbox (project root and `/tmp` writable, home folder hidden, network disabled); if it
 is unavailable bitcode falls back to `auto-edit`. `--read-only` always wins and
 `--yolo` remains an alias for `--permission full-auto`. Built-in financial
 tools still require confirmation, and one-shot mode never approves them.
@@ -255,13 +274,91 @@ Plugins can mark their tools `financial: true` to use the same gate. This gate
 is tool policy, not an OS sandbox: shell commands and trusted plugins can
 access the user's machine and must only perform authorized work.
 
+### What agent commands cannot reach
+
+On Linux with Bubblewrap, in every permission mode, `bash`, `exec_command` and the
+Git calls bitcode makes for a project run where these are hidden:
+
+- `BITCODE_HOME`, also through links and other mounts of the same folder.
+- The files the configuration points to: LND and tapd macaroons (with the other
+  `.macaroon` files in the same folder), `wavelength.dataDir`, `cashu.workDir`,
+  Bitcoin Core cookies. `~/.kaleido` is hidden too.
+- Processes started outside the command, the session bus, the private socket of
+  systemd, tmux and screen sessions, and the sockets of Docker, Podman, LXD and libvirt.
+
+The network, your files, `ssh`, `git` and `npm` keep working. The file tools
+refuse the same private paths. A `bitcode` command started by the agent stops with
+a message that asks you to run it in your terminal.
+
+These stop working in agent commands:
+
+| What | Why |
+| --- | --- |
+| `docker`, `docker compose`, `podman`, `lxc`, `virsh` | Access to their socket is access to every file |
+| `sudo`, `su`, `pkexec`, `crontab`, `at` | Bubblewrap turns off setuid and setgid programs |
+| `systemctl --user`, `systemd-run --user`, notifications, the system keyring (also a `gh` or Git login saved there) | They use the session bus |
+| `ps`, `kill`, `pkill` or `lsof` on processes from outside or from an earlier command | Each command has its own process list; use `exec_command` and `terminate_process` for servers |
+| Your own tmux, screen and Emacs server sessions | They run what they receive |
+| Files kept in `XDG_RUNTIME_DIR` between two commands | The folder is new for each command |
+| Chrome's own sandbox, Flatpak, Snap, rootless Podman and nested Bubblewrap, where the system limits user namespaces (Ubuntu) | A namespace cannot open another one |
+| `lncli` and `bitcoin-cli` with the credentials listed above, `kaleido` | The credentials are hidden |
+| A project inside `BITCODE_HOME`, for example a plugin | Its folder is hidden |
+
+To give agent commands Docker or the desktop session again, list them in
+`shell.hostAccess`: `["docker", "desktop-session"]`. Either one lets a command start
+programs outside the boundary, so it can reach the wallet. `bitcode doctor` says when
+they are on.
+
+Desktop runs its own Git commands inside the same boundary, because the agent's shell can
+write `.git/config` and hooks, which name programs for Git to start. Your hooks, filters
+and GPG or SSH signatures keep working. Unattended worktrees live in `BITCODE_HOME`, and
+each Git command sees only the one it works on. Two things change:
+
+- Only fetch, pull and push have the network. A hook that downloads something, a Git LFS
+  file missing on this machine or a missing object of a partial clone fails elsewhere, for
+  example in a commit or a branch switch. Add `"git-network"` to `shell.hostAccess` to give
+  the network to all of them, or run the command in your terminal.
+- A login saved in the system keyring is not found by fetch, pull and push over HTTPS. Use
+  SSH, a credential helper that keeps a file, your terminal, or `"desktop-session"`.
+
+bitcode itself opens some files of a project: plans, commands, skills, `AGENTS.md`,
+manifests such as `package.json`, `@path` mentions, attachments and checkpoints. It skips
+one that is private to bitcode or leads outside the project through a link, and prints a
+short notice. Links that stay inside the project work. `AGENTS.md` can also be a link to a
+Markdown file elsewhere, which is common for shared instructions. Other targets are refused,
+because a cloned repository could otherwise send a key or a credentials file to the model.
+
+The boundary has limits:
+
+- A local node that accepts requests without credentials can be called directly over
+  the network. An RGB Lightning Node started without authentication is one, and it can
+  send payments without bitcode. In Desktop this applies to programs that Git starts
+  during fetch, pull and push.
+- A command can change files you or your programs run later, such as `~/.bashrc`, a
+  program in `~/.local/bin` or a script that a running watcher reloads. Those run
+  outside the boundary. Hooks and settings in `.git` are among them when you use Git in
+  your own terminal or editor.
+- Other local services that run commands for whoever connects are still reachable, for
+  example an SSH server on this machine, Docker over TCP, an open debugging port or an X11 display.
+- A hard link looks like an ordinary file, so bitcode reads it. An agent command inside the
+  boundary cannot make one to a private file.
+- A `BITCODE_HOME` that is itself a symbolic link can be replaced. Use a real folder.
+- Plugins and MCP servers run outside the boundary.
+
+Where Bubblewrap cannot run (macOS, Windows, some AppArmor rules, containers, or
+bitcode running as root), commands have your full access, as before. bitcode says so on
+standard error when it starts, and in `bitcode doctor`. There, a one-shot run without
+`--permission` approves shell commands without asking; `--read-only` or
+`--permission suggest` prevents it.
+
 Commands started by `bash` and `exec_command` do not inherit credentials:
 every provider's `keyEnv` and any variable whose name contains `API_KEY`,
 `TOKEN`, `SECRET`, `PASSWORD`, `PASSPHRASE`, `CREDENTIAL`,
 `PRIVATE_KEY`, `MACAROON`, `MNEMONIC` or `SEED` is removed from their
 environment. List names a command really needs in `shell.envPassthrough`
 (for example `["NPM_TOKEN"]`); provider keys are removed even when listed.
-`SSH_AUTH_SOCK` is kept, so Git over SSH keeps working.
+`SSH_AUTH_SOCK` is kept, so Git over SSH keeps working. `DBUS_SESSION_BUS_ADDRESS` is
+removed inside the boundary described above.
 
 Tool results pass through a redaction step before the model, hooks, the
 interface or a saved session sees them. It replaces private keys (WIF,

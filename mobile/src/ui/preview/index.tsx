@@ -18,31 +18,50 @@ import Pairing from '../../screens/Pairing';
 import Scan from '../../screens/Scan';
 import Settings from '../../screens/Settings';
 import Welcome from '../../screens/Welcome';
+import Backup from '../../screens/wallet/Backup';
+import Balance from '../../screens/wallet/Balance';
+import CopyPassword from '../../screens/wallet/CopyPassword';
+import Desktop from '../../screens/wallet/Desktop';
+import Proposal from '../../screens/wallet/Proposal';
+import WalletSettings from '../../screens/wallet/WalletSettings';
 import { Button } from '../Button';
 import { Screen } from '../Screen';
 import { useAnnouncements } from '../useAnnouncements';
 import { LONG_ANSWER, models } from './data';
 import { baseState, scenes, type SceneName } from './scenes';
+import Restore from '../../screens/wallet/Restore';
+import Restored from '../../screens/wallet/Restored';
+import RestoreFromComputer from '../../screens/wallet/RestoreFromComputer';
+import type { RemoteCopy } from '../../wallet/share/copies.ts';
+import type { WalletShareState } from '../../wallet/share/share.ts';
+import { useWalletShare } from '../wallet/WalletShareProvider';
+import { WalletPreview } from './WalletPreview';
+import { walletScenes, type WalletSceneName } from './walletScenes.ts';
 
 const ok: Result = { ok: true, value: undefined };
 const wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 const STREAM_STEP = 40;
 const STREAM_MS = 80;
 
+type AnyScene = SceneName | WalletSceneName;
+const isWalletScene = (name: string): name is WalletSceneName => Object.hasOwn(walletScenes, name);
+const stateOf = (name: AnyScene) => (isWalletScene(name) ? (walletScenes[name].screen === 'chat' ? scenes.chat.state : {}) : scenes[name].state);
+const walletOf = (name: AnyScene | null): { share: WalletShareState; remote?: RemoteCopy[] | string } => walletScenes[name && isWalletScene(name) ? name : 'desktopOff'];
+
 function Gallery() {
   const url = useLinkingURL();
-  const [scene, setScene] = useState<SceneName | null>(null);
+  const [scene, setScene] = useState<AnyScene | null>(null);
   const [state, setState] = useState<BitcodeState>(baseState);
   const stream = useRef<ReturnType<typeof setInterval>>(undefined);
 
   const change = (next: Partial<BitcodeState>) => setState((current) => ({ ...current, ...next }));
   const changeChat = (next: (open: OpenChat) => Partial<OpenChat>) =>
     setState((current) => (current.openChat ? { ...current, openChat: { ...current.openChat, ...next(current.openChat) } } : current));
-  const open = (name: SceneName | null, settings: Partial<BitcodeState['settings']> = {}) => {
+  const open = (name: AnyScene | null, settings: Partial<BitcodeState['settings']> = {}) => {
     clearInterval(stream.current);
     setScene(name);
     setState((current) => {
-      const next = { ...baseState, ...(name ? scenes[name].state : null) };
+      const next = { ...baseState, ...(name ? stateOf(name) : null) };
       return { ...next, settings: { ...next.settings, theme: current.settings.theme, language: current.settings.language, ...settings } };
     });
     if (name !== 'chatStreaming') return;
@@ -60,7 +79,7 @@ function Gallery() {
   useEffect(() => {
     if (!url) return;
     const values = Object.fromEntries((url.split('?')[1] ?? '').split('&').map((pair) => pair.split('=')));
-    const name = values.scene in scenes ? (values.scene as SceneName) : null;
+    const name = values.scene in scenes || values.scene in walletScenes ? (values.scene as AnyScene) : null;
     opener.current(name, { language: values.language ?? 'system', theme: values.theme ?? 'system' });
   }, [url]);
 
@@ -127,7 +146,7 @@ function Gallery() {
     <SafeAreaProvider>
       <BitcodeContext value={{ state, actions }}>
         <Announcer />
-        {scene ? <Scene key={scene} name={scene} open={open} /> : <Index open={open} />}
+        <WalletPreview key={scene} share={walletOf(scene).share} remote={walletOf(scene).remote}>{scene ? <Scene name={scene} open={open} /> : <Index open={open} />}</WalletPreview>
       </BitcodeContext>
     </SafeAreaProvider>
   );
@@ -138,13 +157,13 @@ function Announcer() {
   return null;
 }
 
-type Open = (name: SceneName | null) => void;
+type Open = (name: AnyScene | null) => void;
 
 function Index({ open }: { open: Open }) {
   return (
     <Screen>
       <ScrollView contentContainerStyle={{ padding: 16, gap: 8 }}>
-        {(Object.keys(scenes) as SceneName[]).map((name) => (
+        {([...Object.keys(walletScenes), ...Object.keys(scenes)] as AnyScene[]).map((name) => (
           <Button key={name} label={name} onPress={() => open(name)} />
         ))}
       </ScrollView>
@@ -152,9 +171,29 @@ function Index({ open }: { open: Open }) {
   );
 }
 
-function Scene({ name, open }: { name: SceneName; open: Open }) {
+function Scene({ name, open }: { name: AnyScene; open: Open }) {
+  const { restored } = useWalletShare().state;
   const leave = () => open(null);
-  switch (scenes[name].screen) {
+  const toProposal = () => open('proposal');
+  switch (isWalletScene(name) ? walletScenes[name].screen : scenes[name].screen) {
+    case 'balance':
+      return <Balance onReceive={leave} onSend={leave} onMovements={leave} onMovement={leave} onBackup={() => open('copyOutdated')} onProposal={toProposal} onSettings={() => open('walletSettings')} />;
+    case 'walletSettings':
+      return <WalletSettings onBack={leave} onBackup={() => open('copyCurrent')} onDesktop={() => open('desktopOn')} onServer={leave} onApp={leave} onErased={leave} />;
+    case 'desktop':
+      return <Desktop onBack={leave} onCopyPassword={() => open('copyPassword')} onCopy={() => open('copyCurrent')} onProposal={toProposal} />;
+    case 'copyPassword':
+      return <CopyPassword onBack={leave} onDone={() => open('desktopOn')} />;
+    case 'backup':
+      return <Backup onBack={leave} onCopyPassword={() => open('copyPassword')} />;
+    case 'restore':
+      return <Restore onBack={leave} onComputer={() => open('restoreCopies')} onRestored={leave} />;
+    case 'restoreFromComputer':
+      return <RestoreFromComputer onBack={() => open('restore')} onLink={() => open('scan')} onRestored={() => open('restored')} />;
+    case 'restored':
+      return restored && <Restored {...restored} onWallet={leave} onDesktop={() => open('desktopOff')} />;
+    case 'proposal':
+      return <Proposal onBack={leave} onWallet={leave} onChat={() => open('chatProposal')} onMovement={leave} />;
     case 'welcome':
       return <Welcome onScan={() => open('scan')} />;
     case 'scan':
@@ -164,7 +203,7 @@ function Scene({ name, open }: { name: SceneName; open: Open }) {
     case 'chats':
       return <Chats isOnTop onOpenChat={() => open('chat')} onNewChat={() => open('newChat')} onSettings={() => open('settings')} />;
     case 'chat':
-      return <Chat onBack={leave} />;
+      return <Chat onBack={leave} onProposal={toProposal} />;
     case 'newChat':
       return <NewChat onBack={leave} onCreated={() => open('chatEmpty')} />;
     case 'settings':

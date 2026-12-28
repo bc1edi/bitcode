@@ -1,4 +1,3 @@
-import { writeFileSync } from "node:fs";
 import path from "node:path";
 import { agentLimits } from "../agent.mjs";
 import { agentsDir, findAgent } from "../agents.mjs";
@@ -11,6 +10,7 @@ import { compactContext, contextStats, loadSkills } from "../context.mjs";
 import { expandMentions } from "../mentions.mjs";
 import { latestPlan, savePlan } from "../plans.mjs";
 import { PROFILES } from "../project.mjs";
+import { writeProjectFile } from "../project-files.mjs";
 import { providerHealth } from "../providers.mjs";
 import { isMutating } from "../runtime.mjs";
 import { satLang } from "../sat-states.mjs";
@@ -468,9 +468,9 @@ function slashSession(rest, ctx) {
       // flush current in-memory state to disk, then serialize it
       saveSession(cwd, { id: ctx.session.id, model: ctx.getActive().spec, network: ctx.network, messages: ctx.messages, name: ctx.session.name, satId: ctx.session.satId });
       const content = exportSession(cwd, ctx.session.id, format);
-      const file = path.join(cwd, `bitcode-session-${ctx.session.id}.${format}`);
-      writeFileSync(file, content);
-      out(t.ok(`exported → ${file}`));
+      const name = `bitcode-session-${ctx.session.id}.${format}`;
+      writeProjectFile(cwd, name, content);
+      out(t.ok(`exported → ${path.join(cwd, name)}`));
     } catch (err) { out(t.danger(`export failed: ${err.message}`)); }
     return;
   }

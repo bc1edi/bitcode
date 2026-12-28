@@ -30,6 +30,13 @@ class ProtocolTest {
   }
 
   @Test
+  fun onlyAWholeProposalIdIsAccepted() {
+    val id = "3f0c2a52-6f0e-4f0a-9d57-1c6e0f6b2a11"
+    assertTrue(isProposalId(id))
+    listOf("", id.uppercase(), id.dropLast(1), "$id/outcome", "chat-1").forEach { assertFalse(it, isProposalId(it)) }
+  }
+
+  @Test
   fun sessionStatementMatchesTheExample() {
     val session = signing.getJSONObject("session")
     val fields = session.getJSONObject("fields")
@@ -91,6 +98,8 @@ class ProtocolTest {
     assertEquals("/chats/:id/messages", routePattern("/chats/2026-12-23T19-40-11-204Z-a1b2c3/messages"))
     assertEquals("/runs/:id/cancel", routePattern("/runs/2f6b8f0e/cancel"))
     assertEquals("/events", routePattern("/events?chat=abc"))
+    assertEquals("/wallet/backup", routePattern("/wallet/backup?copy=c_3925a19d3768aafaf12bd48c7d69e631"))
+    assertEquals("/wallet/proposals/:id/outcome", routePattern("/wallet/proposals/7b1f0c52-6a3d-4e8f-9c21-0d4e5f6a7b8c/outcome"))
   }
 
   private fun verifies(statement: ByteArray, signature: String): Boolean {

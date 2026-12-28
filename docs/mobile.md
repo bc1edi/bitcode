@@ -7,7 +7,8 @@ The Android app is a remote control for bitcode Desktop on your home network. Th
 agent, the models, your files and the wallets of Desktop stay on the computer. The phone
 shows your chats and lets you write to them.
 
-The chats need bitcode Desktop 1.2.0 or later. The APK and the Desktop packages
+The chats need bitcode Desktop 1.2.0 or later. Sharing the phone wallet with Desktop
+needs 1.4.0 or later on both. The APK and the Desktop packages
 are in the [releases](https://github.com/bc1edi/bitcode/releases).
 
 ## What it does
@@ -28,9 +29,12 @@ and Italian.
 
 ## What it does not do
 
-You cannot approve or deny anything from the phone. File changes, commands,
-payments and the other requests are decided on the computer; the phone only says
-how many are waiting and of what kind.
+You cannot approve or deny the requests of the computer from the phone. File changes,
+commands, payments from the wallets of Desktop and the other requests are decided on
+the computer; the phone only says how many are waiting and of what kind. Payments
+from the phone's own wallet are the opposite: the agent can
+[propose one](mobile-wallet.md#payments-proposed-by-the-agent), if you allow it, and
+only the phone can sign it.
 
 The phone does not receive your files, diffs, tool output or model reasoning, and
 it has no wallet, node or settings pages for the computer. It cannot choose the
@@ -66,8 +70,8 @@ settings of Desktop, so it can also be a cloud model; the app says so when it is
 
 ## Install the APK
 
-Download `bitcode-android-1.3.0-arm64-v8a.apk` and `SHA256SUMS-android` from the
-[release](https://github.com/bc1edi/bitcode/releases/tag/v1.3.0), then check the
+Download `bitcode-android-1.4.0-arm64-v8a.apk` and `SHA256SUMS-android` from the
+[release](https://github.com/bc1edi/bitcode/releases/tag/v1.4.0), then check the
 file:
 
 ```sh
@@ -91,7 +95,7 @@ npm run build:apk -- --debug-sign
 The build installs no missing SDK parts. If it stops because one is missing,
 install it with the SDK manager, or add `--sdk-download`.
 
-The file is `artifacts/mobile/bitcode-android-1.3.0-arm64-v8a-debug-signed.apk`,
+The file is `artifacts/mobile/bitcode-android-1.4.0-arm64-v8a-debug-signed.apk`,
 for the 64-bit ARM processor of current phones. For an emulator on a PC add
 `--abi x86_64`. `--debug-sign` signs with the public debug key of the Expo
 template: use this APK to try the app, not to distribute it. Without the option
@@ -139,8 +143,10 @@ not need a new code.
 notification, "Connected to the computer" or "Reconnecting to the computer", and
 on Android 13 or later asks for permission to send notifications.
 
-The app sends two kinds of notification: "Answer ready" and "Your confirmation is
-needed on the computer". Neither contains chat text or the name of a chat. A run
+The app sends three kinds of notification: "Answer ready", "Your confirmation is
+needed on the computer" and, if you accept payment proposals, "There is a payment
+proposal to check". None contains chat text, the name of a chat, an amount or a
+recipient. A run
 that fails or is stopped does not notify you.
 
 To do this the app keeps a connection to the computer open. The computer sends a
@@ -172,7 +178,8 @@ Revoke it on the computer as soon as you can:
 1. Open **More**, **Remote access**, with **Local network** selected.
 2. In **Phones**, press **Revoke** next to the phone and confirm.
 
-The phone loses access right away. A run it already started continues, and you
+The phone loses access right away. Desktop deletes the wallet balance it shared but
+keeps its encrypted copies until you delete them on the Wallet page. A run it already started continues, and you
 can stop it on the computer. If Desktop says the revocation was not saved, press
 **Try again** before you restart bitcode.
 
@@ -236,7 +243,8 @@ recent apps screen; before Android 13 this also blocks screenshots.
 
 The computer keeps each phone's name, public key, link time and last access, and
 for 48 hours a record of the requests that create chats or send messages, without
-their text.
+their text. If you share the phone wallet, it also keeps
+[that data](mobile-wallet.md#use-it-with-desktop).
 
 Chat text is whatever you and the model wrote, so it can contain paths, file
 contents or passwords that someone pasted. Desktop removes only the provider keys

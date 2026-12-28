@@ -2,6 +2,120 @@
 
 ## [Unreleased]
 
+## [1.4.0] - 2026-12-28
+
+Desktop gets a Wallet page, the phone can share its wallet with Desktop, and the
+agent can propose payments that you sign on the phone. Commands run by the agent
+no longer reach the folder with your wallet. Payments still run on test networks
+only. Desktop, the Android app and the CLI share this version.
+
+### Desktop
+
+- The Wallet page shows the BTC and test USDT of your RGB node, with receive,
+  send, activity and spending limits. Lightning, Cashu, Liquid and Taproot Assets
+  are under Other protocols.
+- Before a send, the review shows the recipient, the costs and the highest network
+  fee. You confirm once. This now covers BTC held by the RGB node too.
+- The Node page has the Bitcoin node, the RGB nodes, the protocol connections and
+  the proof of the network.
+- The Wallet uses the RGB node, on Mutinynet. The old Signet wallet is view only,
+  in the Node page, and bitcode does not change its files.
+- A payment that the node never listed can be closed after one hour, so it no
+  longer blocks the spending limits.
+- The euro value is indicative and uses the price from mempool.space. You can turn
+  it off in Settings. To recognise Mutinynet, Desktop asks mutinynet.com for the
+  latest block height.
+
+### Token check
+
+- bitcode recognises the test USDT by its contract ID. Any other token is an
+  "asset to verify", whatever name its issuer gave it, and a name close to USDT or
+  bitcoin carries a warning.
+- You verify a token by comparing its ID with the one its creator published.
+  Desktop and the phone keep separate lists. The check does not say who created
+  the token or whether it is worth anything, and it does not block payments.
+
+### Phone wallet
+
+These features need version 1.4.0 on both the phone and the computer. All three
+are off until you turn them on, on the phone.
+
+- Share the balance: the Wallet page and the agent can read the balance and the
+  last 50 transactions. Keys, recovery phrase, addresses and transaction ids stay
+  on the phone.
+- Save copies on the computer: the phone encrypts its wallet data and Desktop keeps
+  the last three copies. Desktop cannot open them. You restore one on a phone
+  without a wallet, with its password and the 12 words.
+- Accept payment proposals: the agent prepares a payment, and the phone works out
+  the fee, shows the review and signs with your fingerprint or PIN. A proposal
+  lasts ten minutes, and signing needs the connection to the computer. Unattended
+  chats cannot read the phone wallet or make proposals.
+
+In the activity of the phone, a USDT payment now shows the amount you sent. In 1.3.1
+it could show what was left in the wallet instead. The payments were correct.
+
+### CLI
+
+- `bitcode finance wallet` shows the balances and activity of the RGB node. The
+  finance agent can read them with `finance_wallet`.
+- Before an RGB payment, `bitcode finance execute` shows the state of the token, the
+  delivery cost and the highest total in BTC.
+
+### Security
+
+These problems are also in 1.3.1, so we recommend updating.
+
+- Commands run by the agent in the terminal had your full access, including the
+  wallet folder and the confirmation of payments. On Linux with Bubblewrap they no
+  longer see that folder, the node credentials set in the configuration or your
+  desktop session.
+- Some commands treated as read-only could change files or start programs without
+  asking. Only known options are now approved automatically, and changes under
+  `.git` always ask.
+- Git commands started by bitcode run with the same protection, because a
+  repository can name programs for Git to start.
+- bitcode skips plans, commands, skills and other project files that lead outside
+  the project through a link, or to its own private files.
+
+### What changes for agent commands
+
+On Linux with Bubblewrap, these stop working when the agent runs them. In your own
+terminal nothing changes. The [reference](docs/reference.md#what-agent-commands-cannot-reach)
+has the full list.
+
+- `docker`, `podman` and similar tools. To allow Docker again, add `"docker"` to
+  `shell.hostAccess`. A command with that access can reach the wallet.
+- `sudo`, `su` and `pkexec`.
+- Programs that use the system keyring or the desktop session. `"desktop-session"`
+  in `shell.hostAccess` allows them again, with the same risk.
+- `git` over HTTPS with a login saved in the system keyring, also from the Git
+  buttons of Desktop. Use SSH, a credential helper that keeps a file, or your
+  terminal.
+- In Desktop, Git has the network only for fetch, pull and push. A hook or Git LFS
+  that downloads during a commit fails, unless you add `"git-network"`.
+
+### Stats
+
+- Tokens per day is now a line chart, graph btc, that you read by pointer or arrow
+  keys. Days without activity count as zero.
+- Totals from one million are shortened, such as 1.78M, so they fit their card. The
+  exact number appears on hover.
+
+### Icon
+
+- Desktop, Android and the website share one icon: the pixel b on white. On
+  Android it replaces the Hash Sat.
+
+### Known limits
+
+- Without Bubblewrap, on macOS and on Windows, agent commands still have your full
+  access. bitcode says so when it starts and in `bitcode doctor`.
+- An RGB node that runs without authentication accepts requests from any program on
+  the computer, including agent commands in the terminal.
+- With a cloud model, the balances and transactions the agent reads go to the
+  provider of the model.
+- The wallets have had no external security review.
+
 ## [1.3.1] - 2026-12-27
 
 Fixes for payments in Desktop and the CLI. Payments still run on test networks

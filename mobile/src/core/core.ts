@@ -54,7 +54,7 @@ export type Data = {
   hasWallet: boolean;
 };
 
-const UNLINKED: LinkStatus = { phase: 'unlinked', reason: null, desktopVersion: null, minAppVersion: null };
+const UNLINKED: LinkStatus = { phase: 'unlinked', reason: null, desktopVersion: null, features: [], minAppVersion: null };
 
 export function emptyData(): Data {
   return {
@@ -232,7 +232,7 @@ export class Core {
   }
 
   /** Calls the computer and applies the actions that concern the whole app. */
-  async call<T>(method: 'GET' | 'POST', path: string, body: unknown = null): Promise<Result<T>> {
+  async call<T>(method: 'GET' | 'POST' | 'PUT', path: string, body: unknown = null): Promise<Result<T>> {
     if (this.data.halted) return failed(this.data.halted === 'app_too_old' ? 'APP_TOO_OLD' : 'ROUTE_NOT_FOUND');
     if (!this.data.linked) return failed('NOT_LINKED');
     const epoch = this.epoch;
@@ -258,7 +258,10 @@ export class Core {
     }
     const action = actionFor(code, status);
     if (action === 'unlink') await this.onRemoved();
-    if (action === 'update_app' || action === 'update_desktop') {
+    if (action === 'update_desktop' && path.startsWith('/wallet/')) {
+      // The chats keep working with a computer that has no wallet routes.
+      this.update({ link: { ...this.data.link, features: [] } });
+    } else if (action === 'update_app' || action === 'update_desktop') {
       this.update({ halted: action === 'update_app' ? 'app_too_old' : 'desktop_too_old', minAppVersion });
       void this.platform.link.stopStream().catch(() => undefined);
     }

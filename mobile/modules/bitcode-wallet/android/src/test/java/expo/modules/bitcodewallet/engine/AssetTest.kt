@@ -14,7 +14,7 @@ class AssetTest {
   private fun owner(origin: Origin = Origin.CREATED) = Phone(origin).apply {
     library.tokens = 5_000_000uL
     library.colored = 11_000uL
-    library.coins = listOf(ColoredCoin("a", true))
+    library.coins = listOf(ColoredCoin("a", 1_000uL, true))
     refresh()
   }
 
@@ -74,23 +74,58 @@ class AssetTest {
 
     val stranger = Phone().apply { library.tokenId = NAMESAKE; library.tokens = 5uL; refresh() }
     assertEquals(AssetInfo.UNKNOWN, stranger.view().balances[1].asset.source)
-    assertFails(WalletErrorCode.ASSET_UNKNOWN) { stranger.prepare("1", NAMESAKE, "rgb:invoice") }
   }
 
-  @Test fun `a token issued again under a new contract stays known, sendable and receivable`() {
+  @Test fun `a token still to be verified shows what its issuer declares and can be sent`() {
+    val phone = owner().apply {
+      library.tokenId = NAMESAKE
+      library.invoice = library.invoice.copy(assetId = NAMESAKE)
+      refresh()
+    }
+    val review = phone.prepare("1", NAMESAKE, "rgb:invoice")
+    assertEquals(AssetInfo(NAMESAKE, "USDT", "Tether USD", 6, AssetInfo.UNKNOWN, 9_000_000uL, 1_798_300_000_000), review.asset)
+    assertEquals("9000000", review.toMap().let { it["asset"] as Map<*, *> }["issued"])
+    assertTrue(phone.confirm(review.id).isSent)
+  }
+
+  @Test fun `a request is blinded only when another reserve stays free`() {
+    val reserve = ColoredCoin("reserve", 10_000uL, false)
+    val phone = owner()
+    fun isBlinded(vararg coins: ColoredCoin): Boolean {
+      phone.library.coins = coins.toList()
+      val target = runBlocking { phone.core.receive(TOKEN, "1") }
+      assertEquals(target.payerAddsSats, target.text.endsWith("wvout"))
+      return !target.payerAddsSats
+    }
+    assertTrue(isBlinded(reserve, reserve))
+    assertFalse(isBlinded())
+    assertFalse(isBlinded(reserve))
+    assertFalse(isBlinded(reserve, reserve.copy(hasAssets = true)))
+    assertFalse(isBlinded(reserve, reserve.copy(isPromised = true)))
+    assertFalse(isBlinded(reserve, reserve.copy(sats = 1_000uL)))
+
+    phone.library.transfers = listOf(LedgerTransfer(1, 1, TOKEN, false, 4uL, TransferState.WAITING, "leaving", 3))
+    assertFalse(isBlinded(reserve, reserve))
+    phone.library.transfers = emptyList()
+    phone.library.isBlindRefused = true
+    assertFalse(isBlinded(reserve, reserve))
+    assertFalse(runBlocking { phone.core.receive(BITCOIN, null) }.payerAddsSats)
+  }
+
+  @Test fun `a token that only the list names is still to be verified, but sendable and receivable`() {
     val phone = Phone().apply {
       listed = listOf(tokenInfo.copy(id = NAMESAKE))
       library.tokenId = NAMESAKE
       library.tokens = 5_000_000uL
       library.colored = 11_000uL
-      library.coins = listOf(ColoredCoin("a", true))
+      library.coins = listOf(ColoredCoin("a", 1_000uL, true))
       library.invoice = library.invoice.copy(assetId = null)
       refresh()
     }
     phone.listed = listOf(tokenInfo)
     phone.refresh()
     phone.restart()
-    assertEquals(AssetInfo.KALEIDOSWAP_TEST, phone.view().balances[1].asset.source)
+    assertEquals(AssetInfo.UNKNOWN, phone.view().balances[1].asset.source)
     assertTrue(phone.confirm(phone.prepare("1", NAMESAKE, "rgb:invoice").id).isSent)
     phone.library.tokens = 0uL
     assertEquals(NAMESAKE, runBlocking { phone.core.receive(NAMESAKE, "1") }.assetId)
@@ -113,7 +148,7 @@ class AssetTest {
   }
 
   @Test fun `after a restore with the phrase the coins that may carry assets stay out of asset operations`() {
-    val phone = Phone(Origin.PHRASE).apply { library.coins = listOf(ColoredCoin("old", false)); library.colored = 1_000uL }
+    val phone = Phone(Origin.PHRASE).apply { library.coins = listOf(ColoredCoin("old", 1_000uL, false)); library.colored = 1_000uL }
     phone.refresh()
     assertTrue(phone.core.status().isMissingAssets)
     assertEquals(1_000uL, phone.view().balances[0].reserved)
@@ -121,7 +156,7 @@ class AssetTest {
     assertFails(WalletErrorCode.BACKUP_OUTDATED) { runBlocking { phone.core.prepareReserve(FeeRate.SLOW) } }
     assertTrue(phone.confirm(phone.prepare().id).isSent)
 
-    phone.library.coins = listOf(ColoredCoin("reserve", false))
+    phone.library.coins = listOf(ColoredCoin("reserve", 10_000uL, false))
     phone.library.transactions = listOf(LedgerTransaction("reserve", TransactionKind.RESERVE, 0uL, 0uL, 1uL, null))
     phone.refresh()
     assertFalse(phone.core.status().isMissingAssets)

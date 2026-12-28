@@ -21,7 +21,10 @@ import { correctSeparator, shownPrecision } from '../../ui/wallet/money.ts';
 import { offeredTokens } from '../../ui/wallet/ownedTokens.ts';
 import { Segment } from '../../ui/wallet/Segment';
 import { amountProblem, destinationProblem, readAmount, type SendDraft } from '../../ui/wallet/sendDraft.ts';
+import { TokenNotices } from '../../ui/wallet/TokenCheck';
 import { useMoney } from '../../ui/wallet/useMoney';
+import { useTokens } from '../../ui/wallet/useTokens';
+import { useTypedSend } from '../../ui/wallet/useTypedSend';
 import { useWalletText } from '../../ui/wallet/useWalletText';
 import { WalletIcon } from '../../ui/wallet/WalletIcon';
 import { useWallet } from '../../ui/wallet/WalletProvider';
@@ -52,7 +55,9 @@ export default function SendForm({ draft, isPreparing, onChange, onDestination, 
   const theme = useTheme();
   const locale = useLocale();
   const money = useMoney();
+  const tokens = useTokens();
   const { state, preferences, testToken } = useWallet();
+  const { sendError } = useTypedSend();
   const { unit } = preferences;
   const [shown, setShown] = useState({ destination: false, amount: false });
   const [isChoosingFee, setChoosingFee] = useState(false);
@@ -66,10 +71,10 @@ export default function SendForm({ draft, isPreparing, onChange, onDestination, 
     wrongDestination === null ? null : wrongDestination === 'IS_INVOICE' ? t('send_isInvoice') : wrongDestination === 'IS_ADDRESS' ? t('send_isAddress') : t(FAILURE_TEXTS[wrongDestination]);
   const parsedAmount = readAmount(draft, unit, locale);
   const assets = state.status?.assetsMissing ? [BITCOIN] : [BITCOIN, ...offeredTokens(state.balances, testToken)];
-  const needsReserve = !isBitcoin && state.sendError === 'INSUFFICIENT_SATS';
+  const needsReserve = !isBitcoin && sendError === 'INSUFFICIENT_SATS';
   const reserve = openReserve(state);
   // The amount of a token is checked above, so what is missing here is bitcoin.
-  const failure = !isBitcoin && state.sendError === 'INSUFFICIENT_FUNDS' ? 'INSUFFICIENT_SATS' : state.sendError;
+  const failure = !isBitcoin && sendError === 'INSUFFICIENT_FUNDS' ? 'INSUFFICIENT_SATS' : sendError;
   const [feeTitle] = FEES[draft.feeRate];
 
   const review = () => {
@@ -93,13 +98,14 @@ export default function SendForm({ draft, isPreparing, onChange, onDestination, 
       <Segment
         label={t('send_what')}
         disabled={isPreparing}
-        options={assets.map(({ id, ticker }) => ({ value: id, label: ticker }))}
+        options={assets.map((known) => ({ value: known.id, label: tokens.label(known) }))}
         selected={asset.id}
         onSelect={(id) => {
           const next = assets.find((known) => known.id === id);
           if (next && id !== asset.id) onChange({ asset: next, amount: '' });
         }}
       />
+      {isBitcoin ? null : <TokenNotices asset={asset} />}
       <Field
         label={t('send_to')}
         hint={t(isBitcoin ? 'send_toAddress' : 'send_toInvoice')}
@@ -112,7 +118,7 @@ export default function SendForm({ draft, isPreparing, onChange, onDestination, 
         trailing={<IconButton icon="scan" label={t('send_scan')} disabled={isPreparing} onPress={onScan} />}
       />
       {needsReserve && !reserve ? <Alert icon="wallet" title={t('reserve_title')} body={t('reserve_body')} onPress={onReserve} /> : null}
-      {!isBitcoin && reserve?.state === 'pending' && !state.sendError ? <Alert icon="check" title={t('reserve_done')} body={t('reserve_doneBody')} /> : null}
+      {!isBitcoin && reserve?.state === 'pending' && !sendError ? <Alert icon="check" title={t('reserve_done')} body={t('reserve_doneBody')} /> : null}
       {draft.note ? <Alert icon="warning" title={t('send_note')} body={draft.note} /> : null}
       <View>
         <Field

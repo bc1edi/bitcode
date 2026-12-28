@@ -11,6 +11,7 @@ import { findRgbTool, missingToolMessage, normalizeRgbNetwork } from '../../src/
 import { classify } from './networks.mjs';
 import { proposalFields } from '../../src/finance/review.mjs';
 import { readNodeKey, rlnRequest } from '../../src/rgb/node-api.mjs';
+import { createReceiveRequest } from '../../src/rgb/receive.mjs';
 import { fail } from './primitives.mjs';
 import { FIX, discoverNodes, fixCommand, kaleidoBinary, probeNode, proxyEndpoint, sameNode } from './rgb-nodes.mjs';
 import os from 'node:os';
@@ -28,18 +29,19 @@ async function wdkAccount(nodeUrl) {
 // @kaleidorg/wdk-wallet-rln 1.0.0-beta.5 still sends { asset_id } to
 // /listtransfers; rgb-lightning-node 0.10 expects an asset filter.
 const listTransfers = (account, assetId) => account._rln.listTransfers({ asset_filter: { type: 'Id', value: assetId } });
+const PROXY_V1 = proxyEndpoint('0.11');
 const num = v => typeof v === 'bigint' ? Number(v) : v;
 
 // What the user reads when the configured node cannot serve the app yet.
 const NOT_READY = {
-  locked: url => `The RGB wallet at ${url} is locked: it needs its password after every node restart. Unlock it from Bitcoin → RGB, or run: kaleido --node-url ${url} node unlock`,
-  uninitialized: url => `The RGB node at ${url} has no wallet yet. Create one from Bitcoin → RGB, or run: kaleido --node-url ${url} node init`,
+  locked: url => `The RGB wallet at ${url} is locked: it needs its password after every node restart. Unlock it from the Node page, or run: kaleido --node-url ${url} node unlock`,
+  uninitialized: url => `The RGB node at ${url} has no wallet yet. Create one from the Node page, or run: kaleido --node-url ${url} node init`,
   busy: url => `The RGB node at ${url} is unlocking and syncing; try again in a few minutes`,
-  stopped: url => `The RGB node at ${url} is not running. Start it from Bitcoin → RGB (Docker)`,
+  stopped: url => `The RGB node at ${url} is not running. Start it from the Node page (Docker)`,
 };
 
 export function createRgb({ config, fetchImpl = fetch, mcpToolsImpl = mcpTools, wdkAccountImpl = wdkAccount,
-  kaleidoHome = path.join(os.homedir(), '.kaleido'), kaleidoBin = () => kaleidoBinary(), financeRoot = null, emit = () => {} } = {}) {
+  kaleidoHome = path.join(os.homedir(), '.kaleido'), kaleidoBin = () => kaleidoBinary(), financeRoot = null, comparisons, emit = () => {} } = {}) {
   let connection = null; // { key, opened } shared by all runs, opened on first use and again when the configuration changes
 
   // A copy: the operation that reads it keeps one node even if the configuration changes meanwhile.
@@ -61,6 +63,12 @@ export function createRgb({ config, fetchImpl = fetch, mcpToolsImpl = mcpTools, 
     const info = probe.info;
     const network = normalizeRgbNetwork(info.network);
     return { nodeUrl, reported: info.network, network, environment: classify(network), height: info.height };
+  }
+
+  // The caller has already verified the node and its network.
+  function receive({ assetId, amount, network }) {
+    const { env } = spec().server;
+    return createReceiveRequest(rlnRequest(env.RLN_NODE_URL, fetchImpl), { assetId, amount, network, transportEndpoint: env.RGB_PROXY_ENDPOINT || PROXY_V1 });
   }
 
   function withProxyEndpoint(server) {
@@ -95,6 +103,7 @@ export function createRgb({ config, fetchImpl = fetch, mcpToolsImpl = mcpTools, 
       root: financeRoot || process.cwd(),
       getNetworkInfo: () => verifyNode(node),
       fetchImpl,
+      comparisons,
       onProposal: proposal => emit('finance', { type: 'proposal', proposal }),
     });
     // Closing under a call would lose the answer of a payment.
@@ -172,7 +181,7 @@ export function createRgb({ config, fetchImpl = fetch, mcpToolsImpl = mcpTools, 
         assetId: a.asset_id, ticker: a.ticker || null, name: a.name, schema: a.schema, precision: a.precision,
         settled: formatUnits(a.balance?.settled ?? 0, a.precision), spendable: formatUnits(a.balance?.spendable ?? 0, a.precision), future: formatUnits(a.balance?.future ?? 0, a.precision) }));
       const transfers = (await Promise.all(assets.map(async a => ((await listTransfers(account, a.assetId)).transfers || []).map(x => ({
-        ticker: a.ticker || a.name, kind: x.kind, status: x.status, txid: x.txid || null, updatedAt: (x.updated_at || x.created_at) * 1000,
+        assetId: a.assetId, kind: x.kind, status: x.status, txid: x.txid || null, updatedAt: (x.updated_at || x.created_at) * 1000,
         amount: formatUnits((x.requested_assignment?.value ?? x.assignments?.reduce((n, y) => n + (y.value || 0), 0)) || 0, a.precision) })))))
         .flat().sort((a, b) => b.updatedAt - a.updatedAt).slice(0, 20);
       let fin = { policy: null, proposals: [] };
@@ -225,5 +234,5 @@ export function createRgb({ config, fetchImpl = fetch, mcpToolsImpl = mcpTools, 
     return { command };
   }
 
-  return { verify, prepare, tool, railMcp, overview, nodes, fix };
+  return { verify, prepare, tool, railMcp, receive, overview, nodes, fix };
 }

@@ -51,12 +51,16 @@ internal class FakeLibrary : LedgerLibrary {
   var onSend: (Int) -> Unit = {}
   var invoice = Invoice(BLINDED, TOKEN, null, true, true, null, listOf("rpcs://proxy.example/json-rpc"))
   var copyFailure: WalletFailure? = null
+  /** When set, no other password opens a copy. */
+  var copyPassword: String? = null
+  var unpacked: String? = null
   val sent = mutableListOf<Int>()
   val held = linkedMapOf<Int, DraftKind>()
   var isOpen = false
   var closesExpired: Boolean? = null
   var repeat: Repeat? = null
   var isReleaseRefused = false
+  var isBlindRefused = false
   private var seed = 0
   /** rgb-lib reads them from the transaction itself, so they outlive a restart. */
   private val facts = HashMap<Int, PsbtFacts>()
@@ -78,6 +82,8 @@ internal class FakeLibrary : LedgerLibrary {
     directory.mkdirs()
     File(directory, "restore_1").writeText("left over")
     copyFailure?.let { throw it }
+    if (copyPassword != null && password != copyPassword) fail(WalletErrorCode.BACKUP_PASSWORD_WRONG)
+    unpacked = copy.takeIf { it.isFile }?.readText()
     File(directory, "aaaaaaaa").mkdirs()
     return "aaaaaaaa"
   }
@@ -96,9 +102,12 @@ internal class FakeLibrary : LedgerLibrary {
     override fun connect(esploraUrl: String) { connectFailure?.let { throw it } }
     override fun refresh(closesExpired: Boolean) { this@FakeLibrary.closesExpired = closesExpired }
     override fun newAddress() = "tb1pmine"
-    override fun newInvoice(assetId: String?, amount: ULong?, expiresAt: Long, proxyUrl: String) = "rgb:${assetId ?: "~"}/$amount"
+    override fun newInvoice(assetId: String?, amount: ULong?, expiresAt: Long, proxyUrl: String, isBlinded: Boolean): String {
+      if (isBlinded && isBlindRefused) fail(WalletErrorCode.INSUFFICIENT_SATS, "InsufficientAllocationSlots")
+      return "rgb:${assetId ?: "~"}/$amount/${if (isBlinded) "utxob" else "wvout"}"
+    }
     override fun funds() = BitcoinFunds(sats, colored)
-    override fun assets() = if (tokens == 0uL) emptyList() else listOf(LedgerAsset(tokenId, "USDT", "Tether USD", 6, tokens, tokens, tokens))
+    override fun assets() = if (tokens == 0uL) emptyList() else listOf(LedgerAsset(tokenId, "USDT", "Tether USD", 6, tokens, tokens, tokens, 9_000_000uL, 1_798_300_000))
     override fun coloredCoins() = coins
     override fun transactions() = transactions
     override fun transfers() = transfers

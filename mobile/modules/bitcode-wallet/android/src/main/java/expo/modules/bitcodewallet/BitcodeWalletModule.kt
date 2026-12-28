@@ -52,6 +52,11 @@ class BitcodeWalletModule : Module() {
     AsyncFunction("history") Coroutine { -> answer { host.view().movements.map { it.toMap() } } }
 
     AsyncFunction("tokens") Coroutine { -> answer { host.tokens().map { it.toMap() } } }
+    AsyncFunction("verifiedTokens") Coroutine { -> answer { host.verifiedTokens().map { it.toMap() } } }
+    AsyncFunction("verifyToken") Coroutine { assetId: String, publishedId: String ->
+      answer { host.verifyToken(assetId, publishedId).map { it.toMap() } }
+    }
+    AsyncFunction("unverifyToken") Coroutine { assetId: String -> answer { host.unverifyToken(assetId).map { it.toMap() } } }
 
     AsyncFunction("create") Coroutine { servers: ServersRecord -> change { host.create(activity, servers.toServers()) } }
     AsyncFunction("restore") Coroutine { servers: ServersRecord -> change { host.restore(activity, servers.toServers()) } }
@@ -85,6 +90,15 @@ class BitcodeWalletModule : Module() {
       }
     }
     AsyncFunction("exportBackup") Coroutine { -> answer { host.exportCopy(activity).toMap() } }
+
+    AsyncFunction("chooseCopyPassword") Coroutine { -> done { host.chooseCopyPassword(activity) } }
+    AsyncFunction("forgetCopyKey") Coroutine { -> done { host.forgetCopyKey() } }
+    AsyncFunction("makeStoredCopy") Coroutine { -> answer { host.makeStoredCopy() } }
+    AsyncFunction("restoreStoredCopy") Coroutine { servers: ServersRecord, data: String, sha256: String ->
+      change { host.importStored(activity, servers.toServers(), data, sha256) }
+    }
+    AsyncFunction("readRecords") Coroutine { -> answer { host.readRecords() } }
+    AsyncFunction("writeRecords") Coroutine { text: String -> done { host.writeRecords(text) } }
   }
 
   private suspend fun change(block: suspend () -> Unit): Map<String, Any?> = answer {
@@ -94,6 +108,11 @@ class BitcodeWalletModule : Module() {
       announce()
     }
     host.status()
+  }
+
+  private suspend fun done(block: suspend () -> Unit): Map<String, Any?> = answer {
+    block()
+    null
   }
 
   private suspend fun answer(block: suspend () -> Any?): Map<String, Any?> = try {

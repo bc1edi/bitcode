@@ -1,5 +1,5 @@
 import { settle, type WalletController } from '../../wallet/controller.ts';
-import type { ReceiveRequest, WalletEngine, WalletResult, WalletServers } from '../../wallet/types.ts';
+import type { AssetId, ReceiveRequest, WalletEngine, WalletResult, WalletServers } from '../../wallet/types.ts';
 
 /** What the screens ask of the engine outside the controller. The engine sends the new status on its own. */
 export function createWalletActions(engine: WalletEngine, controller: WalletController) {
@@ -17,6 +17,9 @@ export function createWalletActions(engine: WalletEngine, controller: WalletCont
     exportBackup: () => settle(() => engine.exportBackup()),
     erase: () => settle(() => engine.erase()),
     tokens: () => settle(() => engine.tokens()),
+    verifiedTokens: () => settle(() => engine.verifiedTokens()),
+    verifyToken: (assetId: AssetId, publishedId: string) => settle(() => engine.verifyToken(assetId, publishedId)),
+    unverifyToken: (assetId: AssetId) => settle(() => engine.unverifyToken(assetId)),
     /** Whatever the answer, the network may already know more about the payment. */
     retryUncertain: async (movementId: string) => {
       const result = await settle(() => engine.retryUncertain(movementId));

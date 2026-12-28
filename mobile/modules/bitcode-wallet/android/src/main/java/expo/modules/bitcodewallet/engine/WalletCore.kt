@@ -29,7 +29,8 @@ internal class WalletCore(
   private val catalog: TokenCatalog,
   private val now: () -> Long,
   private val newId: () -> String,
-  private val onChange: () -> Unit = {}
+  private val onChange: () -> Unit = {},
+  private val newWalletId: () -> String = { Base64Url.encode(randomBytes(16)) }
 ) {
   private class PendingReview(val id: String, val draft: Draft, val facts: PsbtFacts, val record: SendRecord, val expiresAt: Long, val check: () -> Unit)
 
@@ -63,10 +64,21 @@ internal class WalletCore(
   suspend fun unpack(copy: File, password: String): UnpackedCopy = exclusive {
     val folder = "wallet-${newId()}"
     try {
-      UnpackedCopy(folder, library.unpackCopy(copy, password, ledgerFolder(folder)))
+      UnpackedCopy(folder, unpackInto(ledgerFolder(folder), copy, password))
     } catch (e: Throwable) {
       files.folder(folder).deleteRecursively()
       throw e
+    }
+  }
+
+  private fun unpackInto(folder: File, copy: File, password: String): String {
+    val salt = StoredCopies.saltOf(copy) ?: return library.unpackCopy(copy, password, folder)
+    val inner = File("${copy.path}.inner")
+    try {
+      StoredCopies.unwrap(copy, inner)
+      return library.unpackCopy(inner, CopyKey.derive(password, salt).password, folder)
+    } finally {
+      inner.delete()
     }
   }
 
@@ -83,7 +95,8 @@ internal class WalletCore(
   private fun begin(state: EngineState) {
     closeLedger()
     files.clearSends()
-    files.writeState(state)
+    files.clearRecords()
+    files.writeState(state.copy(walletId = newWalletId()))
     // From now on the servers are in the state. A leftover only repeats the first choice.
     runCatching { files.clearChosenServers() }
   }
@@ -117,11 +130,21 @@ internal class WalletCore(
   fun status(): EngineStatus {
     val state = files.readState() ?: return EngineStatus(null, null, BackupState(null, false), false, false)
     return EngineStatus(
-      state.servers, state.refreshedAt, BackupState(state.copyMadeAt, isCopyOutdated), state.isBlocked, state.isMissingAssets
+      state.servers, state.refreshedAt, BackupState(state.copyMadeAt, isCopyOutdated), state.isBlocked, state.isMissingAssets,
+      state.walletId, contents
     )
   }
 
   @Volatile private var isCopyOutdated = false
+  @Volatile private var contents: String? = null
+
+  /** Not in turn: a payment waiting for the fingerprint must not stop the notes about it. */
+  fun readRecords(): String? = files.readRecords()
+
+  fun writeRecords(text: String) {
+    requireState()
+    files.writeRecords(text)
+  }
 
   /** While blocked only a view read earlier is left, and no longer after a change of server. */
   suspend fun view(): WalletView = lastView ?: exclusive { updateView(openLedger()) }
@@ -158,9 +181,25 @@ internal class WalletCore(
     if (!isOwned && catalog.find(assetId) == null) fail(WalletErrorCode.ASSET_UNKNOWN)
     val expiresAt = now() / 1000 + INVOICE_LIFE_S
     // rgb-lib names in an invoice only the assets it already knows, so the first one is left open.
-    val invoice = ledger.newInvoice(assetId.takeIf { isOwned }, value, expiresAt, requireState().servers.rgbProxyUrl)
+    fun request(isBlinded: Boolean) = ReceiveTarget(
+      assetId, ledger.newInvoice(assetId.takeIf { isOwned }, value, expiresAt, requireState().servers.rgbProxyUrl, isBlinded),
+      expiresAt * 1000, payerAddsSats = !isBlinded
+    )
+    val target = try { request(isBlinded = hasReserveToSpare(ledger)) } catch (e: WalletFailure) {
+      if (e.code != WalletErrorCode.INSUFFICIENT_SATS) throw e
+      request(isBlinded = false)
+    }
     updateView(ledger)
-    ReceiveTarget(assetId, invoice, expiresAt * 1000)
+    target
+  }
+
+  /**
+   * A blinded request locks a reserve until it ends, and sending needs one: another must stay free. The coins of a
+   * payment on its way still look free to rgb-lib, so while there is one no reserve is spared.
+   */
+  private fun hasReserveToSpare(ledger: Ledger): Boolean {
+    if (ledger.transfers().any { !it.isIncoming && (it.state == TransferState.PREPARED || it.state == TransferState.WAITING) }) return false
+    return ledger.coloredCoins().count { !it.hasAssets && !it.isPromised && it.sats >= MIN_RESERVE_SATS } >= 2
   }
 
   suspend fun prepareSend(request: SendRequest): SendReview = exclusive {
@@ -273,14 +312,13 @@ internal class WalletCore(
     if (amount > ledger.funds().spendable) fail(WalletErrorCode.INSUFFICIENT_FUNDS)
     val draft = ledger.draftBitcoin(address, amount, rate)
     val (review, costs) = keep(ledger, draft, BITCOIN, amount) { facts -> ReviewChecks.bitcoin(facts, address, amount, rate) }
-    return SendReview(review.id, AssetInfo.bitcoin, address, amount, costs, review.expiresAt)
+    return SendReview(review.id, AssetInfo.bitcoin, address, amount, costs, review.expiresAt, review.facts.txid)
   }
 
   private fun prepareAsset(ledger: Ledger, request: SendRequest, amount: ULong): SendReview {
     requireAssets(ledger)
     val owned = ledger.assets().find { it.id == request.assetId } ?: fail(WalletErrorCode.ASSET_UNKNOWN)
     val asset = infoOf(owned)
-    if (asset.source == AssetInfo.UNKNOWN) fail(WalletErrorCode.ASSET_UNKNOWN)
     val text = request.destination.trim()
     val invoice = library.readInvoice(text)
     if (!invoice.isOurNetwork) fail(WalletErrorCode.WRONG_NETWORK, "invoice")
@@ -299,7 +337,7 @@ internal class WalletCore(
     val (review, costs) = keep(ledger, draft, asset.id, amount, expiresAt) { facts ->
       ReviewChecks.asset(facts, ledger.inspectAssets(draft), asset.id, amount, invoice.recipientId, carrier, rate)
     }
-    return SendReview(review.id, asset, text, amount, costs, review.expiresAt)
+    return SendReview(review.id, asset, text, amount, costs, review.expiresAt, review.facts.txid)
   }
 
   /** Checks the draft, now and again before the signature, and frees its coins when it is not the right one. */
@@ -519,10 +557,11 @@ internal class WalletCore(
     return MessageDigest.getInstance("SHA-256").digest(parts.joinToString("\n").toByteArray()).joinToString("") { "%02x".format(it) }
   }
 
-  private fun infoOf(asset: LedgerAsset): AssetInfo {
-    val isKnown = catalog.find(asset.id)?.precision == asset.precision
-    return AssetInfo(asset.id, asset.ticker, asset.name, asset.precision, if (isKnown) AssetInfo.KALEIDOSWAP_TEST else AssetInfo.UNKNOWN)
-  }
+  private fun infoOf(asset: LedgerAsset) = AssetInfo(
+    asset.id, asset.ticker, asset.name, asset.precision,
+    if (catalog.isRecognised(asset.id)) AssetInfo.KALEIDOSWAP_TEST else AssetInfo.UNKNOWN,
+    asset.issued, (asset.createdAt * 1000).takeIf { asset.createdAt in 1..MAX_DATE_S }
+  )
 
   private fun updateView(ledger: Ledger): WalletView {
     val state = requireUsableState()
@@ -530,8 +569,10 @@ internal class WalletCore(
     val assets = ledger.assets()
     val transfers = ledger.transfers()
     val seen = transactions.associate { it.txid to (state.firstSeen[it.txid] ?: now()) }
-    if (seen != state.firstSeen) files.writeState(state.copy(firstSeen = seen))
+    val walletId = state.walletId ?: newWalletId()
+    if (seen != state.firstSeen || walletId != state.walletId) files.writeState(state.copy(firstSeen = seen, walletId = walletId))
     val digest = digestOf(ledger)
+    contents = digest
     isCopyOutdated = digest != null && digest != state.copyDigest
     val history = History(transactions, transfers, files.readSends(), assets.associate { it.id to infoOf(it) }, seen)
     return WalletView(balancesOf(ledger, transactions, assets), history.movements()).also {
@@ -558,6 +599,10 @@ internal class WalletCore(
     const val REVIEW_LIFE_MS = 120_000L
     const val CARRIER_SATS = 1_000uL
     const val RESERVE_SATS = 10_000uL
+    /** Below this a coin may not pay for a transfer, so it does not count as a reserve. */
+    const val MIN_RESERVE_SATS = 2_000uL
+    /** The last date that JavaScript can hold. */
+    private const val MAX_DATE_S = 8_640_000_000_000L
     private const val INVOICE_LIFE_S = 24 * 3600L
     private const val TRANSFER_LIFE_S = 3600L
     /** rgb-lib asks for ten minutes between the end of a transfer and the end of its invoice. */

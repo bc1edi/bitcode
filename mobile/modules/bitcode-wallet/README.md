@@ -22,9 +22,11 @@ The rest is in the `engine` package.
 | `ReviewChecks.kt`, `SignedPsbt.kt`, `WitnessRecipient.kt` | Checks of a transaction before and after the signature |
 | `ChainServer.kt` | Recognises Mutinynet, looks for a transaction or for the one that spent a coin |
 | `TestAssets.kt`, `TokenCatalog.kt` | Reads the list of test tokens, keeps the contracts already seen |
+| `TokenVerifications.kt` | Keeps the tokens whose ID the user has compared |
 | `Ledger.kt`, `RgbLibLedger.kt` | What the engine asks of rgb-lib, and rgb-lib itself |
 | `WalletHost.kt`, `Turns.kt` | Joins vault, engine and screens; one operation at a time |
 | `CopyActivity.kt`, `CopyDocument.kt` | Password of the encrypted copy, and the file of the user |
+| `CopyKeys.kt` | Key and format of the copies kept on the computer |
 
 ## How a send works
 
@@ -40,7 +42,13 @@ Until the user has checked three words, receiving and sending fail with `PHRASE_
 
 ## Test tokens
 
-A token is recognised by its contract. The service that issues the test tokens can replace a contract, as it did with USDT in December 2026. `TokenCatalog.kt` keeps every contract that a downloaded list has named, with the ticker and precision seen first, so an old token can still be received and sent. `tokens` returns those of the latest list. It answers from the saved list, and uses the network only when there is none.
+A token is recognised by its contract, and only the two USDT contracts written in `TokenCatalog.kt` are. They are the same as in `src/rgb/tokens.mjs`, and a test compares the two files. The service that issues the test tokens can replace a contract, as it did with USDT in December 2026: a new one is to be verified until an update of the app adds it. `TokenCatalog.kt` also keeps every contract that a downloaded list has named, so that the token can be received before owning it. The list never makes a token recognised. `tokens` returns a recognised USDT first, then the others of the latest list. It answers from the saved list, and uses the network only when there is none.
+
+Any other token has the source `unknown`. The user can receive and send it, and the screens call it "to verify" until its whole contract ID has been compared with a published one. `verifyToken` saves a comparison only when the two IDs are the same. The list, `verified-tokens.json`, is in the private folder of the engine and goes away with the wallet. It is not in the encrypted copy. If it cannot be read, every token is to be verified again. The rules for names and labels are in `mobile/src/wallet/tokens.ts`, and `tests/wallet-tokens.test.mjs` runs the same cases on them and on Desktop.
+
+## Requests for tokens
+
+A blinded request promises one coin of this wallet to the token, until the request is paid or expires after 24 hours. A witness request takes no coin: the payer adds the sats, and `payerAddsSats` is true. `receive` chooses a blinded request only when at least two reserves are free, so that one is left for sending. A free reserve has at least 2,000 sats, no token and no other request waiting on it. While a token payment is on its way the request is always a witness one, because the coins it uses still look free to rgb-lib.
 
 ## Restoring
 
@@ -49,6 +57,18 @@ The 12 words bring back the bitcoin and not the assets, which exist only in the 
 A copy is compared with the chain before use. If its coins were spent later, the phase is `blocked` and the data stays as it is. The same happens when the server contradicts the data of a wallet already in use. In this phase `refresh`, `setServers` and `erase` work and every other operation fails with `BACKUP_OUTDATED`. A refresh that finds no contradiction ends it. The phase `damaged` is only for data that cannot be read.
 
 An export encrypts the copy before it asks where to save it, so a failure until then touches no file. If the chosen file already had content, the engine keeps it in the cache and puts it back when the writing fails. It deletes only a file that was empty. The error `BACKUP_LOST` means that the old content could not be put back.
+
+## Copies on the computer
+
+`chooseCopyPassword` asks for the password once. The phone keeps a key made from it (PBKDF2 with SHA-512, 210,000 rounds and a random salt), sealed by Keystore, and not the password. `makeStoredCopy` uses that key without asking anything, and rgb-lib encrypts every copy with a new nonce. The salt travels at the start of the copy, so a new phone can make the same key from the password.
+
+`restoreStoredCopy` checks the SHA-256, then asks for the password and the 12 words, and never uses the stored key. `forgetCopyKey` deletes the key, and `erase` does too. A key that Keystore cannot open gives `COPY_KEY_MISSING`, and the user has to type the password again.
+
+The key does not ask for the fingerprint, because copies are made while the user does something else. Whoever can run code inside the app can use it to read the asset data, but a copy holds no phrase and cannot sign.
+
+A copy over 5 MiB comes back without its bytes. The user can still save it as a file.
+
+`walletId` is random and changes at every creation or restore. `contents` changes when the asset data does, and tells whether a copy is old.
 
 ## For the engine
 
@@ -96,7 +116,7 @@ The key does not use `setUnlockedDeviceRequired`. From Android 11 every use alre
 - The engine believes the Esplora server when it says that a coin was spent by another transaction. A dishonest server could make a payment look failed, and the user could then pay again.
 - An asset send still in doubt 23 hours after its expiry can stay `uncertain` for good, with its coins locked, when the proxy no longer knows it. By then the proxy may have forgotten a transfer that it did deliver.
 - While an asset send is in doubt, other expired asset transfers stay open too.
-- A new phone knows the two USDT contracts written in the code and those of today's list. Other tokens that left the list are `unknown` there.
+- A new phone knows the two USDT contracts written in the code and those of today's list. Tokens that left the list cannot be requested there before owning them.
 
 ## Tests
 
@@ -112,6 +132,6 @@ The device tests set and remove the PIN, so they run only on an emulator without
 ./gradlew :bitcode-wallet:connectedDebugAndroidTest
 ```
 
-`RegtestTest` moves real transactions on a local regtest. It expects, on the computer that runs the emulator, Esplora on port 13002, bitcoind on 19443 with a wallet called `miner`, and rgb-proxy-server 0.4.0 on 3000. `RecoveryTest` uses the same servers and deletes the real key from Keystore. `WalletHostTest` uses the public Mutinynet servers with an empty wallet of its own.
+`RegtestTest` moves real transactions on a local regtest. It expects, on the computer that runs the emulator, Esplora on port 13002, bitcoind on 19443 with a wallet called `miner`, and rgb-proxy-server 0.4.0 on 3000. `RecoveryTest` uses the same servers and deletes the real key from Keystore. `StoredCopyTest` uses them too: it makes the copies for the computer with a key in Keystore and restores them in a new wallet. `WalletHostTest` uses the public Mutinynet servers with an empty wallet of its own.
 
 `RestartTest` needs two runs with a restart in between. Its comment has the arguments.

@@ -11,7 +11,7 @@ export const baseState: BitcodeState = {
   removedByComputer: false,
   eraseIncomplete: false,
   locked: false,
-  link: { phase: 'connected', reason: null, desktopVersion: '1.2.0', minAppVersion: null },
+  link: { phase: 'connected', reason: null, desktopVersion: '1.2.0', features: [], minAppVersion: null },
   hosts: ['192.168.1.20'],
   port: 7341,
   lastSyncAt: NOW - 25 * 60_000,

@@ -2,7 +2,8 @@ import { appendFileSync, existsSync, mkdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { loadCommands, expandCommand } from '../../../src/commands.mjs';
-import { savePlan, latestPlan } from '../../../src/plans.mjs';
+import { savePlan, latestPlan, plansDir } from '../../../src/plans.mjs';
+import { reportRefused } from '../../../src/project-files.mjs';
 import { newSessionId } from '../../../src/session.mjs';
 import { nodeToolCall } from '../../../src/node/tools.mjs';
 import { findSat } from '../../../src/sats.mjs';
@@ -17,7 +18,7 @@ import { BUILTIN_COMMANDS, DESKTOP_TOOLS, FIRST_MESSAGE_NAME_LENGTH, FINANCIAL_N
 export function createRuns(ctx) {
   const {
     home, appDir, dir, agents, emit, sandbox, spawnWorker, now, sats, nodes, rgb, settings,
-    projects, sessions, worktrees, runs, queue, redactor, saveMeta, log, project, session, run, sessionEvent, files,
+    projects, sessions, worktrees, runs, queue, redactor, phoneWallet, saveMeta, log, project, session, run, sessionEvent, files,
   } = ctx;
 
   const bundledCommandsDir = appDir && existsSync(path.join(appDir, 'commands')) ? path.join(appDir, 'commands') : undefined;
@@ -43,7 +44,8 @@ export function createRuns(ctx) {
   const usageStats = ({ days = 7, projectId } = {}) => {
     const since = days > 0 ? now() - days * 86_400_000 : 0;
     const rows = existsSync(files.usage) ? readFileSync(files.usage, 'utf8').split('\n').flatMap(line => { try { return line ? [JSON.parse(line)] : []; } catch { return []; } }) : [];
-    const picked = rows.filter(x => x.at >= since && (!projectId || x.projectId === projectId));
+    const isRecorded = x => Number.isFinite(x?.at) && x.at >= since && x.at <= now();
+    const picked = rows.filter(x => isRecorded(x) && (!projectId || x.projectId === projectId));
     const group = key => Object.values(picked.reduce((acc, x) => {
       const k = key(x), g = acc[k] ||= { key: k, runs: 0, inputTokens: 0, outputTokens: 0, errors: 0 };
       g.runs++; g.inputTokens += x.inputTokens || 0; g.outputTokens += x.outputTokens || 0; if (x.state !== 'success') g.errors++;
@@ -81,6 +83,16 @@ export function createRuns(ctx) {
     sessionEvent(r.sessionId, 'todo', { items: list }); return `Task list updated (${list.filter(x => x.done).length}/${list.length} done).`;
   }
 
+  // The mode of the chat counts too: it can change while the run goes on.
+  const phoneAccess = r => ({
+    unattended: r.config.mode === 'unattended' || sessions.get(r.sessionId)?.mode === 'unattended', readOnly: r.readOnly || r.kind === 'plan',
+  });
+  function phoneCall(r, { name, args }) {
+    const chat = ctx.deviceRead({ chatId: r.sessionId });
+    if (!chat || r.endedAt || r.aborter.signal.aborted) throw fail('CANCELLED', 'The chat or its run is closed');
+    return phoneWallet.agentCall(name, args, { chatId: chat.chatId, chatName: chat.name, ...phoneAccess(r) });
+  }
+
   function onWorkerMessage(r, msg) {
     if (msg.type === 'request') {
       const handlers = {
@@ -90,6 +102,7 @@ export function createRuns(ctx) {
         'mutation.release': p => ctx.releaseLease(r, p),
         'network.fetch': p => ctx.networkFetch(r, p),
         'rgb.call': p => ctx.rgbCall(r, p),
+        'phone.call': p => phoneCall(r, p),
         'node.call': async p => {
           if (p.name === 'node_action') {
             if (r.readOnly || r.kind === 'plan' || r.executingSat !== 'script') throw fail('FORBIDDEN');
@@ -125,8 +138,9 @@ export function createRuns(ctx) {
       sessionEvent(r.sessionId, 'messages', { messages: ctx.transcript(s.messages) });
     } else if (msg.type === 'done') {
       if (r.kind === 'plan' && typeof msg.answer === 'string' && msg.answer.trim()) {
-        const file = savePlan(project(r.projectId).root, { task: r.prompt, text: msg.answer });
-        sessionEvent(r.sessionId, 'plan.saved', { runId: r.runId, file });
+        const { root } = project(r.projectId);
+        try { sessionEvent(r.sessionId, 'plan.saved', { runId: r.runId, file: savePlan(root, { task: r.prompt, text: msg.answer }) }); }
+        catch (error) { reportRefused(plansDir(root), error.message); }
       }
       setState(r, 'success'); r.worker?.stop();
     } else if (msg.type === 'failure') {
@@ -212,7 +226,7 @@ export function createRuns(ctx) {
           setState(r, 'running');
           r.worker.send({
             type: 'start', runId: r.runId, sessionId, model: config.model, agent, agents, sats, limits: config.limits,
-            messages: s.messages, readOnly,
+            messages: s.messages, readOnly, phoneTools: phoneWallet.agentTools(phoneAccess(r)),
             systemExtra: [systemExtra, s.goal ? `Session goal set by the user (keep working toward it, report progress against it): ${s.goal}` : ''].filter(Boolean).join('\n'),
             profile, ...(rgbSession ? { rgbTools: rgbSession.schemas } : {}),
           });
@@ -264,7 +278,7 @@ export function createRuns(ctx) {
     if (cmd === '/pending') return pending;
     const s = session(sessionId), root = project(s.projectId).root, rest = text.trim().slice(cmd.length).trim();
     if (cmd === '/help' || cmd === '/commands') return { commands: listCommands(root) };
-    if (cmd === '/tools') return { tools: s.profile === 'rgb' ? (await rgb.prepare()).schemas.map(t => t.name) : DESKTOP_TOOLS };
+    if (cmd === '/tools') return { tools: s.profile === 'rgb' ? (await rgb.prepare()).schemas.map(t => t.name) : [...DESKTOP_TOOLS, ...phoneWallet.agentTools({ unattended: s.mode === 'unattended', readOnly: false })] };
     if (cmd === '/profile') {
       if (!rest) return { profile: s.profile || 'code' };
       if (!PROFILES.includes(rest)) throw fail('INVALID_PARAMS', 'Use /profile code or /profile rgb');

@@ -27,7 +27,8 @@ test('finished runs land in the usage ledger, which survives a restart and filte
     await until(() => workers.length);
     workers[0].onMessage({ type: 'done', answer: 'ok' });
     await until(() => c.activeRuns().length === 0);
-    appendFileSync(path.join(home, 'desktop', 'usage.jsonl'), JSON.stringify({ at: Date.now() - 40 * 86_400_000, projectId: 'p_old', model: 'old/model', state: 'error', inputTokens: 5, outputTokens: 5 }) + '\nnot json\n');
+    appendFileSync(path.join(home, 'desktop', 'usage.jsonl'), JSON.stringify({ at: Date.now() - 40 * 86_400_000, projectId: 'p_old', model: 'old/model', state: 'error', inputTokens: 5, outputTokens: 5 }) + '\nnot json\nnull\n');
+    for (const at of [4e15, Date.now() + 86_400_000, 'yesterday', null]) appendFileSync(path.join(home, 'desktop', 'usage.jsonl'), JSON.stringify({ at, projectId: 'p_bad', model: 'bad/model', state: 'success', inputTokens: 1, outputTokens: 1 }) + '\n');
     const week = await c.invoke('usage.stats', { days: 7 });
     assert.equal(week.total.runs, 1); assert.equal(week.byProject[0].key, p.projectId); assert.equal(week.byDay.length, 1);
     const all = await c.invoke('usage.stats', { days: 0 });
