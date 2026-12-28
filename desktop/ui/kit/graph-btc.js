@@ -310,10 +310,10 @@ export function graphBtc(h, { label, hint, points, series, notes = [], formatAxi
       card.classList.toggle('left', x > width / 2);
       return;
     }
-    const cardWidth = readout.offsetWidth || 0;
+    const cardWidth = card.offsetWidth || readout.offsetWidth || 0;
     const desired = x > width / 2 ? x - cardWidth - 10 : x + 10;
-    const left = clamp(desired, 0, Math.max(0, width - cardWidth));
-    card.style.transform = `translate(${left}px, 0px)`;
+    const left = clamp(desired, 4, Math.max(4, width - cardWidth - 4));
+    card.style.transform = `translate(${left}px, 4px)`;
     card.classList.remove('left');
   }
 

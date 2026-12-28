@@ -857,7 +857,8 @@ details > .kcodeblock { margin-top: 8px; }
 .gbtc-card { position: absolute; left: 0; top: 0; z-index: 1; pointer-events: none; transition: transform 200ms var(--kit-ease-out); }
 .gbtc-readout { position: absolute; transform: translateX(14px); min-width: 200px; background: var(--card); border: 1px solid var(--hairlineStrong); border-radius: 12px; font-size: 13px; white-space: nowrap; }
 .gbtc-card.left .gbtc-readout { transform: translateX(calc(-100% - 14px)); }
-.gbtc.compact .gbtc-readout { min-width: 0; max-width: 100%; font-size: 12px; border-radius: 10px; }
+.gbtc.compact .gbtc-card { max-width: calc(100% - 8px); }
+.gbtc.compact .gbtc-readout { position: static; transform: none; width: max-content; min-width: 0; max-width: 100%; font-size: 12px; border-radius: 10px; overflow: hidden; }
 .gbtc.compact .gbtc-readout b { padding: 6px 10px; }
 .gbtc.compact .gbtc-readout p { padding: 6px 10px 0; }
 .gbtc.compact .gbtc-readout p:last-child { padding-bottom: 7px; }
