@@ -74,6 +74,7 @@ type Copy = { copyId: string; wallet: number; currentWallet: boolean | null; mad
 type PhoneProposal = {
   proposalId: string; deviceId: string; phoneName: string; chatId: string; chatName: string;
   assetId: string; ticker: string | null; precision: number | null; amount: string; destination: string; reason: string;
+  token: { assetId: string; ticker: string | null; source: string; contract: { imitates: 'USDT' | 'BTC' | null }; verification: { method: string; at: number | null } | null } | null;  // null per i BTC
   state: 'open' | 'signing' | 'sent' | 'rejected' | 'expired' | 'failed' | 'uncertain' | 'withdrawn'; code: string | null;
   createdAt: number; expiresAt: number; updatedAt: number; closedAt: number | null; canWithdraw: boolean; canClose: boolean;
 };
@@ -82,6 +83,8 @@ type PhoneProposal = {
 `outdated` è `true` se la copia è vecchia, `false` se l'ultimo avviso del telefono non segnalava modifiche, `null` se non si sa.
 
 La finestra non riceve il `walletId`. `wallet` è un numero che riunisce le copie dello stesso wallet dentro un gruppo e vale solo per quella risposta. `currentWallet` è `true` se la copia è del wallet che il telefono usa ora, `false` se è di uno precedente, `null` se il telefono non condivide o è stato rimosso. Una copia è aggiornata solo con `outdated: false` e `currentWallet: true`. Le copie di un wallet precedente restano finché l'utente non le elimina.
+
+`token` descrive il token di una proposta come un asset di `wallet.overview`: `imitates` è calcolato su sigla e nome quando la proposta nasce, `verification` a ogni lettura. L'interfaccia non scrive mai la sigla di un token non riconosciuto senza dire se è da verificare.
 
 Cinque comandi, solo dalla finestra di Desktop. L'agente, la sua shell, il terminale collegato, il browser in rete e il telefono ricevono `FORBIDDEN_ORIGIN`. I primi tre rispondono come `wallet.phones`, gli altri come `wallet.phoneProposals`.
 

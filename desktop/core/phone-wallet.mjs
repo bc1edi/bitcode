@@ -3,7 +3,7 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describeAmount, describeAsset as describeForAgent } from '../../src/finance/wallet.mjs';
-import { catalogRank, cleanTicker, describeToken, readComparisons, verificationOf } from '../../src/rgb/tokens.mjs';
+import { catalogRank, cleanTicker, describeToken, imitatedName, isRecognised, readComparisons, verificationOf } from '../../src/rgb/tokens.mjs';
 import { createPhoneCopies } from './phone-wallet-copies.mjs';
 import { createDocument } from './phone-wallet-files.mjs';
 import { checkOutcome, checkProposal, checkWalletCopy, checkWalletState } from './phone-wallet-messages.mjs';
@@ -163,6 +163,7 @@ export function createPhoneWallet({ home, now = Date.now, compared = () => readC
     const token = data.phones[phone.deviceId].state.assets.find(asset => asset.assetId === assetId);
     return describeProposal(proposals.create({
       deviceId: phone.deviceId, phoneName: phone.name, chatId, chatName, ...payment, ticker: token ? cleanTicker(token.ticker) : null, precision: token?.precision ?? null,
+      imitates: token && !isRecognised(assetId) ? imitatedName(token.ticker, token.name) : null,
     }));
   }
   /** The tools a run can be offered now. Every call is checked again, because the phone can stop sharing in the meantime. */
@@ -237,7 +238,16 @@ export function createPhoneWallet({ home, now = Date.now, compared = () => readC
     return listPhones();
   }
 
-  const allProposals = () => ({ proposals: proposals.list() });
+  // Verified as in the Wallet page: the comparison may be newer than the proposal.
+  function describeProposedToken({ assetId, ticker, imitates }, known) {
+    if (assetId === 'btc') return null;
+    const { source } = describeToken({ asset_id: assetId, ticker });
+    return { assetId, ticker, source, contract: { imitates }, verification: verificationOf(assetId, { compared: known }) };
+  }
+  function allProposals() {
+    const known = compared();
+    return { proposals: proposals.list().map(({ imitates = null, ...proposal }) => ({ ...proposal, token: describeProposedToken({ ...proposal, imitates }, known) })) };
+  }
   function withdrawProposal({ proposalId }) {
     proposals.withdrawByUser(proposalId);
     return allProposals();

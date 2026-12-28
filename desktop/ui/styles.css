@@ -1075,7 +1075,7 @@ html.mini .ksplit { display: none; }
 .wcoin { display: grid; place-items: center; flex: none; width: 40px; height: 40px; border-radius: 50%; border: 1px solid var(--hairlineStrong); background: var(--elevated); color: var(--ink); font-size: 20px; font-weight: 600; }
 .wfake { display: flex; align-items: flex-start; gap: 4px; }
 .wfake .wico { margin-top: 2px; }
-.w .wfake, .w .wtxt .wfake, .fin .wfake { margin: 2px 0 0; color: var(--ink); font-size: 13px; font-weight: 600; }
+.w .wfake, .w .wtxt .wfake, .fin .wfake, .kpp .wfake { margin: 2px 0 0; color: var(--ink); font-size: 13px; font-weight: 600; }
 .w .btn.wverify:not(.primary) { justify-self: start; margin-top: 8px; gap: 6px; border-color: color-mix(in srgb, var(--sat-hash) 55%, var(--hairlineStrong)); }
 .w .btn.wverify:not(.primary):hover { border-color: var(--sat-hash); }
 .w .walert .btn.wverify:not(.primary), .w .wstack > div > .btn.wverify:not(.primary) { margin-top: 0; }
@@ -1162,6 +1162,7 @@ html.mini .ksplit { display: none; }
 .kpp .sub { margin: 0; color: var(--mutedStrong); font-size: 13px; }
 .kpp .kappr-details .mono { font-size: 12.5px; }
 .kpp dd > :is(bdi, span) { display: block; }
+.kpp dd > .kchecked { display: flex; align-items: center; gap: 6px; }
 .kpp .wkeys { margin: 12px 0 0; padding: 0; border: 0; }
 .kppnote { margin-top: 12px; }
 .kwait { display: inline-flex; align-items: center; gap: 10px; min-height: 34px; color: var(--ink); font-size: 13px; font-weight: 600; }

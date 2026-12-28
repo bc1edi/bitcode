@@ -26,7 +26,7 @@ export const phoneTexts = {
     wa_ph_notFound: 'Il telefono o la copia non c’è più. L’elenco è stato aggiornato.', wa_ph_notSaved: 'bitcode non riesce a scrivere i propri file su questo computer. Controlla lo spazio su disco e riprova.',
 
     wa_pp_from: 'Pagamento dal telefono «{name}»', wa_pp_to: 'A', wa_pp_token: 'Token', wa_pp_reason: 'Motivo dell’agente', wa_pp_fee: 'Commissione', wa_pp_feeByPhone: 'La calcola il telefono', wa_pp_network: 'Rete', wa_pp_mutinynet: 'Mutinynet, di prova',
-    wa_pp_unknownToken: 'bitcode non lo riconosce. La sigla l’ha scelta chi lo ha creato.', wa_pp_units: 'unità base',
+    wa_pp_unknownToken: 'La sigla l’ha scelta chi lo ha creato.', wa_pp_units: 'unità base',
     wa_pp_signBold: 'Si firma solo sul telefono.', wa_pp_signBody: 'Da questo computer il pagamento non può partire.', wa_pp_invoice: 'Controlla chi ti ha dato la fattura', wa_pp_invoiceBody: 'Ogni fattura è diversa: bitcode non può sapere se hai già pagato questa persona.',
     wa_pp_expires: 'Scade alle {time}', wa_pp_at: 'alle {time}',
     wa_pp_open: 'Proposta inviata al telefono', wa_pp_openWait: 'In attesa della conferma sul telefono', wa_pp_signing: 'Conferma in corso sul telefono', wa_pp_signingWait: 'In attesa della firma sul telefono',
@@ -67,7 +67,7 @@ export const phoneTexts = {
     wa_ph_notFound: 'The phone or the copy is no longer there. The list has been updated.', wa_ph_notSaved: 'bitcode cannot write its own files on this computer. Check the disk space and try again.',
 
     wa_pp_from: 'Payment from the phone “{name}”', wa_pp_to: 'To', wa_pp_token: 'Token', wa_pp_reason: 'Agent’s reason', wa_pp_fee: 'Fee', wa_pp_feeByPhone: 'The phone works it out', wa_pp_network: 'Network', wa_pp_mutinynet: 'Mutinynet, for tests',
-    wa_pp_unknownToken: 'bitcode does not recognise it. Whoever created it chose the ticker.', wa_pp_units: 'base units',
+    wa_pp_unknownToken: 'Whoever created it chose the ticker.', wa_pp_units: 'base units',
     wa_pp_signBold: 'It is signed only on the phone.', wa_pp_signBody: 'The payment cannot leave from this computer.', wa_pp_invoice: 'Check who gave you the invoice', wa_pp_invoiceBody: 'Every invoice is different: bitcode cannot tell whether you have already paid this person.',
     wa_pp_expires: 'Expires at {time}', wa_pp_at: 'at {time}',
     wa_pp_open: 'Proposal sent to the phone', wa_pp_openWait: 'Waiting for confirmation on the phone', wa_pp_signing: 'Being confirmed on the phone', wa_pp_signingWait: 'Waiting for the signature on the phone',

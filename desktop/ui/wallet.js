@@ -12,7 +12,7 @@ import { createTokenPanel } from './wallet/token-panel.js';
 const RECHECK_MS = 5000, READY_RECHECK_MS = 30_000, MAX_TIMER_MS = 2_147_483_647;
 const NEEDS_READY_WALLET = new Set(['receive', 'send']);
 
-export function createWalletView({ h, t, api, toast, errorText, copyText, language, showsEuro, openFixTerminal, isShown, rerender, openNode, openOldWallet, openProtocols, linkPhone }) {
+export function createWalletView({ h, t, api, toast, errorText, copyText, language, showsEuro, openFixTerminal, isShown, rerender, openNode, openOldWallet, openProtocols, linkPhone, onTokenChange = () => {} }) {
   const problemText = error => { const key = refusalKey(error?.message); return key ? t(key) : errorText(error); };
   const W = { page: 'home', data: null, error: null, loading: false, showAll: false, noticeSeen: false, phone: newPhoneState(), limits: { open: false, draft: null },
     receive: { assetId: null, requests: {}, asked: {}, error: null }, send: { assetId: null, drafts: {}, review: null, ownReviewId: null, outcome: null, checking: false, sending: false, failure: null, closing: null } };
@@ -57,6 +57,7 @@ export function createWalletView({ h, t, api, toast, errorText, copyText, langua
     const asset = W.data?.computer.assets.find(listed => listed.assetId === assetId);
     if (asset) asset.verification = verification;
     if (reading) reload();
+    onTokenChange();
     rerender();
   } });
   const verifyToken = asset => openTokenPanel(asset, W.data.computer.assets);
