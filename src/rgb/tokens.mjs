@@ -4,14 +4,9 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { bitcodeHome } from '../paths.mjs';
+import { catalogRank, isRecognised } from './catalog.mjs';
 
-// The same KaleidoSwap test USDT contracts as the phone (TokenCatalog.kt).
-const TEST_USDT = [
-  'rgb:rHl0WnFw-o_q5Ms6-iBo5mbV-v4V_Wmg-_UY93Ya-fQLQ7Vo',
-  'rgb:lX~ToKsO-Iup7dJ5-UM794sA-9WD21ge-VHYzBGb-E9PA_h0',
-];
-export const isRecognised = assetId => TEST_USDT.includes(assetId);
-export const catalogRank = assetId => (isRecognised(assetId) ? TEST_USDT.indexOf(assetId) : TEST_USDT.length);
+export { catalogRank, isRecognised };
 
 const MAX_TICKER = 12, MAX_NAME = 40, MAX_DATE_SECS = 8_640_000_000_000;
 // Control, format and bidirectional characters, line separators, and blanks that pass for letters.
