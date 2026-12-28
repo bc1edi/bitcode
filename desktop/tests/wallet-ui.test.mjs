@@ -153,10 +153,13 @@ test('the old view name opens the Wallet', () => {
 test('the addresses of the old wallet are read from the Node page only', async t => {
   t.mock.timers.enable({ apis: ['setTimeout'] });
   const drawing = { setAttribute() {}, append() {} };
+  const NoopObserver = class { observe() {} disconnect() {} };
   globalThis.document = { createElementNS: () => drawing, createTextNode: () => drawing, getElementById: () => null, documentElement: { lang: 'it' } };
-  globalThis.matchMedia = () => ({ matches: true });
-  t.after(() => { delete globalThis.document; delete globalThis.matchMedia; });
-  const asked = [], h = (tag, attributes, ...children) => ({ ...attributes, children });
+  globalThis.matchMedia = () => ({ matches: true, addEventListener() {}, removeEventListener() {} });
+  globalThis.ResizeObserver = NoopObserver;
+  globalThis.MutationObserver = NoopObserver;
+  t.after(() => { delete globalThis.document; delete globalThis.matchMedia; delete globalThis.ResizeObserver; delete globalThis.MutationObserver; });
+  const asked = [], h = (tag, attributes, ...children) => ({ ...attributes, children, style: {}, addEventListener() {}, removeEventListener() {} });
   const textOf = node => (Array.isArray(node) ? node.map(textOf).join(' ') : node && typeof node === 'object' ? textOf(node.children ?? []) : node ?? '');
   const find = (node, id) => (Array.isArray(node) ? node.reduce((found, child) => found || find(child, id), null) : !node || typeof node !== 'object' ? null : node.id === id ? node : find(node.children ?? [], id));
   const api = async (method, params) => {

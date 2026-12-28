@@ -90,38 +90,103 @@ const revealClip = share => `inset(0 ${(100 - share * 100).toFixed(3)}% 0 0 roun
 // Floored, so a node at 99.96% never reads as done.
 const percentText = share => (share >= 1 ? '100%' : `${(Math.floor(share * 1000) / 10).toFixed(1)}%`);
 
+const easeOutCubic = progress => 1 - (1 - progress) ** 3;
+
 function countPercent(element, from, to, duration) {
   const startedAt = performance.now();
   const step = now => {
     const progress = Math.min(1, (now - startedAt) / duration);
-    const eased = 1 - (1 - progress) ** 3;
-    element.textContent = percentText(from + (to - from) * eased);
+    element.textContent = percentText(from + (to - from) * easeOutCubic(progress));
     if (progress < 1 && element.isConnected) requestAnimationFrame(step);
   };
   requestAnimationFrame(step);
 }
 
+// Moving dotted light drawn over the filled part of an active sync bar (no WebGL context needed).
+function startProgressLight(canvas, from, to, duration) {
+  if (prefersReducedMotion() || to <= 0 || to >= 1) return;
+  const startedAt = performance.now();
+  let frame = 0, mounted = canvas.isConnected, missedFrames = 0, stopped = false;
+  const stop = () => {
+    if (stopped) return;
+    stopped = true;
+    cancelAnimationFrame(frame); frame = 0;
+    document.removeEventListener('visibilitychange', onVisibility);
+  };
+  const schedule = () => {
+    if (!stopped && !document.hidden && !prefersReducedMotion()) frame ||= requestAnimationFrame(draw);
+  };
+  const onVisibility = () => {
+    if (document.hidden) { cancelAnimationFrame(frame); frame = 0; }
+    else schedule();
+  };
+  const draw = now => {
+    frame = 0;
+    if (stopped) return;
+    if (canvas.isConnected) { mounted = true; missedFrames = 0; }
+    else if (mounted || ++missedFrames >= 2) return stop();
+    if (prefersReducedMotion()) return stop();
+    if (document.hidden) return;
+    const width = canvas.clientWidth, height = canvas.clientHeight;
+    if (width && height) {
+      const ratio = Math.min(devicePixelRatio || 1, 2);
+      const pixelWidth = Math.round(width * ratio), pixelHeight = Math.round(height * ratio);
+      if (canvas.width !== pixelWidth || canvas.height !== pixelHeight) { canvas.width = pixelWidth; canvas.height = pixelHeight; }
+      const context = canvas.getContext('2d');
+      if (!context) return stop();
+      context.setTransform(ratio, 0, 0, ratio, 0, 0);
+      context.clearRect(0, 0, width, height);
+      const progress = Math.min(1, Math.max(0, (now - startedAt) / duration));
+      const share = from + (to - from) * easeOutCubic(progress);
+      const end = width * share;
+      const isDark = getComputedStyle(document.documentElement).colorScheme === 'dark';
+      const run = ((now / 1400) % 1) * (end + 80) - 20;
+      context.fillStyle = isDark ? '#ffe2b8' : '#b45f00';
+      for (let px = 2; px < end; px += 4) {
+        for (let py = 2; py < height; py += 4) {
+          const distance = run - px;
+          const nearEdge = Math.exp(-((end - px) ** 2) / 900);
+          const intensity = Math.max(nearEdge, distance > 0 ? Math.exp(-distance / 60) : Math.exp(-(distance * distance) / 200));
+          if (intensity < 0.08) continue;
+          context.globalAlpha = Math.min(1, intensity);
+          context.beginPath();
+          context.arc(px, py, 0.5 + 1.3 * Math.sqrt(intensity), 0, Math.PI * 2);
+          context.fill();
+        }
+      }
+      context.globalAlpha = 1;
+    }
+    schedule();
+  };
+  document.addEventListener('visibilitychange', onVisibility);
+  schedule();
+}
+
 // tone: neutral | accent | success | danger. valueText is read by screen readers along with the percent.
-export function progressBar(h, { label, value, max, valueText, tone = 'neutral', key }) {
+// light: optional moving dotted sheen while syncing advances (never alters percent or accessible text).
+export function progressBar(h, { label, value, max, valueText, tone = 'neutral', key, light = false }) {
   const share = clampShare(max > 0 ? value / max : 0);
+  const previous = key == null ? 0 : lastProgressShareByKey.get(key) ?? 0;
+  if (key != null) lastProgressShareByKey.set(key, share);
+  const showLight = Boolean(light && share > 0 && share < 1);
   const labelId = `kprogress-label-${++progressLabelCount}`;
   const percent = h('span', { class: 'kprogress-percent' }, percentText(share));
   const fill = h('span', { class: 'kprogress-fill' });
   fill.style.clipPath = revealClip(share);
+  const sheen = showLight ? h('canvas', { class: 'kprogress-light', 'aria-hidden': 'true' }) : null;
   const element = h('div', {
-    class: `kprogress ${tone}`, role: 'progressbar', 'aria-labelledby': labelId,
+    class: `kprogress ${tone}${showLight ? ' has-light' : ''}`, role: 'progressbar', 'aria-labelledby': labelId,
     'aria-valuemin': 0, 'aria-valuemax': max, 'aria-valuenow': Math.min(max, Math.max(0, value)),
     'aria-valuetext': valueText ? `${valueText} · ${percentText(share)}` : percentText(share)
   },
   h('div', { class: 'kprogress-head' }, h('span', { id: labelId, class: 'kprogress-label' }, label),
     h('span', { class: 'kprogress-value num' }, valueText ? h('span', {}, valueText) : null, percent)),
-  h('div', { class: 'kprogress-track' }, fill));
-  const previous = key == null ? 0 : lastProgressShareByKey.get(key) ?? 0;
-  if (key != null) lastProgressShareByKey.set(key, share);
+  h('div', { class: 'kprogress-track' }, fill, sheen));
   if (previous !== share && !prefersReducedMotion()) {
     fill.animate([{ clipPath: revealClip(previous) }, { clipPath: revealClip(share) }], PROGRESS_EASE);
     countPercent(percent, previous, share, PROGRESS_EASE.duration);
   }
+  if (sheen) startProgressLight(sheen, previous !== share ? previous : share, share, PROGRESS_EASE.duration);
   return element;
 }
 

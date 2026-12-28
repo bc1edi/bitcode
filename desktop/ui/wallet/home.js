@@ -1,14 +1,46 @@
 // The Wallet page at rest: this computer, the phone, the other protocols and the limits.
+import { graphBtc } from '../kit/graph-btc.js';
 import { sat } from '../marks.js';
+import { confirmedAssetHistory } from './balance-history.js';
+import { amountText } from './format.js';
+import { kindOf } from './tokens.js';
 
 const SHOWN_MOVEMENTS = 3;
+const HISTORY_HEIGHT = 112;
 const TROUBLED = new Set(['locked', 'stopped', 'error', 'not_test', 'not_configured', 'uninitialized']);
 const NOTICE_KEY = 'bitcode.signetNoticeSeen';
 const noticeSeen = () => { try { return localStorage.getItem(NOTICE_KEY) === '1'; } catch { return false; } };
 const rememberNotice = () => { try { localStorage.setItem(NOTICE_KEY, '1'); } catch {} };
 
 export function createHome({ parts, W, limits, phone, actions }) {
-  const { h, t, fill, glyph, mark, button, squareButton, clock, network, testLine, page, heading, alert, section, assetCard, movementList } = parts;
+  const { h, t, fill, glyph, mark, button, squareButton, clock, network, testLine, page, heading, alert, section, assetCard, movementList, language, sats, unitOf } = parts;
+  const chartKeys = new Map();
+  const chartKey = id => {
+    if (!chartKeys.has(id)) chartKeys.set(id, {});
+    return chartKeys.get(id);
+  };
+  const dateLocale = () => (language() === 'en' ? 'en-GB' : 'it-IT');
+  const shortDate = time => new Date(time).toLocaleDateString(dateLocale(), { day: 'numeric', month: 'short' });
+  const longDate = time => new Date(time).toLocaleDateString(dateLocale(), { weekday: 'short', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
+
+  function balanceCharts(computer) {
+    const cards = computer.assets.map(asset => {
+      const history = confirmedAssetHistory(asset, computer.movements, { error: computer.error });
+      if (!history) return null;
+      const isBtc = kindOf(asset) === 'btc';
+      const label = t(isBtc ? 'wa_btcHistory' : 'wa_usdtHistory');
+      const format = isBtc ? value => `${sats(value)} sat` : value => `${amountText(value, asset, language())} ${unitOf(asset)}`;
+      return h('div', { class: 'gbtc-balance-card' },
+        h('p', { class: 'gbtc-balance-head' }, label),
+        graphBtc(h, {
+          label, hint: t('wa_historyHint'), points: history, height: HISTORY_HEIGHT, axis: false, step: true, timeScale: true,
+          playKey: chartKey(`${computer.network || ''}:${asset.assetId}`),
+          series: [{ key: 'value', name: t('wa_historyBalance'), format, tone: 'accent' }],
+          shortDate, longDate
+        }));
+    }).filter(Boolean);
+    return cards.length ? h('div', { class: 'gbtc-balances' }, cards) : null;
+  }
 
   function signetNotice(oldWallet) {
     if (!oldWallet || W.noticeSeen || noticeSeen()) return null;
@@ -42,7 +74,7 @@ export function createHome({ parts, W, limits, phone, actions }) {
     const buttons = isEmpty ? h('div', { class: 'wpair wone' }, button(t('wa_receiveFirst'), { variant: 'primary big', glyph: 'receive', id: 'w-receive', disabled: !computer.canReceive, onClick: () => actions.openReceive('btc') }))
       : h('div', { class: 'wpair' }, button(t('wa_receive'), { variant: 'primary big', glyph: 'receive', id: 'w-receive', disabled: !computer.canReceive, onClick: () => actions.openReceive() }),
         button(t('wa_send'), { variant: 'big', glyph: 'send', id: 'w-send', onClick: () => actions.openSend() }));
-    return [partial, openProposal(computer.openProposal), h('div', { class: 'wbox wassets' }, computer.assets.map(asset => assetCard(asset, price, { assets: computer.assets, onVerify: actions.verifyToken }))), buttons,
+    return [partial, openProposal(computer.openProposal), h('div', { class: 'wbox wassets' }, computer.assets.map(asset => assetCard(asset, price, { assets: computer.assets, onVerify: actions.verifyToken }))), balanceCharts(computer), buttons,
       isEmpty ? h('div', { class: 'wbox wempty' }, sat('hash', { size: 88 }), h('b', {}, t('wa_emptyTitle')), h('p', {}, t('wa_emptyBody')))
         : computer.movements.length ? movements(computer) : computer.error ? null : h('p', { class: 'wnote' }, t('wa_noMovements'))];
   }
