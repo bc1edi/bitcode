@@ -49,6 +49,9 @@ are off until you turn them on, on the phone.
   lasts ten minutes, and signing needs the connection to the computer. Unattended
   chats cannot read the phone wallet or make proposals.
 
+In the activity of the phone, a USDT payment now shows the amount you sent. In 1.3.1
+it could show what was left in the wallet instead. The payments were correct.
+
 ### CLI
 
 - `bitcode finance wallet` shows the balances and activity of the RGB node. The
