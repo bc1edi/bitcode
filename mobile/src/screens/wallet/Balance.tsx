@@ -12,6 +12,7 @@ import { space } from '../../ui/tokens.ts';
 import { ActionButton } from '../../ui/wallet/ActionButton';
 import { Alert } from '../../ui/wallet/Alert';
 import { BigAmount } from '../../ui/wallet/Amount';
+import { BalanceChart } from '../../ui/wallet/BalanceChart';
 import { Group } from '../../ui/wallet/Facts';
 import { FAILURE_TEXTS } from '../../ui/wallet/failures.ts';
 import { LARGE_TEXT } from '../../ui/wallet/layout.ts';
@@ -28,6 +29,7 @@ import { useWallet } from '../../ui/wallet/WalletProvider';
 import { useWalletShare } from '../../ui/wallet/WalletShareProvider';
 import { WalletScreen } from '../../ui/wallet/WalletScreen';
 import { backupReminder } from '../../wallet/backupReminder.ts';
+import { confirmedAssetHistory } from '../../wallet/balanceHistory.ts';
 import { hasUncertainSend } from '../../wallet/controller.ts';
 import type { AssetBalance } from '../../wallet/types.ts';
 
@@ -48,12 +50,12 @@ export default function Balance({ onReceive, onSend, onMovements, onMovement, on
   const time = useTime();
   const theme = useTheme();
   const isLarge = useWindowDimensions().fontScale >= LARGE_TEXT;
-  const { state, actions, refresh, preferences, testToken } = useWallet();
+  const { state, actions, refresh, preferences, testToken, verifiedTokens } = useWallet();
   const { copies, proposal } = useWalletShare().state;
   const { stored } = copies;
   const { isBusy, problem, run } = useRequest();
   const [isPulled, setPulled] = useState(false);
-  const { status, balances, movements } = state;
+  const { status, balances, movements, loaded, error } = state;
   if (!status) return null;
 
   const isReady = status.phase === 'ready';
@@ -77,9 +79,12 @@ export default function Balance({ onReceive, onSend, onMovements, onMovement, on
       {proposal && proposal.step !== 'closed' ? <ProposalAlert proposal={proposal} onPress={onProposal} /> : null}
       {isKnown ? (
         <Group>
-          {shown.map((balance) => (
-            <AssetRow key={balance.asset.id} balance={balance} />
-          ))}
+          {shown.map((balance) => {
+            const history = loaded
+              ? confirmedAssetHistory(balance, movements, { error, verifiedTokens, assetsMissing: status.assetsMissing })
+              : null;
+            return <AssetRow key={balance.asset.id} balance={balance} history={history} walletId={status.walletId} />;
+          })}
         </Group>
       ) : state.error ? null : (
         <View accessible accessibilityLabel={t('balance_loading')} style={styles.loading}>
@@ -142,7 +147,7 @@ export default function Balance({ onReceive, onSend, onMovements, onMovement, on
   );
 }
 
-function AssetRow({ balance }: { balance: AssetBalance }) {
+function AssetRow({ balance, history, walletId }: { balance: AssetBalance; history: ReturnType<typeof confirmedAssetHistory>; walletId: string | null }) {
   const t = useWalletText();
   const theme = useTheme();
   const money = useMoney();
@@ -159,32 +164,35 @@ function AssetRow({ balance }: { balance: AssetBalance }) {
     reserved === '0' ? null : t('balance_reserved', { amount: money.amount(reserved, asset) }),
   ].filter((line) => line !== null);
   return (
-    <View style={styles.asset}>
-      <View importantForAccessibility="no-hide-descendants" style={[styles.coin, { backgroundColor: isBitcoin ? theme.accent : theme.fill, borderColor: isBitcoin ? theme.accent : theme.lineStrong }]}>
-        <Text variant="strong" tone={isBitcoin ? 'onAccent' : 'text'} allowFontScaling={false} style={styles.symbol}>
-          {isBitcoin ? '₿' : isTest ? '₮' : '?'}
-        </Text>
-      </View>
-      <View style={styles.assetTexts}>
-        <View accessible accessibilityLabel={[name, origin, imitation, money.amount(spendable, asset), euro, ...extra].filter(Boolean).join('. ')}>
-          <Text variant="small" tone="secondary">
-            <Text variant="small" style={styles.title}>
-              {name}
-            </Text>
-            {origin ? `, ${origin}` : null}
+    <View style={styles.assetWrap}>
+      <View style={styles.asset}>
+        <View importantForAccessibility="no-hide-descendants" style={[styles.coin, { backgroundColor: isBitcoin ? theme.accent : theme.fill, borderColor: isBitcoin ? theme.accent : theme.lineStrong }]}>
+          <Text variant="strong" tone={isBitcoin ? 'onAccent' : 'text'} allowFontScaling={false} style={styles.symbol}>
+            {isBitcoin ? '₿' : isTest ? '₮' : '?'}
           </Text>
-          {imitation ? <Text variant="small">{imitation}</Text> : null}
-          <BigAmount value={spendable} asset={asset} />
-          {[euro, ...extra].map((line) =>
-            line ? (
-              <Text key={line} variant="small" tone="secondary" style={styles.number}>
-                {line}
-              </Text>
-            ) : null,
-          )}
         </View>
-        {isBitcoin ? null : <VerifyButton asset={asset} />}
+        <View style={styles.assetTexts}>
+          <View accessible accessibilityLabel={[name, origin, imitation, money.amount(spendable, asset), euro, ...extra].filter(Boolean).join('. ')}>
+            <Text variant="small" tone="secondary">
+              <Text variant="small" style={styles.title}>
+                {name}
+              </Text>
+              {origin ? `, ${origin}` : null}
+            </Text>
+            {imitation ? <Text variant="small">{imitation}</Text> : null}
+            <BigAmount value={spendable} asset={asset} />
+            {[euro, ...extra].map((line) =>
+              line ? (
+                <Text key={line} variant="small" tone="secondary" style={styles.number}>
+                  {line}
+                </Text>
+              ) : null,
+            )}
+          </View>
+          {isBitcoin ? null : <VerifyButton asset={asset} />}
+        </View>
       </View>
+      {history ? <BalanceChart asset={asset} points={history} walletId={walletId} /> : null}
     </View>
   );
 }
@@ -201,7 +209,8 @@ const styles = StyleSheet.create({
   all: { minHeight: TOUCH, flexDirection: 'row', alignItems: 'center', gap: space.xxs, paddingLeft: space.sm },
   empty: { alignItems: 'center', gap: space.xs, paddingHorizontal: space.xl, paddingTop: space.sm },
   centered: { textAlign: 'center' },
-  asset: { flexDirection: 'row', gap: space.sm, padding: space.base },
+  assetWrap: { padding: space.base, gap: space.sm },
+  asset: { flexDirection: 'row', gap: space.sm },
   assetTexts: { flex: 1, gap: space.xs },
   coin: { width: COIN, height: COIN, borderRadius: COIN / 2, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   symbol: { fontSize: 20, lineHeight: 26 },

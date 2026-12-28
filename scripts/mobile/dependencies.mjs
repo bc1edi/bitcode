@@ -27,6 +27,7 @@ const REASONS = {
     'react-native-reanimated': 'Fixed to the version of the Expo SDK; required by Expo Router',
     'react-native-safe-area-context': 'Keeps content clear of notches and system bars; required by Expo Router',
     'react-native-screens': 'Native screen containers; required by Expo Router',
+    'react-native-svg': 'Draws the balance history step chart and dotted light',
     'react-native-worklets': 'Fixed to the version of the Expo SDK; required by Reanimated',
     toqr: 'Draws the QR codes of the wallet',
   },

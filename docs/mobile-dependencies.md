@@ -25,6 +25,7 @@ Only the direct dependencies are listed. Their own dependencies are in `mobile/p
 | `react-native-reanimated` | 4.7.1 | MIT | Fixed to the version of the Expo SDK; required by Expo Router |
 | `react-native-safe-area-context` | 5.11.1 | MIT | Keeps content clear of notches and system bars; required by Expo Router |
 | `react-native-screens` | 4.31.0 | MIT | Native screen containers; required by Expo Router |
+| `react-native-svg` | 15.16.0 | MIT | Draws the balance history step chart and dotted light |
 | `react-native-worklets` | 0.13.3 | MIT | Fixed to the version of the Expo SDK; required by Reanimated |
 | `toqr` | 0.1.1 | MIT | Draws the QR codes of the wallet |
 
