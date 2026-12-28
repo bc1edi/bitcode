@@ -12,6 +12,7 @@ import { renderCenter, renderShell } from './shell.js';
 import { burnDialog } from './sidebar.js';
 import { S, SATS } from './state.js';
 import { removeAfterClose } from './kit/overlays.js';
+import { compactNumber } from './numbers.js';
 
 // ---------- pages ----------
 export const openRunError = guard(async runId => {
@@ -30,12 +31,13 @@ export function activityPage() {
   const runs = [...S.runs.values()].sort((a, b) => b.startedAt - a.startedAt);
   const projectName = id => S.projects.find(p => p.projectId === id)?.name || id;
   const goto = guard(async sessionId => { await openSession(sessionId); renderShell(); });
+  const locale = document.documentElement.lang === 'en' ? 'en-US' : 'it-IT';
   const live = runs.filter(r => !r.endedAt).length, tokens = runs.reduce((n, r) => n + r.usage.inputTokens + r.usage.outputTokens, 0);
   return h('div', { class: 'page' }, h('h1', {}, t('activity')), h('p', { class: 'lead' }, t('activityLead')),
     h('div', { class: 'stats' },
       h('div', { class: 'card stat' }, h('div', { class: 'n num' }, live), h('div', { class: 'l' }, t('runsActive'))),
       h('div', { class: 'card stat' }, h('div', { class: 'n num' }, S.pending.length), h('div', { class: 'l' }, t('pendingReq'))),
-      h('div', { class: 'card stat' }, h('div', { class: 'n num' }, tokens.toLocaleString()), h('div', { class: 'l' }, t('tokens')))),
+      h('div', { class: 'card stat', title: tokens.toLocaleString(locale) }, h('div', { class: 'n num' }, compactNumber(tokens, locale)), h('div', { class: 'l' }, t('tokens')))),
     h('div', { class: 'section' }, t('pendingReq')),
     S.pending.length ? h('table', { class: 'list' }, h('tr', {}, h('th', {}, 'kind'), h('th', {}, t('project')), h('th', {}, t('agentL')), h('th', {}, t('expires')), h('th', {})),
       S.pending.map(a => h('tr', {}, h('td', {}, h('span', { class: 'chip warn' }, a.kind)), h('td', {}, a.subject?.project), h('td', {}, a.subject?.agentId), h('td', { class: 'num' }, new Date(a.expiresAt).toLocaleTimeString()),

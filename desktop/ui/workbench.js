@@ -5,11 +5,14 @@ import { button, closeButton, holdToConfirm } from './kit/actions.js';
 import { closeDialog, confirmDialog, removeAfterClose } from './kit/overlays.js';
 import { timeline } from './kit/display.js';
 import { asTabPanel, tabs } from './kit/navigation.js';
+import { compactDuration, compactNumber } from './numbers.js';
 
 export function createWorkbench({ S, h, fill, api, toast, guard, t, icon, md, diffPre, ago, fmtTime, actions }) {
   const W = { diffs: new Map(), expanded: new Set(), notes: null, notesProject: null, notesTimer: null, knowledgeTab: 'notes', plans: null, todo: '', stats: null, statsLoading: false, statsTicket: 0, statsDays: 7, statsScope: 'all', archiveQuery: '' };
   const confirmAction = options => confirmDialog(h, { cancelLabel: t('cancel'), ...options });
-  const n = v => Number(v || 0).toLocaleString(document.documentElement.lang === 'en' ? 'en-US' : 'it-IT');
+  const locale = () => (document.documentElement.lang === 'en' ? 'en-US' : 'it-IT');
+  const n = v => Number(v || 0).toLocaleString(locale());
+  const countStat = (value, label) => ({ value: compactNumber(value, locale()), exact: n(value), label });
 
   // ---- starters: prompts that fill the composer; Bitcoin ones open the real views ----
   const STARTERS = [
@@ -189,8 +192,9 @@ export function createWorkbench({ S, h, fill, api, toast, guard, t, icon, md, di
     return h('div', { class: 'page' }, h('h1', {}, t('wb_stats')), h('p', { class: 'lead' }, t('wb_statsLead')), h('div', { class: 'row' }, seg, scope),
       st.total.runs ? [
         h('div', { class: 'stats', style: 'margin-top:20px' },
-          [[n(st.total.runs), t('runs')], [n(st.total.inputTokens + st.total.outputTokens), t('tokens')], [n(st.total.errors), t('wb_errors')], [`${Math.round(st.durationMs / 60000)} min`, t('wb_duration')]]
-            .map(([v, l]) => h('div', { class: 'card stat' }, h('div', { class: 'n num' }, v), h('div', { class: 'l' }, l)))),
+          [countStat(st.total.runs, t('runs')), countStat(st.total.inputTokens + st.total.outputTokens, t('tokens')), countStat(st.total.errors, t('wb_errors')),
+            { value: compactDuration(st.durationMs, locale()), exact: `${n(Math.round(st.durationMs / 60000))} min`, label: t('wb_duration') }]
+            .map(({ value, exact, label }) => h('div', { class: 'card stat', title: exact }, h('div', { class: 'n num' }, value), h('div', { class: 'l' }, label)))),
         h('div', { class: 'section' }, t('wb_perDay')),
         h('div', { class: 'bars' }, st.byDay.map(d => h('div', { class: 'sbar', title: `${d.key} · ${n(d.inputTokens + d.outputTokens)} ${t('tokens')} · ${d.runs} ${t('runs')}` },
           h('div', { class: 'fill', style: `height:${Math.max(4, Math.round((d.inputTokens + d.outputTokens) / max * 100))}%` }), h('span', { class: 'num' }, d.key.slice(5))))),
