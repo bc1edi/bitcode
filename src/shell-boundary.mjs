@@ -20,7 +20,8 @@ export const HOST_ACCESS = Object.freeze(["docker", "desktop-session", "git-netw
 
 const isInside = (parent, candidate) => candidate === parent || candidate.startsWith(parent === "/" ? "/" : parent + path.sep);
 const expandHome = file => file.startsWith("~") ? path.join(os.homedir(), file.slice(1)) : path.resolve(file);
-const realPath = file => { try { return realpathSync(file); } catch { return null; } };
+// Node resolves an empty path to the current folder.
+const realPath = file => { try { return file ? realpathSync(file) : null; } catch { return null; } };
 const listed = dir => { try { return readdirSync(dir, { withFileTypes: true }); } catch { return []; } };
 
 function savedConfig() {
@@ -103,7 +104,7 @@ const unixSocket = address => /^unix:(?:.*,)?path=([^,;]+)/.exec(address || "")?
 // start programs outside. Only sockets that commands use directly are put back.
 function sessionArguments(env, { isolated, allowed }) {
   const uid = process.getuid?.(), runtime = realPath(env.XDG_RUNTIME_DIR || `/run/user/${uid}`) || realPath(`/run/user/${uid}`);
-  const bus = realPath(unixSocket(env.DBUS_SESSION_BUS_ADDRESS) || "");
+  const bus = realPath(unixSocket(env.DBUS_SESSION_BUS_ADDRESS));
   const terminals = [`/tmp/tmux-${uid}`, `/run/screen/S-${os.userInfo().username}`, `/tmp/emacs${uid}`].map(realPath).filter(Boolean).flatMap(dir => ["--tmpfs", dir]);
   if (allowed.has("desktop-session") && !isolated) return terminals;
   const runtimeDir = runtime && runtime !== "/" && statSync(runtime).isDirectory() ? runtime : null;

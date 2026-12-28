@@ -154,6 +154,14 @@ test("file tools, project instructions and checkpoints leave the private folder 
   checkpoint.reset();
 });
 
+test("without a session bus the current folder stays visible", confined, () => {
+  const { root } = place();
+  for (const env of [{}, { DBUS_SESSION_BUS_ADDRESS: "" }]) {
+    const { args } = confineCommand({ file: "/bin/true", args: [], cwd: root, root, env });
+    assert.equal(args.some((arg, index) => arg === process.cwd() && args[index - 1] === "--tmpfs"), false);
+  }
+});
+
 test("a project inside the private folder has no shell", confined, () => {
   const { home } = place(), plugins = path.join(home, "plugins");
   mkdirSync(plugins);
