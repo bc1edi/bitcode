@@ -13,7 +13,7 @@ const home = path.join(temporary, 'state'), shots = process.env.BITCODE_SMOKE_SH
 mkdirSync(path.join(home, 'desktop'), { recursive: true });
 const DAY_MS = 86_400_000, now = Date.now();
 const run = (daysAgo, inputTokens, outputTokens) => JSON.stringify({ at: now - daysAgo * DAY_MS, startedAt: now - daysAgo * DAY_MS - 60_000, projectId: 'p_demo', model: 'demo/model', state: 'success', inputTokens, outputTokens });
-writeFileSync(path.join(home, 'desktop', 'usage.jsonl'), [run(70, 4100, 900), run(46, 801_400, 61_200), run(7, 47_800, 8_300), run(2, 768_300, 63_926), run(1, 8_700, 1_700)].join('\n') + '\n');
+writeFileSync(path.join(home, 'desktop', 'usage.jsonl'), [run(70, 4100, 900), run(46, 801_400, 61_200), run(7, 47_800, 8_300), run(2, 768_300, 63_926), run(0.9, 8_700, 1_700)].join('\n') + '\n');
 const env = { ...process.env, BITCODE_HOME: home }; delete env.ELECTRON_RUN_AS_NODE; delete env.BITCODE_MODEL;
 let app;
 try {
