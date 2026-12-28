@@ -96,7 +96,7 @@ export const walletIt = {
   rc_doneBody: 'Il wallet della copia è su questo telefono. Smetti di usarlo su quello vecchio.',
   rc_used: 'Copia usata',
   rc_copiesOff: 'spente',
-  rc_copiesOn: 'Riattiva le copie su Desktop',
+  rc_copiesOn: 'Riattiva le copie',
   balance_loading: 'Leggo il saldo…',
   balance_incoming: 'In arrivo: {amount}',
   balance_reserved: 'Riservati agli USDT: {amount}',

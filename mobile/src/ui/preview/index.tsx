@@ -27,14 +27,13 @@ import WalletSettings from '../../screens/wallet/WalletSettings';
 import { Button } from '../Button';
 import { Screen } from '../Screen';
 import { useAnnouncements } from '../useAnnouncements';
-import { LONG_ANSWER, models } from './data';
+import { LONG_ANSWER, models, NOW } from './data';
 import { baseState, scenes, type SceneName } from './scenes';
 import Restore from '../../screens/wallet/Restore';
 import Restored from '../../screens/wallet/Restored';
 import RestoreFromComputer from '../../screens/wallet/RestoreFromComputer';
 import type { RemoteCopy } from '../../wallet/share/copies.ts';
 import type { WalletShareState } from '../../wallet/share/share.ts';
-import { NOW } from './data';
 import { WalletPreview } from './WalletPreview';
 import { walletScenes, type WalletSceneName } from './walletScenes.ts';
 
