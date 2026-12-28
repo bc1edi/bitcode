@@ -1,0 +1,251 @@
+<!doctype html>
+<html lang="it" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<base href="/ui/">
+<title>Sats motion comparison (trial)</title>
+<link rel="stylesheet" href="styles.css">
+<style>
+  html, body { height: auto; overflow: auto; }
+  body { padding: 20px 24px 48px; }
+  .cmp-head { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-bottom: 18px; }
+  .cmp-head h1 { font-size: 20px; margin: 0; color: var(--ink); }
+  .cmp-bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-left: auto; }
+  .cmp-stats { font-size: 12px; color: var(--mutedStrong); padding: 8px 12px; background: var(--surface); border: 1px solid var(--hairline); border-radius: 8px; margin-bottom: 18px; display: flex; flex-wrap: wrap; gap: 16px; }
+  .cmp-section { margin: 22px 0 10px; font-size: 13px; font-weight: 600; color: var(--mutedStrong); text-transform: uppercase; letter-spacing: .04em; }
+  .cmp-grid { display: grid; gap: 10px; }
+  .cmp-modes { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .cmp-card { background: var(--surface); border: 1px solid var(--hairline); border-radius: 12px; padding: 14px; }
+  .cmp-card h2 { font-size: 14px; margin: 0 0 10px; color: var(--ink); display: flex; justify-content: space-between; align-items: center; }
+  .cmp-card .sub { font-size: 12px; font-weight: 400; color: var(--mutedStrong); }
+  .cmp-table { width: 100%; border-collapse: collapse; background: var(--surface); border: 1px solid var(--hairline); border-radius: 12px; overflow: hidden; }
+  .cmp-table th, .cmp-table td { border-bottom: 1px solid var(--hairline); padding: 8px 6px; text-align: center; vertical-align: middle; font-size: 12px; }
+  .cmp-table th { color: var(--mutedStrong); font-weight: 600; background: var(--card); }
+  .cmp-cell { display: inline-flex; align-items: center; justify-content: center; outline: 1px dashed color-mix(in srgb, var(--hairlineStrong) 60%, transparent); }
+  .cmp-inline { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; padding: 12px 14px; background: var(--surface); border: 1px solid var(--hairline); border-radius: 12px; }
+  .cmp-inline-item { display: inline-flex; align-items: center; gap: 6px; padding: 2px 6px; border: 1px solid var(--hairline); border-radius: 6px; background: var(--card); }
+  .cmp-gestures { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
+  .cmp-bench { display: flex; flex-wrap: wrap; gap: 12px; padding: 14px; background: var(--surface); border: 1px solid var(--hairline); border-radius: 12px; }
+  .cmp-bench-item { display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 11px; color: var(--mutedStrong); }
+  .cmp-btn { border: 1px solid var(--hairlineStrong); background: var(--card); color: var(--ink); border-radius: 8px; padding: 5px 10px; font-size: 12px; }
+  .cmp-btn.active { border-color: var(--accent); background: var(--accentSoft); }
+</style>
+</head>
+<body>
+<header class="cmp-head">
+  <h1 id="title">Confronto movimento Sats</h1>
+  <div class="cmp-bar">
+    <button class="cmp-btn" id="btn-theme">Tema: Scuro</button>
+    <button class="cmp-btn" id="btn-lang">IT / EN</button>
+    <button class="cmp-btn" id="btn-replay">Riproduci gesti</button>
+  </div>
+</header>
+<div class="cmp-stats mono" id="stats"></div>
+<main id="root"></main>
+<script type="module">
+  import { sat, setSatState, setSatMotionMode } from './marks.js';
+  import { triggerSatAction, getSatMotionStats, sampleSatAt } from './kit/sat-motion.js';
+
+  const q = new URLSearchParams(location.search);
+  let theme = q.get('theme') === 'light' ? 'light' : 'dark';
+  let lang = q.get('lang') === 'en' ? 'en' : 'it';
+  const benchOnly = q.get('bench');
+  const onlySection = q.get('section');
+
+  const SATS = ['node', 'script', 'hash', 'merkle'];
+  const STATES = ['idle', 'thinking', 'reading', 'running', 'drafting', 'waiting', 'happy', 'concerned'];
+  const GESTURES = [
+    ['nod', 'Annuisce', 'Nod'],
+    ['startle', 'Sorpreso', 'Startle'],
+    ['laugh', 'Ride', 'Laugh'],
+    ['wink', 'Occhiolino', 'Wink'],
+    ['sleep', 'Dorme', 'Sleep']
+  ];
+  const SIZES = [14, 20, 28, 48, 88];
+  const MODES = [
+    ['current', 'Attuale', 'Current', 'CSS'],
+    ['reduced', 'Ridotte', 'Reduced', 'Bloub 40%'],
+    ['strong', 'Forti', 'Strong', 'Bloub 100%']
+  ];
+
+  const L = {
+    it: {
+      title: 'Confronto movimento Sats',
+      dark: 'Tema: Scuro', light: 'Tema: Chiaro', replay: 'Riproduci gesti',
+      secModes: 'Tre livelli a confronto (stati live, 48 px)',
+      secSizes: 'Tutte le grandezze inline con testo (14, 20, 28, 48, 88 px)',
+      secMatrix: 'Tutti gli 8 stati per ogni Sat (Ridotte vs Forti, 48 px)',
+      secGestures: 'Gesti di prova (solo pagina di prova, 48 px)',
+      secBench: 'Stress test 20 Sats visibili',
+      shape: { node: 'Node (cerchio)', script: 'Script (quadrato morbido)', hash: 'Hash (esagono)', merkle: 'Merkle (rombo)' }
+    },
+    en: {
+      title: 'Sats motion comparison',
+      dark: 'Theme: Dark', light: 'Theme: Light', replay: 'Replay gestures',
+      secModes: 'Three modes side by side (live states, 48 px)',
+      secSizes: 'All sizes inline next to text (14, 20, 28, 48, 88 px)',
+      secMatrix: 'All 8 states for each Sat (Reduced vs Strong, 48 px)',
+      secGestures: 'Preview gestures (test page only, 48 px)',
+      secBench: '20 visible Sats benchmark',
+      shape: { node: 'Node (circle)', script: 'Script (squircle)', hash: 'Hash (hexagon)', merkle: 'Merkle (diamond)' }
+    }
+  };
+
+  function h(tag, attrs = {}, ...kids) {
+    const el = document.createElement(tag);
+    for (const [k, v] of Object.entries(attrs)) {
+      if (k === 'class') el.className = v;
+      else if (k.startsWith('on')) el.addEventListener(k.slice(2).toLowerCase(), v);
+      else if (v != null && v !== false) el.setAttribute(k, String(v));
+    }
+    for (const c of kids.flat(Infinity)) if (c != null && c !== false) el.append(c instanceof Node ? c : String(c));
+    return el;
+  }
+
+  const gestureSvgs = [];
+  const allStateSvgs = [];
+
+  function triggerAllGestures() {
+    for (const { svg, action } of gestureSvgs) {
+      if (action === 'sleep') triggerSatAction(svg, 'sleep');
+      else triggerSatAction(svg, action);
+    }
+  }
+
+  function render() {
+    document.documentElement.dataset.theme = theme;
+    document.documentElement.lang = lang;
+    const t = L[lang];
+    document.getElementById('title').textContent = t.title;
+    document.getElementById('btn-theme').textContent = theme === 'dark' ? t.dark : t.light;
+    document.getElementById('btn-replay').textContent = t.replay;
+    gestureSvgs.length = 0;
+    allStateSvgs.length = 0;
+    const root = document.getElementById('root');
+    root.replaceChildren();
+
+    if (benchOnly) {
+      const m = ['current', 'reduced', 'strong'].includes(benchOnly) ? benchOnly : 'reduced';
+      setSatMotionMode(m, { persist: false });
+      const bench = h('div', { class: 'cmp-bench', id: 'bench' });
+      for (let i = 0; i < 20; i++) {
+        const id = SATS[i % 4];
+        const st = STATES[i % 8];
+        bench.append(h('div', { class: 'cmp-bench-item' },
+          sat(id, { size: 48, state: st, title: `${id} ${st}` }),
+          `${id} · ${st}`
+        ));
+      }
+      root.append(h('div', { class: 'cmp-section' }, `${t.secBench} (${m})`), bench);
+      return;
+    }
+
+    if (!onlySection || onlySection === 'modes') {
+      root.append(h('div', { class: 'cmp-section' }, t.secModes));
+      const modeGrid = h('div', { class: 'cmp-grid cmp-modes' });
+      for (const [m, itLabel, enLabel, note] of MODES) {
+        const rows = STATES.map(st => h('div', { style: 'display:flex;align-items:center;gap:8px;margin-bottom:6px;font-size:12px;' },
+          h('span', { style: 'width:74px;color:var(--mutedStrong)' }, st),
+          ...SATS.map(id => {
+            const s = sat(id, { size: 36, state: st, motion: m, title: `${id} ${st} ${m}` });
+            allStateSvgs.push(s);
+            return h('span', { class: 'cmp-cell' }, s);
+          })
+        ));
+        modeGrid.append(h('section', { class: 'cmp-card', 'data-mode-card': m },
+          h('h2', {}, lang === 'it' ? itLabel : enLabel, h('span', { class: 'sub mono' }, note)),
+          rows
+        ));
+      }
+      root.append(modeGrid);
+    }
+
+    if (!onlySection || onlySection === 'sizes') {
+      root.append(h('div', { class: 'cmp-section' }, t.secSizes));
+      for (const [m, itLabel, enLabel, note] of MODES) {
+        const row = h('div', { class: 'cmp-inline', style: 'margin-bottom:8px;' },
+          h('strong', { style: 'width:92px;font-size:12px;' }, `${lang === 'it' ? itLabel : enLabel} (${note})`),
+          SIZES.map(size => h('span', { class: 'cmp-inline-item' },
+            sat(SATS[SIZES.indexOf(size) % 4], { size, state: 'idle', motion: m, title: `${size}px` }),
+            h('span', { style: 'font-size:12px;' }, `${size}px`)
+          )),
+          SIZES.slice(0, 2).map(size => h('span', { class: 'cmp-inline-item' },
+            ...['thinking', 'running', 'waiting', 'happy', 'concerned'].map(st =>
+              h('span', { class: 'cmp-cell' }, sat(st === 'waiting' ? 'script' : st === 'running' ? 'hash' : st === 'happy' ? 'merkle' : 'node', { size, state: st, motion: m, title: `${st} ${size}px` }))
+            ),
+            h('span', { style: 'font-size:11px;color:var(--mutedStrong)' }, `${size}px states`)
+          ))
+        );
+        root.append(row);
+      }
+    }
+
+    if (!onlySection || onlySection === 'matrix') {
+      root.append(h('div', { class: 'cmp-section' }, t.secMatrix));
+      const tbl = h('table', { class: 'cmp-table' });
+      tbl.append(h('tr', {}, h('th', {}, 'Sat'), STATES.map(st => h('th', {}, st))));
+      for (const id of SATS) {
+        for (const m of ['current', 'reduced', 'strong']) {
+          const tag = m === 'current' ? 'Att.' : m === 'reduced' ? '40%' : '100%';
+          tbl.append(h('tr', {},
+            h('td', { style: 'text-align:left;padding-left:10px;white-space:nowrap;' }, `${t.shape[id]} `, h('span', { class: 'mono', style: 'color:var(--mutedStrong)' }, tag)),
+            STATES.map(st => h('td', {}, h('span', { class: 'cmp-cell' }, sat(id, { size: 48, state: st, motion: m, title: `${id} ${st} ${m}` }))))
+          ));
+        }
+      }
+      root.append(tbl);
+    }
+
+    if (!onlySection || onlySection === 'gestures') {
+      root.append(h('div', { class: 'cmp-section' }, t.secGestures));
+      const gtbl = h('table', { class: 'cmp-table' });
+      gtbl.append(h('tr', {}, h('th', {}, 'Sat'), GESTURES.map(([id, it, en]) => h('th', {}, lang === 'it' ? it : en))));
+      for (const id of SATS) {
+        for (const m of ['reduced', 'strong']) {
+          gtbl.append(h('tr', {},
+            h('td', { style: 'text-align:left;padding-left:10px;white-space:nowrap;' }, `${id} `, h('span', { class: 'mono', style: 'color:var(--mutedStrong)' }, m === 'reduced' ? '40%' : '100%')),
+            GESTURES.map(([act]) => {
+              const svg = sat(id, { size: 48, state: act === 'sleep' ? 'idle' : 'idle', motion: m, title: `${id} ${act} ${m}` });
+              if (act === 'sleep') triggerSatAction(svg, 'sleep');
+              gestureSvgs.push({ svg, action: act });
+              return h('td', {}, h('button', { class: 'cmp-btn', style: 'padding:4px;background:transparent;border-color:transparent;', onClick: () => triggerSatAction(svg, act) },
+                h('span', { class: 'cmp-cell' }, svg)
+              ));
+            })
+          ));
+        }
+      }
+      root.append(gtbl);
+      if (q.get('gestures') !== '0') setTimeout(triggerAllGestures, 120);
+    }
+
+    if (!onlySection || onlySection === 'offscreen') {
+      // Exposed for automated checks of pause behavior.
+    }
+  }
+
+  document.getElementById('btn-theme').addEventListener('click', () => { theme = theme === 'dark' ? 'light' : 'dark'; render(); });
+  document.getElementById('btn-lang').addEventListener('click', () => { lang = lang === 'it' ? 'en' : 'it'; render(); });
+  document.getElementById('btn-replay').addEventListener('click', triggerAllGestures);
+
+  setInterval(() => {
+    const s = getSatMotionStats();
+    document.getElementById('stats').textContent =
+      `mode=${s.mode} | rafActive=${s.rafActive} | visible=${s.visible}/${s.total} | frames=${s.frameCount} | lastTickMs=${s.lastTickMs.toFixed(2)} | reducedMotion=${s.reducedMotion} | hidden=${s.hidden}`;
+  }, 250);
+
+  // Expose helper hooks for deterministic Playwright verification and frame capture.
+  window.__satTest = {
+    getStats: getSatMotionStats,
+    setMode: m => setSatMotionMode(m, { persist: false }),
+    setState: (svg, st) => setSatState(svg, st),
+    triggerAction: (svg, act) => triggerSatAction(svg, act),
+    sampleAt: (svg, t) => sampleSatAt(svg, t),
+    replayGestures: triggerAllGestures,
+    getGestureSvgs: () => gestureSvgs
+  };
+
+  render();
+</script>
+</body>
+</html>
