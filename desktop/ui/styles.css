@@ -239,7 +239,16 @@ table.list th { font-size: 12px; color: var(--muted); font-weight: 500; }
 .st-concerned .left .open { transform: rotate(18deg) scale(1, .8); }
 .st-concerned .right .open { transform: rotate(-18deg) scale(1, .8); }
 .st-happy .bob { animation: sat-hop .9s ease-in-out 2; }
-@media (prefers-reduced-motion: reduce) { .sat *, .logo * { animation: none !important; transition: none !important; } .st-thinking .think circle, .st-drafting .think circle { opacity: 1; } }
+.sat.sat-anim { overflow: hidden; }
+.sat .eye-bloub { fill: #0b0e11; }
+.sat .gloss-bloub { fill: #fff; }
+.sat:not(.sat-anim) .eyes-bloub { display: none; }
+.sat.sat-anim .eye-legacy { display: none; }
+.sat.sat-anim .bob, .sat.sat-anim .eyes { animation: none; transform: none; }
+.sat.sat-anim.st-thinking .eyes, .sat.sat-anim.st-drafting .eyes, .sat.sat-anim.st-reading .eyes, .sat.sat-anim.st-happy .bob { animation: none; transform: none; }
+.sat.sat-anim.st-running .halo, .sat.sat-anim.st-waiting .halo { animation: sat-halo 1.2s ease-out infinite; }
+.sat.sat-anim[data-sat-motion="reduced"].st-running .halo, .sat.sat-anim[data-sat-motion="reduced"].st-waiting .halo { animation-duration: 2s; }
+@media (prefers-reduced-motion: reduce) { .sat *, .logo * { animation: none !important; transition: none !important; } .sat.sat-anim .eyes-bloub { display: none !important; } .sat.sat-anim .eye-legacy { display: inline !important; } .sat.sat-anim { overflow: visible; } .st-thinking .think circle, .st-drafting .think circle { opacity: 1; } }
 
 .typing { display: inline-flex; gap: 4px; align-items: center; }
 .typing i { width: 6px; height: 6px; border-radius: 50%; background: var(--dot, var(--accent)); animation: sat-dots 1.1s ease-in-out infinite; }

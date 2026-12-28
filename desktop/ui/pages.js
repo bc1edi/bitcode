@@ -1,6 +1,6 @@
 // Full pages: activity and settings.
 import { t, setLang } from './i18n.js';
-import { sat } from './marks.js';
+import { SAT_MOTION_MODES, getSatMotionMode, sat, setSatMotionMode } from './marks.js';
 import { retheme } from './app.js';
 import { loadModels, modelLocality, openModelDialog } from './composer.js';
 import { openSession, refreshGit, refreshStatus, selectProject } from './data.js';
@@ -77,6 +77,7 @@ export function settingsPage() {
     h('div', { class: 'form' },
       h('label', {}, t('language')), h('select', { onChange: set('lang') }, ['it', 'en'].map(l => h('option', { value: l, selected: st.lang === l }, l === 'it' ? 'Italiano' : 'English'))),
       h('label', {}, t('theme')), h('select', { onChange: set('theme') }, ['dark', 'light', 'system'].map(l => h('option', { value: l, selected: (st.theme || 'dark') === l }, t(l)))),
+      h('label', { for: 'set-sat-motion' }, t('satMotion')), h('select', { id: 'set-sat-motion', onChange: e => setSatMotionMode(e.target.value) }, SAT_MOTION_MODES.map(m => h('option', { value: m, selected: getSatMotionMode() === m }, t(m === 'current' ? 'satMotionCurrent' : m === 'reduced' ? 'satMotionReduced' : 'satMotionStrong')))),
       h('label', { for: 'set-euro', title: t('set_showEuroHint') }, t('set_showEuro')), h('span', { class: 'row' }, h('input', { type: 'checkbox', id: 'set-euro', 'aria-describedby': 'set-euro-hint', checked: st.showEuro !== false, onChange: set('showEuro') }), h('span', { class: 'status', id: 'set-euro-hint' }, t('set_showEuroHint')))),
     h('div', { class: 'section' }, t('modelSection')),
     h('div', { class: 'form' },
