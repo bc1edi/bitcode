@@ -7,7 +7,7 @@
 // See desktop/ui/kit/THIRD_PARTY.md for the full MIT license notice.
 
 
-// ../../../.gemini/antigravity-cli/brain/b30426e2-58d6-4f95-8e84-88b7ef657e01/scratch/bloub-v3/packages/core/src/constants.ts
+// bloub v3.0.0: packages/core/src/constants.ts
 var DESIGN_SIZE = 305;
 var DESIGN_RADIUS = 100;
 var VIEW_EXTENT = DESIGN_SIZE / DESIGN_RADIUS;
@@ -17,7 +17,7 @@ var APPEARANCE_DURATION = 0.3;
 var TAU = Math.PI * 2;
 var RADIAL_SAMPLES = 512;
 
-// ../../../.gemini/antigravity-cli/brain/b30426e2-58d6-4f95-8e84-88b7ef657e01/scratch/bloub-v3/packages/core/src/math.ts
+// bloub v3.0.0: packages/core/src/math.ts
 function clamp(value, min = 0, max = 1) {
   return Math.min(Math.max(value, min), max);
 }
@@ -46,7 +46,7 @@ function radians(degrees) {
   return degrees * Math.PI / 180;
 }
 
-// ../../../.gemini/antigravity-cli/brain/b30426e2-58d6-4f95-8e84-88b7ef657e01/scratch/bloub-v3/packages/core/src/geometry/face.ts
+// bloub v3.0.0: packages/core/src/geometry/face.ts
 var EYE_MID_SIZE = 80;
 var EYE_SLOPE = 2.2;
 var THIN_STROKE = 0.185;
@@ -124,7 +124,7 @@ function opticalFace(base, size) {
   };
 }
 
-// ../../../.gemini/antigravity-cli/brain/b30426e2-58d6-4f95-8e84-88b7ef657e01/scratch/bloub-v3/packages/core/src/validation.ts
+// bloub v3.0.0: packages/core/src/validation.ts
 function checkObject(value, label) {
   if (!value || typeof value !== "object" || Array.isArray(value)) {
     throw new TypeError(`Expected an object for ${label}`);
@@ -151,7 +151,7 @@ function checkNumber(value, label, min = -Infinity, max = Infinity) {
   return value;
 }
 
-// ../../../.gemini/antigravity-cli/brain/b30426e2-58d6-4f95-8e84-88b7ef657e01/scratch/bloub-v3/packages/core/src/catalog/lookup.ts
+// bloub v3.0.0: packages/core/src/catalog/lookup.ts
 function createLookup(entries) {
   const index = new Map(entries.map((entry) => [entry.id, entry]));
   function find(id) {
@@ -160,7 +160,7 @@ function createLookup(entries) {
   return find;
 }
 
-// ../../../.gemini/antigravity-cli/brain/b30426e2-58d6-4f95-8e84-88b7ef657e01/scratch/bloub-v3/packages/core/src/catalog/expressions.ts
+// bloub v3.0.0: packages/core/src/catalog/expressions.ts
 var EYE_FIELDS = ["width", "height", "tilt", "open", "bend", "dy", "oval"];
 var expressions = [
   { id: "natural", ...createFace([12, 8, -4], 0.535, eyePair(0.216, 0.453)) },
@@ -296,7 +296,7 @@ function defineExpression(options) {
   });
 }
 
-// ../../../.gemini/antigravity-cli/brain/b30426e2-58d6-4f95-8e84-88b7ef657e01/scratch/bloub-v3/packages/core/src/geometry/curves.ts
+// bloub v3.0.0: packages/core/src/geometry/curves.ts
 function sampleCubics(controls, steps) {
   const points = [];
   for (let i = 0; i < controls.length - 1; i += 3) {
@@ -320,7 +320,7 @@ function sampleCubics(controls, steps) {
   return points;
 }
 
-// ../../../.gemini/antigravity-cli/brain/b30426e2-58d6-4f95-8e84-88b7ef657e01/scratch/bloub-v3/packages/core/src/geometry/path.ts
+// bloub v3.0.0: packages/core/src/geometry/path.ts
 var SAMPLE_DECIMALS = 12;
 function pathControls(path) {
   const tokens = path.replace(/([MCLZ])/g, " $1 ").trim().split(/[\s,]+/);
@@ -362,7 +362,7 @@ function roundSample(value) {
   return rounded === 0 ? 0 : rounded;
 }
 
-// ../../../.gemini/antigravity-cli/brain/b30426e2-58d6-4f95-8e84-88b7ef657e01/scratch/bloub-v3/packages/core/src/geometry/silhouette.ts
+// bloub v3.0.0: packages/core/src/geometry/silhouette.ts
 var SAMPLE_ANGLES = Array.from({ length: RADIAL_SAMPLES }, (_, i) => i / RADIAL_SAMPLES * TAU);
 function radiusAt(radii, angle) {
   const position = wrap(angle / TAU) * radii.length;
@@ -381,7 +381,7 @@ function blendRadii(from, to, t) {
   return to.map((radius, i) => lerp(from[i], radius, t));
 }
 
-// ../../../.gemini/antigravity-cli/brain/b30426e2-58d6-4f95-8e84-88b7ef657e01/scratch/bloub-v3/packages/core/src/geometry/profiles.ts
+// bloub v3.0.0: packages/core/src/geometry/profiles.ts
 var TARGET_SAMPLE_COUNT = 740;
 var MIN_STEPS_PER_SEGMENT = 10;
 var EYE_CLEARANCE = 20.2;
@@ -450,7 +450,7 @@ function radialProfile(radii, clearance) {
   return { radii: samples, safeRadii };
 }
 
-// ../../../.gemini/antigravity-cli/brain/b30426e2-58d6-4f95-8e84-88b7ef657e01/scratch/bloub-v3/packages/core/src/geometry/shape.ts
+// bloub v3.0.0: packages/core/src/geometry/shape.ts
 var fittedShapes = /* @__PURE__ */ new WeakMap();
 function validateRadii(name, values) {
   if (!Array.isArray(values)) {
@@ -505,11 +505,11 @@ function blendShapes(from, to, t) {
   };
 }
 
-// ../../../.gemini/antigravity-cli/brain/b30426e2-58d6-4f95-8e84-88b7ef657e01/scratch/bloub-v3/packages/core/src/catalog/colors.ts
+// bloub v3.0.0: packages/core/src/catalog/colors.ts
 var DEFAULT_COLOR = "blue";
 var resolveColor = () => true;
 
-// ../../../.gemini/antigravity-cli/brain/b30426e2-58d6-4f95-8e84-88b7ef657e01/scratch/bloub-v3/packages/core/src/catalog/contours.ts
+// bloub v3.0.0: packages/core/src/catalog/contours.ts
 var contours = {
   circle: `M 100 0
     C 100 4.363 99.714 8.727 99.145 13.053
@@ -639,7 +639,7 @@ var contours = {
     Z`
 };
 
-// ../../../.gemini/antigravity-cli/brain/b30426e2-58d6-4f95-8e84-88b7ef657e01/scratch/bloub-v3/packages/core/src/catalog/shapes.ts
+// bloub v3.0.0: packages/core/src/catalog/shapes.ts
 var DEFAULT_SHAPE = "circle";
 function presetShape(id, color, faceY = 0, travel = STANDARD_TRAVEL) {
   let profile;
@@ -709,7 +709,7 @@ function defineShape(options) {
   });
 }
 
-// ../../../.gemini/antigravity-cli/brain/b30426e2-58d6-4f95-8e84-88b7ef657e01/scratch/bloub-v3/packages/core/src/states/gaze.ts
+// bloub v3.0.0: packages/core/src/states/gaze.ts
 var NATURAL_LOOK = {
   yaw: 0,
   pitch: 0,
@@ -726,7 +726,7 @@ function directGaze({ yaw, pitch, roll }, look) {
   };
 }
 
-// ../../../.gemini/antigravity-cli/brain/b30426e2-58d6-4f95-8e84-88b7ef657e01/scratch/bloub-v3/packages/core/src/states/performance.ts
+// bloub v3.0.0: packages/core/src/states/performance.ts
 var profiles = {
   natural: { time: 1, energy: 1, soft: [] },
   focus: { time: 0.81, energy: 0.84, soft: ["startle", "hop"] },
@@ -753,7 +753,7 @@ function performanceFor(face, id, loop, adapt = true) {
   };
 }
 
-// ../../../.gemini/antigravity-cli/brain/b30426e2-58d6-4f95-8e84-88b7ef657e01/scratch/bloub-v3/packages/core/src/states/poses.ts
+// bloub v3.0.0: packages/core/src/states/poses.ts
 var BLINK_CLOSE = 0.36;
 var BLINK_HOLD = 0.09;
 var BLINK_OPEN = 1 - BLINK_CLOSE;
@@ -935,7 +935,7 @@ function createPose(appearance, profile, time) {
   return frame;
 }
 
-// ../../../.gemini/antigravity-cli/brain/b30426e2-58d6-4f95-8e84-88b7ef657e01/scratch/bloub-v3/packages/core/src/states/define.ts
+// bloub v3.0.0: packages/core/src/states/define.ts
 var HANDOFF_LIMIT = 0.41;
 function createClip(source) {
   const { id, duration, poster, loop = true, follow = false, takeover = 0, adapt = true } = source;
@@ -969,13 +969,13 @@ function createClip(source) {
   };
 }
 
-// ../../../.gemini/antigravity-cli/brain/b30426e2-58d6-4f95-8e84-88b7ef657e01/scratch/bloub-v3/packages/core/src/states/author.ts
+// bloub v3.0.0: packages/core/src/states/author.ts
 var CLIP = /* @__PURE__ */ Symbol("clip");
 function clipOf(value, kind) {
   return value?.kind === kind ? value[CLIP] : void 0;
 }
 
-// ../../../.gemini/antigravity-cli/brain/b30426e2-58d6-4f95-8e84-88b7ef657e01/scratch/bloub-v3/packages/core/src/states/hop.ts
+// bloub v3.0.0: packages/core/src/states/hop.ts
 var TAKEOFF = 0.232;
 var AIR_TIME = 0.468;
 var CONTACT = 0.08;
@@ -1017,7 +1017,7 @@ var hop = createClip({
   }
 });
 
-// ../../../.gemini/antigravity-cli/brain/b30426e2-58d6-4f95-8e84-88b7ef657e01/scratch/bloub-v3/packages/core/src/states/idle.ts
+// bloub v3.0.0: packages/core/src/states/idle.ts
 var FIRST_BLINK = 0.157;
 var SECOND_BLINK = 0.205;
 var DRIFT = { x: 0.012, turn: 0.93, yaw: 4.5 };
@@ -1047,7 +1047,7 @@ var idle = createClip({
   }
 });
 
-// ../../../.gemini/antigravity-cli/brain/b30426e2-58d6-4f95-8e84-88b7ef657e01/scratch/bloub-v3/packages/core/src/states/laugh.ts
+// bloub v3.0.0: packages/core/src/states/laugh.ts
 var GRIN = { width: 0.092, height: 0.017, bend: 0.048, bounce: 0.018, gap: 0.702 };
 var PITCH2 = { rest: 9, lift: 5 };
 var TURN2 = { first: -3.8, second: 3 };
@@ -1084,7 +1084,7 @@ var laugh = createClip({
   }
 });
 
-// ../../../.gemini/antigravity-cli/brain/b30426e2-58d6-4f95-8e84-88b7ef657e01/scratch/bloub-v3/packages/core/src/states/listen.ts
+// bloub v3.0.0: packages/core/src/states/listen.ts
 var BLINK_DURATION = 0.148;
 var REST = { x: -0.043, turn: -5.1, scale: 1.054 };
 var LEAN = { x: -0.037, y: 9e-3, turn: -3.6, squash: 0.024, scale: 0.032 };
@@ -1113,7 +1113,7 @@ var listen = createClip({
   }
 });
 
-// ../../../.gemini/antigravity-cli/brain/b30426e2-58d6-4f95-8e84-88b7ef657e01/scratch/bloub-v3/packages/core/src/states/nod.ts
+// bloub v3.0.0: packages/core/src/states/nod.ts
 var PITCH3 = { anticipation: 4, dip: -22, settle: 3 };
 var SMILE_TURN = 2.1;
 var SQUASH3 = { dip: 0.114, focus: 0.013, anticipation: -0.013, settle: -0.019 };
@@ -1144,7 +1144,7 @@ var nod = createClip({
   }
 });
 
-// ../../../.gemini/antigravity-cli/brain/b30426e2-58d6-4f95-8e84-88b7ef657e01/scratch/bloub-v3/packages/core/src/states/sleep.ts
+// bloub v3.0.0: packages/core/src/states/sleep.ts
 var INHALE = 0.415;
 var GAZE2 = { yaw: -4, pitch: -13, roll: 1 };
 var REST2 = { x: -0.044, turn: -9.5, squash: 0.142 };
@@ -1169,7 +1169,7 @@ var sleep = createClip({
   }
 });
 
-// ../../../.gemini/antigravity-cli/brain/b30426e2-58d6-4f95-8e84-88b7ef657e01/scratch/bloub-v3/packages/core/src/states/speak.ts
+// bloub v3.0.0: packages/core/src/states/speak.ts
 var PREVIEW_BLINK = 0.196;
 var LIVE_BLINK = 0.18;
 var LIVE_PERIOD = 6.4;
@@ -1211,7 +1211,7 @@ var speak = createClip({
   }
 });
 
-// ../../../.gemini/antigravity-cli/brain/b30426e2-58d6-4f95-8e84-88b7ef657e01/scratch/bloub-v3/packages/core/src/states/startle.ts
+// bloub v3.0.0: packages/core/src/states/startle.ts
 var GAZE3 = { yaw: 8, pitch: 6, roll: 1 };
 var EYES = { narrow: 0.27, height: 0.204, widen: 0.28, gap: 0.028 };
 var CHARGE = { y: 0.014, squash: 0.02 };
@@ -1256,7 +1256,7 @@ var startle = createClip({
   }
 });
 
-// ../../../.gemini/antigravity-cli/brain/b30426e2-58d6-4f95-8e84-88b7ef657e01/scratch/bloub-v3/packages/core/src/states/think.ts
+// bloub v3.0.0: packages/core/src/states/think.ts
 var FIRST_BLINK2 = 0.172;
 var SECOND_BLINK2 = 0.163;
 var GAZE4 = { yaw: -21, sweep: 40, pitch: 24, rise: 3, dip: 6, roll: -3, twist: 6 };
@@ -1287,7 +1287,7 @@ var think = createClip({
   }
 });
 
-// ../../../.gemini/antigravity-cli/brain/b30426e2-58d6-4f95-8e84-88b7ef657e01/scratch/bloub-v3/packages/core/src/states/wink.ts
+// bloub v3.0.0: packages/core/src/states/wink.ts
 var HEAD2 = { x: 0.018, y: -0.017, turn: 3.6, rebound: 0.52, squash: 0.012 };
 var wink = createClip({
   id: "wink",
@@ -1312,7 +1312,7 @@ var wink = createClip({
   }
 });
 
-// ../../../.gemini/antigravity-cli/brain/b30426e2-58d6-4f95-8e84-88b7ef657e01/scratch/bloub-v3/packages/core/src/states/work.ts
+// bloub v3.0.0: packages/core/src/states/work.ts
 var BLINK_DURATION2 = 0.145;
 var GAZE5 = { yaw: -18, sweep: 36, pitch: -13, drop: 8 };
 var REST3 = { x: -0.032, turn: -1.8, squash: 0.047 };
@@ -1344,7 +1344,7 @@ var work = createClip({
   }
 });
 
-// ../../../.gemini/antigravity-cli/brain/b30426e2-58d6-4f95-8e84-88b7ef657e01/scratch/bloub-v3/packages/core/src/states/index.ts
+// bloub v3.0.0: packages/core/src/states/index.ts
 var behaviors = [idle, listen, think, work, speak, sleep];
 var gestures = [nod, startle, hop, laugh, wink];
 var STATES = Object.freeze(
@@ -1378,7 +1378,7 @@ function resolveAction(value, direction) {
   return clip;
 }
 
-// ../../../.gemini/antigravity-cli/brain/b30426e2-58d6-4f95-8e84-88b7ef657e01/scratch/bloub-v3/packages/core/src/geometry/body.ts
+// bloub v3.0.0: packages/core/src/geometry/body.ts
 var LIMIT = VIEW_EXTENT / 2 - 0.065;
 var FIT_STEPS = 10;
 var directions = SAMPLE_ANGLES.map((angle) => [Math.cos(angle), Math.sin(angle)]);
@@ -1459,7 +1459,7 @@ function bodyMotion(shape, stance, lean) {
   return { x, y, scaleX, scaleY, roll };
 }
 
-// ../../../.gemini/antigravity-cli/brain/b30426e2-58d6-4f95-8e84-88b7ef657e01/scratch/bloub-v3/packages/core/src/animation/envelope.ts
+// bloub v3.0.0: packages/core/src/animation/envelope.ts
 var SPEAK_RATE = 26;
 var DEFAULT_RATE = 11;
 var HANDOFF = 0.75;
@@ -1515,7 +1515,7 @@ function createEnvelope(origin, speaking, initial) {
   return { at, set };
 }
 
-// ../../../.gemini/antigravity-cli/brain/b30426e2-58d6-4f95-8e84-88b7ef657e01/scratch/bloub-v3/packages/core/src/animation/loop.ts
+// bloub v3.0.0: packages/core/src/animation/loop.ts
 var TIME_EPSILON = 1e-9;
 function createLoop(state, startedAt, idleOffset, level) {
   const morphEnd = startedAt + state.morph;
@@ -1560,7 +1560,7 @@ function createLoop(state, startedAt, idleOffset, level) {
   };
 }
 
-// ../../../.gemini/antigravity-cli/brain/b30426e2-58d6-4f95-8e84-88b7ef657e01/scratch/bloub-v3/packages/core/src/geometry/eye.ts
+// bloub v3.0.0: packages/core/src/geometry/eye.ts
 var OUTLINE_LIMIT = 2;
 var outlines = [];
 var ROUND_EPSILON = 1e-5;
@@ -1647,7 +1647,7 @@ function eyeOutline(eye2) {
   return points;
 }
 
-// ../../../.gemini/antigravity-cli/brain/b30426e2-58d6-4f95-8e84-88b7ef657e01/scratch/bloub-v3/packages/core/src/geometry/projection.ts
+// bloub v3.0.0: packages/core/src/geometry/projection.ts
 var PROJECTION_WEIGHT = 0.68;
 var FRONT_WEIGHT = 1 - PROJECTION_WEIGHT;
 var TANGENT_X = 0.964;
@@ -1743,7 +1743,7 @@ function fitEyes(face, shape) {
   });
 }
 
-// ../../../.gemini/antigravity-cli/brain/b30426e2-58d6-4f95-8e84-88b7ef657e01/scratch/bloub-v3/packages/core/src/animation/snapshot.ts
+// bloub v3.0.0: packages/core/src/animation/snapshot.ts
 function capturePose(pose, reference) {
   const { gaze } = pose;
   return (direction) => ({
@@ -1785,7 +1785,7 @@ function renderFrame(pose, shape, size, lean) {
   return { transform, body: { radii: shape.radii }, eyes: fitEyes(face, shape) };
 }
 
-// ../../../.gemini/antigravity-cli/brain/b30426e2-58d6-4f95-8e84-88b7ef657e01/scratch/bloub-v3/packages/core/src/animation/tween.ts
+// bloub v3.0.0: packages/core/src/animation/tween.ts
 function appearanceWeight(now, start, redirected) {
   const end = start + APPEARANCE_DURATION;
   return redirected ? 1 - (1 - ramp(now, start, end)) ** 3 : ease(now, start, end);
@@ -1816,7 +1816,7 @@ function createTween(initial, blend) {
   return { at, redirect };
 }
 
-// ../../../.gemini/antigravity-cli/brain/b30426e2-58d6-4f95-8e84-88b7ef657e01/scratch/bloub-v3/packages/core/src/animation/playback.ts
+// bloub v3.0.0: packages/core/src/animation/playback.ts
 function createPlaybackEngine(options) {
   const { shape, face, idleOffset = 0 } = options;
   const shapes = createTween(shape, blendShapes);
@@ -2032,7 +2032,7 @@ function createPlaybackEngine(options) {
   };
 }
 
-// ../../../.gemini/antigravity-cli/brain/b30426e2-58d6-4f95-8e84-88b7ef657e01/scratch/bloub-v3/packages/core/src/animation/engine.ts
+// bloub v3.0.0: packages/core/src/animation/engine.ts
 function checkFace(face) {
   if (typeof face !== "object" || !resolveExpression(face)) {
     throw new TypeError("Expected a face with gaze, gap and two eyes");
