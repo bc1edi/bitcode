@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { ageOf } from '../ui/wallet/phone.js';
-import { copyState, walletsOf } from '../ui/wallet/phone-copies.js';
+import { copyState, mainCopy, walletsOf } from '../ui/wallet/phone-copies.js';
 import { phoneTexts } from '../ui/wallet/phone-texts.js';
 import { lookOf, nextChange, phaseOf, placeProposals } from '../ui/wallet/proposal-state.js';
 
@@ -44,13 +44,19 @@ test('a card follows the call that made it, and one without a call stays visible
   assert.deepEqual(placed.first.map(({ proposalId }) => proposalId), ['p3']);
 });
 
-test('a copy is up to date only when a phone that shares now says so', () => {
-  assert.equal(copyState(undefined, { isSharing: true }), 'none');
-  assert.equal(copyState({ outdated: false }, { isSharing: true }), 'fresh');
-  assert.equal(copyState({ outdated: false }, { isSharing: false }), 'unknown');
-  assert.equal(copyState({ outdated: null }, { isSharing: true }), 'unknown');
-  assert.equal(copyState({ outdated: true }, { isSharing: false }), 'old');
-  assert.deepEqual(walletsOf([{ walletId: 'b', copyId: 1 }, { walletId: 'a', copyId: 2 }, { walletId: 'b', copyId: 3 }]).map(list => list.map(({ copyId }) => copyId)), [[1, 3], [2]]);
+test('a copy is up to date only when it belongs to the wallet the phone uses now', () => {
+  assert.equal(copyState(undefined), 'none');
+  assert.equal(copyState({ outdated: false, currentWallet: true }), 'fresh');
+  assert.equal(copyState({ outdated: false, currentWallet: false }), 'previous');
+  assert.equal(copyState({ outdated: false, currentWallet: null }), 'unknown');
+  assert.equal(copyState({ outdated: null, currentWallet: true }), 'unknown');
+  assert.equal(copyState({ outdated: true, currentWallet: null }), 'old');
+});
+
+test('the copies of a previous wallet stay listed, after those of the wallet in use', () => {
+  const copies = [{ wallet: 0, copyId: 1, currentWallet: false }, { wallet: 1, copyId: 2, currentWallet: true }, { wallet: 0, copyId: 3, currentWallet: false }];
+  assert.deepEqual(walletsOf(copies).map(list => list.map(({ copyId }) => copyId)), [[2], [1, 3]]);
+  assert.equal(mainCopy(copies).copyId, 2);
 });
 
 test('a balance shows its age from one day on', () => {

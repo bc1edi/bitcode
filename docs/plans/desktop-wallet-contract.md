@@ -69,7 +69,7 @@ type Phones = {
   phones: { deviceId: string; name: string; lastAccessAt: number; sharing: boolean; acceptsProposals: boolean; receivedAt: number | null }[];
   copies: { deviceId: string; name: string | null; linked: boolean; releasedTo: string | null; copies: Copy[] }[];  // un gruppo per telefono, anche rimosso
 };
-type Copy = { copyId: string; walletId: string; madeAt: number; receivedAt: number; bytes: number; sha256: string; outdated: boolean | null };
+type Copy = { copyId: string; wallet: number; currentWallet: boolean | null; madeAt: number; receivedAt: number; bytes: number; sha256: string; outdated: boolean | null };
 // wallet.phoneProposals: { proposals: PhoneProposal[] }, dalla più recente, per 30 giorni
 type PhoneProposal = {
   proposalId: string; deviceId: string; phoneName: string; chatId: string; chatName: string;
@@ -80,6 +80,8 @@ type PhoneProposal = {
 ```
 
 `outdated` è `true` se la copia è vecchia, `false` se l'ultimo avviso del telefono non segnalava modifiche, `null` se non si sa.
+
+La finestra non riceve il `walletId`. `wallet` è un numero che riunisce le copie dello stesso wallet dentro un gruppo e vale solo per quella risposta. `currentWallet` è `true` se la copia è del wallet che il telefono usa ora, `false` se è di uno precedente, `null` se il telefono non condivide o è stato rimosso. Una copia è aggiornata solo con `outdated: false` e `currentWallet: true`. Le copie di un wallet precedente restano finché l'utente non le elimina.
 
 Cinque comandi, solo dalla finestra di Desktop. L'agente, la sua shell, il terminale collegato, il browser in rete e il telefono ricevono `FORBIDDEN_ORIGIN`. I primi tre rispondono come `wallet.phones`, gli altri come `wallet.phoneProposals`.
 

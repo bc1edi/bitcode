@@ -1,24 +1,32 @@
 // The encrypted copies of the phones: how recent they are, how to delete them and who may download those of a removed phone.
 const MAX_WALLETS = 2, BYTES_PER_MB = 1_000_000;
 
-/** What the page may say about the last copy. Only a phone that shares now can say that nothing is missing. */
-export function copyState(copy, { isSharing }) {
+/** What the page may say about a copy. Only a phone that shares now tells which wallet it uses and that nothing is missing. */
+export function copyState(copy) {
   if (!copy) return 'none';
+  if (copy.currentWallet === false) return 'previous';
   if (copy.outdated) return 'old';
-  return copy.outdated === false && isSharing ? 'fresh' : 'unknown';
+  return copy.outdated === false && copy.currentWallet ? 'fresh' : 'unknown';
 }
-/** The copies of one phone, a list for each wallet. The core lists the newest first and that order stays. */
+/** The copy the card speaks of: a newer one of a previous wallet does not hide the one of the wallet in use. */
+export const mainCopy = copies => copies.find(({ currentWallet }) => currentWallet) || copies[0];
+/** The copies of one phone, a list for each wallet, the wallet in use first. The core lists the newest first and that order stays. */
 export function walletsOf(copies) {
   const wallets = new Map();
-  for (const copy of copies) wallets.set(copy.walletId, [...(wallets.get(copy.walletId) || []), copy]);
-  return [...wallets.values()];
+  for (const copy of copies) wallets.set(copy.wallet, [...(wallets.get(copy.wallet) || []), copy]);
+  return [...wallets.values()].sort(([a], [b]) => (b.currentWallet === true) - (a.currentWallet === true));
+}
+function walletTitle([{ currentWallet }], index) {
+  if (currentWallet) return 'wa_ph_walletCurrent';
+  if (currentWallet === false) return 'wa_ph_walletPrevious';
+  return index ? 'wa_ph_walletOther' : 'wa_ph_walletNew';
 }
 export const sizeText = (bytes, language) => {
   const isLarge = bytes >= BYTES_PER_MB;
   return `${new Intl.NumberFormat(language, { maximumFractionDigits: isLarge ? 1 : 0 }).format(isLarge ? bytes / BYTES_PER_MB : Math.max(1, bytes / 1000))} ${isLarge ? 'MB' : 'kB'}`;
 };
 
-const BADGES = { fresh: 'success', old: 'warning', none: 'warning' };
+const BADGES = { fresh: 'success', old: 'warning', none: 'warning', previous: 'warning' };
 
 export function createPhoneCopies({ parts, state, run, redraw, focus }) {
   const { h, t, fill, fillNodes, glyph, mark, button, when, capital, readOnly, alert, radios, language } = parts;
@@ -27,7 +35,7 @@ export function createPhoneCopies({ parts, state, run, redraw, focus }) {
   const show = (key, value, id) => { state[key] = value; state.problem = null; redraw(); focus(id); };
 
   function askDelete(group, copies, id) {
-    const isAll = copies.length > 1, left = group.copies.filter(({ walletId, copyId }) => walletId === copies[0].walletId && !copies.some(copy => copy.copyId === copyId));
+    const isAll = copies.length > 1, left = group.copies.filter(({ wallet, copyId }) => wallet === copies[0].wallet && !copies.some(copy => copy.copyId === copyId));
     // One question covers every copy listed in it. A failure stops the rest and the list says what is left.
     const remove = () => run(async invoke => {
       let answer;
@@ -51,9 +59,10 @@ export function createPhoneCopies({ parts, state, run, redraw, focus }) {
     return h('li', {}, h('div', { class: 'wcopyrow' }, h('div', { class: 'wtxt' }, h('b', {}, capital(time)), h('span', {}, `${t(index ? 'wa_ph_previous' : 'wa_ph_latest')}, ${sizeText(copy.bytes, language())}`)), isAsking ? null : remove), isAsking ? remove : null);
   }
   function walletCopies(group, copies, index, hasMany) {
-    const key = `all-${group.deviceId}-${copies[0].walletId}`, title = t(index ? 'wa_ph_walletOther' : 'wa_ph_walletNew');
-    return h('div', { class: 'wcopies' }, hasMany ? h('h4', {}, title) : null, h('ul', {}, copies.map((copy, position) => copyRow(group, copy, position))),
-      copies.length > 1 ? h('div', { class: 'wall' }, deletion(group, copies, { key, label: hasMany ? `${t('wa_ph_deleteAll')}: ${title}` : false, text: t('wa_ph_deleteAll') })) : null);
+    // The oldest copy names the group: if the list changes under an open question, the question closes.
+    const key = `all-${group.deviceId}-${copies.at(-1).copyId}`, title = t(walletTitle(copies, index)), isTitled = hasMany || copies[0].currentWallet === false;
+    return h('div', { class: 'wcopies' }, isTitled ? h('h4', {}, title) : null, h('ul', {}, copies.map((copy, position) => copyRow(group, copy, position))),
+      copies.length > 1 ? h('div', { class: 'wall' }, deletion(group, copies, { key, label: isTitled ? `${t('wa_ph_deleteAll')}: ${title}` : false, text: t('wa_ph_deleteAll') })) : null);
   }
   function limitNotice() { return h('div', { class: 'wcopynote' }, alert({ lead: glyph('info'), title: t('wa_ph_limit'), body: t('wa_ph_limitBody') })); }
   function manage(group) {
@@ -65,16 +74,17 @@ export function createPhoneCopies({ parts, state, run, redraw, focus }) {
 
   function summary(kind, latest, isLinked) {
     if (kind === 'none') return t('wa_ph_noCopy');
+    if (kind === 'previous') return t('wa_ph_noCurrent');
     const said = { fresh: ['wa_ph_keeps'], unknown: isLinked ? ['wa_ph_keeps', 'wa_ph_unknown'] : ['wa_ph_unknown'], old: isLinked ? ['wa_ph_old', 'wa_ph_renew'] : ['wa_ph_old'] }[kind];
     return [fill('wa_ph_last', { when: when(latest.receivedAt) }), ...said.map(t)].join(' ');
   }
   function head(kind, title, ...text) {
-    return h('div', { class: 'wcopy' }, kind === 'old' || kind === 'none' ? warningTile() : mark('file'),
+    return h('div', { class: 'wcopy' }, BADGES[kind] === 'warning' ? warningTile() : mark('file'),
       h('div', { class: 'wcopytext' }, h('b', {}, title), text), BADGES[kind] ? readOnly(`wa_ph_st_${kind}`, BADGES[kind]) : null);
   }
   /** The card of a linked phone. Without a name it is the phone the page shows. */
-  function linkedCard(group, { isSharing, name }) {
-    const latest = group?.copies[0], kind = copyState(latest, { isSharing });
+  function linkedCard(group, { name } = {}) {
+    const latest = group && mainCopy(group.copies), kind = copyState(latest);
     return h('div', { class: 'wbox' }, head(kind, name === undefined ? t('wa_ph_copy') : fillNodes('wa_ph_copyOf', { name: nameOf(name) }), h('p', {}, summary(kind, latest, true))), latest ? manage(group) : null);
   }
 
@@ -100,7 +110,7 @@ export function createPhoneCopies({ parts, state, run, redraw, focus }) {
       h('div', { class: 'wbtns' }, button(t('wa_ph_unrelease'), { id: `w-unrelease-${group.deviceId}`, busy: state.busy, onClick: revoke }))];
   }
   function removedCard(group, { phones, copies }) {
-    const latest = group.copies[0], kind = copyState(latest, { isSharing: false });
+    const latest = group.copies[0], kind = copyState(latest);
     return h('div', { class: 'wbox' }, head(kind, fillNodes('wa_ph_gone', { name: nameOf(group.name) }), h('p', {}, t('wa_ph_goneBody')), h('p', {}, summary(kind, latest, false))),
       h('div', { class: 'wrelease' }, release(group, phones, copies)), manage(group));
   }
@@ -111,7 +121,7 @@ export function createPhoneCopies({ parts, state, run, redraw, focus }) {
     if (!groups.length) return null;
     const phoneOf = group => data.phones.find(({ deviceId }) => deviceId === group.deviceId);
     return [h('div', { class: 'wsec-h' }, h('h3', {}, t('wa_ph_others'))),
-      groups.map(group => (group.linked ? linkedCard(group, { isSharing: !!phoneOf(group)?.sharing, name: phoneOf(group)?.name ?? group.name }) : removedCard(group, data)))];
+      groups.map(group => (group.linked ? linkedCard(group, { name: phoneOf(group)?.name ?? group.name }) : removedCard(group, data)))];
   }
   const unreadable = retry => alert({ lead: glyph('warning'), title: t('wa_ph_copiesUnread'), body: t('wa_ph_copiesUnreadBody'), actions: [retry] });
   return { linkedCard, others, unreadable };

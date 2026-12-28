@@ -60,9 +60,9 @@ export function createPhoneSection({ parts, W, api, toast, errorText, rerender, 
     if (!name) return change && h('p', { class: 'wnote' }, change);
     return h('p', { class: 'wnote wbreak' }, at ? fillNodes('wa_ph_updated', { name: nameNode(name), when: when(at) }) : fillNodes('wa_ph_shownPhone', { name: nameNode(name) }), ' ', change);
   }
-  function copyCard(isSharing) {
+  function copyCard() {
     if (P.error) return copies.unreadable(retry('w-copies-retry'));
-    return P.data && copies.linkedCard(P.data.copies.find(({ deviceId }) => deviceId === P.data.selected), { isSharing });
+    return P.data && copies.linkedCard(P.data.copies.find(({ deviceId }) => deviceId === P.data.selected));
   }
   const AGE_NOTICES = {
     old: at => alert({ lead: glyph('clock'), title: fill('wa_ph_stale', { when: when(at) }), body: t('wa_ph_staleBody') }),
@@ -72,12 +72,12 @@ export function createPhoneSection({ parts, W, api, toast, errorText, rerender, 
   const shared = (phone, price) => [AGE_NOTICES[ageOf(phone.at)](phone.at),
     h('div', { class: 'wbox wphone' }, h('div', { class: 'wassets' }, phone.assets.map(asset => assetCard(asset, price, { assets: phone.assets }))),
       h('div', { class: 'wkeys' }, mark('key'), h('span', {}, h('b', {}, t('wa_keysBold')), ' ', t('wa_keysBody')))),
-    copyCard(true),
+    copyCard(),
     phone.movements.length ? [h('div', { class: 'wsec-h' }, h('h3', {}, t('wa_phoneMovements'))), movementList(phone.movements.slice(0, SHOWN_MOVEMENTS), phone.assets)] : null,
     shownPhone(phone)];
   const VIEWS = {
     shared, unavailable: () => alert({ lead: glyph('warning'), title: t('wa_ph_unavailable'), body: t('wa_ph_unavailableBody'), actions: [retry('w-phone-retry')] }),
-    not_shared: phone => [invitation(phone.name ? fillNodes('wa_phoneNotShared', { name: nameNode(phone.name) }) : t('wa_phoneNotSharedAnon'), t('wa_phoneNotSharedBody')), copyCard(false), P.data?.phones.length > 1 ? shownPhone({}) : null],
+    not_shared: phone => [invitation(phone.name ? fillNodes('wa_phoneNotShared', { name: nameNode(phone.name) }) : t('wa_phoneNotSharedAnon'), t('wa_phoneNotSharedBody')), copyCard(), P.data?.phones.length > 1 ? shownPhone({}) : null],
     not_linked: () => [invitation(t('wa_phoneNone'), t('wa_phoneNoneBody'), button(t('wa_linkPhone'), { id: 'w-link-phone', onClick: linkPhone })), P.error ? copies.unreadable(retry('w-copies-retry')) : null],
   };
 

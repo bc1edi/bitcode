@@ -188,6 +188,11 @@ export function createPhoneWallet({ home, now = Date.now, compared = () => readC
     if (!linked) throw fail('UNAVAILABLE', 'The list of phones could not be read');
     if (!linked.some(phone => phone.deviceId === deviceId)) throw fail('NOT_FOUND', 'Unknown phone');
   }
+  // The window never gets the ID of a wallet: it learns which copies belong together and whether the phone uses that wallet now.
+  function describeCopies(own, shared) {
+    const walletIds = [...new Set(own.map(({ walletId }) => walletId))];
+    return own.map(({ walletId, ...copy }) => ({ ...copy, wallet: walletIds.indexOf(walletId), currentWallet: shared?.sharing ? walletId === shared.state.walletId : null }));
+  }
   function listPhones() {
     const data = current(), { linked, phones, releases } = data;
     if (!linked) throw fail('UNAVAILABLE', 'The list of phones could not be read');
@@ -201,7 +206,7 @@ export function createPhoneWallet({ home, now = Date.now, compared = () => readC
     return {
       chosen: data.chosen, selected: selectedPhone(data)?.deviceId ?? null,
       phones: linked.map(({ deviceId, name, lastAccessAt }) => ({ deviceId, name, lastAccessAt, sharing: !!phones[deviceId]?.sharing, acceptsProposals: acceptsProposals(phones, deviceId), receivedAt: phones[deviceId]?.receivedAt ?? null })),
-      copies: [...owners.values()],
+      copies: [...owners.values()].map(owner => ({ ...owner, copies: describeCopies(owner.copies, phones[owner.deviceId]) })),
     };
   }
   function choosePhone({ deviceId }) {
