@@ -281,11 +281,18 @@ export function createWalletShare(link: WalletLink, engine: WalletEngine, contro
         return success(undefined);
       },
 
-      /** After `wallet_limit`, once the user has made room on the computer. */
-      retryCopy: (): void => copies.retry(),
+      /** Writes the last choices again, without waiting for the next attempt. */
+      async saveAgain(): Promise<Result> {
+        return (await saved.retry()) ? success(undefined) : failed('STORAGE_FAILED');
+      },
+
+      /** A new copy now, also after `wallet_limit` or when the last one is still good. */
+      saveCopy: (): void => copies.retry(),
       loadCopies: (): Promise<Result<RemoteCopy[]>> => copies.list(),
       /** Only without a wallet on the phone. */
       async restoreCopy(copyId: string, servers: WalletServers): Promise<Result> {
+        const { status } = controller.getState();
+        if (status && status.phase !== 'none') return failed('WALLET_EXISTS');
         const result = await copies.restore(copyId, servers);
         if (!result.ok) return result;
         void controller.refresh();

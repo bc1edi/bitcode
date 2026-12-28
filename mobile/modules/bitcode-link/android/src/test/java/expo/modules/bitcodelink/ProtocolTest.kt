@@ -30,6 +30,13 @@ class ProtocolTest {
   }
 
   @Test
+  fun onlyAWholeProposalIdIsAccepted() {
+    val id = "3f0c2a52-6f0e-4f0a-9d57-1c6e0f6b2a11"
+    assertTrue(isProposalId(id))
+    listOf("", id.uppercase(), id.dropLast(1), "$id/outcome", "chat-1").forEach { assertFalse(it, isProposalId(it)) }
+  }
+
+  @Test
   fun sessionStatementMatchesTheExample() {
     val session = signing.getJSONObject("session")
     val fields = session.getJSONObject("fields")

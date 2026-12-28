@@ -311,7 +311,7 @@ internal class LinkEngine(
       }
       "wallet.proposal" -> {
         val data = try { JSONObject(event.data) } catch (e: JSONException) { return }
-        val proposalId = data.textOrNull("proposalId")?.takeIf(PROPOSAL_ID::matches) ?: return
+        val proposalId = data.textOrNull("proposalId")?.takeIf(::isProposalId) ?: return
         announce(tracker.onProposal(proposalId, isOpen = data.textOrNull("state") == "open"))
       }
     }
@@ -454,14 +454,12 @@ internal class LinkEngine(
     const val SETTLED_MS = 5_000L
     // Longer than the 25 seconds between two pings.
     const val QUIET_MS = 35_000L
-    private const val PROPOSAL = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"
-    val PROPOSAL_ID = Regex(PROPOSAL)
     val DATA_ROUTES = listOf(
       Regex("GET /(projects|models|chats|chats/[A-Za-z0-9_-]{1,128})"),
       Regex("POST /(chats|chats/[A-Za-z0-9_-]{1,128}/(messages|options)|runs/[A-Za-z0-9_-]{1,128}/cancel)"),
       Regex("PUT /wallet/(state|backup)"),
       Regex("GET /wallet/(proposals|backup(\\?copy=c_[0-9a-f]{32})?)"),
-      Regex("POST /wallet/proposals/$PROPOSAL/outcome")
+      Regex("POST /wallet/proposals/$PROPOSAL_ID_FORMAT/outcome")
     )
   }
 }

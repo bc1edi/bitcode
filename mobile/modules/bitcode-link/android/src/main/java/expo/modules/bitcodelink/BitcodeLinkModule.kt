@@ -64,8 +64,8 @@ class BitcodeLinkModule : Module() {
   // Hidden until JavaScript has read the user's choice.
   @Volatile private var isContentHidden = true
   // Kept until JavaScript listens: a notification can start the app.
-  private var openedChat: String? = null
-  private var hearsOpenedChats = false
+  private var openedNotice: Map<String, String>? = null
+  private var hearsOpenedNotices = false
 
   override fun definition() = ModuleDefinition {
     Name("BitcodeLink")
@@ -73,12 +73,12 @@ class BitcodeLinkModule : Module() {
 
     OnCreate { hub.attach(listener) }
     OnDestroy { hub.detach(listener) }
-    OnStartObserving("onNotificationOpened") { deliverOpenedChat(hears = true) }
-    OnStopObserving("onNotificationOpened") { deliverOpenedChat(hears = false) }
+    OnStartObserving("onNotificationOpened") { deliverOpenedNotice(hears = true) }
+    OnStopObserving("onNotificationOpened") { deliverOpenedNotice(hears = false) }
     OnActivityEntersForeground {
       appContext.currentActivity?.let {
         applyContentHidden(it)
-        if (it.intent?.isFromHistory() == false) openChatOf(it.intent)
+        if (it.intent?.isFromHistory() == false) openNoticeOf(it.intent)
       }
       hub.setAppVisible(true)
     }
@@ -87,7 +87,7 @@ class BitcodeLinkModule : Module() {
       if (appContext.currentActivity?.isFinishing == true) isActivityFinished = true
     }
     Function("takeActivityFinished") { isActivityFinished.also { isActivityFinished = false } }
-    OnNewIntent { openChatOf(it) }
+    OnNewIntent { openNoticeOf(it) }
 
     AsyncFunction("beginPairing") Coroutine { request: PairingRequestRecord ->
       outcome {
@@ -167,20 +167,22 @@ class BitcodeLinkModule : Module() {
     context.getSystemService(ClipboardManager::class.java).setPrimaryClip(clip)
   }
 
-  private fun openChatOf(intent: Intent?) {
-    val chatId = intent?.getStringExtra(LinkNotifications.EXTRA_CHAT_ID) ?: return
-    intent.removeExtra(LinkNotifications.EXTRA_CHAT_ID)
-    if (!isChatId(chatId)) return
-    synchronized(this) { openedChat = chatId }
-    deliverOpenedChat(hearsOpenedChats)
+  private fun openNoticeOf(intent: Intent?) {
+    val chatId = intent?.takeExtra(LinkNotifications.EXTRA_CHAT_ID)?.takeIf(::isChatId)
+    val proposalId = intent?.takeExtra(LinkNotifications.EXTRA_PROPOSAL_ID)?.takeIf(::isProposalId)
+    val opened = proposalId?.let { mapOf("proposalId" to it) } ?: chatId?.let { mapOf("chatId" to it) } ?: return
+    synchronized(this) { openedNotice = opened }
+    deliverOpenedNotice(hearsOpenedNotices)
   }
 
+  private fun Intent.takeExtra(name: String): String? = getStringExtra(name).also { removeExtra(name) }
+
   @Synchronized
-  private fun deliverOpenedChat(hears: Boolean) {
-    hearsOpenedChats = hears
-    val chatId = openedChat?.takeIf { hears } ?: return
-    openedChat = null
-    sendEvent("onNotificationOpened", mapOf("chatId" to chatId))
+  private fun deliverOpenedNotice(hears: Boolean) {
+    hearsOpenedNotices = hears
+    val opened = openedNotice?.takeIf { hears } ?: return
+    openedNotice = null
+    sendEvent("onNotificationOpened", opened)
   }
 
   /** From the recent apps Android repeats the intent of the first start. */

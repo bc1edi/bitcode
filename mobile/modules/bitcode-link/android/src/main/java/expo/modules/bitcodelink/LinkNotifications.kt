@@ -44,8 +44,8 @@ internal class LinkNotifications(private val context: Context) {
       NoticeKind.PROPOSAL_OPEN -> PROPOSAL_ID to texts.proposalOpen.ifEmpty { return }
       else -> return
     }
-    val chatId = notice.subject.takeIf { notice.kind != NoticeKind.PROPOSAL_OPEN }
-    val notification = builder(UPDATES_CHANNEL, text, chatId)
+    val extra = if (notice.kind == NoticeKind.PROPOSAL_OPEN) EXTRA_PROPOSAL_ID else EXTRA_CHAT_ID
+    val notification = builder(UPDATES_CHANNEL, text, extra to notice.subject)
       .setAutoCancel(true)
       .setPriority(NotificationCompat.PRIORITY_HIGH)
       .build()
@@ -73,24 +73,26 @@ internal class LinkNotifications(private val context: Context) {
   /** Without the permission the service still runs, and Android simply shows nothing. */
   private fun isAllowed() = NotificationManagerCompat.from(context).areNotificationsEnabled()
 
-  private fun builder(channel: String, text: String, chatId: String?): NotificationCompat.Builder {
+  /** `opens` is the extra that tells the app which screen to show. */
+  private fun builder(channel: String, text: String, opens: Pair<String, String>?): NotificationCompat.Builder {
     val open = context.packageManager.getLaunchIntentForPackage(context.packageName)
       ?.addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP)
-      ?.putExtra(EXTRA_CHAT_ID, chatId)
+      ?.apply { opens?.let { (extra, id) -> putExtra(extra, id) } }
     return NotificationCompat.Builder(context, channel)
       .setSmallIcon(R.drawable.bitcode_link_notification)
       .setContentTitle(context.applicationInfo.loadLabel(context.packageManager))
       .setContentText(text)
       .setContentIntent(
         open?.let {
-          // Extras do not tell two pending intents apart, so each chat has its own request code.
-          PendingIntent.getActivity(context, chatId.hashCode(), it, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+          // Extras do not tell two pending intents apart, so each subject has its own request code.
+          PendingIntent.getActivity(context, opens?.second.hashCode(), it, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         }
       )
   }
 
   companion object {
     const val EXTRA_CHAT_ID = "expo.modules.bitcodelink.CHAT_ID"
+    const val EXTRA_PROPOSAL_ID = "expo.modules.bitcodelink.PROPOSAL_ID"
     const val STATUS_ID = 7341
     private const val ANSWER_ID = 7342
     private const val CONFIRMATION_ID = 7343

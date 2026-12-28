@@ -228,6 +228,7 @@ test('a copy is restored only with the hash the computer declared', async (t) =>
   const world = await withCopies(t);
   const { copyId } = world.state().copies.stored;
   assert.equal((await world.share.actions.restoreCopy(copyId, servers)).failure.code, 'WALLET_EXISTS');
+  assert.equal(world.wallet.calls.some(({ name }) => name === 'restoreStoredCopy'), false);
   const before = (await world.wallet.engine.status()).value.walletId;
   await world.wallet.engine.erase();
   await world.settle();
@@ -238,4 +239,24 @@ test('a copy is restored only with the hash the computer declared', async (t) =>
   assert.equal(call.args[2], puts(world)[0].body.sha256);
   assert.notEqual((await world.wallet.engine.status()).value.walletId, before);
   assert.equal(world.state().copies.on, false);
+});
+
+test('a copy asked for by the user is made again, also when the one on the computer is good', async (t) => {
+  const world = await withCopies(t);
+  world.share.actions.saveCopy();
+  await world.settle();
+  assert.equal(puts(world).length, 2);
+  await world.advance(120_000);
+  assert.equal(puts(world).length, 2);
+});
+
+test('a copy asked for without a connection leaves once, when the computer is back', async (t) => {
+  const world = await withCopies(t);
+  await world.disconnect();
+  world.share.actions.saveCopy();
+  await world.settle();
+  assert.equal(puts(world).length, 1);
+  await world.connect();
+  await world.advance(120_000);
+  assert.equal(puts(world).length, 2);
 });

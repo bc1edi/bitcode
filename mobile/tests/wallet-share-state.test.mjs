@@ -165,6 +165,18 @@ test('turning off again writes at once what could not be written', async (t) => 
   assert.equal(world.state().sharing.on, false);
 });
 
+test('the user can ask to write the choices again', async (t) => {
+  const world = await openShare(t);
+  await world.shareEverything();
+  world.h.phone.writeError = true;
+  await world.share.actions.setSharing(false);
+  assert.equal((await world.share.actions.saveAgain()).failure.code, 'STORAGE_FAILED');
+  assert.equal(world.state().unsaved, true);
+  world.h.phone.writeError = false;
+  assert.equal((await world.share.actions.saveAgain()).ok, true);
+  assert.equal(world.state().unsaved, false);
+});
+
 test('a phone whose revision fell behind goes past the one of the computer', async (t) => {
   const world = await openShare(t);
   await world.share.actions.setSharing(true);

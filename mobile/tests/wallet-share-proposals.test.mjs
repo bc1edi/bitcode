@@ -442,3 +442,15 @@ test('a token is proposed by its full contract, and the phone says what it knows
   await confirm(world);
   assert.equal(await world.onDesktop(proposalId), 'sent');
 });
+
+test('the screen knows when the computer has been told the outcome', async (t) => {
+  const world = await accepting(t);
+  await reviewed(world);
+  await world.disconnect();
+  await world.share.actions.rejectProposal();
+  await world.settle();
+  assert.deepEqual([proposal(world).outcome.state, proposal(world).reported], ['rejected', false]);
+  await world.connect();
+  await world.settle();
+  assert.equal(proposal(world).reported, true);
+});

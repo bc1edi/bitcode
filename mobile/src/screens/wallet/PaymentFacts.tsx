@@ -9,12 +9,15 @@ import { StateIcon } from '../../ui/wallet/MovementRow';
 import { Pill } from '../../ui/wallet/Pill';
 import { useMoney } from '../../ui/wallet/useMoney';
 import { useWalletText } from '../../ui/wallet/useWalletText';
-import type { MovementState, SendReview } from '../../wallet/types.ts';
+import type { Amount, AssetInfo, MovementState } from '../../wallet/types.ts';
 
-export function AmountFact({ review }: { review: SendReview }) {
+/** A payment as its result shows it. A proposal can lack the asset, and after a restart the fee. */
+export type PaymentShown = { asset: AssetInfo | null; amount: Amount; destination: string; feeSats: string | null };
+
+export function AmountFact({ asset, amount }: { asset: AssetInfo; amount: Amount }) {
   const t = useWalletText();
   const money = useMoney();
-  return <Fact label={t('amount')} value={money.amount(review.amount, review.asset)} detail={money.euroShort(review.amount, review.asset)} />;
+  return <Fact label={t('amount')} value={money.amount(amount, asset)} detail={money.euroShort(amount, asset)} />;
 }
 
 export function FeeFact({ feeSats }: { feeSats: string }) {

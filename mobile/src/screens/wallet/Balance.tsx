@@ -17,6 +17,7 @@ import { FAILURE_TEXTS } from '../../ui/wallet/failures.ts';
 import { LARGE_TEXT } from '../../ui/wallet/layout.ts';
 import { MovementRow } from '../../ui/wallet/MovementRow';
 import { shownBalances } from '../../ui/wallet/ownedTokens.ts';
+import { ProposalAlert } from '../../ui/wallet/ProposalAlert';
 import { TestLine } from '../../ui/wallet/TestNetwork';
 import { VerifyButton } from '../../ui/wallet/TokenCheck';
 import { useMoney } from '../../ui/wallet/useMoney';
@@ -36,18 +37,20 @@ export type BalanceProps = {
   onMovements(): void;
   onMovement(id: string): void;
   onBackup(): void;
+  onProposal(): void;
   onSettings(): void;
 };
 
 const RECENT = 3;
 
-export default function Balance({ onReceive, onSend, onMovements, onMovement, onBackup, onSettings }: BalanceProps) {
+export default function Balance({ onReceive, onSend, onMovements, onMovement, onBackup, onProposal, onSettings }: BalanceProps) {
   const t = useWalletText();
   const time = useTime();
   const theme = useTheme();
   const isLarge = useWindowDimensions().fontScale >= LARGE_TEXT;
   const { state, actions, refresh, preferences, testToken } = useWallet();
-  const { stored } = useWalletShare().state.copies;
+  const { copies, proposal } = useWalletShare().state;
+  const { stored } = copies;
   const { isBusy, problem, run } = useRequest();
   const [isPulled, setPulled] = useState(false);
   const { status, balances, movements } = state;
@@ -71,6 +74,7 @@ export default function Balance({ onReceive, onSend, onMovements, onMovement, on
       trailing={<IconButton icon="settings" label={t('settings')} onPress={onSettings} />}
       refreshControl={<RefreshControl refreshing={isPulled} onRefresh={() => void pull()} colors={[theme.onAccent]} progressBackgroundColor={theme.accent} />}
     >
+      {proposal && proposal.step !== 'closed' ? <ProposalAlert proposal={proposal} onPress={onProposal} /> : null}
       {isKnown ? (
         <Group>
           {shown.map((balance) => (

@@ -57,6 +57,8 @@ export function createCopies(
   let stoppedFor: string | null = null;
   let notBefore = 0;
   let attempts = 0;
+  /** The user asked for a new copy, also when the computer has a good one. */
+  let isAsked = false;
   /** The user can delete a copy on the computer while this phone is away. */
   let isCheckDue = false;
   const pump = createPump(link, step);
@@ -75,6 +77,7 @@ export function createCopies(
   function stop(problem: CopyProblem, name: string): void {
     stoppedFor = name;
     held = null;
+    isAsked = false;
     tell({ sending: false, problem });
   }
 
@@ -99,7 +102,7 @@ export function createCopies(
   async function step(): Promise<void> {
     await checkStored();
     const status = readStatus();
-    if (!saved.get().copies || !link.hasFeature('wallet.read') || !status?.walletId || isStored(status)) return;
+    if (!saved.get().copies || !link.hasFeature('wallet.read') || !status?.walletId || (isStored(status) && !isAsked)) return;
     const name = `${status.walletId} ${status.contents}`;
     if (stoppedFor === name) return;
     const early = notBefore - link.elapsedMs();
@@ -154,6 +157,7 @@ export function createCopies(
     const latestCopy: StoredCopyNote = { copyId, walletId, contents, madeAt, receivedAt, bytes };
     if (!saved.get().copies) return;
     held = null;
+    isAsked = false;
     attempts = 0;
     await saved.change({ latestCopy }, { keep: true });
     tell({ sending: false, problem: null });
@@ -175,7 +179,9 @@ export function createCopies(
       isCheckDue = true;
       void pump.run();
     },
+    /** Makes a copy now, or as soon as the computer answers. */
     retry(): void {
+      isAsked = true;
       stoppedFor = null;
       attempts = 0;
       notBefore = 0;
@@ -184,6 +190,7 @@ export function createCopies(
     },
     forget(): void {
       held = null;
+      isAsked = false;
       stoppedFor = null;
       attempts = 0;
       tell({ sending: false, problem: null });

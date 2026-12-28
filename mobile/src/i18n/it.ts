@@ -14,7 +14,7 @@ export const it = {
   updatedAt: 'Aggiornato: {time}.',
   scanCode: 'Inquadra il codice QR',
   welcome_title: 'Le tue chat, sul telefono',
-  welcome_body: 'Leggi le chat, scrivi e segui le risposte del tuo computer. Approvazioni e pagamenti restano lì.',
+  welcome_body: 'Leggi le chat, scrivi e segui le risposte del tuo computer. Le approvazioni restano lì.',
   welcome_where: 'Dove trovo il codice?',
   welcome_how: 'Su bitcode Desktop apri Accesso remoto e scegli «Collega un telefono».',
   welcome_network: 'Telefono e computer devono essere sulla stessa rete.',

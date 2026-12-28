@@ -13,5 +13,5 @@ export default function ChatRoute() {
     return () => actions.closeChat();
   }, [actions, chatId]);
 
-  return <Chat onBack={() => router.back()} />;
+  return <Chat onBack={() => router.back()} onProposal={() => router.push('/wallet/proposal')} />;
 }

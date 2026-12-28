@@ -81,6 +81,9 @@ export function createSavedShare(link: WalletLink, onChange: () => void) {
       return false;
     },
 
+    /** Tries now to write what is newer than the file. */
+    retry: (): Promise<boolean> => (isUnsaved ? write() : Promise.resolve(true)),
+
     /** The file is deleted by whoever removes the link. */
     forget(): void {
       generation += 1;
