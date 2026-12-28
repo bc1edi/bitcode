@@ -71,5 +71,8 @@ export function createFinanceView({ h, api, toast, guard, t, icon, errorText, co
   }
   // Something about a phone has changed: what it shares, its copies or a proposal.
   function onPhoneChange() { if (isShown('wallet') && wallet.state.page === 'home') wallet.reload(); }
-  return { walletPage, nodePage, reset, onEvent, onPhoneChange };
+  // A proposal in the chat shows the same price as the Wallet page, read in the same way.
+  const lastPrice = () => wallet.state.data?.price ?? null;
+  const readPrice = () => (wallet.state.data ? Promise.resolve() : wallet.load());
+  return { walletPage, nodePage, reset, onEvent, onPhoneChange, lastPrice, readPrice };
 }

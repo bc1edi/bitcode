@@ -12,6 +12,7 @@ import { $, ago, api, applyTheme, fill, fmtTime, guard, h, isDark, project, toas
 import { diffPre, openDiff, openFile, themeSlot } from './editor.js';
 import { panelLabel } from './panel.js';
 import { resumePairing } from './phones.js';
+import { refreshProposals } from './proposals.js';
 import { md, showShortcuts, copyText, runInTerminal } from './reading.js';
 import { goHome, openFolder, openView, renderCenter, renderShell } from './shell.js';
 import { renderSidebar } from './sidebar.js';
@@ -62,5 +63,6 @@ export function retheme() {
     matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { applyTheme(); retheme(); });
     renderShell();
     guard(resumePairing)();
+    refreshProposals();
   } catch (e) { fill($('app'), h('div', { class: 'page' }, h('h1', {}, 'bitcode'), h('p', {}, errorText(e)))); }
 })();

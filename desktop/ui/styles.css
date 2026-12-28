@@ -1153,6 +1153,29 @@ html.mini .ksplit { display: none; }
 .wchoice > span { min-width: 0; }
 .wchoice b { display: block; color: var(--ink); font-weight: 600; overflow-wrap: anywhere; }
 .wchoice small { display: block; color: var(--mutedStrong); font-size: 13px; line-height: 1.45; }
+/* a payment proposed to the phone, in the chat */
+.kpp .kappr-title { margin-bottom: 0; }
+.kpp .kappr-overline { white-space: normal; overflow-wrap: anywhere; }
+.kpp .kappr-tile { color: var(--ink); }
+.kpay { margin: 0; color: var(--ink); font-size: 28px; font-weight: 650; line-height: 36px; letter-spacing: -.02em; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.kpay small { font-size: 15px; letter-spacing: 0; }
+.kpp .sub { margin: 0; color: var(--mutedStrong); font-size: 13px; }
+.kpp .kappr-details .mono { font-size: 12.5px; }
+.kpp dd > :is(bdi, span) { display: block; }
+.kpp .wkeys { margin: 12px 0 0; padding: 0; border: 0; }
+.kppnote { margin-top: 12px; }
+.kwait { display: inline-flex; align-items: center; gap: 10px; min-height: 34px; color: var(--ink); font-size: 13px; font-weight: 600; }
+.kwait .spinner { flex: none; }
+.kpp .kappr-footer { gap: 10px; }
+.kpp .kappr-footer .btn { margin-left: auto; }
+.kpp .kappr-result { background: var(--elevated); color: var(--body); }
+.kpp[data-tone="sent"] .kappr-result { background: var(--upSoft); color: color-mix(in srgb, var(--up) 75%, var(--ink)); }
+.kpp[data-tone="check"] .kappr-result { background: var(--accentSoft); color: var(--ink); }
+.kpp[data-tone="failed"] .kappr-result { background: var(--downSoft); color: color-mix(in srgb, var(--down) 70%, var(--ink)); }
+.kpp .after { margin: 10px 0 0; color: var(--body); font-size: 13px; line-height: 1.5; }
+.kpp .after + .wbtns { margin-top: 12px; }
+.kpp .wask { margin: 12px 0 0; }
+.kppunread { max-width: 620px; }
 .wempty { display: grid; justify-items: center; gap: 6px; padding: 28px 20px; text-align: center; }
 .wempty b { color: var(--ink); font-size: 17px; font-weight: 600; }
 .wempty p { margin: 0 0 8px; max-width: 400px; color: var(--mutedStrong); }
