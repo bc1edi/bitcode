@@ -88,6 +88,13 @@ has the full list.
 - In Desktop, Git has the network only for fetch, pull and push. A hook or Git LFS
   that downloads during a commit fails, unless you add `"git-network"`.
 
+### Stats
+
+- Tokens per day is now a line chart, graph btc, that you read by pointer or arrow
+  keys. Days without activity count as zero.
+- Totals from one million are shortened, such as 1.78M, so they fit their card. The
+  exact number appears on hover.
+
 ### Icon
 
 - Desktop, Android and the website share one icon: the pixel b on white. On
