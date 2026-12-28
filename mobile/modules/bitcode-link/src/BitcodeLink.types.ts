@@ -61,7 +61,7 @@ export type NotificationTexts = {
 export type BitcodeLinkEvents = {
   onStatus: (status: LinkStatus) => void;
   onStreamEvent: (event: StreamEvent) => void;
-  onNotificationOpened: (event: { chatId: string }) => void;
+  onNotificationOpened: (event: { chatId: string } | { proposalId: string }) => void;
 };
 
 /**

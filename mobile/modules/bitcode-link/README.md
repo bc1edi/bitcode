@@ -30,7 +30,7 @@ Only the last two rows import Android classes. The rest is tested on the JVM.
 - `startStream` does nothing without a link. The first time `background` is on, it asks for the notification permission. If the user refuses, the service still runs and Android shows no notifications.
 - Notifications appear only while the app is not on screen and `background` is on. JavaScript must not show its own.
 - `notificationsEnabled` is false when Android blocks the app's notifications or only the channel about the chats. The user can change both in the settings, so read it again when the app comes back to the screen.
-- `onNotificationOpened` waits for a listener, so a tap that starts the app is not lost.
+- `onNotificationOpened` waits for a listener, so a tap that starts the app is not lost. It gives the `chatId` or the `proposalId` the notification was about.
 - `getStatus().features` lists the optional parts the computer named in its last `hello`. It is empty without a connection and with Desktop 1.3, so ask for a wallet route only when its part is there.
 - A payment proposal gives one notification, with no amount and no recipient. It goes away when the proposal is closed.
 - `randomKey` returns 32 random bytes in base64url.
