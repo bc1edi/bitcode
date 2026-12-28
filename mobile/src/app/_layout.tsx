@@ -70,6 +70,7 @@ function Routes() {
           </Stack.Protected>
           <Stack.Protected guard={phase === undefined || phase === 'none'}>
             <Stack.Screen name="wallet/restore" />
+            <Stack.Screen name="wallet/restore-computer" />
           </Stack.Protected>
           <Stack.Protected guard={isWalletOpen}>
             <Stack.Screen name="wallet/movements" />
