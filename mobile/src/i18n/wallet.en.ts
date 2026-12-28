@@ -90,6 +90,7 @@ export const walletEn: Record<WalletTextKey, string> = {
   rc_searchAgain: 'Search again',
   rc_failed: 'Cannot read the copies',
   rc_damaged: 'The copy that came from the computer is not valid. Choose another one.',
+  rc_otherWords: 'These words do not open the copy. You need the 12 words of the same wallet.',
   rc_gone: 'This copy is no longer available on Desktop.',
   rc_unread: 'Desktop cannot read the copies on its disk.',
   rc_wait: 'Too many requests to the computer. Try again in a minute.',

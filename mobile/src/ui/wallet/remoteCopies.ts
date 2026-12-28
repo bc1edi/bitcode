@@ -36,6 +36,7 @@ export const freshness = ({ outdated }: RemoteCopy): WalletTextKey => (outdated 
 
 const RESTORE_TEXTS = new Map<string, WalletTextKey>([
   ['BACKUP_INVALID', 'rc_damaged'],
+  ['PHRASE_INVALID', 'rc_otherWords'],
   ['COPY_NOT_FOUND', 'rc_gone'],
   ['UNAVAILABLE', 'rc_unread'],
   ['RATE_LIMITED', 'rc_wait'],

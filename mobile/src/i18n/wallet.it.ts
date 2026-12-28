@@ -88,6 +88,7 @@ export const walletIt = {
   rc_searchAgain: 'Cerca di nuovo',
   rc_failed: 'Non riesco a leggere le copie',
   rc_damaged: 'La copia arrivata dal computer non è valida. Scegline un’altra.',
+  rc_otherWords: 'Queste parole non aprono la copia. Servono le 12 parole dello stesso wallet.',
   rc_gone: 'Questa copia non è più disponibile su Desktop.',
   rc_unread: 'Desktop non riesce a leggere le copie sul suo disco.',
   rc_wait: 'Troppe richieste al computer. Riprova tra un minuto.',

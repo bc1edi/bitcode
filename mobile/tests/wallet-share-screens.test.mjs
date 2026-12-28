@@ -76,6 +76,7 @@ test('sizes are short, and a small copy is never of zero', () => {
 test('a restore that fails says why', () => {
   assert.equal(restoreFailure('UNREACHABLE'), 'rc_interrupted');
   assert.equal(restoreFailure('BACKUP_INVALID'), 'rc_damaged');
+  assert.equal(restoreFailure('PHRASE_INVALID'), 'rc_otherWords');
   assert.equal(restoreFailure('BACKUP_PASSWORD_WRONG'), 'fail_password');
   assert.equal(restoreFailure('WALLET_EXISTS'), 'fail_exists');
   assert.equal(restoreFailure('AUTH_CANCELLED'), 'fail_cancelled');
