@@ -22,7 +22,8 @@ test('a proposal closed by the user still shows an outcome that arrives later', 
 });
 
 test('only an outcome that excludes a payment says that nothing was sent', () => {
-  for (const phase of ['rejected', 'expired', 'withdrawn', 'failed']) assert.match(phoneTexts.it[`wa_pp_${phase}After`], /^Non è partito nulla/);
+  assert.match(phoneTexts.it.wa_pp_failedAfter, /^Il telefono riferisce che non è partito nulla/);
+  for (const phase of ['rejected', 'expired', 'withdrawn']) assert.match(phoneTexts.it[`wa_pp_${phase}After`], /^Non è partito nulla/);
   for (const phase of ['uncertain', 'silent', 'closed']) {
     assert.match(phoneTexts.it[`wa_pp_${phase}After`], /[Pp]otrebbe essere partito/);
     assert.match(phoneTexts.en[`wa_pp_${phase}After`], /may have been sent/);
