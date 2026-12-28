@@ -9,7 +9,6 @@ const move = (overrides = {}) => ({ id: 'm', assetId: 'btc', direction: 'in', am
 
 test('BTC history reconstructs backwards with BigInt, fees and USDT reserves', () => {
   const movements = [
-    move({ id: 'm4', assetId: USDT_ID, direction: 'out', amount: '4000000', feeSats: '593', at: 4000 }),
     move({ id: 'm3', assetId: 'btc', direction: 'out', amount: '0', feeSats: '312', at: 3000 }),
     move({ id: 'm2', assetId: 'btc', direction: 'out', amount: '20000', feeSats: '400', at: 2000 }),
     move({ id: 'm1', assetId: 'btc', direction: 'in', amount: '100000', feeSats: null, at: 1000 }),
@@ -17,10 +16,9 @@ test('BTC history reconstructs backwards with BigInt, fees and USDT reserves', (
   const history = confirmedAssetHistory(BTC, movements);
   // Current total: 184200 + 32000 = 216200n
   assert.deepEqual(history, [
-    { time: 1000, value: 237505n },
-    { time: 2000, value: 217105n },
-    { time: 3000, value: 216793n },
-    { time: 4000, value: 216200n },
+    { time: 1000, value: 236912n },
+    { time: 2000, value: 216512n },
+    { time: 3000, value: 216200n },
   ]);
 });
 
@@ -57,10 +55,16 @@ test('incomplete, inconsistent or unconfirmed data hides the chart', () => {
   assert.equal(confirmedAssetHistory(BTC, twoBtc, { error: 'timeout' }), null);
   // Missing fee on outgoing BTC
   assert.equal(confirmedAssetHistory(BTC, [move({ id: 'a', at: 1000 }), move({ id: 'b', at: 2000, direction: 'out', amount: '1000', feeSats: null })]), null);
-  // Missing fee on outgoing USDT breaks BTC fee accounting
+  // Confirmed outgoing USDT may carry unreported BTC delivery sats (wvout)
+  assert.equal(confirmedAssetHistory(BTC, [move({ id: 'a', at: 1000 }), move({ id: 'b', assetId: USDT_ID, direction: 'out', amount: '1000', feeSats: '593' })]), null);
+  // Missing fee on outgoing USDT also breaks BTC accounting
   assert.equal(confirmedAssetHistory(BTC, [move({ id: 'a', at: 1000 }), move({ id: 'b', assetId: USDT_ID, direction: 'out', amount: '1000', feeSats: null })]), null);
   // Incoming confirmed USDT may carry unreported BTC delivery sats
   assert.equal(confirmedAssetHistory(BTC, [move({ id: 'a', at: 1000 }), move({ id: 'b', assetId: USDT_ID, direction: 'in', amount: '1000', feeSats: null })]), null);
+  // 50 movements may be truncated by src/rgb/wallet.mjs MAX_MOVEMENTS cap
+  const fifty = Array.from({ length: 50 }, (_, index) => move({ id: `m${index}`, at: 1000 + index, amount: '10' }));
+  assert.equal(confirmedAssetHistory({ ...BTC, spendable: '1000', reserved: '0' }, fifty), null);
+  assert.equal(confirmedAssetHistory({ ...BTC, spendable: '1000', reserved: '0' }, fifty.slice(0, 49)).length, 49);
   // Unconfirmed BTC movement may already affect spendable
   assert.equal(confirmedAssetHistory(BTC, [...twoBtc, move({ id: 'c', at: 3000, state: 'confirming' })]), null);
   // Unconfirmed broadcast outgoing token may already have spent BTC fee

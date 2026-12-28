@@ -3,6 +3,7 @@
 import { isUnverified, kindOf } from './tokens.js';
 
 const WHOLE_UNITS = /^\d+$/;
+const MAX_MOVEMENTS = 50;
 const KNOWN_STATES = new Set(['waiting', 'confirming', 'done', 'failed', 'uncertain']);
 
 function parseUnits(value) {
@@ -14,21 +15,14 @@ function parseUnits(value) {
 
 function btcDelta(movement) {
   const { assetId, direction, amount, feeSats } = movement;
+  // Confirmed token transfers (in or out) may carry BTC delivery sats that Movement does not expose.
+  if (assetId !== 'btc') return null;
   const units = parseUnits(amount);
   if (units === null) return null;
-  if (assetId === 'btc') {
-    if (direction === 'in') return units;
-    if (direction !== 'out') return null;
-    const fee = parseUnits(feeSats);
-    return fee === null ? null : -(units + fee);
-  }
-  // Outgoing token movements absorb the BTC transaction and keep its network fee.
-  if (direction === 'out') {
-    const fee = parseUnits(feeSats);
-    return fee === null ? null : -fee;
-  }
-  // Incoming token transfers may carry BTC delivery sats that Movement does not report.
-  return null;
+  if (direction === 'in') return units;
+  if (direction !== 'out') return null;
+  const fee = parseUnits(feeSats);
+  return fee === null ? null : -(units + fee);
 }
 
 // points: [{ time, value }] oldest first, with value as an exact BigInt in base units.
@@ -37,6 +31,8 @@ export function confirmedAssetHistory(asset, movements, { error = null } = {}) {
   const kind = kindOf(asset);
   if ((kind !== 'btc' && kind !== 'usdt') || isUnverified(asset)) return null;
   const isBtc = kind === 'btc';
+  // src/rgb/wallet.mjs caps the list at MAX_MOVEMENTS without a truncation flag.
+  if (isBtc && movements.length >= MAX_MOVEMENTS) return null;
   const spendable = parseUnits(asset.spendable);
   const reserved = parseUnits(asset.reserved);
   if (spendable === null || reserved === null) return null;
