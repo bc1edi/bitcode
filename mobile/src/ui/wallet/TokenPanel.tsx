@@ -11,7 +11,7 @@ import { Heading, Text } from '../Text';
 import { space } from '../tokens.ts';
 import { ActionButton } from './ActionButton';
 import { Alert } from './Alert';
-import { clock, dayOf, longDate } from './days.ts';
+import { clock, longDate } from './days.ts';
 import { CodeFact, Fact, Group } from './Facts';
 import { FAILURE_TEXTS } from './failures.ts';
 import { Field } from './Field';
@@ -19,10 +19,10 @@ import { Hint } from './Paragraph';
 import { useMoney } from './useMoney';
 import { useTokens } from './useTokens';
 import { useWalletText } from './useWalletText';
+import { useWhen } from './useWhen';
 import { useWallet } from './WalletProvider';
 import { WalletScreen } from './WalletScreen';
 
-const MOMENTS = { today: 'at_today', yesterday: 'at_yesterday', earlier: 'at_date' } as const;
 const COMPARISONS = { same: 'tk_same', different: 'tk_different', incomplete: 'tk_incomplete' } as const;
 
 type TokenPanelProps = { asset: AssetInfo; onClose: () => void };
@@ -41,7 +41,7 @@ export function TokenPanel({ asset, onClose }: TokenPanelProps) {
   const verification = tokens.verification(asset);
   const imitation = tokens.imitation(asset);
   const missing = t('tk_missing');
-  const when = (time: number) => t(MOMENTS[dayOf(time, Date.now())], { date: longDate(time, Date.now(), locale), time: clock(time, locale) });
+  const when = useWhen();
 
   const save = async (call: ReturnType<typeof actions.verifiedTokens>) => {
     setBusy(true);
