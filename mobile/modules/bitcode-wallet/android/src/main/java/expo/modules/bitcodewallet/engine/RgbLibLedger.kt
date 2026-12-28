@@ -20,6 +20,7 @@ import org.rgbtools.Recipient
 import org.rgbtools.RgbLibException
 import org.rgbtools.SinglesigKeys
 import org.rgbtools.TransactionType
+import org.rgbtools.Transfer
 import org.rgbtools.TransferKind
 import org.rgbtools.TransferScope
 import org.rgbtools.TransferStatus
@@ -69,6 +70,24 @@ internal fun codeOf(e: RgbLibException): WalletErrorCode = when (e) {
   is RgbLibException.FingerprintMismatch -> WalletErrorCode.BACKUP_INVALID
   else -> WalletErrorCode.INTERNAL
 }
+
+/** rgb-lib lists what comes back to this wallet: for a send that is the change. */
+private fun amountOf(transfer: Transfer): ULong {
+  val requested = (transfer.requestedAssignment as? Assignment.Fungible)?.amount ?: 0uL
+  if (transfer.kind == TransferKind.SEND) return requested
+  return transfer.assignments.mapNotNull { (it as? Assignment.Fungible)?.amount }.ifEmpty { listOf(requested) }.sumOrNull() ?: 0uL
+}
+
+internal fun ledgerTransfer(transfer: Transfer, assetId: String?) = LedgerTransfer(
+  transfer.idx, transfer.batchTransferIdx, assetId, transfer.kind != TransferKind.SEND, amountOf(transfer),
+  when (transfer.status) {
+    TransferStatus.INITIATED -> TransferState.PREPARED
+    TransferStatus.SETTLED -> TransferState.SETTLED
+    TransferStatus.FAILED -> TransferState.FAILED
+    else -> TransferState.WAITING
+  },
+  transfer.txid, transfer.createdAt * 1000
+)
 
 internal class RgbLibLibrary(private val network: BitcoinNetwork = BitcoinNetwork.SIGNET_CUSTOM) : LedgerLibrary {
   override fun publicKeys(phrase: String): PublicKeys = translated {
@@ -189,23 +208,9 @@ private class RgbLibLedger(private val wallet: Wallet) : Ledger {
   }
 
   override fun transfers(): List<LedgerTransfer> = translated {
-    wallet.listTransfers(AssetFilter.None, TransferScope.All).map { read(it, null) } +
-      assets().flatMap { asset -> wallet.listTransfers(AssetFilter.Id(asset.id), TransferScope.All).map { read(it, asset.id) } }
+    wallet.listTransfers(AssetFilter.None, TransferScope.All).map { ledgerTransfer(it, null) } +
+      assets().flatMap { asset -> wallet.listTransfers(AssetFilter.Id(asset.id), TransferScope.All).map { ledgerTransfer(it, asset.id) } }
   }
-
-  private fun read(transfer: org.rgbtools.Transfer, assetId: String?) = LedgerTransfer(
-    transfer.idx, transfer.batchTransferIdx, assetId, transfer.kind != TransferKind.SEND,
-    transfer.assignments.mapNotNull { (it as? Assignment.Fungible)?.amount }.ifEmpty {
-      listOfNotNull((transfer.requestedAssignment as? Assignment.Fungible)?.amount)
-    }.sumOrNull() ?: 0uL,
-    when (transfer.status) {
-      TransferStatus.INITIATED -> TransferState.PREPARED
-      TransferStatus.SETTLED -> TransferState.SETTLED
-      TransferStatus.FAILED -> TransferState.FAILED
-      else -> TransferState.WAITING
-    },
-    transfer.txid, transfer.createdAt * 1000
-  )
 
   override fun feeRate(blocks: Int): ULong {
     val estimate = try {

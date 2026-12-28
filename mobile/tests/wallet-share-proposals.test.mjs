@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { load } from '../../desktop/tests/phone-wallet-desktop.mjs';
 import { FAILURE_CODES, parseProposal } from '../src/wallet/share/proposalRecords.ts';
+import { nextShown } from '../src/ui/wallet/shownProposal.ts';
 import { ADDRESS, OTHER_ADDRESS, openShare, usdt } from './wallet-share-desktop.mjs';
 
 const isOutcome = (state) => (method, path, body) => method === 'POST' && body.state === state;
@@ -453,4 +454,108 @@ test('the screen knows when the computer has been told the outcome', async (t) =
   await world.connect();
   await world.settle();
   assert.equal(proposal(world).reported, true);
+});
+
+const NEWER = '3f0c2a52-6f0e-4f0a-9d57-1c6e0f6b2a11';
+/** A computer that lists another proposal, whatever happened to the one the phone knows. Returns how to go back. */
+function listNewer(world, amount = '30000') {
+  const { answer } = world.h.computer;
+  const newer = {
+    proposalId: NEWER, chatId: 'chat-9', chatName: 'Another chat', assetId: 'btc', amount, destination: OTHER_ADDRESS, reason: 'Another invoice', state: 'open',
+    createdAt: 1, expiresAt: 2, expiresInMs: 600_000,
+  };
+  world.h.computer.answer = async (method, path, body) =>
+    (method === 'GET' && path === '/wallet/proposals' ? { ok: true, status: 200, body: JSON.stringify({ proposals: [newer] }) } : answer(method, path, body));
+  world.h.event('wallet.proposal', { proposalId: NEWER, state: 'open' });
+  return () => { world.h.computer.answer = answer; };
+}
+function watchScreen(world) {
+  const seen = [];
+  let shown = null;
+  const look = () => {
+    shown = nextShown(shown, proposal(world));
+    if (shown) seen.push([shown.proposalId, shown.step, shown.outcome?.state ?? null].join(' '));
+  };
+  look();
+  world.share.subscribe(look);
+  return { seen, shown: () => shown };
+}
+
+for (const moment of ['the computer answers', 'the fingerprint is asked']) test(`another proposal listed while ${moment} waits for the end of this one`, async (t) => {
+  const world = await accepting(t);
+  const proposalId = await reviewed(world);
+  const screen = watchScreen(world);
+  const swap = async () => {
+    listNewer(world);
+    await world.settle();
+  };
+  if (moment === 'the computer answers') {
+    const { answer } = world.h.computer;
+    world.h.computer.answer = async (method, path, body) => {
+      const result = await answer(method, path, body);
+      if (body?.state === 'signing') await swap();
+      return result;
+    };
+  } else {
+    const { confirmSend } = world.wallet.engine;
+    world.wallet.engine.confirmSend = async (id) => {
+      await swap();
+      return confirmSend(id);
+    };
+  }
+  await confirm(world);
+  assert.equal(signatures(world), 1);
+  assert.ok(!screen.seen.includes(`${proposalId} closed `), 'the screen never says withdrawn');
+  assert.deepEqual([screen.shown().proposalId, screen.shown().step, screen.shown().outcome.state], [proposalId, 'closed', 'sent']);
+  assert.equal(await world.onDesktop(proposalId), 'sent');
+  assert.deepEqual([proposal(world).proposalId, proposal(world).step, proposal(world).amount], [NEWER, 'open', '30000']);
+  await world.share.actions.rejectProposal();
+  assert.deepEqual([proposal(world).proposalId, proposal(world).outcome.state], [NEWER, 'rejected']);
+});
+
+test('another proposal listed while the computer refuses this one is shown afterwards', async (t) => {
+  const world = await accepting(t);
+  const proposalId = await reviewed(world);
+  await world.desktop.ui('wallet.withdrawPhoneProposal', { proposalId });
+  const { answer } = world.h.computer;
+  world.h.computer.answer = async (method, path, body) => {
+    if (body?.state === 'signing') {
+      listNewer(world);
+      await world.settle();
+    }
+    return answer(method, path, body);
+  };
+  await confirm(world);
+  assert.equal(signatures(world), 0);
+  assert.deepEqual([proposal(world).proposalId, proposal(world).step], [NEWER, 'open']);
+  await world.advance(11 * 60_000);
+  assert.deepEqual([proposal(world).step, proposal(world).outcome.state], ['closed', 'expired']);
+});
+
+test('another proposal waits while a payment is in doubt, for as long as the computer keeps it open', async (t) => {
+  const world = await accepting(t);
+  const proposalId = await reviewed(world);
+  world.wallet.nextOutcome('uncertain');
+  await confirm(world);
+  listNewer(world);
+  await world.settle();
+  assert.deepEqual([proposal(world).proposalId, proposal(world).outcome.state], [proposalId, 'uncertain']);
+  await world.boot();
+  listNewer(world);
+  await world.settle();
+  assert.equal(proposal(world), null);
+  world.wallet.setMovements((movements) => movements.map((movement) => (movement.state === 'uncertain' ? { ...movement, state: 'pending' } : movement)));
+  await world.settle();
+  assert.deepEqual([proposal(world).proposalId, proposal(world).step], [NEWER, 'open']);
+});
+
+test('a payment in doubt that the user could close on the computer stops nothing after an hour', async (t) => {
+  const world = await accepting(t);
+  await reviewed(world);
+  world.wallet.nextOutcome('uncertain');
+  await confirm(world);
+  listNewer(world);
+  await world.settle();
+  await world.advance(61 * 60_000);
+  assert.equal(proposal(world).proposalId, NEWER);
 });
