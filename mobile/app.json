@@ -17,7 +17,7 @@
       "adaptiveIcon": {
         "foregroundImage": "./assets/app-icon/foreground.png",
         "monochromeImage": "./assets/app-icon/monochrome.png",
-        "backgroundColor": "#F7F5EE"
+        "backgroundColor": "#ffffff"
       },
       "blockedPermissions": [
         "android.permission.SYSTEM_ALERT_WINDOW",

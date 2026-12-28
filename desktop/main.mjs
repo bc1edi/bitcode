@@ -505,7 +505,7 @@ app.whenReady().then(() => {
     } });
   controller.invoke('project.list').then(list => list.forEach(watchProject));
   autostart.heal();
-  try { tray = new Tray(nativeImage.createFromPath(path.join(appDir, 'ui', 'icon.png')).resize({ width: 22, height: 22 })); tray.on('click', toggle); updateTray(); } catch { tray = null; }
+  try { tray = new Tray(nativeImage.createFromPath(path.join(appDir, 'ui', 'tray.png'))); tray.on('click', toggle); updateTray(); } catch { tray = null; }
   // --hidden (used by autostart) starts in the tray; without a tray the window must stay reachable.
   createWindow({ visible: !(startHidden && tray) && !process.argv.includes('--quake') });
   if (process.argv.includes('--quake')) toggleQuake(); else if (process.argv.includes('--mini-chat')) openMiniChat();

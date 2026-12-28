@@ -8,6 +8,8 @@ import { describeMovement, imitationKey, isUnverified, kindOf, labelOf, tickerOf
 export function createParts({ h, t, language, showsEuro }) {
   // One pass, so a name chosen by a stranger is never read as a slot or as a replacement pattern.
   const fill = (key, values) => t(key).replace(/\{(\w+)\}/g, (slot, name) => (Object.hasOwn(values, name) ? String(values[name]) : slot));
+  // The same for values that are elements, such as a name written by a stranger in its own <bdi>.
+  const fillNodes = (key, values) => t(key).split(/\{(\w+)\}/).map((part, index) => (index % 2 ? values[part] : part));
   const glyph = (name, size = 20) => icon(name, { size, cls: 'wico' });
   const mark = name => h('span', { class: 'wmark' }, glyph(name));
   const button = (label, { variant = '', glyph: name, busy = false, disabled = false, ...attributes } = {}) => h('button', { type: 'button', ...attributes, class: `btn ${variant}`.trim(), disabled: disabled || busy, 'aria-busy': busy ? 'true' : false },
@@ -40,8 +42,8 @@ export function createParts({ h, t, language, showsEuro }) {
   const alert = ({ lead, title, body, actions = [], className = '' }) => h('div', { class: `walert ${className}`.trim() }, lead,
     h('div', {}, h('b', {}, title), body ? h('p', {}, body) : null, actions.length ? h('div', { class: 'wbtns' }, actions) : null));
   const section = (id, title, { lead, extra, className = '' }, ...children) => h('section', { class: `wsec ${className}`.trim(), 'aria-labelledby': id },
-    h('div', { class: 'wsec-h' }, lead, h('h2', { id }, title), extra), children);
-  const readOnly = key => badge(h, { label: t(key) });
+    h('div', { class: 'wsec-h' }, lead, h('h2', { id, tabindex: '-1' }, title), extra), children);
+  const readOnly = (key, tone) => badge(h, { label: t(key), tone });
 
   // The ID in the label keeps two buttons apart.
   const verifyButton = (asset, id, onVerify) => h('button', { type: 'button', class: 'btn sm wverify', id, 'aria-label': `${t(verifyKey(asset))} ${asset.ticker} ${asset.assetId}`, onClick: () => onVerify(asset) },
@@ -98,6 +100,9 @@ export function createParts({ h, t, language, showsEuro }) {
     return h('fieldset', { class: 'wpick' }, h('legend', { class: 'sr-only' }, legend), choices.map(({ asset, label }, index) => h('label', { title: asset.assetId },
       h('input', { type: 'radio', name: 'w-asset', id: `w-asset-${index}`, value: asset.assetId, checked: asset.assetId === selectedId, onChange: () => onPick(asset.assetId) }), h('span', {}, label))));
   }
+  // One card per choice. label is a text or an element, detail a text.
+  const radios = ({ name, legend, isLegendShown = false, choices, selected, onPick }) => h('fieldset', { class: 'wchoices' }, h('legend', { class: isLegendShown ? 'wstrong' : 'sr-only' }, legend), choices.map(({ value, label, detail }, index) => h('label', { class: 'wchoice' },
+    h('input', { type: 'radio', name, id: `${name}-${index}`, value, checked: value === selected, onChange: () => onPick(value) }), h('span', {}, h('b', {}, label), h('small', {}, detail)))));
   const nameOf = (asset, assets) => labelOf(asset, assets, t), shortNameOf = (asset, assets) => tickerOf(asset, assets, t);
-  return { nameOf, shortNameOf, tokenNotices, imitationLine, h, t, fill, glyph, mark, button, squareButton, when, clock, capital, sats, bitcoin, unitOf, withUnit, euroLine, network, testLine, page, heading, flowHeader, alert, section, readOnly, assetCard, movementList, field, line, picker, language };
+  return { nameOf, shortNameOf, tokenNotices, imitationLine, h, t, fill, fillNodes, radios, glyph, mark, button, squareButton, when, clock, capital, sats, bitcoin, unitOf, withUnit, euroLine, network, testLine, page, heading, flowHeader, alert, section, readOnly, assetCard, movementList, field, line, picker, language };
 }

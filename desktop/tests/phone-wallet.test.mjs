@@ -150,6 +150,24 @@ test('the warning on an old copy survives the end of sharing and a restart', asy
   assert.equal(restarted.putState(phone.deviceId, STATE).sharing, false, 'a late state cannot turn sharing on after a restart');
 });
 
+test('the window learns which copies belong to the wallet in use, and never the ID of a wallet', async t => {
+  const desktop = await openDesktop(t), phone = desktop.linkPhone();
+  const { copyId } = (await phone.call('PUT', '/wallet/backup', copyOf('old', STATE.walletId))).body;
+  const seen = async () => { const answer = await desktop.ui('wallet.phones'); assert.doesNotMatch(JSON.stringify(answer), /walletId/); return answer.copies[0].copies.map(({ wallet, currentWallet, outdated }) => [wallet, currentWallet, outdated]); };
+  assert.deepEqual(await seen(), [[0, null, null]]);
+  await phone.call('PUT', '/wallet/state', { ...STATE, latestCopy: { copyId, outdated: false } });
+  assert.deepEqual(await seen(), [[0, true, false]]);
+
+  const restored = WALLETS.find(walletId => walletId !== STATE.walletId);
+  await phone.call('PUT', '/wallet/state', { ...STATE, revision: 50, walletId: restored, latestCopy: null });
+  assert.deepEqual(await seen(), [[0, false, false]], 'the last report of the previous wallet does not make its copy current');
+  desktop.clock.at += 1000;
+  await phone.call('PUT', '/wallet/backup', copyOf('new', restored));
+  assert.deepEqual(await seen(), [[0, true, null], [1, false, false]]);
+  await phone.call('PUT', '/wallet/state', { sharing: false, revision: 51 });
+  assert.deepEqual((await seen()).map(([, currentWallet]) => currentWallet), [null, null]);
+});
+
 test('a copy as large as allowed is stored and read back, and a larger one is refused', async t => {
   const desktop = await openDesktop(t), phone = desktop.linkPhone(), large = Buffer.alloc(5 * 1024 * 1024, 7);
   const { status, body } = await phone.call('PUT', '/wallet/backup', copyOf(large));

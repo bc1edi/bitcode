@@ -62,7 +62,7 @@ export function copyButton(h, { label, copiedLabel, title, variant = 'ghost', cl
 export const isCopyButton = element => element?.dataset?.kit === 'copy';
 
 // Screen readers skip a repeated identical line, so every announcement toggles a trailing space.
-function announce(text) {
+export function announce(text) {
   let region = document.getElementById('kit-announcer');
   if (!region) { region = Object.assign(document.createElement('div'), { id: 'kit-announcer', className: 'sr-only' }); region.setAttribute('role', 'status'); document.body.append(region); }
   region.textContent = region.textContent === text ? `${text} ` : text;
