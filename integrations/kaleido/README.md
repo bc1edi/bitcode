@@ -135,8 +135,9 @@ the node proves a test network (`/networkinfo`). The controller owns the MCP
 connection; the sandboxed worker only calls `rgb.call`, and every state change
 is a payment-kind approval card.
 
-The Bitcoin area has an **RGB** tab: a read-only panel (network proof, BTC and
-colored sats, assets, transfers) read through Tether WDK, with the node
+The **Wallet** page receives and sends the BTC and USDT of the configured node. On
+the **Node** page, **Details** next to that node opens a read-only panel (network
+proof, BTC and colored sats, assets, transfers) read through Tether WDK, with the node
 registered as a WDK wallet via `@kaleidorg/wdk-wallet-rln` (pinned in
 `desktop/package.json`). The node keeps its keys; WDK's required seed is a
 throwaway. That adapter's `listTransfers` still sends `{ asset_id }`, which

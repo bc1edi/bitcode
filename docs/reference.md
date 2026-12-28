@@ -1,6 +1,6 @@
 # bitcode: full reference
 
-A terminal coding and Bitcoin agent, written in Node.js ESM. CLI and Desktop share one version (`1.3.1`; see [CHANGELOG.md](../CHANGELOG.md) and [docs/releases/1.0.md](releases/1.0.md)). All financial operations run on test networks only until an external security review is completed.
+A terminal coding and Bitcoin agent, written in Node.js ESM. CLI and Desktop share one version (`1.4.0`; see [CHANGELOG.md](../CHANGELOG.md) and [docs/releases/1.0.md](releases/1.0.md)). All financial operations run on test networks only until an external security review is completed.
 
 ## Install and run
 
@@ -108,7 +108,7 @@ bitcode finance unlock                       # stale lock inspection and removal
 
 `prepare` selects the rail from its arguments. `execute` shows the canonical proposal fields (`src/finance/review.mjs`: rail, network, wallet/node/mint, asset or amount, fee or fee limit, recipient, policy version, expiry and proposal ID) and requires the full proposal ID typed in a terminal (or confirmed in the Desktop review card with `ui:\d+` origin). Each approval is used once under a cross-process lock (`BITCODE_HOME/finance/lock`) after an `approved` event is fsynced to `BITCODE_HOME/finance/audit.jsonl`.
 
-The agent's `wallet_send`, `ln_invoice_pay`, `cashu_send`, `cashu_melt`, and RGB `send_asset` tools only prepare proposals through this path and return the proposal ID. A one-shot run (`-p`) can prepare a proposal but never approves a tool that moves value; `--allow-payments` was removed. Desktop shows the same canonical fields in its Bitcoin, Lightning, Cashu, and RGB review cards.
+The agent's `wallet_send`, `ln_invoice_pay`, `cashu_send`, `cashu_melt`, and RGB `send_asset` tools only prepare proposals through this path and return the proposal ID. A one-shot run (`-p`) can prepare a proposal but never approves a tool that moves value; `--allow-payments` was removed. Desktop reviews BTC and RGB payments of the RGB node on the Wallet page, and Lightning and Cashu payments under **Other protocols**. The wallet of a linked phone does not use this engine: its payments are reviewed and signed on the phone ([The wallet in the Android app](mobile-wallet.md)).
 
 ### Tokens and the RGB node wallet
 

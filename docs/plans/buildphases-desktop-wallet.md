@@ -1,6 +1,6 @@
 # BuildPhases: wallet in bitcode Desktop
 
-Aggiornato al 27/12/2026. Base: `release/1.3.0`. Branch: `feat/desktop-wallet`. Stato: W0, W1 e W2 fatti; mockup approvati il 27/12/2026 con una sola conferma di invio e il valore in euro.
+Aggiornato al 28/12/2026. Base: `release/1.3.0`. Branch: `feat/desktop-wallet`. Stato: in preparazione per la 1.4.0 su `release/1.4.0`; mockup approvati il 27/12/2026 con una sola conferma di invio e il valore in euro.
 
 Questo piano prepara la parte Desktop della 1.4. La parte del telefono (proposta e firma) resta in [buildphases-wallet.md](buildphases-wallet.md), fasi E1-E7. Ruoli e regole dei subagent sono gli stessi di quel documento.
 
