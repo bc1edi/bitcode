@@ -29,6 +29,12 @@ import { Screen } from '../Screen';
 import { useAnnouncements } from '../useAnnouncements';
 import { LONG_ANSWER, models } from './data';
 import { baseState, scenes, type SceneName } from './scenes';
+import Restore from '../../screens/wallet/Restore';
+import Restored from '../../screens/wallet/Restored';
+import RestoreFromComputer from '../../screens/wallet/RestoreFromComputer';
+import type { RemoteCopy } from '../../wallet/share/copies.ts';
+import type { WalletShareState } from '../../wallet/share/share.ts';
+import { NOW } from './data';
 import { WalletPreview } from './WalletPreview';
 import { walletScenes, type WalletSceneName } from './walletScenes.ts';
 
@@ -40,7 +46,7 @@ const STREAM_MS = 80;
 type AnyScene = SceneName | WalletSceneName;
 const isWalletScene = (name: string): name is WalletSceneName => Object.hasOwn(walletScenes, name);
 const stateOf = (name: AnyScene) => (isWalletScene(name) ? (walletScenes[name].screen === 'chat' ? scenes.chat.state : {}) : scenes[name].state);
-const shareOf = (name: AnyScene | null) => walletScenes[name && isWalletScene(name) ? name : 'desktopOff'].share;
+const walletOf = (name: AnyScene | null): { share: WalletShareState; remote?: RemoteCopy[] | string } => walletScenes[name && isWalletScene(name) ? name : 'desktopOff'];
 
 function Gallery() {
   const url = useLinkingURL();
@@ -140,7 +146,7 @@ function Gallery() {
     <SafeAreaProvider>
       <BitcodeContext value={{ state, actions }}>
         <Announcer />
-        <WalletPreview key={scene} share={shareOf(scene)}>{scene ? <Scene name={scene} open={open} /> : <Index open={open} />}</WalletPreview>
+        <WalletPreview key={scene} share={walletOf(scene).share} remote={walletOf(scene).remote}>{scene ? <Scene name={scene} open={open} /> : <Index open={open} />}</WalletPreview>
       </BitcodeContext>
     </SafeAreaProvider>
   );
@@ -179,6 +185,12 @@ function Scene({ name, open }: { name: AnyScene; open: Open }) {
       return <CopyPassword onBack={leave} onDone={() => open('desktopOn')} />;
     case 'backup':
       return <Backup onBack={leave} onCopyPassword={() => open('copyPassword')} />;
+    case 'restore':
+      return <Restore onBack={leave} onComputer={() => open('restoreCopies')} onRestored={leave} />;
+    case 'restoreFromComputer':
+      return <RestoreFromComputer onBack={() => open('restore')} onLink={() => open('scan')} onRestored={() => open('restored')} />;
+    case 'restored':
+      return <Restored madeAt={NOW} onWallet={leave} onDesktop={() => open('desktopOff')} />;
     case 'proposal':
       return <Proposal onBack={leave} onWallet={leave} onChat={() => open('chatProposal')} onMovement={leave} />;
     case 'welcome':

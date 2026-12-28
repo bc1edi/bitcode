@@ -4,6 +4,8 @@ import type { Result } from '../../core/types.ts';
 import { createWalletController } from '../../wallet/controller.ts';
 import { DEFAULT_PREFERENCES } from '../../wallet/preferences.ts';
 import { FIRST_TOKEN, PUBLIC_SERVERS } from '../../wallet/setup.ts';
+import { failed, success } from '../../core/core.ts';
+import type { RemoteCopy } from '../../wallet/share/copies.ts';
 import type { WalletShare, WalletShareState } from '../../wallet/share/share.ts';
 import type { WalletEngine } from '../../wallet/types.ts';
 import { WalletProvider } from '../wallet/WalletProvider';
@@ -28,7 +30,7 @@ const controller = createWalletController(engine);
 const readPrice = async () => ({ eurCentsPerBitcoin: '8500000', at: NOW, stale: false });
 
 /** The switches and the buttons answer; nothing reaches a computer. */
-function fakeShare(initial: WalletShareState): WalletShare {
+function fakeShare(initial: WalletShareState, remote: RemoteCopy[] | string): WalletShare {
   let state = initial;
   const listeners = new Set<() => void>();
   const change = (next: Partial<WalletShareState>) => {
@@ -49,7 +51,7 @@ function fakeShare(initial: WalletShareState): WalletShare {
       setProposals: (on) => done().finally(() => change({ proposals: { on } })),
       saveAgain: () => done().finally(() => change({ unsaved: false })),
       saveCopy: () => change({ copies: { ...state.copies, sending: true, problem: null } }),
-      loadCopies: async () => ({ ok: true, value: [] }),
+      loadCopies: async () => (typeof remote === 'string' ? failed(remote) : success(remote)),
       restoreCopy: done,
       prepareProposal: async () => undefined,
       confirmProposal: () => done().finally(() => step({ step: 'closed', outcome: { state: 'sent' } })).then(() => undefined),
@@ -60,9 +62,12 @@ function fakeShare(initial: WalletShareState): WalletShare {
   };
 }
 
-export function WalletPreview({ share, children }: { share: WalletShareState; children: ReactNode }) {
+type WalletPreviewProps = { share: WalletShareState; remote?: RemoteCopy[] | string; children: ReactNode };
+const NO_COPIES: RemoteCopy[] = [];
+
+export function WalletPreview({ share, remote = NO_COPIES, children }: WalletPreviewProps) {
   const [preferences, setPreferences] = useState(DEFAULT_PREFERENCES);
-  const fake = useMemo(() => fakeShare(share), [share]);
+  const fake = useMemo(() => fakeShare(share, remote), [share, remote]);
   return (
     <WalletProvider
       engine={engine}
