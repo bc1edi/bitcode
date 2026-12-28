@@ -455,7 +455,7 @@ An app that is too old keeps its key and data, so updating it does not require a
 
 ## Phone wallet
 
-Status: contract for 1.4. Desktop implements both parts from 1.4, app 1.3 neither. The parts can be released separately:
+Status: Desktop and the app implement both parts from 1.4, version 1.3 neither. The parts can be released separately:
 
 | Part | Feature name | Content | Examples |
 | --- | --- | --- | --- |

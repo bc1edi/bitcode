@@ -1,7 +1,8 @@
 # The wallet in the Android app
 
 The Wallet tab holds test bitcoin and test USDT. The keys are on the phone. It
-works without a linked computer, and bitcode Desktop cannot see it or use it.
+works without a linked computer. bitcode Desktop sees nothing of it unless you
+[turn on sharing](#use-it-with-desktop), and it can never sign a payment.
 
 It runs on Mutinynet, a public test network. Coins on it have no value, and the
 app refuses servers of any other network. Do not send real bitcoin to its
@@ -74,11 +75,63 @@ not make a new one. Open it and press **Check now**, or **Send the same
 transaction again**: it is the transaction you already signed, so it cannot pay
 twice.
 
+## Use it with Desktop
+
+You need version 1.4.0 or later of the app and of bitcode Desktop, and a
+[linked phone](mobile.md#link-the-phone). In the wallet settings, under **Linked
+computer**, open **Desktop**. There are three switches, all off at first and after
+every new link. You turn them on only from the phone, while the computer is
+connected. You can turn them off at any time.
+
+**Share the balance** sends the balance and the last 50 transactions, with date,
+amount, direction and state. The Wallet page of Desktop shows them, and the agent
+can read them. The recovery phrase, the keys, your addresses and the transaction ids
+stay on the phone. If a chat uses a cloud model, what the agent reads goes to the
+provider of that model. When you turn sharing off, Desktop deletes the data it
+received, at the next connection if it is not reachable. What a cloud model has
+already read cannot be taken back.
+
+**Keep copies on the computer** saves an encrypted copy after your tokens change,
+when the phone is connected. You choose a password once. The phone keeps only the
+key derived from it, and Desktop gets neither. Desktop keeps the last three copies
+of each wallet, for at most two wallets per phone, and cannot open them. You can
+delete them on the Wallet page. They stay there when you turn the switch off or
+revoke the phone.
+
+The app has no screen yet to restore a copy kept on the computer. Save an encrypted
+copy to a file too: that is the one **Restore** asks for.
+
+**Accept payment proposals** needs the shared balance.
+
+### Payments proposed by the agent
+
+In a chat on Desktop you can ask the agent for a payment from the phone wallet. It
+gives the recipient, the amount, the token and a reason. The phone shows a
+notification without amount or recipient, and a notice in the wallet and in the chat.
+
+1. Open the proposal. The phone works out the fee and shows the full recipient, the
+   chat it comes from and the reason written by the agent. It warns you about a
+   Bitcoin address you have never paid, a token to verify, or a payment equal to one
+   of the last 24 hours.
+2. Compare the recipient with the one you were given. A file or a web page the agent
+   has read can lead it to propose the wrong one.
+3. Confirm with your fingerprint or PIN, or press **Reject**.
+
+A proposal lasts ten minutes and there is one at a time. Signing needs the
+connection to the computer. The result appears in the chat. If it is **To be
+checked**, do not ask for the payment again: open the wallet on the phone and press
+**Check now**. Unattended chats cannot read the phone wallet or make proposals. The
+spending limits of Desktop do not apply to these payments.
+
+If several phones are linked, Desktop uses one phone wallet at a time. You choose it
+on the Wallet page.
+
 ## Phrase and encrypted copy
 
 The 12 words bring back your BTC. They do not bring back USDT, whose data exists
-only on the phone and in the encrypted copy. Make a copy from **Encrypted copy**
-and make a new one after each USDT movement; the wallet reminds you.
+only on the phone and in the encrypted copies. Save one to a file from **Encrypted
+copy** and make a new one after each USDT movement; the wallet reminds you. An
+up-to-date copy on the computer also stops the reminder.
 
 | You have | BTC | USDT |
 | --- | --- | --- |
