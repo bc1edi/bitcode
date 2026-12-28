@@ -44,7 +44,8 @@ export function createRuns(ctx) {
   const usageStats = ({ days = 7, projectId } = {}) => {
     const since = days > 0 ? now() - days * 86_400_000 : 0;
     const rows = existsSync(files.usage) ? readFileSync(files.usage, 'utf8').split('\n').flatMap(line => { try { return line ? [JSON.parse(line)] : []; } catch { return []; } }) : [];
-    const picked = rows.filter(x => x.at >= since && (!projectId || x.projectId === projectId));
+    const isRecorded = x => Number.isFinite(x?.at) && x.at >= since && x.at <= now();
+    const picked = rows.filter(x => isRecorded(x) && (!projectId || x.projectId === projectId));
     const group = key => Object.values(picked.reduce((acc, x) => {
       const k = key(x), g = acc[k] ||= { key: k, runs: 0, inputTokens: 0, outputTokens: 0, errors: 0 };
       g.runs++; g.inputTokens += x.inputTokens || 0; g.outputTokens += x.outputTokens || 0; if (x.state !== 'success') g.errors++;
