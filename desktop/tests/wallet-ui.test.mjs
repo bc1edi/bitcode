@@ -161,6 +161,7 @@ test('the addresses of the old wallet are read from the Node page only', async t
   const find = (node, id) => (Array.isArray(node) ? node.reduce((found, child) => found || find(child, id), null) : !node || typeof node !== 'object' ? null : node.id === id ? node : find(node.children ?? [], id));
   const api = async (method, params) => {
     if (method === 'wallet.overview') return fixture.ready;
+    if (method === 'wallet.phones') return { chosen: null, selected: null, phones: [], copies: [] };
     if (method === 'finance.overview') { asked.push(params.protocol); return params.protocol === 'bitcoin' ? { env: { status: 'connected', environment: 'test' }, balance: { confirmedSats: 12_000 } } : { env: { status: 'not_configured' } }; }
     return {};
   };

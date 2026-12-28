@@ -3,7 +3,7 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describeAmount, describeAsset as describeForAgent } from '../../src/finance/wallet.mjs';
-import { catalogRank, cleanTicker, describeToken, readComparisons, verificationOf } from '../../src/rgb/tokens.mjs';
+import { catalogRank, cleanTicker, describeToken, imitatedName, isRecognised, readComparisons, verificationOf } from '../../src/rgb/tokens.mjs';
 import { createPhoneCopies } from './phone-wallet-copies.mjs';
 import { createDocument } from './phone-wallet-files.mjs';
 import { checkOutcome, checkProposal, checkWalletCopy, checkWalletState } from './phone-wallet-messages.mjs';
@@ -163,6 +163,7 @@ export function createPhoneWallet({ home, now = Date.now, compared = () => readC
     const token = data.phones[phone.deviceId].state.assets.find(asset => asset.assetId === assetId);
     return describeProposal(proposals.create({
       deviceId: phone.deviceId, phoneName: phone.name, chatId, chatName, ...payment, ticker: token ? cleanTicker(token.ticker) : null, precision: token?.precision ?? null,
+      imitates: token && !isRecognised(assetId) ? imitatedName(token.ticker, token.name) : null,
     }));
   }
   /** The tools a run can be offered now. Every call is checked again, because the phone can stop sharing in the meantime. */
@@ -188,6 +189,11 @@ export function createPhoneWallet({ home, now = Date.now, compared = () => readC
     if (!linked) throw fail('UNAVAILABLE', 'The list of phones could not be read');
     if (!linked.some(phone => phone.deviceId === deviceId)) throw fail('NOT_FOUND', 'Unknown phone');
   }
+  // The window never gets the ID of a wallet: it learns which copies belong together and whether the phone uses that wallet now.
+  function describeCopies(own, shared) {
+    const walletIds = [...new Set(own.map(({ walletId }) => walletId))];
+    return own.map(({ walletId, ...copy }) => ({ ...copy, wallet: walletIds.indexOf(walletId), currentWallet: shared?.sharing ? walletId === shared.state.walletId : null }));
+  }
   function listPhones() {
     const data = current(), { linked, phones, releases } = data;
     if (!linked) throw fail('UNAVAILABLE', 'The list of phones could not be read');
@@ -201,7 +207,7 @@ export function createPhoneWallet({ home, now = Date.now, compared = () => readC
     return {
       chosen: data.chosen, selected: selectedPhone(data)?.deviceId ?? null,
       phones: linked.map(({ deviceId, name, lastAccessAt }) => ({ deviceId, name, lastAccessAt, sharing: !!phones[deviceId]?.sharing, acceptsProposals: acceptsProposals(phones, deviceId), receivedAt: phones[deviceId]?.receivedAt ?? null })),
-      copies: [...owners.values()],
+      copies: [...owners.values()].map(owner => ({ ...owner, copies: describeCopies(owner.copies, phones[owner.deviceId]) })),
     };
   }
   function choosePhone({ deviceId }) {
@@ -232,7 +238,16 @@ export function createPhoneWallet({ home, now = Date.now, compared = () => readC
     return listPhones();
   }
 
-  const allProposals = () => ({ proposals: proposals.list() });
+  // Verified as in the Wallet page: the comparison may be newer than the proposal.
+  function describeProposedToken({ assetId, ticker, imitates }, known) {
+    if (assetId === 'btc') return null;
+    const { source } = describeToken({ asset_id: assetId, ticker });
+    return { assetId, ticker, source, contract: { imitates }, verification: verificationOf(assetId, { compared: known }) };
+  }
+  function allProposals() {
+    const known = compared();
+    return { proposals: proposals.list().map(({ imitates = null, ...proposal }) => ({ ...proposal, token: describeProposedToken({ ...proposal, imitates }, known) })) };
+  }
   function withdrawProposal({ proposalId }) {
     proposals.withdrawByUser(proposalId);
     return allProposals();

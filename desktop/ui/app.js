@@ -12,6 +12,7 @@ import { $, ago, api, applyTheme, fill, fmtTime, guard, h, isDark, project, toas
 import { diffPre, openDiff, openFile, themeSlot } from './editor.js';
 import { panelLabel } from './panel.js';
 import { resumePairing } from './phones.js';
+import { refreshProposals } from './proposals.js';
 import { md, showShortcuts, copyText, runInTerminal } from './reading.js';
 import { goHome, openFolder, openView, renderCenter, renderShell } from './shell.js';
 import { renderSidebar } from './sidebar.js';
@@ -35,7 +36,7 @@ export const wb = createWorkbench({ S, h, fill, api, toast, guard, t, icon, md, 
   reloadSessions: async () => { await loadSessions(); renderSidebar(); }
 } });
 export const nodeView = createNodesView({ h, api, guard, toast, copyText, runInTerminal, assist: async text => { S.agent = 'merkle'; if (S.sessionId) await api('session.update', { sessionId: S.sessionId, satId: 'merkle' }); S.view = 'chat'; S.draft = text; renderShell(); } });
-export const finView = createFinanceView({ h, api, toast, guard, t, icon, errorText, copyText, nodeView, language: wlang, showsEuro: () => S.settings?.showEuro !== false, openFixTerminal: openRgbFixTerminal,
+export const finView = createFinanceView({ h, api, toast, guard, t, icon, errorText, copyText, nodeView, language: wlang, showsEuro: () => S.settings?.showEuro !== false, openFixTerminal: openRgbFixTerminal, onTokenChange: () => refreshProposals(),
   currentView: () => viewName(S.view), showView: view => { S.view = view; renderShell(); }, openRemote: () => { S.remote = undefined; openView('remote'); }, rerender: renderCenter });
 // ---------- boot ----------
 export function retheme() {
@@ -62,5 +63,6 @@ export function retheme() {
     matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { applyTheme(); retheme(); });
     renderShell();
     guard(resumePairing)();
+    refreshProposals();
   } catch (e) { fill($('app'), h('div', { class: 'page' }, h('h1', {}, 'bitcode'), h('p', {}, errorText(e)))); }
 })();

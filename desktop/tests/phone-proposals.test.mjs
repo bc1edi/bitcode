@@ -239,6 +239,22 @@ test('revoking the phone withdraws what it has not started to sign and keeps the
   assert.throws(() => propose(), { code: 'PHONE_NOT_SHARED' });
 });
 
+test('a proposed token says what it imitates and whether the user has compared it, without a new proposal', async t => {
+  const { phone, propose, ui, clock } = await open(t), assetId = 'rgb:aB3dE5gH-aB3dE5g-hJ7kL9m-pQ2rS4t-uV6wX8y-zA1bC3d';
+  const listed = async () => (await ui('wallet.phoneProposals')).proposals[0].token;
+  propose();
+  assert.equal(await listed(), null, 'bitcoin is not a token');
+  clock.at += 11 * 60_000;
+  const token = { assetId, ticker: 'COFFEE', name: 'Tether USD', precision: 2, spendable: '5000', incoming: '0', reserved: '0' };
+  await phone.call('PUT', '/wallet/state', { ...STATE, revision: STATE.revision + 1, assets: [...STATE.assets, token] });
+  const proposal = propose({ ...ARGS, asset_id: assetId, destination: RGB_INVOICE });
+  assert.equal('token' in proposal || 'imitates' in proposal, false);
+  assert.deepEqual(await listed(), { assetId, ticker: 'COFFEE', source: 'unknown', contract: { imitates: 'USDT' }, verification: null });
+  await ui('wallet.verifyToken', { assetId, publishedId: assetId });
+  const { contract, verification } = await listed();
+  assert.deepEqual([contract.imitates, verification.method], ['USDT', 'compared']);
+});
+
 test('the worker offers the model only the tools named by the controller', async () => {
   const offered = phoneTools => new Promise((resolve, reject) => {
     const worker = spawn(process.execPath, [fileURLToPath(new URL('../worker.mjs', import.meta.url))], { stdio: ['pipe', 'pipe', 'ignore'] });

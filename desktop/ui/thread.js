@@ -15,6 +15,7 @@ import { codeBlock, diffBlock } from './kit/display.js';
 import { statusIcon } from './kit/feedback.js';
 import { closingLine, runLine } from './runline.js';
 import { openFolder, renderShell } from './shell.js';
+import { proposalCards } from './proposals.js';
 import { S, SATS } from './state.js';
 import { removeAfterClose } from './kit/overlays.js';
 
@@ -42,14 +43,18 @@ export function renderThread() {
   if (!S.session) return fill(el, home(p));
   const s = S.session, run = activeRun(s.sessionId), model = s.model || S.status?.defaultModel?.spec || '';
   const stick = el.scrollTop + el.clientHeight >= el.scrollHeight - 40;
-  const items = [];
+  const focusedId = el.contains(document.activeElement) ? document.activeElement.id : null;
+  const proposals = proposalCards(s), items = [...proposals.first];
   // Tool-only assistant turns follow each other one call at a time: they share a single compact block.
   let toolGroup = null;
   const flushTools = () => { if (toolGroup) items.push(toolsBlock(toolGroup)); toolGroup = null; };
+  // The card of a proposal comes after the answer that presents it.
+  let heldCards = [];
+  const flushCards = () => { items.push(...heldCards); heldCards = []; };
   s.messages.forEach((m, i) => {
-    if (m.role === 'tool') return;
-    if (m.role === 'user') { flushTools(); items.push(h('div', { class: 'm-user' }, m.content)); return; }
-    if (m.content) { flushTools(); items.push(h('div', { class: 'm-bot' }, h('div', { class: 'who' }, logo({ size: 16 }), 'bitcode', h('span', { class: 'num' }, `· ${model}`), h('span', { class: 'spacer' }), messageCopyButton(button => copyText(m.content, button), { title: `${t('copyL')} (${/Mac/i.test(navigator.platform) ? '⌘' : 'Ctrl'}+Shift+C)` })), md(m.content))); }
+    if (m.role === 'tool') { heldCards.push(...proposals.after(i)); return; }
+    if (m.role === 'user') { flushTools(); flushCards(); items.push(h('div', { class: 'm-user' }, m.content)); return; }
+    if (m.content) { flushTools(); items.push(h('div', { class: 'm-bot' }, h('div', { class: 'who' }, logo({ size: 16 }), 'bitcode', h('span', { class: 'num' }, `· ${model}`), h('span', { class: 'spacer' }), messageCopyButton(button => copyText(m.content, button), { title: `${t('copyL')} (${/Mac/i.test(navigator.platform) ? '⌘' : 'Ctrl'}+Shift+C)` })), md(m.content))); flushCards(); }
     if (!m.tools?.length) return;
     toolGroup ??= { names: [], outputs: [] };
     toolGroup.names.push(...m.tools);
@@ -58,6 +63,8 @@ export function renderThread() {
   flushTools();
   for (const [runId, thought] of S.reasoning) if (S.runs.get(runId)?.sessionId === s.sessionId && !S.runs.get(runId)?.endedAt) items.push(h('details', { class: 'reasoning', open: S.reasoningOpen }, h('summary', { onClick: e => { S.reasoningOpen = !e.currentTarget.parentElement.open; } }, t('wb_reasoning')), h('pre', { class: 'toolpre' }, thought)));
   for (const [, l] of S.live) items.push(h('div', { class: 'm-bot live' }, h('div', { class: 'who' }, SATS.includes(l.agent) ? sat(l.agent, { size: 20, state: S.sats[l.agent]?.st || 'drafting' }) : logo({ size: 16 }), SATS.includes(l.agent) ? satName(l.agent) : 'bitcode', typing(SAT_META[l.agent]?.color)), md(l.text)));
+  flushCards();
+  items.push(...proposals.last);
   items.push(...S.pending.filter(a => a.sessionId === s.sessionId).map(approvalCard));
   items.push(...S.notes.map(n => h('div', { class: 'note' }, h('div', { class: 'ntitle' }, n.title), n.lines.length ? h('div', { class: 'nbody mono' }, n.lines.map(l => h('div', {}, l))) : null)));
   if (run) items.push(runLine(run)); else if (S.closing.has(s.sessionId)) items.push(closingLine(S.closing.get(s.sessionId)));
@@ -68,6 +75,7 @@ export function renderThread() {
   if (!items.length) return fill(el, home(p));
   fill(el, h('div', { class: 'col' }, items));
   if (stick) el.scrollTop = el.scrollHeight;
+  if (focusedId) $(focusedId)?.focus({ preventScroll: true });
 }
 
 export function toolsBlock({ names, outputs }) {

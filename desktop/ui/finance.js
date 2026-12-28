@@ -9,7 +9,7 @@ export { confirmedBalanceHistory } from './protocols/history.js';
 
 export const viewName = view => (view === 'bitcoin' ? 'wallet' : view);
 
-export function createFinanceView({ h, api, toast, guard, t, icon, errorText, copyText, language, showsEuro, currentView, showView, openRemote, rerender, openFixTerminal, nodeView }) {
+export function createFinanceView({ h, api, toast, guard, t, icon, errorText, copyText, language, showsEuro, currentView, showView, openRemote, rerender, openFixTerminal, nodeView, onTokenChange }) {
   const open = { wallet: 'home', node: 'home' };
   let started = false, readsBitcoin = false;
   const isShown = view => currentView() === view;
@@ -33,7 +33,7 @@ export function createFinanceView({ h, api, toast, guard, t, icon, errorText, co
     if (page === 'old') kit.load('bitcoin', { quiet: true });
   }
 
-  const wallet = createWalletView({ h, t, api, toast, errorText, copyText, language, showsEuro, openFixTerminal, linkPhone: openRemote, openProtocols, openNode,
+  const wallet = createWalletView({ h, t, api, toast, errorText, copyText, language, showsEuro, openFixTerminal, onTokenChange, linkPhone: openRemote, openProtocols, openNode,
     openOldWallet: () => { openNode(); document.getElementById('n-old')?.scrollIntoView({ block: 'center' }); },
     isShown: () => isShown('wallet') && open.wallet === 'home', rerender: () => { if (isShown('node') ? open.node === 'home' : isShown('wallet') && open.wallet === 'home') rerender(); } });
   const list = createProtocolList({ kit, parts: wallet.parts, goHome: openWallet, openList: openProtocols, openProtocol, openConnection });
@@ -69,5 +69,10 @@ export function createFinanceView({ h, api, toast, guard, t, icon, errorText, co
     if (payload.type === 'environment.changed') toast(`${payload.protocol}: ${payload.from} → ${payload.to}`, payload.to !== 'test');
     if (payload.type === 'proposal' && isShown('wallet') && wallet.state.page === 'home') wallet.load();
   }
-  return { walletPage, nodePage, reset, onEvent };
+  // Something about a phone has changed: what it shares, its copies or a proposal.
+  function onPhoneChange() { if (isShown('wallet') && wallet.state.page === 'home') wallet.reload(); }
+  // A proposal in the chat shows the same price as the Wallet page, read in the same way.
+  const lastPrice = () => wallet.state.data?.price ?? null;
+  const readPrice = () => (wallet.state.data ? Promise.resolve() : wallet.load());
+  return { walletPage, nodePage, reset, onEvent, onPhoneChange, lastPrice, readPrice };
 }
