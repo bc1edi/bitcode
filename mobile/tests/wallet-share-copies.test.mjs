@@ -228,6 +228,7 @@ test('a copy is restored only with the hash the computer declared', async (t) =>
   const world = await withCopies(t);
   const { copyId } = world.state().copies.stored;
   assert.equal((await world.share.actions.restoreCopy(copyId, servers)).failure.code, 'WALLET_EXISTS');
+  assert.equal(world.wallet.calls.some(({ name }) => name === 'restoreStoredCopy'), false);
   const before = (await world.wallet.engine.status()).value.walletId;
   await world.wallet.engine.erase();
   await world.settle();

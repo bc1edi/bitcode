@@ -291,6 +291,8 @@ export function createWalletShare(link: WalletLink, engine: WalletEngine, contro
       loadCopies: (): Promise<Result<RemoteCopy[]>> => copies.list(),
       /** Only without a wallet on the phone. */
       async restoreCopy(copyId: string, servers: WalletServers): Promise<Result> {
+        const { status } = controller.getState();
+        if (status && status.phase !== 'none') return failed('WALLET_EXISTS');
         const result = await copies.restore(copyId, servers);
         if (!result.ok) return result;
         void controller.refresh();
