@@ -1,0 +1,207 @@
+{
+  "brand": {
+    "name": { "$value": "bitcode", "$type": "string" },
+    "org": { "$value": "bc1edi", "$type": "string" },
+    "tagline": { "$value": "Not your code, not your Sats.", "$type": "string" },
+    "site": { "$value": "https://bitcode-agent.vercel.app/", "$type": "string" },
+    "taglines": {
+      "$type": "string",
+      "en": { "$value": "Not your code, not your Sats." },
+      "it": { "$value": "Not your code, not your Sats." }
+    },
+    "taglineLines": {
+      "en": {
+        "$type": "string",
+        "0": { "$value": "Not your code," },
+        "1": { "$value": "not your Sats." }
+      },
+      "it": {
+        "$type": "string",
+        "0": { "$value": "Not your code," },
+        "1": { "$value": "not your Sats." }
+      }
+    }
+  },
+  "color": {
+    "$type": "color",
+    "brand": {
+      "accent": { "$value": "#f7931a", "$description": "Bitcoin orange, sole brand accent" },
+      "accentActive": { "$value": "#d97b0f", "$description": "Pressed or active orange state" },
+      "onAccent": { "$value": "#181a20", "$description": "Text or icon on orange surface (app)" },
+      "onAccentWeb": { "$value": "#0b0e11", "$description": "Text or icon on orange surface (web)" },
+      "markBase": { "$value": "#0f0f0f", "$description": "Pixel b mark base on light background" }
+    },
+    "light": {
+      "canvas": { "$value": "#f7f7f4" },
+      "surface": { "$value": "#fafaf7" },
+      "card": { "$value": "#ffffff" },
+      "elevated": { "$value": "#efeee8" },
+      "hover": { "$value": "#efeee8" },
+      "hairline": { "$value": "#e6e5e0" },
+      "hairlineStrong": { "$value": "#cfcdc4" },
+      "ink": { "$value": "#26251e" },
+      "body": { "$value": "#5a5852" },
+      "muted": { "$value": "#807d72" },
+      "mutedSoft": { "$value": "#a09c92" },
+      "up": { "$value": "#1f8a65" },
+      "down": { "$value": "#cf2d56" },
+      "upSoft": { "$value": "#e8f4ee" },
+      "downSoft": { "$value": "#fdecef" },
+      "info": { "$value": "#3b82f6" },
+      "text": { "$value": "#26251e" },
+      "accentSoft": { "$value": "rgba(247, 147, 26, .14)" }
+    },
+    "dark": {
+      "canvas": { "$value": "#0b0e11" },
+      "surface": { "$value": "#14171c" },
+      "card": { "$value": "#1e2329" },
+      "elevated": { "$value": "#2b3139" },
+      "hover": { "$value": "#252a31" },
+      "hairline": { "$value": "#2b3139" },
+      "hairlineStrong": { "$value": "#3a414b" },
+      "ink": { "$value": "#ffffff" },
+      "body": { "$value": "#929aa5" },
+      "muted": { "$value": "#707a8a" },
+      "mutedSoft": { "$value": "#59616d" },
+      "up": { "$value": "#0ecb81" },
+      "down": { "$value": "#f6465d" },
+      "upSoft": { "$value": "rgba(14, 203, 129, .12)" },
+      "downSoft": { "$value": "rgba(246, 70, 93, .12)" },
+      "info": { "$value": "#3b82f6" },
+      "text": { "$value": "#eaecef" },
+      "accentSoft": { "$value": "rgba(247, 147, 26, .12)" }
+    },
+    "tx": {
+      "pending": { "$value": "#dfa88f", "$description": "Drafting or unbroadcast transaction" },
+      "relayed": { "$value": "#9fc9a2", "$description": "Broadcasted or peer relayed" },
+      "mempool": { "$value": "#9fbbe0", "$description": "Waiting in mempool" },
+      "confirming": { "$value": "#c0a8dd", "$description": "Included, awaiting finality" },
+      "confirmed": { "$value": "#c08532", "$description": "Finalized or confirmed on-chain" }
+    },
+    "sat": {
+      "node": { "$value": "#3297ff", "$description": "Node: Bitcoin infrastructure Sat" },
+      "script": { "$value": "#f7931a", "$description": "Script: implementation Sat" },
+      "hash": { "$value": "#b6f500", "$description": "Hash: security analysis Sat" },
+      "merkle": { "$value": "#c96bff", "$description": "Merkle: orchestration Sat" }
+    }
+  },
+  "font": {
+    "family": {
+      "$type": "fontFamily",
+      "sans": { "$value": "Inter, system-ui, sans-serif" },
+      "mono": { "$value": "'JetBrains Mono', ui-monospace, monospace" }
+    }
+  },
+  "shape": {
+    "$type": "dimension",
+    "radius": { "$value": "12px" },
+    "pageWidth": { "$value": "1200px" }
+  },
+  "space": {
+    "$type": "dimension",
+    "xxs": { "$value": "4px" },
+    "xs": { "$value": "8px" },
+    "sm": { "$value": "12px" },
+    "base": { "$value": "16px" },
+    "lg": { "$value": "24px" },
+    "xl": { "$value": "32px" },
+    "xxl": { "$value": "48px" },
+    "section": { "$value": "80px" }
+  },
+  "radius": {
+    "$type": "dimension",
+    "xs": { "$value": "4px" },
+    "sm": { "$value": "6px" },
+    "md": { "$value": "8px" },
+    "lg": { "$value": "12px" },
+    "xl": { "$value": "16px" },
+    "pill": { "$value": "9999px" }
+  },
+  "type": {
+    "display-mega": {
+      "size": { "$value": "72px", "$type": "dimension" },
+      "weight": { "$value": 400, "$type": "fontWeight" },
+      "tracking": { "$value": "-0.03em", "$type": "dimension" },
+      "line": { "$value": 1.05, "$type": "number" }
+    },
+    "display-lg": {
+      "size": { "$value": "36px", "$type": "dimension" },
+      "weight": { "$value": 400, "$type": "fontWeight" },
+      "tracking": { "$value": "-0.02em", "$type": "dimension" },
+      "line": { "$value": 1.2, "$type": "number" }
+    },
+    "display-md": {
+      "size": { "$value": "26px", "$type": "dimension" },
+      "weight": { "$value": 400, "$type": "fontWeight" },
+      "tracking": { "$value": "-0.0125em", "$type": "dimension" },
+      "line": { "$value": 1.25, "$type": "number" }
+    },
+    "title-md": {
+      "size": { "$value": "18px", "$type": "dimension" },
+      "weight": { "$value": 600, "$type": "fontWeight" },
+      "tracking": { "$value": "0", "$type": "dimension" },
+      "line": { "$value": 1.4, "$type": "number" }
+    },
+    "body-md": {
+      "size": { "$value": "16px", "$type": "dimension" },
+      "weight": { "$value": 400, "$type": "fontWeight" },
+      "tracking": { "$value": "-0.015em", "$type": "dimension" },
+      "line": { "$value": 1.55, "$type": "number" }
+    },
+    "caption-uppercase": {
+      "size": { "$value": "11px", "$type": "dimension" },
+      "weight": { "$value": 600, "$type": "fontWeight" },
+      "tracking": { "$value": "0.088em", "$type": "dimension" },
+      "line": { "$value": 1.4, "$type": "number" }
+    },
+    "code": {
+      "size": { "$value": "13px", "$type": "dimension" },
+      "weight": { "$value": 400, "$type": "fontWeight" },
+      "tracking": { "$value": "0", "$type": "dimension" },
+      "line": { "$value": 1.6, "$type": "number" },
+      "family": { "$value": "mono", "$type": "string" }
+    }
+  },
+  "motion": {
+    "duration": {
+      "$type": "duration",
+      "quick": { "$value": "120ms" },
+      "standard": { "$value": "220ms" },
+      "slow": { "$value": "360ms" }
+    },
+    "easing": {
+      "$type": "cubicBezier",
+      "standard": { "$value": [0.2, 0.8, 0.2, 1] },
+      "exit": { "$value": [0.4, 0, 1, 1] }
+    }
+  },
+  "web": {
+    "$description": "Website light theme: felt world of the brand cover, sky from white to warm grey and cream surfaces.",
+    "color": {
+      "$type": "color",
+      "onAccent": { "$value": "{color.brand.onAccentWeb}" },
+      "canvas": { "$value": "#ffffff" },
+      "canvasSoft": { "$value": "#f8f7f4" },
+      "surface": { "$value": "#fbfaf7" },
+      "surfaceStrong": { "$value": "#eeebe4" },
+      "sky": { "$value": "#e2e2dd" },
+      "cream": { "$value": "#e7e2d7" },
+      "hairline": { "$value": "#e2e2dd" },
+      "ink": { "$value": "{color.light.ink}" },
+      "body": { "$value": "{color.light.body}" },
+      "muted": { "$value": "#646158" },
+      "mutedSoft": { "$value": "#7a766c" },
+      "success": { "$value": "{color.light.up}" }
+    },
+    "font": {
+      "$type": "fontFamily",
+      "mono": { "$value": "'JetBrains Mono', monospace" }
+    },
+    "shape": {
+      "$type": "dimension",
+      "radius": { "$value": "14px" },
+      "radiusLg": { "$value": "24px" },
+      "pageWidth": { "$value": "1240px" }
+    }
+  }
+}

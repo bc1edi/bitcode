@@ -1,0 +1,190 @@
+/**
+ * Do not edit directly, this file was auto-generated.
+ */
+
+:root {
+  --brand-name: bitcode;
+  --brand-org: bc1edi;
+  --brand-tagline: Not your code, not your Sats.;
+  --brand-site: https://bitcode-agent.vercel.app/;
+  --brand-taglines-en: Not your code, not your Sats.;
+  --brand-taglines-it: Not your code, not your Sats.;
+  --brand-tagline-lines-en-0: Not your code,;
+  --brand-tagline-lines-en-1: not your Sats.;
+  --brand-tagline-lines-it-0: Not your code,;
+  --brand-tagline-lines-it-1: not your Sats.;
+  --color-brand-accent: #f7931a; /** Bitcoin orange, sole brand accent */
+  --color-brand-accent-active: #d97b0f; /** Pressed or active orange state */
+  --color-brand-on-accent: #181a20; /** Text or icon on orange surface (app) */
+  --color-brand-on-accent-web: #0b0e11; /** Text or icon on orange surface (web) */
+  --color-brand-mark-base: #0f0f0f; /** Pixel b mark base on light background */
+  --color-light-canvas: #f7f7f4;
+  --color-light-surface: #fafaf7;
+  --color-light-card: #ffffff;
+  --color-light-elevated: #efeee8;
+  --color-light-hover: #efeee8;
+  --color-light-hairline: #e6e5e0;
+  --color-light-hairline-strong: #cfcdc4;
+  --color-light-ink: #26251e;
+  --color-light-body: #5a5852;
+  --color-light-muted: #807d72;
+  --color-light-muted-soft: #a09c92;
+  --color-light-up: #1f8a65;
+  --color-light-down: #cf2d56;
+  --color-light-up-soft: #e8f4ee;
+  --color-light-down-soft: #fdecef;
+  --color-light-info: #3b82f6;
+  --color-light-text: #26251e;
+  --color-light-accent-soft: rgba(247, 147, 26, 0.14);
+  --color-dark-canvas: #0b0e11;
+  --color-dark-surface: #14171c;
+  --color-dark-card: #1e2329;
+  --color-dark-elevated: #2b3139;
+  --color-dark-hover: #252a31;
+  --color-dark-hairline: #2b3139;
+  --color-dark-hairline-strong: #3a414b;
+  --color-dark-ink: #ffffff;
+  --color-dark-body: #929aa5;
+  --color-dark-muted: #707a8a;
+  --color-dark-muted-soft: #59616d;
+  --color-dark-up: #0ecb81;
+  --color-dark-down: #f6465d;
+  --color-dark-up-soft: rgba(14, 203, 129, 0.12);
+  --color-dark-down-soft: rgba(246, 70, 93, 0.12);
+  --color-dark-info: #3b82f6;
+  --color-dark-text: #eaecef;
+  --color-dark-accent-soft: rgba(247, 147, 26, 0.12);
+  --color-tx-pending: #dfa88f; /** Drafting or unbroadcast transaction */
+  --color-tx-relayed: #9fc9a2; /** Broadcasted or peer relayed */
+  --color-tx-mempool: #9fbbe0; /** Waiting in mempool */
+  --color-tx-confirming: #c0a8dd; /** Included, awaiting finality */
+  --color-tx-confirmed: #c08532; /** Finalized or confirmed on-chain */
+  --color-sat-node: #3297ff; /** Node: Bitcoin infrastructure Sat */
+  --color-sat-script: #f7931a; /** Script: implementation Sat */
+  --color-sat-hash: #b6f500; /** Hash: security analysis Sat */
+  --color-sat-merkle: #c96bff; /** Merkle: orchestration Sat */
+  --font-family-sans: Inter, system-ui, sans-serif;
+  --font-family-mono: 'JetBrains Mono', ui-monospace, monospace;
+  --shape-radius: 12px;
+  --shape-page-width: 1200px;
+  --space-xxs: 4px;
+  --space-xs: 8px;
+  --space-sm: 12px;
+  --space-base: 16px;
+  --space-lg: 24px;
+  --space-xl: 32px;
+  --space-xxl: 48px;
+  --space-section: 80px;
+  --radius-xs: 4px;
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+  --radius-xl: 16px;
+  --radius-pill: 9999px;
+  --type-display-mega-size: 72px;
+  --type-display-mega-weight: 400;
+  --type-display-mega-tracking: -0.03em;
+  --type-display-mega-line: 1.05;
+  --type-display-lg-size: 36px;
+  --type-display-lg-weight: 400;
+  --type-display-lg-tracking: -0.02em;
+  --type-display-lg-line: 1.2;
+  --type-display-md-size: 26px;
+  --type-display-md-weight: 400;
+  --type-display-md-tracking: -0.0125em;
+  --type-display-md-line: 1.25;
+  --type-title-md-size: 18px;
+  --type-title-md-weight: 600;
+  --type-title-md-tracking: 0;
+  --type-title-md-line: 1.4;
+  --type-body-md-size: 16px;
+  --type-body-md-weight: 400;
+  --type-body-md-tracking: -0.015em;
+  --type-body-md-line: 1.55;
+  --type-caption-uppercase-size: 11px;
+  --type-caption-uppercase-weight: 600;
+  --type-caption-uppercase-tracking: 0.088em;
+  --type-caption-uppercase-line: 1.4;
+  --type-code-size: 13px;
+  --type-code-weight: 400;
+  --type-code-tracking: 0;
+  --type-code-line: 1.6;
+  --type-code-family: mono;
+  --motion-duration-quick: 0.12s;
+  --motion-duration-standard: 0.22s;
+  --motion-duration-slow: 0.36s;
+  --motion-easing-standard: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --motion-easing-exit: cubic-bezier(0.4, 0, 1, 1);
+  --web-color-canvas: #ffffff;
+  --web-color-canvas-soft: #f8f7f4;
+  --web-color-surface: #fbfaf7;
+  --web-color-surface-strong: #eeebe4;
+  --web-color-sky: #e2e2dd;
+  --web-color-cream: #e7e2d7;
+  --web-color-hairline: #e2e2dd;
+  --web-color-muted: #646158;
+  --web-color-muted-soft: #7a766c;
+  --web-font-mono: 'JetBrains Mono', monospace;
+  --web-shape-radius: 14px;
+  --web-shape-radius-lg: 24px;
+  --web-shape-page-width: 1240px;
+  --feltro-material-roughness: 0.92; /** Matte wool felt finish */
+  --feltro-material-metalness: 0; /** Non-metallic textile */
+  --feltro-material-sheen: 0.65; /** Soft fabric grazing-angle sheen */
+  --feltro-material-sheen-roughness: 0.85;
+  --feltro-material-env-map-intensity: 0.35;
+  --feltro-lighting-ambient-intensity: 0.65;
+  --feltro-lighting-key-intensity: 1.35;
+  --feltro-lighting-fill-intensity: 0.55;
+  --feltro-lighting-rim-intensity: 0.85;
+  --android-touch-min-target: 48px; /** Minimum touch target (48dp) */
+  --android-touch-safe-horizontal: 16px;
+  --android-touch-card-padding: 16px;
+  --android-touch-sheet-radius: 16px;
+  --android-elevation-level0: 0px;
+  --android-elevation-level1: 1px;
+  --android-elevation-level2: 3px;
+  --android-elevation-level3: 6px;
+  --cli-ansi-accent: 208; /** xterm-256 approximation of #f7931a */
+  --cli-ansi-ink: 255;
+  --cli-ansi-muted: 245;
+  --cli-ansi-up: 42;
+  --cli-ansi-down: 203;
+  --cli-ansi-info: 69;
+  --cli-ansi-pending: 174;
+  --cli-ansi-relayed: 114;
+  --cli-ansi-mempool: 110;
+  --cli-ansi-confirming: 140;
+  --cli-ansi-confirmed: 172;
+  --web-color-on-accent: var(--color-brand-on-accent-web);
+  --web-color-ink: var(--color-light-ink);
+  --web-color-body: var(--color-light-body);
+  --web-color-success: var(--color-light-up);
+  --feltro-color-logo-body: var(--color-brand-accent);
+  --feltro-color-logo-base-light: var(--color-brand-mark-base);
+  --feltro-color-logo-base-dark: var(--color-dark-ink);
+  --feltro-color-sat-node: var(--color-sat-node);
+  --feltro-color-sat-script: var(--color-sat-script);
+  --feltro-color-sat-hash: var(--color-sat-hash);
+  --feltro-color-sat-merkle: var(--color-sat-merkle);
+  --wallet-action-primary: var(--color-brand-accent); /** Primary wallet action (Bitcoin orange) */
+  --wallet-action-primary-active: var(--color-brand-accent-active); /** Pressed primary wallet action */
+  --wallet-action-on-primary: var(--color-brand-on-accent); /** Text or icon on primary wallet action */
+  --wallet-security-accent: var(--color-sat-hash); /** Hash lime (#b6f500), reserved strictly for wallet security cues */
+  --wallet-security-on-accent: var(--color-brand-on-accent); /** Icon or text on wallet security lime surface */
+  --wallet-network-onchain: var(--color-brand-accent); /** Bitcoin Layer-1 on-chain */
+  --wallet-network-lightning: var(--color-tx-confirmed); /** Lightning Network instant channel */
+  --wallet-network-liquid: var(--color-sat-node); /** Liquid sidechain */
+  --wallet-network-rgb: var(--color-sat-merkle); /** RGB client-side validated asset */
+  --wallet-fee-low: var(--color-tx-relayed);
+  --wallet-fee-medium: var(--color-tx-mempool);
+  --wallet-fee-high: var(--color-brand-accent);
+  --wallet-risk-ok: var(--color-dark-up);
+  --wallet-risk-warning: var(--color-tx-confirmed);
+  --wallet-risk-danger: var(--color-dark-down);
+  --desktop-surface-sidebar: var(--color-dark-surface);
+  --desktop-surface-editor: var(--color-dark-canvas);
+  --desktop-surface-terminal: var(--color-dark-canvas);
+  --desktop-surface-panel: var(--color-dark-card);
+  --desktop-surface-border-focus: var(--color-dark-info);
+}

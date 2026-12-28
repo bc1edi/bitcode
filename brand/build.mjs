@@ -1,14 +1,52 @@
-// Generates every derived brand file from brand/tokens/tokens.json.
+// Generates every derived brand file from brand/tokens/*.tokens.json (via Style Dictionary).
 //   node brand/build.mjs          write
 //   node brand/build.mjs --check  fail if generated files are out of date
 import { readFileSync, writeFileSync, mkdirSync, existsSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import StyleDictionary from 'style-dictionary';
+import sdConfig from './style-dictionary.config.mjs';
 
 const root = dirname(fileURLToPath(import.meta.url));
-const tokens = JSON.parse(readFileSync(join(root, 'tokens/tokens.json'), 'utf8'));
+const repo = join(root, '..');
 const check = process.argv.includes('--check');
 const stale = [];
+
+function checkOrWrite(rel, text) {
+  const file = join(repo, rel);
+  if (check) {
+    if (!existsSync(file) || readFileSync(file, 'utf8') !== text) stale.push(rel);
+    return;
+  }
+  mkdirSync(dirname(file), { recursive: true });
+  writeFileSync(file, text);
+}
+
+const resolvedPlatforms = Object.fromEntries(
+  Object.entries(sdConfig.platforms).map(([name, cfg]) => [
+    name,
+    { ...cfg, buildPath: resolve(repo, cfg.buildPath) + '/' },
+  ]),
+);
+const sd = new StyleDictionary({
+  ...sdConfig,
+  source: sdConfig.source.map((pattern) => resolve(repo, pattern)),
+  platforms: resolvedPlatforms,
+  log: { ...sdConfig.log, verbosity: 'silent' },
+});
+await sd.hasInitialized;
+
+let tokensText = '';
+for (const name of Object.keys(sdConfig.platforms)) {
+  const outputs = await sd.formatPlatform(name);
+  for (const { output, destination } of outputs) {
+    const rel = relative(repo, destination).replace(/\\/g, '/');
+    checkOrWrite(rel, output);
+    if (rel === 'brand/tokens/tokens.json') tokensText = output;
+  }
+}
+if (!tokensText) throw new Error('brand/tokens/tokens.json was not produced by Style Dictionary');
+const tokens = JSON.parse(tokensText);
 
 function emit(rel, text) {
   const file = join(root, rel);
@@ -123,7 +161,6 @@ emit('tokens/tokens.css', css);
 
 // ---- consumers: generated blocks inside the existing site, app and CLI files ---------------
 // Each target holds a `brand:begin` / `brand:end` pair; only what is between them is generated.
-const repo = join(root, '..');
 function inject(rel, text) {
   const file = join(repo, rel);
   const src = readFileSync(file, 'utf8');
@@ -251,6 +288,6 @@ const pageData = { brand: tokens.brand, color: tokens.color, type: tokens.type, 
 inject('brand/design-system.html', `const TOKENS = ${JSON.stringify(pageData)};\nconst PROFILES = ${JSON.stringify(profiles)};\n`);
 
 if (check) {
-  if (stale.length) { console.error(`brand: out of date -> ${stale.join(', ')}. Run node brand/build.mjs`); process.exit(1); }
+  if (stale.length) { console.error(`brand: out of date -> ${stale.join(', ')}. Run npm run build:brand`); process.exit(1); }
   console.log('brand: up to date');
 } else console.log('brand: generated');
