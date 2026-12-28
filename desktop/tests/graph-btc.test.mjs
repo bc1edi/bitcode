@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { niceCeiling, smoothPath } from '../ui/kit/graph-btc.js';
+import { bigIntYShares, niceCeiling, pointPositions, smoothPath, stepPath } from '../ui/kit/graph-btc.js';
 import { axisNumber } from '../ui/numbers.js';
 import { everyUsageDay } from '../ui/usage-days.js';
 
@@ -32,4 +32,28 @@ test('the curve passes through the points and never goes past them', () => {
   const heights = path.match(/-?[\d.]+,-?[\d.]+/g).map(pair => Number(pair.split(',')[1]));
   assert.ok(Math.min(...heights) >= Math.min(...ys)); assert.ok(Math.max(...heights) <= Math.max(...ys));
   assert.ok(path.startsWith('M0,200') && path.endsWith('40,180'));
+});
+
+test('the step line holds each value until the next point', () => {
+  assert.equal(stepPath([], []), '');
+  assert.equal(stepPath([10], [80]), 'M10,80');
+  assert.equal(stepPath([10, 40, 110], [80, 30, 50]), 'M10,80H40V30H110V50');
+});
+
+test('points can be spaced by real timestamps or evenly by index', () => {
+  const points = [{ time: 1000 }, { time: 2000 }, { time: 5000 }];
+  assert.deepEqual(pointPositions(points, 10, 110, false), [10, 60, 110]);
+  assert.deepEqual(pointPositions(points, 10, 110, true), [10, 35, 110]);
+  assert.deepEqual(pointPositions([{ time: 1000 }, { time: 1000 }], 10, 110, true), [10, 110]);
+  assert.deepEqual(pointPositions([{ time: 1000 }], 10, 110, true), [10]);
+});
+
+test('BigInt Y normalization preserves small differences beyond 2^53', () => {
+  const high = bigIntYShares([9_007_199_254_740_993n, 9_007_199_254_740_994n, 9_007_199_254_740_995n]);
+  assert.equal(high[0], 0);
+  assert.ok(high[1] > high[0] && high[2] > high[1]);
+  assert.deepEqual(bigIntYShares([0n, 0n]), [0, 0]);
+  assert.deepEqual(bigIntYShares([500n, 500n]), [0.85, 0.85]);
+  const wide = bigIntYShares([5_000n, 20_000n, 12_000n]);
+  assert.ok(wide[0] > 0 && wide[1] > wide[2] && wide[2] > wide[0]);
 });
