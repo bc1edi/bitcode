@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+- Desktop, Android and the website share one icon: the pixel b on white. On
+  Android it replaces the Hash Sat.
+
 ## [1.3.1] - 2026-12-27
 
 Fixes for payments in Desktop and the CLI. Payments still run on test networks
