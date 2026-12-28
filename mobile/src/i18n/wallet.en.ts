@@ -327,7 +327,7 @@ export const walletEn: Record<WalletTextKey, string> = {
   desk_offHint: 'If you turn the balance off, Desktop deletes the data it received. What a cloud model has already read cannot be taken back.',
   desk_copiesHint: 'If you turn copies off, the ones already saved stay on the computer until you delete them there.',
   desk_oldData: 'Desktop still has the old data',
-  desk_oldDataBody: 'It deletes them as soon as the phone connects again.',
+  desk_oldDataBody: 'It deletes it as soon as the phone connects again.',
   desk_offline: 'Desktop is not connected',
   desk_offlineBody: 'You can turn off what is on. Turning something on needs the connection.',
   desk_update: 'Update bitcode on the computer',
