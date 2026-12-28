@@ -547,10 +547,6 @@ dialog.plan { width: min(860px, 92vw); }
 .seg { display: inline-flex; border: 1px solid var(--hairline); border-radius: 8px; overflow: hidden; }
 .seg button { height: 32px; padding: 0 12px; border: 0; background: var(--card); color: var(--mutedStrong); cursor: pointer; font-size: 12.5px; }
 .seg button.on { background: var(--elevated); color: var(--ink); }
-.bars { display: flex; align-items: flex-end; gap: 4px; height: 140px; padding: 12px; background: var(--card); border-radius: 12px; overflow-x: auto; }
-.sbar { flex: 1 0 18px; max-width: 42px; height: 100%; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 4px; }
-.sbar .fill { width: 100%; background: var(--accent); border-radius: 4px 4px 0 0; opacity: .85; }
-.sbar span { font-size: 10px; color: var(--muted); }
 .empty-state { margin-top: 24px; padding: 32px; border: 1px dashed var(--hairlineStrong); border-radius: 12px; color: var(--mutedStrong); text-align: center; }
 .asearch { width: min(420px, 100%); }
 
@@ -836,6 +832,32 @@ details > .kcodeblock { margin-top: 8px; }
 .kprogress.accent .kprogress-fill { background: var(--accent); }
 .kprogress.success .kprogress-fill { background: var(--up); }
 .kprogress.danger .kprogress-fill { background: var(--down); }
+
+/* ==================== kit: graph btc (kit/graph-btc.js) ====================
+   The canvas adds light over the SVG: added to the colours on dark, laid over them on light. */
+.gbtc { min-width: 0; }
+.gbtc .accent { --tone: var(--accent); } .gbtc .muted { --tone: var(--mutedStrong); }
+.gbtc-legend { display: flex; flex-wrap: wrap; gap: 6px 18px; margin-bottom: 6px; font-size: 12.5px; color: var(--mutedStrong); }
+.gbtc-legend span { display: inline-flex; align-items: center; gap: 7px; }
+.gbtc-legend i { width: 18px; border-top: 2px solid var(--tone); } .gbtc-legend .muted i { border-top-style: dashed; }
+.gbtc-plot { position: relative; height: 270px; border-radius: 8px; cursor: crosshair; touch-action: pan-y; user-select: none; contain: inline-size; }
+.gbtc-plot > svg { position: absolute; inset: 0; overflow: visible; }
+.gbtc-plot text { fill: var(--mutedStrong); font: 11px "JetBrains Mono", ui-monospace, monospace; }
+.gbtc-grid, .gbtc-axis { stroke: var(--hairline); } .gbtc-grid { stroke-dasharray: 2 4; }
+.gbtc-dates { transition: opacity var(--kit-quick); } .gbtc-dates.dim { opacity: .25; }
+.gbtc-area { fill: var(--tone); opacity: .55; } .gbtc-area.muted { opacity: .35; }
+.gbtc-line { fill: none; stroke: var(--tone); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; } .gbtc-line.muted { stroke-dasharray: 5 4; }
+.gbtc-cross { stroke: var(--mutedStrong); stroke-dasharray: 3 3; }
+.gbtc-halo { fill: var(--tone); opacity: .25; } .gbtc-dot { fill: var(--tone); stroke: var(--card); stroke-width: 2; }
+.gbtc-light { position: absolute; left: -28px; top: -28px; pointer-events: none; } .gbtc.on-dark .gbtc-light { mix-blend-mode: plus-lighter; }
+.gbtc-card { position: absolute; left: 0; top: 0; z-index: 1; pointer-events: none; transition: transform 200ms var(--kit-ease-out); }
+.gbtc-readout { position: absolute; transform: translateX(14px); min-width: 200px; background: var(--card); border: 1px solid var(--hairlineStrong); border-radius: 12px; font-size: 13px; white-space: nowrap; }
+.gbtc-card.left .gbtc-readout { transform: translateX(calc(-100% - 14px)); }
+.gbtc-readout b { display: block; padding: 10px 12px; border-bottom: 1px solid var(--hairline); font-weight: 500; color: var(--ink); }
+.gbtc-readout p { display: flex; align-items: center; gap: 8px; margin: 0; padding: 8px 12px 0; color: var(--mutedStrong); } .gbtc-readout p:last-child { padding-bottom: 10px; }
+.gbtc-readout i { width: 8px; height: 8px; border-radius: 50%; background: var(--tone); } .gbtc-readout em { margin-left: auto; padding-left: 16px; font-style: normal; font-weight: 600; color: var(--ink); }
+.gbtc-pill { position: absolute; top: 242px; transform: translateX(-50%); padding: 5px 12px; border-radius: 999px; background: var(--ink); color: var(--card); font-size: 12px; font-weight: 600; white-space: nowrap; pointer-events: none; }
+@media (prefers-reduced-motion: reduce) { .gbtc-light { display: none; } .gbtc-card, .gbtc-dates { transition: none; } }
 
 /* ==================== kit: charts (kit/charts.js) ====================
    UI Stacks Stat card sparkline on the accent: the line draws in, the fade follows and the end dot lands,
