@@ -104,21 +104,36 @@ function countPercent(element, from, to, duration) {
 
 // Moving dotted light drawn over the filled part of an active sync bar (no WebGL context needed).
 function startProgressLight(canvas, from, to, duration) {
-  if (prefersReducedMotion()) return;
+  if (prefersReducedMotion() || to <= 0 || to >= 1) return;
   const startedAt = performance.now();
-  let frame = 0, mounted = canvas.isConnected;
+  let frame = 0, mounted = canvas.isConnected, missedFrames = 0, stopped = false;
+  const stop = () => {
+    if (stopped) return;
+    stopped = true;
+    cancelAnimationFrame(frame); frame = 0;
+    document.removeEventListener('visibilitychange', onVisibility);
+  };
+  const schedule = () => {
+    if (!stopped && !document.hidden && !prefersReducedMotion()) frame ||= requestAnimationFrame(draw);
+  };
+  const onVisibility = () => {
+    if (document.hidden) { cancelAnimationFrame(frame); frame = 0; }
+    else schedule();
+  };
   const draw = now => {
     frame = 0;
-    if (canvas.isConnected) mounted = true;
-    else if (mounted) return;
-    if (prefersReducedMotion()) return;
+    if (stopped) return;
+    if (canvas.isConnected) { mounted = true; missedFrames = 0; }
+    else if (mounted || ++missedFrames >= 2) return stop();
+    if (prefersReducedMotion()) return stop();
+    if (document.hidden) return;
     const width = canvas.clientWidth, height = canvas.clientHeight;
     if (width && height) {
       const ratio = Math.min(devicePixelRatio || 1, 2);
       const pixelWidth = Math.round(width * ratio), pixelHeight = Math.round(height * ratio);
       if (canvas.width !== pixelWidth || canvas.height !== pixelHeight) { canvas.width = pixelWidth; canvas.height = pixelHeight; }
       const context = canvas.getContext('2d');
-      if (!context) return;
+      if (!context) return stop();
       context.setTransform(ratio, 0, 0, ratio, 0, 0);
       context.clearRect(0, 0, width, height);
       const progress = Math.min(1, Math.max(0, (now - startedAt) / duration));
@@ -141,10 +156,10 @@ function startProgressLight(canvas, from, to, duration) {
       }
       context.globalAlpha = 1;
     }
-    if (to > 0 && to < 1) frame = requestAnimationFrame(draw);
+    schedule();
   };
-  frame = requestAnimationFrame(draw);
-  void frame;
+  document.addEventListener('visibilitychange', onVisibility);
+  schedule();
 }
 
 // tone: neutral | accent | success | danger. valueText is read by screen readers along with the percent.
