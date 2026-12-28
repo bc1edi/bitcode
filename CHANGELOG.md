@@ -41,8 +41,9 @@ are off until you turn them on, on the phone.
 - Share the balance: the Wallet page and the agent can read the balance and the
   last 50 transactions. Keys, recovery phrase, addresses and transaction ids stay
   on the phone.
-- Keep copies on the computer: the phone encrypts its wallet data and Desktop keeps
-  the last three copies. Desktop cannot open them.
+- Save copies on the computer: the phone encrypts its wallet data and Desktop keeps
+  the last three copies. Desktop cannot open them. You restore one on a phone
+  without a wallet, with its password and the 12 words.
 - Accept payment proposals: the agent prepares a payment, and the phone works out
   the fee, shows the review and signs with your fingerprint or PIN. A proposal
   lasts ten minutes, and signing needs the connection to the computer. Unattended
@@ -106,8 +107,6 @@ has the full list.
   access. bitcode says so when it starts and in `bitcode doctor`.
 - An RGB node that runs without authentication accepts requests from any program on
   the computer, including agent commands in the terminal.
-- The app has no screen yet to restore a copy kept on the computer. Keep an
-  encrypted copy in a file too.
 - With a cloud model, the balances and transactions the agent reads go to the
   provider of the model.
 - The wallets have had no external security review.

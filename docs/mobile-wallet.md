@@ -83,7 +83,7 @@ computer**, open **Desktop**. There are three switches, all off at first and aft
 every new link. You turn them on only from the phone, while the computer is
 connected. You can turn them off at any time.
 
-**Share the balance** sends the balance and the last 50 transactions, with date,
+**Share balance** sends the balance and the last 50 transactions, with date,
 amount, direction and state. The Wallet page of Desktop shows them, and the agent
 can read them. The recovery phrase, the keys, your addresses and the transaction ids
 stay on the phone. If a chat uses a cloud model, what the agent reads goes to the
@@ -91,15 +91,19 @@ provider of that model. When you turn sharing off, Desktop deletes the data it
 received, at the next connection if it is not reachable. What a cloud model has
 already read cannot be taken back.
 
-**Keep copies on the computer** saves an encrypted copy after your tokens change,
+**Save copies on the computer** saves an encrypted copy after your tokens change,
 when the phone is connected. You choose a password once. The phone keeps only the
 key derived from it, and Desktop gets neither. Desktop keeps the last three copies
 of each wallet, for at most two wallets per phone, and cannot open them. You can
 delete them on the Wallet page. They stay there when you turn the switch off or
 revoke the phone.
 
-The app has no screen yet to restore a copy kept on the computer. Save an encrypted
-copy to a file too: that is the one **Restore** asks for.
+To restore one, open **Restore** on a phone without a wallet and choose **Phrase and
+copy on the computer**. You need the 12 words and the password of the copies. A new
+phone, or one with the app reinstalled, sees the old copies only after you choose
+**Make available to a phone** on the Wallet page of Desktop. Use the latest copy: an
+old one can lose USDT moved after it was made. Then stop using the wallet on the old
+phone.
 
 **Accept payment proposals** needs the shared balance.
 
