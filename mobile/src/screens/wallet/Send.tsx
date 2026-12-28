@@ -4,6 +4,7 @@ import { useLocale } from '../../i18n';
 import { withDestination, type SendDraft } from '../../ui/wallet/sendDraft.ts';
 import { BITCOIN } from '../../ui/wallet/bitcoin.ts';
 import { offeredTokens } from '../../ui/wallet/ownedTokens.ts';
+import { useTypedSend } from '../../ui/wallet/useTypedSend';
 import { useWallet } from '../../ui/wallet/WalletProvider';
 import type { SendRequest } from '../../wallet/types.ts';
 import Reserve from './Reserve';
@@ -13,13 +14,13 @@ import SendForm from './SendForm';
 import Sent from './Sent';
 import Uncertain from './Uncertain';
 
-export type SendProps = { onBack(): void; onMovement(id: string): void };
+export type SendProps = { isOnTop: boolean; onBack(): void; onMovement(id: string): void };
 
 /** One route for the whole payment: the step comes from the controller, so no route can show an outdated one. */
-export default function Send({ onBack, onMovement }: SendProps) {
+export default function Send({ isOnTop, onBack, onMovement }: SendProps) {
   const locale = useLocale();
   const { state, controller, preferences, testToken } = useWallet();
-  const { send } = state;
+  const { send, sendError } = useTypedSend();
   const [draft, setDraft] = useState<SendDraft>({ asset: BITCOIN, destination: '', note: null, amount: '', feeRate: 'normal' });
   const [isScanning, setScanning] = useState(false);
   const request = useRef<SendRequest | null>(null);
@@ -43,7 +44,7 @@ export default function Send({ onBack, onMovement }: SendProps) {
 
   useEffect(() => {
     const isInside = isScanning || step === 'review' || step === 'reserve' || isSigning || isOver;
-    if (!isInside) return;
+    if (!isInside || !isOnTop) return;
     const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
       if (isSigning) return true;
       if (isOver) leave();
@@ -52,11 +53,11 @@ export default function Send({ onBack, onMovement }: SendProps) {
       return true;
     });
     return () => subscription.remove();
-  }, [isScanning, step, isSigning, isOver, leave, controller]);
+  }, [isOnTop, isScanning, step, isSigning, isOver, leave, controller]);
 
   const change = (next: Partial<SendDraft>) => {
     setDraft((known) => ({ ...known, ...next }));
-    if (state.sendError) controller.dismiss();
+    if (sendError) controller.dismiss();
   };
   const changeDestination = (text: string) =>
     change(withDestination(draft, text, { bitcoin: BITCOIN, token: offeredTokens(state.balances, testToken)[0] ?? testToken, unit: preferences.unit, language: locale }));

@@ -19,6 +19,7 @@ import { SecurityMark } from '../../ui/wallet/SecurityMark';
 import { useAnnounced } from '../../ui/wallet/useAnnounced';
 import { TokenFact, TokenIdFact, TokenNotices } from '../../ui/wallet/TokenCheck';
 import { useMoney } from '../../ui/wallet/useMoney';
+import { useTypedSend } from '../../ui/wallet/useTypedSend';
 import { useWalletText } from '../../ui/wallet/useWalletText';
 import { useWallet } from '../../ui/wallet/WalletProvider';
 import { WalletScreen } from '../../ui/wallet/WalletScreen';
@@ -37,6 +38,7 @@ export default function Review({ review, isConfirming, onConfirm, onCancel, onRe
   const locale = useLocale();
   const money = useMoney();
   const { state } = useWallet();
+  const { sendError } = useTypedSend();
   const now = useNow(1000);
   useAnnounced(t('review'));
   const { asset, amount, destination, feeSats, carrierSats, expiresAt } = review;
@@ -50,7 +52,7 @@ export default function Review({ review, isConfirming, onConfirm, onCancel, onRe
       onBack={isConfirming ? undefined : onCancel}
       actions={
         <>
-          <Problem text={state.sendError && t(FAILURE_TEXTS[state.sendError])} />
+          <Problem text={sendError && t(FAILURE_TEXTS[sendError])} />
           {isExpired ? (
             <ActionButton primary icon="refresh" label={t('review_renew')} onPress={onRenew} />
           ) : (

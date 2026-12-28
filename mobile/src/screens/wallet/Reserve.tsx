@@ -9,6 +9,7 @@ import { FAILURE_TEXTS } from '../../ui/wallet/failures.ts';
 import { Lead } from '../../ui/wallet/Paragraph';
 import { useAnnounced } from '../../ui/wallet/useAnnounced';
 import { useMoney } from '../../ui/wallet/useMoney';
+import { useTypedSend } from '../../ui/wallet/useTypedSend';
 import { useWalletText } from '../../ui/wallet/useWalletText';
 import { useWallet } from '../../ui/wallet/WalletProvider';
 import { WalletScreen } from '../../ui/wallet/WalletScreen';
@@ -22,6 +23,7 @@ export default function Reserve({ review, isConfirming, onConfirm, onCancel, onR
   const t = useWalletText();
   const money = useMoney();
   const { state } = useWallet();
+  const { sendError } = useTypedSend();
   const isExpired = useNow(1000) >= review.expiresAt && !isConfirming;
   useAnnounced(t('reserve'));
   return (
@@ -30,7 +32,7 @@ export default function Reserve({ review, isConfirming, onConfirm, onCancel, onR
       onBack={isConfirming ? undefined : onCancel}
       actions={
         <>
-          <Problem text={state.sendError && t(FAILURE_TEXTS[state.sendError])} />
+          <Problem text={sendError && t(FAILURE_TEXTS[sendError])} />
           {isExpired ? (
             <ActionButton primary icon="refresh" label={t('review_renew')} onPress={onRenew} />
           ) : (
