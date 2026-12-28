@@ -69,5 +69,7 @@ export function createFinanceView({ h, api, toast, guard, t, icon, errorText, co
     if (payload.type === 'environment.changed') toast(`${payload.protocol}: ${payload.from} → ${payload.to}`, payload.to !== 'test');
     if (payload.type === 'proposal' && isShown('wallet') && wallet.state.page === 'home') wallet.load();
   }
-  return { walletPage, nodePage, reset, onEvent };
+  // Something about a phone has changed: what it shares, its copies or a proposal.
+  function onPhoneChange() { if (isShown('wallet') && wallet.state.page === 'home') wallet.reload(); }
+  return { walletPage, nodePage, reset, onEvent, onPhoneChange };
 }

@@ -7,8 +7,8 @@ const NOTICE_KEY = 'bitcode.signetNoticeSeen';
 const noticeSeen = () => { try { return localStorage.getItem(NOTICE_KEY) === '1'; } catch { return false; } };
 const rememberNotice = () => { try { localStorage.setItem(NOTICE_KEY, '1'); } catch {} };
 
-export function createHome({ parts, W, limits, actions }) {
-  const { h, t, fill, glyph, mark, button, squareButton, when, clock, network, testLine, page, heading, alert, section, readOnly, assetCard, movementList } = parts;
+export function createHome({ parts, W, limits, phone, actions }) {
+  const { h, t, fill, glyph, mark, button, squareButton, clock, network, testLine, page, heading, alert, section, assetCard, movementList } = parts;
 
   function signetNotice(oldWallet) {
     if (!oldWallet || W.noticeSeen || noticeSeen()) return null;
@@ -48,17 +48,6 @@ export function createHome({ parts, W, limits, actions }) {
   }
   const computerSection = ({ computer, price }) => section('w-computer', t('wa_computer'), { lead: glyph('remote'), className: 'wmain' }, computer.status === 'ready' ? ready(computer, price) : trouble(computer));
 
-  function phoneSection({ phone, price }) {
-    const isShared = phone.status === 'shared';
-    const invitation = (title, body, action) => h('div', { class: 'wbox wpad wstack' }, h('div', {}, h('b', { class: 'wstrong' }, title), h('p', { class: 'wnote' }, body)), action ? h('div', {}, action) : null);
-    const content = isShared ? [h('div', { class: 'wbox wphone' }, h('div', { class: 'wassets' }, phone.assets.map(asset => assetCard(asset, price, { assets: phone.assets }))),
-      h('div', { class: 'wkeys' }, mark('key'), h('span', {}, h('b', {}, t('wa_keysBold')), ' ', t('wa_keysBody')))),
-    phone.movements.length ? [h('div', { class: 'wsec-h' }, h('h3', {}, t('wa_phoneMovements'))), movementList(phone.movements.slice(0, SHOWN_MOVEMENTS), phone.assets)] : null,
-    phone.at ? h('p', { class: 'wnote' }, fill('wa_updated', { when: when(phone.at) })) : null]
-      : phone.status === 'not_shared' ? invitation(phone.name ? fill('wa_phoneNotShared', { name: phone.name }) : t('wa_phoneNotSharedAnon'), t('wa_phoneNotSharedBody'))
-        : invitation(t('wa_phoneNone'), t('wa_phoneNoneBody'), button(t('wa_linkPhone'), { onClick: actions.linkPhone }));
-    return section('w-phone', t('wa_phone'), { lead: glyph('phone'), extra: isShared ? readOnly('wa_readOnly') : null }, content);
-  }
   const more = policy => h('div', { class: 'wbox wmore' }, h('button', { type: 'button', class: 'wnav', id: 'w-protocols', onClick: actions.openProtocols },
     h('span', { class: 'wtile' }, glyph('layers')), h('span', { class: 'wtxt' }, h('b', {}, t('wa_protocols')), h('p', {}, t('wa_protocolsList'))), glyph('chevronRight')), limits.view(policy));
 
@@ -69,6 +58,6 @@ export function createHome({ parts, W, limits, actions }) {
       squareButton(t('wa_refresh'), 'refresh', { id: 'w-refresh', 'aria-busy': loading ? 'true' : false, onClick: actions.refresh }));
     const failure = error ? [alert({ className: 'wtop', lead: glyph('warning'), title: t('wa_loadFailed'), body: error, actions: [button(t('wa_retry'), { id: 'w-retry-load', onClick: actions.refresh })] })] : null;
     if (!data) return page('wallet:home', '', header, failure || h('div', { class: 'wbox wpad', role: 'status' }, h('span', { class: 'typing' }, h('i'), h('i'), h('i')), ' ', t('wa_loading')));
-    return page('wallet:home', '', header, computer.status === 'not_test' ? null : testLine(), failure, signetNotice(data.oldWallet), h('div', { class: 'wcols' }, computerSection(data), phoneSection(data)), more(data.policy));
+    return page('wallet:home', '', header, computer.status === 'not_test' ? null : testLine(), failure, signetNotice(data.oldWallet), h('div', { class: 'wcols' }, computerSection(data), phone.view(data)), more(data.policy));
   };
 }

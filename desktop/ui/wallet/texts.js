@@ -1,5 +1,6 @@
 // Texts of the Wallet and Node pages, merged into the dictionaries of i18n.js.
 import { REQUEST_USED_TEXT } from '../../../src/finance/refusals.mjs';
+import { phoneTexts } from './phone-texts.js';
 
 const it = {
   wa_title: 'Wallet', nd_title: 'Nodo', wa_refresh: 'Aggiorna', wa_back: 'Indietro', wa_retry: 'Riprova',
@@ -26,8 +27,8 @@ const it = {
   wa_errorTitle: 'Il nodo non risponde', wa_errorBody: 'Il saldo non si può leggere adesso. I fondi restano nel nodo.',
   wa_nodeHint: 'Se non basta, trovi lo stato e i dettagli nella pagina', wa_fixHere: 'Apri il terminale',
   wa_phoneNone: 'Nessun telefono collegato', wa_phoneNoneBody: 'Se usi bitcode anche sul telefono, qui puoi vedere il suo saldo. Il wallet di questo computer funziona da solo.', wa_linkPhone: 'Collega un telefono',
-  wa_phoneNotShared: '{name} non condivide il saldo', wa_phoneNotSharedAnon: 'Il telefono non condivide il saldo', wa_phoneNotSharedBody: 'È collegato a bitcode, ma il suo wallet si vede solo sul telefono.',
-  wa_keysBold: 'Le chiavi restano sul telefono.', wa_keysBody: 'Per ricevere o inviare da questo wallet usa il telefono.', wa_phoneMovements: 'Movimenti del telefono', wa_updated: 'Aggiornato {when}.',
+  wa_phoneNotShared: '«{name}» non condivide il saldo', wa_phoneNotSharedAnon: 'Il telefono non condivide il saldo', wa_phoneNotSharedBody: 'Il suo wallet si vede solo sul telefono. Per vederlo qui, accendi «Condividi il saldo» nelle impostazioni del wallet sul telefono.',
+  wa_keysBold: 'Le chiavi restano sul telefono.', wa_keysBody: 'Per ricevere o inviare da questo wallet usa il telefono.', wa_phoneMovements: 'Movimenti del telefono',
   wa_protocols: 'Altri protocolli', wa_protocolsList: 'Lightning, Cashu, Liquid e Taproot Assets', wa_protocolsLead: 'Altri modi di usare bitcoin. Hanno fondi propri, che non fanno parte del saldo del Wallet.',
   wa_about_lightning: 'Pagamenti in bitcoin che arrivano in pochi secondi.', wa_about_cashu: 'Gettoni digitali in bitcoin. Li emette un servizio esterno, che custodisce i fondi al posto tuo.', wa_about_liquid: 'Una rete parallela a Bitcoin. Qui puoi solo consultarla.', wa_about_taproot: 'Altri token che viaggiano su Bitcoin. Qui puoi solo consultarli.',
   wa_openProtocol: 'Apri', wa_connection: 'Connessione', wa_connectInNode: 'Collega in Nodo', wa_connected: 'Collegato', wa_notConnected: 'Non collegato', wa_connError: 'Errore', wa_checking: 'Controllo…',
@@ -94,8 +95,8 @@ const en = {
   wa_errorTitle: 'The node is not answering', wa_errorBody: 'The balance cannot be read now. Your funds stay in the node.',
   wa_nodeHint: 'If that is not enough, you will find the status and the details on the page', wa_fixHere: 'Open the terminal',
   wa_phoneNone: 'No phone linked', wa_phoneNoneBody: 'If you also use bitcode on your phone, you can see its balance here. The wallet on this computer works on its own.', wa_linkPhone: 'Link a phone',
-  wa_phoneNotShared: '{name} does not share its balance', wa_phoneNotSharedAnon: 'The phone does not share its balance', wa_phoneNotSharedBody: 'It is linked to bitcode, but its wallet is visible only on the phone.',
-  wa_keysBold: 'The keys stay on the phone.', wa_keysBody: 'To receive or send from this wallet, use the phone.', wa_phoneMovements: 'Phone activity', wa_updated: 'Updated {when}.',
+  wa_phoneNotShared: '“{name}” does not share its balance', wa_phoneNotSharedAnon: 'The phone does not share its balance', wa_phoneNotSharedBody: 'Its wallet is visible only on the phone. To see it here, turn on “Share balance” in the wallet settings on the phone.',
+  wa_keysBold: 'The keys stay on the phone.', wa_keysBody: 'To receive or send from this wallet, use the phone.', wa_phoneMovements: 'Phone activity',
   wa_protocols: 'Other protocols', wa_protocolsList: 'Lightning, Cashu, Liquid and Taproot Assets', wa_protocolsLead: 'Other ways to use bitcoin. They hold their own funds, which are not part of the Wallet balance.',
   wa_about_lightning: 'Bitcoin payments that arrive in a few seconds.', wa_about_cashu: 'Digital tokens in bitcoin. An external service issues them and holds the funds for you.', wa_about_liquid: 'A network that runs alongside Bitcoin. You can only view it here.', wa_about_taproot: 'Other tokens that travel on Bitcoin. You can only view them here.',
   wa_openProtocol: 'Open', wa_connection: 'Connection', wa_connectInNode: 'Connect in Node', wa_connected: 'Connected', wa_notConnected: 'Not connected', wa_connError: 'Error', wa_checking: 'Checking…',
@@ -137,4 +138,4 @@ const en = {
   nd_connections: 'Protocol connections', nd_noServer: 'No server set', nd_save: 'Save and verify',
   nd_f_network: 'Network', nd_f_esploraUrl: 'Esplora server', nd_f_lndRestUrl: 'Node address', nd_f_lndMacaroonPath: 'Access file', nd_f_tlsCertPath: 'TLS certificate', nd_f_tapdRestUrl: 'tapd address', nd_f_tapdMacaroonPath: 'Access file', nd_f_mintUrl: 'Mint address'
 };
-export const walletTexts = { it, en };
+export const walletTexts = { it: { ...it, ...phoneTexts.it }, en: { ...en, ...phoneTexts.en } };

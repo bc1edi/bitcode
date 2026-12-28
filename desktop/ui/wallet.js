@@ -3,6 +3,7 @@
 import { createHome } from './wallet/home.js';
 import { createLimits } from './wallet/limits.js';
 import { createParts } from './wallet/parts.js';
+import { createPhoneSection, newPhoneState } from './wallet/phone.js';
 import { createReceive } from './wallet/receive.js';
 import { refusalKey } from './wallet/refusals.js';
 import { createSend } from './wallet/send.js';
@@ -13,14 +14,14 @@ const NEEDS_READY_WALLET = new Set(['receive', 'send']);
 
 export function createWalletView({ h, t, api, toast, errorText, copyText, language, showsEuro, openFixTerminal, isShown, rerender, openNode, openOldWallet, openProtocols, linkPhone }) {
   const problemText = error => { const key = refusalKey(error?.message); return key ? t(key) : errorText(error); };
-  const W = { page: 'home', data: null, error: null, loading: false, showAll: false, noticeSeen: false, limits: { open: false, draft: null },
+  const W = { page: 'home', data: null, error: null, loading: false, showAll: false, noticeSeen: false, phone: newPhoneState(), limits: { open: false, draft: null },
     receive: { assetId: null, requests: {}, asked: {}, error: null }, send: { assetId: null, drafts: {}, review: null, ownReviewId: null, outcome: null, checking: false, sending: false, failure: null, closing: null } };
   let recheckTimer = null, expiryTimer = null, reading = null;
 
   async function read(refresh) {
     W.loading = true;
-    try { W.data = await api('wallet.overview', refresh ? { refresh: true } : {}); W.error = null; }
-    catch (error) { W.error = errorText(error); }
+    const overview = async () => { try { W.data = await api('wallet.overview', refresh ? { refresh: true } : {}); W.error = null; } catch (error) { W.error = errorText(error); } };
+    await Promise.all([overview(), phone.read()]);
     W.loading = false;
   }
   // Only the resting page redraws by itself: a form or a review stays as the user left it.
@@ -30,6 +31,8 @@ export function createWalletView({ h, t, api, toast, errorText, copyText, langua
     try { await reading; } finally { reading = null; }
     if (W.page === 'home') rerender();
   }
+  // A reading that started before a change still carries the old answer.
+  async function reload() { if (reading) await reading; return load(); }
   const refresh = () => { const done = load({ refresh: true }); if (W.page === 'home') rerender(); return done; };
   function scheduleRecheck() {
     clearTimeout(recheckTimer);
@@ -53,15 +56,15 @@ export function createWalletView({ h, t, api, toast, errorText, copyText, langua
   const openTokenPanel = createTokenPanel({ parts, api, copyText, errorText, onChanged: (assetId, verification) => {
     const asset = W.data?.computer.assets.find(listed => listed.assetId === assetId);
     if (asset) asset.verification = verification;
-    // A reading that started before the change still carries the old answer.
-    reading?.then(() => load());
+    if (reading) reload();
     rerender();
   } });
   const verifyToken = asset => openTokenPanel(asset, W.data.computer.assets);
   const limits = createLimits({ parts, W, api, toast, errorText: problemText, refresh, rerender });
   const receive = createReceive({ parts, W, api, toast, copyText, errorText, rerender, rerenderAt, goHome, verifyToken });
   const send = createSend({ parts, W, api, toast, errorText: problemText, rerender, rerenderAt, goHome, openLimits, refresh, verifyToken });
-  const home = createHome({ parts, W, limits, actions: { verifyToken, rerender, refresh, openNode, openOldWallet, openProtocols, linkPhone, openReceive: receive.open, openSend: send.open, openReview: send.openReview, checkSend: send.recheck, closing: send.closing, fix: (action, nodeUrl) => openFixTerminal(action, nodeUrl, () => load()) } });
+  const phone = createPhoneSection({ parts, W, api, toast, errorText, rerender, reload, linkPhone, refresh });
+  const home = createHome({ parts, W, limits, phone, actions: { verifyToken, rerender, refresh, openNode, openOldWallet, openProtocols, openReceive: receive.open, openSend: send.open, openReview: send.openReview, checkSend: send.recheck, closing: send.closing, fix: (action, nodeUrl) => openFixTerminal(action, nodeUrl, () => load()) } });
   const VIEWS = { home, receive: receive.view, ...send.views };
 
   function page() {
@@ -72,5 +75,5 @@ export function createWalletView({ h, t, api, toast, errorText, copyText, langua
   }
   // A payment on its way keeps its page: leaving it must not hide the outcome.
   function reset() { if (!W.send.sending) W.page = 'home'; W.showAll = false; if (W.data) load(); }
-  return { page, reset, load, openLimits, parts, state: W };
+  return { page, reset, load, reload, openLimits, parts, state: W };
 }

@@ -1115,6 +1115,44 @@ html.mini .ksplit { display: none; }
 .wkeys { display: flex; align-items: center; gap: 12px; padding: 14px 16px; font-size: 13px; line-height: 1.45; color: var(--body); }
 * + .wkeys { border-top: 1px solid var(--hairline); }
 .wkeys b { color: var(--ink); font-weight: 600; }
+/* phone column: 48px of touch height on controls that look smaller */
+.wphonesec .btn::after, .wphonesec .wlink::after, .kpp .btn::after { content: ''; position: absolute; inset: 50% 0 auto; height: 48px; transform: translateY(-50%); }
+.wphonesec .wlink { position: relative; }
+.wphonesec h2:focus-visible, .wask:focus-visible, .kpp:focus-visible { outline-offset: 2px; }
+.wcopy { display: flex; align-items: flex-start; gap: 12px; padding: 14px 16px; font-size: 13px; line-height: 1.45; color: var(--body); }
+.wcopy b { display: block; color: var(--ink); font-weight: 600; overflow-wrap: anywhere; }
+.wcopy p { margin: 2px 0 0; color: var(--mutedStrong); }
+.wcopy .kbadge { flex: none; margin-left: auto; }
+.wcopytext { flex: 1; min-width: 0; }
+.wtile.wsmall { width: 28px; height: 28px; border-radius: 9px; }
+.wcopy:has(+ .wcopyfoot) { padding-bottom: 0; }
+.wcopyfoot { display: flex; align-items: center; min-height: 44px; padding: 0 16px 4px 56px; }
+.wcopynote { padding: 0 16px 8px; }
+.wcopies { border-top: 1px solid var(--hairline); padding: 4px 0; }
+.wcopies h4 { margin: 0; padding: 10px 16px 0; color: var(--ink); font-size: 13px; font-weight: 600; }
+.wcopies ul { margin: 0; padding: 0; list-style: none; }
+.wcopyrow { display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 4px 16px; }
+.wall { padding: 10px 16px 14px; }
+.wrelease { display: grid; gap: 12px; padding: 0 16px 12px 56px; }
+.wrelease .wask { margin: 0; }
+.wrelease p { margin: 0; font-size: 13px; }
+.wask { display: grid; gap: 10px; margin: 4px 12px 12px; padding: 14px; border: 1px solid var(--hairlineStrong); border-radius: 12px; background: var(--canvas); color: var(--body); font-size: 13px; line-height: 1.5; }
+.wask p { margin: 0; overflow-wrap: anywhere; }
+.wall .wask { margin: 0 -4px; }
+.wphonesec .wbtns, .kpp .wbtns { row-gap: 14px; }
+.wphonesec .btn { height: auto; min-height: 34px; padding-top: 6px; padding-bottom: 6px; }
+.wphonesec .btn.sm { min-height: 28px; padding-top: 4px; padding-bottom: 4px; }
+.wphonesec .btn.danger { color: color-mix(in srgb, var(--down) 70%, var(--ink)); }
+.wchoices { display: grid; gap: 8px; min-width: 0; margin: 0; padding: 0; border: 0; }
+.wchoices legend.wstrong { padding: 0 0 8px; }
+.wchoice { display: flex; align-items: flex-start; gap: 10px; min-height: 48px; padding: 12px; border: 1px solid var(--hairlineStrong); border-radius: 10px; background: var(--card); cursor: pointer; }
+.wchoice:hover { border-color: var(--muted); }
+.wchoice:has(:checked) { border-color: var(--accent); background: var(--accentSoft); }
+.wchoice:has(:focus-visible) { outline: 2px solid var(--info); outline-offset: 2px; }
+.wchoice input { flex: none; margin: 3px 0 0; accent-color: var(--accent); outline: none; }
+.wchoice > span { min-width: 0; }
+.wchoice b { display: block; color: var(--ink); font-weight: 600; overflow-wrap: anywhere; }
+.wchoice small { display: block; color: var(--mutedStrong); font-size: 13px; line-height: 1.45; }
 .wempty { display: grid; justify-items: center; gap: 6px; padding: 28px 20px; text-align: center; }
 .wempty b { color: var(--ink); font-size: 17px; font-weight: 600; }
 .wempty p { margin: 0 0 8px; max-width: 400px; color: var(--mutedStrong); }
