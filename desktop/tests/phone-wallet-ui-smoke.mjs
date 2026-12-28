@@ -38,12 +38,19 @@ const env = { ...process.env, HOME: path.join(temp, 'home'), BITCODE_HOME: state
   // Chromium keeps a socket here and refuses a long path.
   TMPDIR: process.env.XDG_RUNTIME_DIR || '/tmp' };
 delete env.ELECTRON_RUN_AS_NODE; delete env.BITCODE_MODEL;
-const app = await _electron.launch({ executablePath: path.join(desktop, 'node_modules/electron/dist/electron'), env,
+const launch = () => _electron.launch({ executablePath: path.join(desktop, 'node_modules/electron/dist/electron'), env,
   args: ['-r', hook('price-hook.cjs'), '-r', hook('private-address-hook.cjs'), '--no-sandbox', '--ozone-platform=x11', desktop, `--user-data-dir=${path.join(temp, 'electron')}`] });
-const page = await app.firstWindow(), errors = [];
-page.setDefaultTimeout(15_000);
-page.on('pageerror', error => errors.push(error.message));
-page.on('console', message => { if (message.type() === 'error') errors.push(message.text()); });
+let app, page;
+const errors = [];
+async function open() {
+  app = await launch(); page = await app.firstWindow();
+  page.setDefaultTimeout(15_000);
+  page.on('pageerror', error => errors.push(error.message));
+  page.on('console', message => { if (message.type() === 'error') errors.push(message.text()); });
+  await page.locator('#sidebar').waitFor();
+}
+const quit = () => Promise.all([new Promise(resolve => app.process().once('exit', resolve)), app.evaluate(({ app: electron }) => electron.exit(0)).catch(() => {})]);
+await open();
 
 const invoke = async (method, params = {}) => {
   const result = await page.evaluate(([name, value]) => window.bitcode.invoke(name, value), [method, params]);
@@ -173,7 +180,9 @@ try {
 
   await pixel.copy(); await pixel.copy(WALLET_B); await page.click(`#w-manage-${pixel.deviceId}`); await hasText('.wphonesec', 'Ci sono copie di due wallet');
   await shot('19b-gestione-copie', { at: '.wcopies', sizes: [WIDE, SMALL] });
-  await page.locator('.wcopies').first().getByRole('button', { name: /^Elimina la copia/ }).first().click();
+  assert.deepEqual(await page.locator('.wcopies h4').allInnerTexts(), ['Wallet attuale', 'Wallet precedente']);
+  await hasText('.wcopy', 'Copia cifrata del telefono');
+  await page.locator('.wcopies').last().getByRole('button', { name: /^Elimina la copia/ }).first().click();
   assert.equal(await page.evaluate(() => document.activeElement.id), 'w-ask-delete');
   await hasText('.wask', 'non resta nessuna copia'); await shot('19c-elimina-copia', { at: '#w-ask-delete', sizes: [WIDE, SMALL] });
   const before = (await invoke('wallet.phones')).copies[0].copies.length;
@@ -181,6 +190,9 @@ try {
   await page.getByRole('button', { name: /^Elimina tutte le copie/ }).click(); await hasText('.wask', 'Vuoi eliminare tutte le 3 copie'); await page.click('#w-delete-confirm');
   await page.locator('#w-ask-delete').waitFor({ state: 'detached' }); assert.equal((await invoke('wallet.phones')).copies[0].copies.length, 1);
   assert.doesNotMatch(await column(), /copie di due wallet/);
+  await hasText('.wcopy', 'Le copie sono di un wallet precedente'); await hasText('.wcopy', 'Nessuna');
+  if (!await page.locator('.wcopies').count()) await page.click(`#w-manage-${pixel.deviceId}`);
+  assert.deepEqual(await page.locator('.wcopies h4').allInnerTexts(), ['Wallet precedente']); await shot('19g-wallet-precedente', { at: '.wcopies', sizes: [WIDE, SMALL] });
 
   // ---- proposals ----
   await page.reload(); await page.locator('#prompt').waitFor();
@@ -199,9 +211,14 @@ try {
   assert.equal(await page.evaluate(() => document.activeElement.id), `pp-${second.proposalId}`);
   await shot('22-chat-ritirata', { at: `#pp-${second.proposalId}` });
   const third = await propose(sessionId, coffee, said); await outcome(pixel, third, { state: 'rejected' }); await waitCard(third, 'Rifiutato alle'); await shot('22-chat-rifiutata', { at: `#pp-${third.proposalId}` });
-  const fourth = await propose(sessionId, coffee, said); await outcome(pixel, fourth, { state: 'signing' }, { state: 'failed', code: 'FEE_TOO_HIGH' }); await waitCard(fourth, 'Non riuscito alle'); await shot('22-chat-non-riuscita', { at: `#pp-${fourth.proposalId}` });
+  const fourth = await propose(sessionId, coffee, said); await outcome(pixel, fourth, { state: 'signing' }, { state: 'failed', code: 'FEE_TOO_HIGH' }); await waitCard(fourth, 'Non riuscito alle'); await waitCard(fourth, 'Il telefono riferisce che non è partito nulla'); await shot('22-chat-non-riuscita', { at: `#pp-${fourth.proposalId}` });
+  const doubtful = await propose(sessionId, coffee, said); await outcome(pixel, doubtful, { state: 'signing' }, { state: 'uncertain' }); await waitCard(doubtful, 'tocca «Controlla ora»');
+  assert.match(await cardText(doubtful), /Esito non ancora noto[\s\S]*Da verificare[\s\S]*non farne un altro/); await shot('22-chat-incerta-dal-telefono', { at: `#pp-${doubtful.proposalId}`, sizes: [WIDE, SMALL] });
+  await outcome(pixel, doubtful, { state: 'sent' }); await waitCard(doubtful, 'Inviato alle');
   const token = await propose(sessionId, { ...coffee, asset_id: OTHER, amount: '1250', destination: `${OTHER}/${'a1B2c3D4'.repeat(12)}` }, said);
-  assert.match(await cardText(token), /12,50 [^\n]*\n[\s\S]*bitcode non lo riconosce/); await shot('20c-chat-token-ignoto', { at: `#pp-${token.proposalId}`, sizes: [WIDE, SMALL] });
+  assert.match(await cardText(token), /12,50 token[\s\S]*USDT [^\n]*\(asset da verificare\)\s*Non è l’USDT riconosciuto da bitcode/); await shot('20c-chat-token-ignoto', { at: `#pp-${token.proposalId}`, sizes: [WIDE, SMALL] });
+  await invoke('wallet.verifyToken', { assetId: OTHER, publishedId: OTHER }); await invoke('wallet.choosePhone', { deviceId: pixel.deviceId }); await waitCard(token, 'ID confrontato');
+  assert.match(await cardText(token), /Non è l’USDT riconosciuto da bitcode/); assert.doesNotMatch(await cardText(token), /asset da verificare/); await shot('20c-chat-token-confrontato', { at: `#pp-${token.proposalId}` });
   await outcome(pixel, token, { state: 'rejected' }); await waitCard(token, 'Rifiutato alle');
   const usd = await propose(sessionId, { ...coffee, asset_id: USDT, amount: '5000000', destination: `${USDT}/${'a1B2c3D4'.repeat(12)}` }, said);
   assert.match(await cardText(usd), /5(,00)? USDT[\s\S]*Controlla chi ti ha dato la fattura/); await shot('20d-chat-usdt', { at: `#pp-${usd.proposalId}` });
@@ -220,12 +237,16 @@ try {
   await page.click(`#w-release-${pixel.deviceId}`); await shot('19e-rendi-disponibili', { at: '#w-ask-release' }); await page.click('#w-release-confirm'); await hasText('.wphonesec', '«Galaxy di riserva» può scaricarle');
   assert.equal((await galaxy.call('GET', '/wallet/backup')).body.copies[0].origin, 'other_phone'); await shot('19f-disponibili', { at: '.wrelease' });
   await page.click(`#w-unrelease-${pixel.deviceId}`); await page.locator(`#w-release-${pixel.deviceId}`).waitFor(); assert.equal((await galaxy.call('GET', '/wallet/backup')).body.copies.length, 0);
+  const tablet = await link('Tablet di scorta'); await page.keyboard.press('Escape'); await wallet(); await page.click(`#w-release-${pixel.deviceId}`);
+  await hasText('#w-ask-release', 'A quale telefono?'); await page.locator('#w-ask-release .wchoice', { hasText: 'Tablet' }).click(); await shot('19e-rendi-disponibili-scelta', { at: '#w-ask-release', sizes: [WIDE, SMALL] });
+  await page.click('#w-release-confirm'); await hasText('.wphonesec', '«Tablet di scorta» può scaricarle');
+  assert.equal((await tablet.call('GET', '/wallet/backup')).body.copies.length, 1); assert.equal((await galaxy.call('GET', '/wallet/backup')).body.copies.length, 0);
 
   // ---- files that cannot be read ----
   const ledger = path.join(state, 'desktop/lan-devices.json'), saved = readFileSync(ledger);
   writeFileSync(ledger, '{'); await page.locator('#w-refresh').click(); await hasText('.wphonesec', 'I dati del telefono non si leggono');
   assert.doesNotMatch(await column(), /Nessun telefono/); await shot('15b-illeggibile', { sizes: [WIDE, SMALL] });
-  writeFileSync(`${ledger}.new`, saved); renameSync(`${ledger}.new`, ledger); await page.click('#w-phone-retry'); await hasText('.wphonesec', 'Galaxy');
+  writeFileSync(`${ledger}.new`, saved); renameSync(`${ledger}.new`, ledger); await page.click('#w-phone-retry'); await hasText('.wphonesec', 'non condivide il saldo'); await invoke('wallet.choosePhone', { deviceId: galaxy.deviceId });
 
   // ---- English, larger text and reduced motion ----
   await invoke('settings.set', { key: 'lang', value: 'en' }); await galaxy.share({ latestCopy: null }); await galaxy.copy(); await page.reload(); await page.locator('#prompt').waitFor(); await wallet();
@@ -242,6 +263,21 @@ try {
   await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].webContents.setZoomFactor(1.5));
   await page.waitForTimeout(400); await checkLayout('chat at 150%'); await page.locator('.kpp').last().evaluate(element => element.scrollIntoView({ block: 'start' })); await page.waitForTimeout(300); await zoomShot('23-chat-testo-150');
   await wallet(); await checkLayout('wallet at 150%'); await page.locator('#w-phone').evaluate(element => element.scrollIntoView()); await page.waitForTimeout(300); await zoomShot('23-wallet-testo-150');
+  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].webContents.setZoomFactor(1));
+
+  // ---- reduced motion ----
+  await page.reload(); await page.locator('.kpp .spinner').last().waitFor(); const moving = () => page.evaluate(() => [...document.querySelectorAll('.kpp, .kpp *')].filter(element => element.getAnimations().length).length);
+  assert.ok(await moving() > 0);
+  await page.emulateMedia({ reducedMotion: 'reduce' }); await page.reload(); await page.locator('.kpp .spinner').last().waitFor();
+  assert.equal(await moving(), 0); await hasText('.kwait', 'Waiting for confirmation on the phone'); await shot('24-movimento-ridotto', { at: `#pp-${english.proposalId}` });
+  await wallet(); assert.equal(await page.evaluate(() => document.querySelector('.wphonesec').getAnimations({ subtree: true }).length), 0);
+
+  // ---- damaged files: the app keeps the good ones in memory, so it is opened again ----
+  await quit(); const damaged = ['state.json', 'copies.json'].map(name => { const file = path.join(state, 'desktop/phone-wallet', name); return [file, readFileSync(file)]; });
+  for (const [file] of damaged) writeFileSync(file, '{');
+  await open(); await wide(); await hasText('.kppunread', 'The proposals for the phone cannot be read'); assert.equal(await page.locator('.kpp').count(), 0); await shot('20e-proposte-illeggibili', { at: '.kppunread', sizes: [WIDE, SMALL] });
+  for (const [file, content] of damaged) writeFileSync(file, content);
+  await page.click('#pp-retry'); await page.locator(`#pp-${english.proposalId}`).waitFor(); assert.equal(await page.locator('.kppunread').count(), 0);
   assert.deepEqual(errors, []);
   console.log(`PASS: phone column, copies, release, proposals and their outcomes; no renderer errors. ${count} screenshots.`);
 } catch (error) {
