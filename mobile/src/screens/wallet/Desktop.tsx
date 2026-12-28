@@ -108,9 +108,7 @@ export default function Desktop({ onBack, onCopyPassword, onCopy, onProposal }: 
       </View>
       <Problem text={problem} style={styles.problem} />
       {copies.on && needsAttention ? <Alert security icon="file" title={t('desk_copyProblem')} body={t('backup_why')} onPress={onCopy} /> : null}
-      {sharing.on ? (
-        <Alert icon="warning" title={t('desk_cloud')} body={t('desk_cloudBody')} />
-      ) : (
+      {sharing.on ? null : (
         <View style={styles.cards}>
           <Card title={t('desk_stays')}>
             <CardRow icon={<SecurityMark icon="key" />} label={t('desk_staysKeys')} />
@@ -118,6 +116,7 @@ export default function Desktop({ onBack, onCopyPassword, onCopy, onProposal }: 
           </Card>
         </View>
       )}
+      <Alert icon="warning" title={t('desk_cloud')} body={t('desk_cloudBody')} />
       {sharing.on ? <Hint>{t('desk_offHint')}</Hint> : null}
       {copies.on ? <Hint>{t('desk_copiesHint')}</Hint> : null}
     </WalletScreen>
