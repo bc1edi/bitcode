@@ -10,7 +10,16 @@ import {
   defineExpression,
   defineShape
 } from '../ui/kit/bloub-motion.js';
-import { ANIM_VIEWBOX, SAT_MOTION_MODES, STATIC_VIEWBOX } from '../ui/kit/sat-motion.js';
+import {
+  ANIM_HALO_RADIUS,
+  ANIM_VIEWBOX,
+  SAT_MOTION_MODES,
+  STATIC_HALO_RADIUS,
+  STATIC_VIEWBOX,
+  getSatMotionStats,
+  registerSatMotion,
+  setSatMotionMode
+} from '../ui/kit/sat-motion.js';
 
 const R = 38;
 const hex = SHAPES.find(s => s.id === 'hexagon');
@@ -40,7 +49,7 @@ const concernFace = defineExpression({ from: 'concern', gap: 0.66, both: { width
 test('bloub motion bundle excludes WebGL, materials, DOM and player code', () => {
   const code = readFileSync(new URL('../ui/kit/bloub-motion.js', import.meta.url), 'utf8');
   const body = code.split('\n').slice(10).join('\n');
-  for (const forbidden of ['WebGL', 'requestAnimationFrame', 'document.', 'window.', 'createElement']) {
+  for (const forbidden of ['WebGL', 'requestAnimationFrame', 'document.', 'window.', 'createElement', '.gemini/antigravity-cli', '/home/']) {
     assert.equal(body.includes(forbidden), false, `unexpected reference: ${forbidden}`);
   }
   assert.deepEqual(SHAPES.map(s => s.id), ['circle', 'diamond', 'squircle', 'hexagon']);
@@ -49,6 +58,59 @@ test('bloub motion bundle excludes WebGL, materials, DOM and player code', () =>
   assert.deepEqual(SAT_MOTION_MODES, ['current', 'reduced', 'strong']);
   assert.equal(STATIC_VIEWBOX, '6 8 88 88');
   assert.equal(ANIM_VIEWBOX, '-2 -2 104 104');
+  assert.equal(STATIC_HALO_RADIUS, 48);
+  assert.equal(ANIM_HALO_RADIUS, 38);
+});
+
+test('controller switches halo/viewBox for current mode and prunes detached entries and slots', () => {
+  const mkEl = () => {
+    const attrs = new Map();
+    const classes = new Set();
+    return {
+      attrs,
+      dataset: {},
+      setAttribute: (k, v) => attrs.set(k, String(v)),
+      getAttribute: k => attrs.get(k),
+      hasAttribute: k => attrs.has(k),
+      removeAttribute: k => attrs.delete(k),
+      classList: {
+        toggle: (name, on) => (on ? classes.add(name) : classes.delete(name)),
+        contains: name => classes.has(name)
+      }
+    };
+  };
+  const bob = mkEl();
+  const halo = mkEl();
+  const paths = [mkEl(), mkEl()];
+  const gloss = [mkEl(), mkEl()];
+  const eyesGroup = Object.assign(mkEl(), {
+    querySelectorAll: sel => (sel === '.eye-bloub' ? paths : sel === '.gloss-bloub' ? gloss : [])
+  });
+  const svg = Object.assign(mkEl(), {
+    isConnected: true,
+    querySelector: sel => (sel === '.bob' ? bob : sel === '.halo' ? halo : sel === '.eyes-bloub' ? eyesGroup : null)
+  });
+
+  setSatMotionMode('current', { persist: false });
+  registerSatMotion(svg, { id: 'node', size: 28, state: 'idle', slot: 'test-slot' });
+  assert.equal(svg.getAttribute('viewBox'), STATIC_VIEWBOX);
+  assert.equal(halo.getAttribute('r'), String(STATIC_HALO_RADIUS));
+  assert.equal(getSatMotionStats().tracked, 1);
+  assert.equal(getSatMotionStats().slots, 1);
+
+  setSatMotionMode('strong', { persist: false });
+  assert.equal(svg.getAttribute('viewBox'), ANIM_VIEWBOX);
+  assert.equal(halo.getAttribute('r'), String(ANIM_HALO_RADIUS));
+
+  setSatMotionMode('current', { persist: false });
+  assert.equal(svg.getAttribute('viewBox'), STATIC_VIEWBOX);
+  assert.equal(halo.getAttribute('r'), String(STATIC_HALO_RADIUS));
+
+  // Detach while loop is stopped (current mode) and verify immediate prune of entry + slot.
+  svg.isConnected = false;
+  const stats = getSatMotionStats();
+  assert.equal(stats.tracked, 0);
+  assert.equal(stats.slots, 0);
 });
 
 test('hash hexagon is rotated pointy-top to match felt/hash.webp', () => {
