@@ -1,11 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, BackHandler, StyleSheet, View } from 'react-native';
+import { BackHandler } from 'react-native';
 import { useBitcode } from '../../core/context';
-import { Text } from '../../ui/Text';
-import { useTheme } from '../../ui/theme';
-import { space } from '../../ui/tokens.ts';
 import { ActionButton } from '../../ui/wallet/ActionButton';
 import { Alert } from '../../ui/wallet/Alert';
+import { Looking } from '../../ui/wallet/Looking';
 import { Headline } from '../../ui/wallet/Paragraph';
 import { nextShown } from '../../ui/wallet/shownProposal.ts';
 import { useWalletText } from '../../ui/wallet/useWalletText';
@@ -78,7 +76,6 @@ const LOOKING_MS = 5_000;
 
 function Missing({ onBack }: { onBack(): void }) {
   const t = useWalletText();
-  const theme = useTheme();
   const { state } = useWalletShare();
   const { actions } = useBitcode();
   const [isLooking, setLooking] = useState(true);
@@ -95,10 +92,7 @@ function Missing({ onBack }: { onBack(): void }) {
   if (isLooking) {
     return (
       <WalletScreen title={t('prop')} onBack={onBack}>
-        <View accessible accessibilityLabel={t('prop_looking')} style={styles.looking}>
-          <ActivityIndicator color={theme.secondary} />
-          <Text tone="secondary">{t('prop_looking')}</Text>
-        </View>
+        <Looking text={t('prop_looking')} />
       </WalletScreen>
     );
   }
@@ -112,7 +106,3 @@ function Missing({ onBack }: { onBack(): void }) {
     </WalletScreen>
   );
 }
-
-const styles = StyleSheet.create({
-  looking: { flexGrow: 1, alignItems: 'center', justifyContent: 'center', gap: space.sm, padding: space.xl },
-});
