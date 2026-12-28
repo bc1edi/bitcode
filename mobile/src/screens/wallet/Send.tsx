@@ -95,7 +95,7 @@ export default function Send({ isOnTop, onBack, onMovement }: SendProps) {
     case 'sent':
       return <Sent review={send.review} txid={send.txid} onWallet={leave} onMovement={openMovement} />;
     case 'uncertain':
-      return <Uncertain review={send.review} txid={send.txid} onWallet={leave} onMovement={openMovement} />;
+      return <Uncertain payment={send.review} txid={send.txid} onWallet={leave} onMovement={openMovement} />;
     default:
       if (isScanning) {
         return (
