@@ -4,8 +4,10 @@
 import { button, closeButton, holdToConfirm } from './kit/actions.js';
 import { closeDialog, confirmDialog, removeAfterClose } from './kit/overlays.js';
 import { timeline } from './kit/display.js';
+import { graphBtc } from './kit/graph-btc.js';
 import { asTabPanel, tabs } from './kit/navigation.js';
-import { compactDuration, compactNumber } from './numbers.js';
+import { axisNumber, compactDuration, compactNumber } from './numbers.js';
+import { everyUsageDay } from './usage-days.js';
 
 export function createWorkbench({ S, h, fill, api, toast, guard, t, icon, md, diffPre, ago, fmtTime, actions }) {
   const W = { diffs: new Map(), expanded: new Set(), notes: null, notesProject: null, notesTimer: null, knowledgeTab: 'notes', plans: null, todo: '', stats: null, statsLoading: false, statsTicket: 0, statsDays: 7, statsScope: 'all', archiveQuery: '' };
@@ -178,6 +180,13 @@ export function createWorkbench({ S, h, fill, api, toast, guard, t, icon, md, di
     finally { if (ticket === W.statsTicket) { W.statsLoading = false; rerender(); } }
   }
   const reloadStats = rerender => { loadStats(rerender).catch(e => toast(e.message, true)); rerender(); };
+  const utcDate = options => time => new Date(time).toLocaleDateString(locale(), { timeZone: 'UTC', ...options });
+  const tokensPerDay = stats => graphBtc(h, {
+    label: t('wb_perDay'), hint: t('wb_graphHint'), points: everyUsageDay(stats), playKey: stats,
+    series: [{ key: 'totalTokens', name: t('wb_tokTotal'), format: n, tone: 'accent' }, { key: 'outputTokens', name: t('wb_tokWritten'), format: n, tone: 'muted' }],
+    notes: [{ key: 'runs', name: t('runs'), format: n }], formatAxis: value => axisNumber(value, locale()),
+    shortDate: utcDate({ day: 'numeric', month: 'short' }), longDate: utcDate({ weekday: 'long', day: 'numeric', month: 'long' })
+  });
   function statsPage(rerender) {
     if (!W.stats && !W.statsLoading) loadStats(rerender).catch(e => toast(e.message, true));
     const st = W.stats, projectName = id => S.projects.find(p => p.projectId === id)?.name || id;
@@ -186,7 +195,6 @@ export function createWorkbench({ S, h, fill, api, toast, guard, t, icon, md, di
     const scope = h('select', { 'aria-label': t('project'), onChange: e => { W.statsScope = e.target.value; reloadStats(rerender); } },
       h('option', { value: 'all', selected: W.statsScope === 'all' }, t('wb_allProjects')), S.projectId ? h('option', { value: 'project', selected: W.statsScope === 'project' }, S.projects.find(p => p.projectId === S.projectId)?.name) : null);
     if (!st) return h('div', { class: 'page' }, h('h1', {}, t('wb_stats')), h('div', { class: 'row' }, seg, scope), h('p', { class: 'status' }, '…'));
-    const max = Math.max(1, ...st.byDay.map(d => d.inputTokens + d.outputTokens));
     const table = (rows, label) => h('table', { class: 'list' }, h('tr', {}, h('th', {}, label), h('th', {}, t('runs')), h('th', {}, t('wb_tokIn')), h('th', {}, t('wb_tokOut')), h('th', {}, t('wb_errors'))),
       rows.map(r => h('tr', {}, h('td', { class: 'num' }, r.label), h('td', { class: 'num' }, n(r.runs)), h('td', { class: 'num' }, n(r.inputTokens)), h('td', { class: 'num' }, n(r.outputTokens)), h('td', { class: 'num' }, n(r.errors)))));
     return h('div', { class: 'page' }, h('h1', {}, t('wb_stats')), h('p', { class: 'lead' }, t('wb_statsLead')), h('div', { class: 'row' }, seg, scope),
@@ -196,8 +204,7 @@ export function createWorkbench({ S, h, fill, api, toast, guard, t, icon, md, di
             { value: compactDuration(st.durationMs, locale()), exact: `${n(Math.round(st.durationMs / 60000))} min`, label: t('wb_duration') }]
             .map(({ value, exact, label }) => h('div', { class: 'card stat', title: exact }, h('div', { class: 'n num' }, value), h('div', { class: 'l' }, label)))),
         h('div', { class: 'section' }, t('wb_perDay')),
-        h('div', { class: 'bars' }, st.byDay.map(d => h('div', { class: 'sbar', title: `${d.key} · ${n(d.inputTokens + d.outputTokens)} ${t('tokens')} · ${d.runs} ${t('runs')}` },
-          h('div', { class: 'fill', style: `height:${Math.max(4, Math.round((d.inputTokens + d.outputTokens) / max * 100))}%` }), h('span', { class: 'num' }, d.key.slice(5))))),
+        h('div', { class: 'card' }, tokensPerDay(st)),
         h('div', { class: 'section' }, t('wb_perModel')), table(st.byModel.map(r => ({ ...r, label: r.key })), t('model')),
         W.statsScope === 'all' ? [h('div', { class: 'section' }, t('wb_perProject')), table(st.byProject.map(r => ({ ...r, label: projectName(r.key) })), t('project'))] : null
       ] : h('div', { class: 'empty-state' }, h('p', {}, t('wb_statsEmpty'))));
