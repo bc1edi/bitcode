@@ -44,9 +44,9 @@ export function createBitcoin({ V, h, api, toast, guard, t, sats, btc, short, co
     const history = confirmedBalanceHistory(d.transactions, d.balance?.confirmedSats);
     if (!history) return null;
     const locale = () => (document.documentElement.lang === 'en' ? 'en-GB' : 'it-IT');
-    const shortDate = time => (time ? new Date(time).toLocaleDateString(locale(), { day: 'numeric', month: 'short' }) : '—');
-    const longDate = time => (time ? new Date(time).toLocaleDateString(locale(), { day: 'numeric', month: 'long', year: 'numeric' }) : '—');
-    const hasTimes = history.every(point => Number.isFinite(point.time) && point.time > 0);
+    const shortDate = time => (time ? new Date(time).toLocaleDateString(locale(), { day: 'numeric', month: 'short' }) : '-');
+    const longDate = time => (time ? new Date(time).toLocaleDateString(locale(), { day: 'numeric', month: 'long', year: 'numeric' }) : '-');
+    const hasTimes = history.every((point, index) => Number.isFinite(point.time) && point.time > 0 && (index === 0 || point.time >= history[index - 1].time));
     return h('div', { class: 'bhistory' }, h('div', { class: 'blabel' }, t('fin_history')),
       graphBtc(h, {
         label: t('fin_history'), hint: t('fin_historyHint'), height: HISTORY_HEIGHT, axis: false, step: true, timeScale: hasTimes,

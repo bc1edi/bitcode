@@ -43,7 +43,24 @@ const activeWebglCount = () => {
   return count;
 };
 
+const Y_SCALE = 1_000_000n;
 const toNumber = value => (typeof value === 'bigint' ? Number(value) : value);
+
+// Exact BigInt normalization for values that may exceed Number.MAX_SAFE_INTEGER.
+export function bigIntYShares(values) {
+  if (!values.length) return [];
+  let min = values[0], max = values[0];
+  for (const value of values) {
+    if (value < min) min = value;
+    if (value > max) max = value;
+  }
+  const span = max - min;
+  if (span === 0n) return values.map(() => (max === 0n ? 0 : 0.85));
+  const useZeroBase = min >= 0n && span * 10n >= max;
+  const base = useZeroBase ? 0n : min;
+  const denominator = (max - base) * 112n;
+  return values.map(value => Number(((value - base) * 100n * Y_SCALE) / denominator) / Number(Y_SCALE));
+}
 
 export function niceCeiling(peak) {
   const step = Math.max(GRID_STEPS, peak) / GRID_STEPS;
@@ -205,12 +222,19 @@ export function graphBtc(h, { label, hint, points, series, notes = [], formatAxi
   const plotHeight = baseline - plotTop;
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
   const systemTheme = matchMedia('(prefers-color-scheme: dark)');
-  const peak = Math.max(0, ...points.flatMap(point => series.map(({ key }) => toNumber(point[key]))));
+  const rawValues = points.flatMap(point => series.map(({ key }) => point[key]));
+  const usesBigInt = rawValues.some(value => typeof value === 'bigint');
+  const yShares = usesBigInt ? bigIntYShares(rawValues.map(value => BigInt(value))) : null;
+  const peak = usesBigInt ? 0 : Math.max(0, ...rawValues.map(toNumber));
   const ceiling = axis ? niceCeiling(peak) : (peak * 1.12 || 1);
+  const yAt = (pointIndex, seriesIndex) => {
+    const share = yShares ? yShares[pointIndex * series.length + seriesIndex] : toNumber(points[pointIndex][series[seriesIndex].key]) / ceiling;
+    return baseline - share * plotHeight;
+  };
   const yOf = value => baseline - toNumber(value) / ceiling * plotHeight;
   const pointer = { x: 0, y: 0, targetX: 0, targetY: 0, strength: 0, targetStrength: 0 };
   const createdAt = performance.now();
-  let width = 0, xs = [], lines = [], active = null, frame = 0, drawStartedAt = 0, light = null, lightAttempted = false, released = false;
+  let width = 0, xs = [], lines = [], active = null, frame = 0, mountCheckFrame = 0, drawStartedAt = 0, light = null, lightAttempted = false, released = false;
 
   const svg = svgElement('svg', { 'aria-hidden': 'true', height });
   const canvas = h('canvas', { class: 'gbtc-light' });
@@ -258,8 +282,8 @@ export function graphBtc(h, { label, hint, points, series, notes = [], formatAxi
   function layOut() {
     xs = pointPositions(points, plotLeft, width - PLOT.right, timeScale);
     const pathOf = step ? stepPath : smoothPath;
-    lines = series.map(({ key, tone }) => {
-      const ys = points.map(point => yOf(point[key])), linePath = pathOf(xs, ys);
+    lines = series.map(({ tone }, seriesIndex) => {
+      const ys = points.map((_, pointIndex) => yAt(pointIndex, seriesIndex)), linePath = pathOf(xs, ys);
       return { tone, ys, linePath, areaPath: `${linePath}L${xs[lastIndex]},${baseline}L${xs[0]},${baseline}Z` };
     });
     svg.setAttribute('width', width);
@@ -280,6 +304,7 @@ export function graphBtc(h, { label, hint, points, series, notes = [], formatAxi
         svgElement('clipPath', { id: `${id}-reveal` }, reveal)),
       ...grid, dates, svgElement('g', { 'clip-path': `url(#${id}-reveal)` }, ...paths), marks);
     lightMask();
+    if (reducedMotion.matches) reveal.setAttribute('width', Math.max(0, width + LIGHT_BLEED));
     read(null);
   }
 
@@ -292,7 +317,8 @@ export function graphBtc(h, { label, hint, points, series, notes = [], formatAxi
   }
   function drawFrame(now) {
     frame = 0;
-    if (!element.isConnected) return release();
+    if (released || document.hidden) return;
+    if (!element.isConnected) return entry.mounted ? release() : undefined;
     const { front, settle } = frontAt(now);
     reveal.setAttribute('width', Math.max(0, front));
     pointer.x += (pointer.targetX - pointer.x) * 0.22;
@@ -302,7 +328,10 @@ export function graphBtc(h, { label, hint, points, series, notes = [], formatAxi
     const isPointerLit = pointer.strength > 0.01 || pointer.targetStrength > 0;
     if (!reducedMotion.matches && (settle < 1 || isPointerLit)) requestFrame();
   }
-  function requestFrame() { frame ||= requestAnimationFrame(drawFrame); }
+  function requestFrame() {
+    if (released || document.hidden || reducedMotion.matches) return;
+    frame ||= requestAnimationFrame(drawFrame);
+  }
 
   function placeCard(x) {
     if (axis) {
@@ -372,16 +401,41 @@ export function graphBtc(h, { label, hint, points, series, notes = [], formatAxi
     read(clamp(next, 0, lastIndex));
   });
 
-  const repaintLight = () => { if (width) { lightMask(); requestFrame(); } };
+  const repaintLight = () => { if (!released && width) { lightMask(); requestFrame(); } };
+  const onVisibility = () => {
+    if (document.hidden) { cancelAnimationFrame(frame); frame = 0; }
+    else if (!released && width && !reducedMotion.matches) requestFrame();
+  };
+  const onReducedMotion = () => {
+    if (released) return;
+    if (reducedMotion.matches) {
+      cancelAnimationFrame(frame); frame = 0; drawStartedAt = 0;
+      if (width) reveal.setAttribute('width', Math.max(0, width + LIGHT_BLEED));
+      light?.release(); light = null; lightAttempted = false;
+      return;
+    }
+    repaintLight();
+  };
   const themeObserver = new MutationObserver(repaintLight);
-  const entry = { element, mounted: element.isConnected, hasWebgl: () => light !== null, release };
+  const entry = { element, mounted: Boolean(element.isConnected), hasWebgl: () => light !== null, release };
+  let missedMountFrames = 0;
+  function checkMounted() {
+    mountCheckFrame = 0;
+    if (released || typeof element.isConnected !== 'boolean') return;
+    if (element.isConnected) { entry.mounted = true; return; }
+    if (entry.mounted || ++missedMountFrames >= 2) release();
+    else mountCheckFrame = requestAnimationFrame(checkMounted);
+  }
   function release() {
     if (released) return;
     released = true;
     liveCharts.delete(entry);
-    cancelAnimationFrame(frame); sizeObserver.disconnect(); themeObserver.disconnect();
+    cancelAnimationFrame(frame); cancelAnimationFrame(mountCheckFrame);
+    sizeObserver.disconnect(); themeObserver.disconnect();
     canvas.removeEventListener('webglcontextlost', onContextLost);
     systemTheme.removeEventListener('change', repaintLight);
+    reducedMotion.removeEventListener?.('change', onReducedMotion);
+    document.removeEventListener?.('visibilitychange', onVisibility);
     light?.release(); light = null;
     if (!liveCharts.size && disconnectObserver) { disconnectObserver.disconnect(); disconnectObserver = null; }
   }
@@ -401,8 +455,13 @@ export function graphBtc(h, { label, hint, points, series, notes = [], formatAxi
     layOut();
   });
   trackChart(entry);
+  if (typeof element.isConnected === 'boolean' && !element.isConnected && typeof requestAnimationFrame === 'function') {
+    mountCheckFrame = requestAnimationFrame(checkMounted);
+  }
   sizeObserver.observe(plot);
   themeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
   systemTheme.addEventListener('change', repaintLight);
+  reducedMotion.addEventListener?.('change', onReducedMotion);
+  document.addEventListener?.('visibilitychange', onVisibility);
   return element;
 }
