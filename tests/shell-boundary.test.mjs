@@ -171,6 +171,6 @@ test("links that leave the private folder are followed, and other mounts of it a
   symlinkSync(path.join(vault, "wallet.json"), path.join(home, "wallet.signet.json"));
   assert.ok(protectedPaths({}).includes(path.join(vault, "wallet.json")));
   assert.equal(isProtected(path.join(vault, "other")), false);
-  const mounts = ["1 0 8:1 / / rw - ext4 /dev/a rw", "2 1 8:2 /u /home rw - ext4 /dev/b rw", "3 1 8:2 / /mnt/my\\040disk rw - ext4 /dev/b rw", "4 1 8:2 /u/edi/.bitcode/finance /srv/f rw - ext4 /dev/b rw", "5 1 8:3 / /data rw - ext4 /dev/c rw"].join("\n");
-  assert.deepEqual(mountAliases("/home/edi/.bitcode", mounts), ["/mnt/my disk/u/edi/.bitcode", "/srv/f"]);
+  const mounts = ["1 0 8:1 / / rw - ext4 /dev/a rw", "2 1 8:2 /u /home rw - ext4 /dev/b rw", "3 1 8:2 / /mnt/my\\040disk rw - ext4 /dev/b rw", "4 1 8:2 /u/user/.bitcode/finance /srv/f rw - ext4 /dev/b rw", "5 1 8:3 / /data rw - ext4 /dev/c rw"].join("\n");
+  assert.deepEqual(mountAliases("/home/user/.bitcode", mounts), ["/mnt/my disk/u/user/.bitcode", "/srv/f"]);
 });
