@@ -85,7 +85,7 @@ const it = {
   cashuEnv: 'solo mint ammessi esplicitamente', connected: 'Connessioni verificate', balanceTest: 'Saldo di test', protocols: 'Protocolli', unavailable: 'non disponibile', appearance: 'Aspetto',
   // Linked phones
   wb_lanStartsWithPhone: 'parte quando colleghi un telefono', wb_lanServer: 'Server locale', wb_lanPage: 'Pagina web con password',
-  ph_title: 'Telefoni', ph_lead: 'Con l’app bitcode leggi le chat e scrivi dal telefono. Approvazioni e pagamenti restano su questo computer.',
+  ph_title: 'Telefoni', ph_lead: 'Con l’app bitcode leggi le chat e scrivi dal telefono. Le approvazioni si danno su questo computer. I pagamenti dal wallet del telefono si firmano sul telefono.',
   ph_assisted: 'Nelle chat in modalità Assistita, i messaggi inviati dal telefono possono modificare i file senza chiederti conferma.',
   ph_link: 'Collega un telefono', ph_none: 'Nessun telefono collegato', ph_noneHint: 'Il telefono deve essere sulla stessa rete di questo computer.',
   ph_full: 'Hai già 8 telefoni collegati, il massimo. Revocane uno per aggiungerne un altro.', ph_linkedAt: 'Collegato il', ph_lastAccess: 'Ultimo accesso:',
@@ -189,7 +189,7 @@ const en = {
   cashuEnv: 'explicitly allowed mints only', connected: 'Verified connections', balanceTest: 'Test balance', protocols: 'Protocols', unavailable: 'unavailable', appearance: 'Appearance',
   // Linked phones
   wb_lanStartsWithPhone: 'starts when you link a phone', wb_lanServer: 'Local server', wb_lanPage: 'Web page with password',
-  ph_title: 'Phones', ph_lead: 'With the bitcode app you can read chats and write from your phone. Approvals and payments stay on this computer.',
+  ph_title: 'Phones', ph_lead: 'With the bitcode app you can read chats and write from your phone. Approvals are given on this computer. Payments from the phone wallet are signed on the phone.',
   ph_assisted: 'In chats that use Assisted mode, messages sent from the phone can change files without asking you first.',
   ph_link: 'Link a phone', ph_none: 'No linked phones', ph_noneHint: 'The phone must be on the same network as this computer.',
   ph_full: 'You have 8 linked phones, the maximum. Revoke one to add another.', ph_linkedAt: 'Linked on', ph_lastAccess: 'Last access:',
