@@ -853,10 +853,24 @@ details > .kcodeblock { margin-top: 8px; }
 .gbtc-card { position: absolute; left: 0; top: 0; z-index: 1; pointer-events: none; transition: transform 200ms var(--kit-ease-out); }
 .gbtc-readout { position: absolute; transform: translateX(14px); min-width: 200px; background: var(--card); border: 1px solid var(--hairlineStrong); border-radius: 12px; font-size: 13px; white-space: nowrap; }
 .gbtc-card.left .gbtc-readout { transform: translateX(calc(-100% - 14px)); }
+.gbtc.compact .gbtc-readout { min-width: 0; max-width: 100%; font-size: 12px; border-radius: 10px; }
+.gbtc.compact .gbtc-readout b { padding: 6px 10px; }
+.gbtc.compact .gbtc-readout p { padding: 6px 10px 0; }
+.gbtc.compact .gbtc-readout p:last-child { padding-bottom: 7px; }
+.gbtc.compact .gbtc-readout em { padding-left: 10px; }
 .gbtc-readout b { display: block; padding: 10px 12px; border-bottom: 1px solid var(--hairline); font-weight: 500; color: var(--ink); }
 .gbtc-readout p { display: flex; align-items: center; gap: 8px; margin: 0; padding: 8px 12px 0; color: var(--mutedStrong); } .gbtc-readout p:last-child { padding-bottom: 10px; }
 .gbtc-readout i { width: 8px; height: 8px; border-radius: 50%; background: var(--tone); } .gbtc-readout em { margin-left: auto; padding-left: 16px; font-style: normal; font-weight: 600; color: var(--ink); }
 .gbtc-pill { position: absolute; top: 242px; transform: translateX(-50%); padding: 5px 12px; border-radius: 999px; background: var(--ink); color: var(--card); font-size: 12px; font-weight: 600; white-space: nowrap; pointer-events: none; }
+.gbtc.compact .gbtc-pill { padding: 3px 9px; font-size: 11px; }
+.gbtc-balances { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); background: var(--card); border: 1px solid var(--hairline); border-radius: 14px; overflow: hidden; }
+.gbtc-balance-card { min-width: 0; padding: 14px 18px 12px; }
+.gbtc-balance-card + .gbtc-balance-card { border-left: 1px solid var(--hairline); }
+.gbtc-balance-head { margin: 0 0 6px; font-size: 12.5px; font-weight: 600; color: var(--mutedStrong); }
+@container chat (max-width: 640px) {
+  .gbtc-balances { grid-template-columns: minmax(0, 1fr); }
+  .gbtc-balance-card + .gbtc-balance-card { border-left: 0; border-top: 1px solid var(--hairline); }
+}
 @media (prefers-reduced-motion: reduce) { .gbtc-light { display: none; } .gbtc-card, .gbtc-dates { transition: none; } }
 
 /* ==================== kit: charts (kit/charts.js) ====================

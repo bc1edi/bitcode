@@ -11,14 +11,60 @@ const PIXELS_PER_DATE = 110;
 const LIGHT_BLEED = 28;
 const DRAW_MS = 1800;
 const LINGER_MS = 900;
+const MAX_WEBGL_CONTEXTS = 6;
 const LIGHT_PALETTE = ['#f7931a', '#ffb454', '#f7931a', '#ff7a1a'];
 const playedKeys = new WeakSet();
+const liveCharts = new Set();
+let disconnectObserver = null;
 let chartCount = 0;
+
+function pruneDisconnectedCharts() {
+  for (const entry of liveCharts) {
+    if (entry.element.isConnected) entry.mounted = true;
+    else if (entry.mounted) entry.release();
+  }
+  if (!liveCharts.size && disconnectObserver) {
+    disconnectObserver.disconnect();
+    disconnectObserver = null;
+  }
+}
+
+function trackChart(entry) {
+  liveCharts.add(entry);
+  if (!disconnectObserver && typeof MutationObserver === 'function' && document.body) {
+    disconnectObserver = new MutationObserver(pruneDisconnectedCharts);
+    disconnectObserver.observe(document.body, { childList: true, subtree: true });
+  }
+}
+
+const activeWebglCount = () => {
+  let count = 0;
+  for (const entry of liveCharts) if (entry.hasWebgl()) count++;
+  return count;
+};
+
+const toNumber = value => (typeof value === 'bigint' ? Number(value) : value);
 
 export function niceCeiling(peak) {
   const step = Math.max(GRID_STEPS, peak) / GRID_STEPS;
   const magnitude = 10 ** Math.floor(Math.log10(step));
   return [1, 2, 2.5, 5, 10].find(factor => factor * magnitude >= step) * magnitude * GRID_STEPS;
+}
+
+// A step line: each value holds flat until the next recorded point.
+export function stepPath(xs, ys) {
+  if (!xs.length) return '';
+  return xs.slice(1).reduce((path, x, index) => `${path}H${x}V${ys[index + 1]}`, `M${xs[0]},${ys[0]}`);
+}
+
+// Horizontal positions either evenly spaced by index or proportional to real timestamps.
+export function pointPositions(points, left, right, timeScale = false) {
+  const last = points.length - 1, span = right - left;
+  if (last <= 0) return points.map(() => left);
+  if (!timeScale) return points.map((_, index) => left + index / last * span);
+  const start = points[0].time, duration = points[last].time - start;
+  if (!Number.isFinite(duration) || duration <= 0) return points.map((_, index) => left + index / last * span);
+  return points.map(({ time }) => left + (time - start) / duration * span);
 }
 
 // A monotone cubic: smooth between the points and never above or below them.
@@ -118,14 +164,14 @@ function createLight(canvas) {
   };
 }
 
-function paintMask({ lines, width, height, scale }) {
+function paintMask({ lines, width, height, scale, plotTop, baseline }) {
   const mask = document.createElement('canvas');
   mask.width = Math.round(width * scale); mask.height = Math.round(height * scale);
   const context = mask.getContext('2d');
   context.fillStyle = '#000'; context.fillRect(0, 0, mask.width, mask.height);
   context.setTransform(scale, 0, 0, scale, LIGHT_BLEED * scale, LIGHT_BLEED * scale);
   context.globalCompositeOperation = 'lighter';
-  const fade = context.createLinearGradient(0, PLOT.top, 0, BASELINE);
+  const fade = context.createLinearGradient(0, plotTop, 0, baseline);
   fade.addColorStop(0, 'rgba(0,0,255,.9)'); fade.addColorStop(1, 'rgba(0,0,255,0)');
   for (const { linePath, areaPath } of lines) {
     const line = new Path2D(linePath);
@@ -148,68 +194,89 @@ const clamp = (value, low, high) => Math.min(high, Math.max(low, value));
 
 // points: [{ time, ...values }], at least two, oldest first. series: [{ key, name, format, tone: 'accent' | 'muted' }], the
 // first one leads and a muted one is dashed. notes: rows of the readout that have no line. playKey: an object whose
-// chart draws in only the first time it is shown.
-export function graphBtc(h, { label, hint, points, series, notes = [], formatAxis, shortDate, longDate, playKey }) {
+// chart draws in only the first time it is shown. Optional: height, axis, step, timeScale, legend.
+export function graphBtc(h, { label, hint, points, series, notes = [], formatAxis, shortDate, longDate, playKey, height = HEIGHT, axis = true, step = false, timeScale = false, legend = axis }) {
   const id = `gbtc-${++chartCount}`;
   const lastIndex = points.length - 1;
+  const plotLeft = axis ? PLOT.left : 4;
+  const plotBottom = axis ? PLOT.bottom : 28;
+  const plotTop = PLOT.top;
+  const baseline = height - plotBottom;
+  const plotHeight = baseline - plotTop;
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
   const systemTheme = matchMedia('(prefers-color-scheme: dark)');
-  const ceiling = niceCeiling(Math.max(...points.flatMap(point => series.map(({ key }) => point[key]))));
-  const yOf = value => BASELINE - value / ceiling * PLOT_HEIGHT;
+  const peak = Math.max(0, ...points.flatMap(point => series.map(({ key }) => toNumber(point[key]))));
+  const ceiling = axis ? niceCeiling(peak) : (peak * 1.12 || 1);
+  const yOf = value => baseline - toNumber(value) / ceiling * plotHeight;
   const pointer = { x: 0, y: 0, targetX: 0, targetY: 0, strength: 0, targetStrength: 0 };
   const createdAt = performance.now();
-  let width = 0, xs = [], lines = [], active = null, frame = 0, drawStartedAt = 0;
+  let width = 0, xs = [], lines = [], active = null, frame = 0, drawStartedAt = 0, light = null, lightAttempted = false, released = false;
 
-  const svg = svgElement('svg', { 'aria-hidden': 'true', height: HEIGHT });
+  const svg = svgElement('svg', { 'aria-hidden': 'true', height });
   const canvas = h('canvas', { class: 'gbtc-light' });
   const readout = h('div', { class: 'gbtc-readout' });
   const card = h('div', { class: 'gbtc-card', hidden: true }, readout);
   const datePill = h('div', { class: 'gbtc-pill num', hidden: true });
+  datePill.style.top = `${axis ? baseline + 6 : baseline + 4}px`;
   const plot = h('div', { class: 'gbtc-plot', tabindex: '0', role: 'slider', 'aria-label': label, 'aria-describedby': `${id}-hint`,
     'aria-valuemin': 0, 'aria-valuemax': lastIndex }, svg, canvas, card, datePill);
-  const element = h('div', { class: 'gbtc' },
-    h('div', { class: 'gbtc-legend' }, series.map(({ name, tone }) => h('span', { class: tone }, h('i', {}), name))),
+  plot.style.height = `${height}px`;
+  const element = h('div', { class: `gbtc${axis ? '' : ' compact'}` },
+    legend ? h('div', { class: 'gbtc-legend' }, series.map(({ name, tone }) => h('span', { class: tone }, h('i', {}), name))) : null,
     plot, h('span', { id: `${id}-hint`, class: 'sr-only' }, hint));
-  const reveal = svgElement('rect', { height: HEIGHT, width: 0 });
+  const reveal = svgElement('rect', { height, width: 0 });
   const dates = svgElement('g', { class: 'gbtc-dates' }), marks = svgElement('g');
-  const light = createLight(canvas);
 
   const pointText = index => `${longDate(points[index].time)}: ${[...series, ...notes].map(({ key, name, format }) => `${name} ${format(points[index][key])}`).join(', ')}`;
   const dateIndexes = () => {
-    const step = Math.ceil(points.length / clamp(Math.floor(width / PIXELS_PER_DATE), 2, 7));
-    return points.map((_, index) => index).filter(index => (lastIndex - index) % step === 0);
+    if (!axis) return [0, lastIndex];
+    const stepSize = Math.ceil(points.length / clamp(Math.floor(width / PIXELS_PER_DATE), 2, 7));
+    return points.map((_, index) => index).filter(index => (lastIndex - index) % stepSize === 0);
   };
   const dateAnchor = index => (index === lastIndex ? 'end' : index === 0 ? 'start' : 'middle');
+  const onContextLost = event => { event.preventDefault(); light = null; };
+  canvas.addEventListener('webglcontextlost', onContextLost);
+
+  function ensureLight() {
+    if (light || lightAttempted || reducedMotion.matches) return light;
+    pruneDisconnectedCharts();
+    if (activeWebglCount() >= MAX_WEBGL_CONTEXTS) return null;
+    lightAttempted = true;
+    light = createLight(canvas);
+    return light;
+  }
 
   function lightMask() {
     const isDark = getComputedStyle(document.documentElement).colorScheme === 'dark';
     element.classList.toggle('on-dark', isDark);
-    if (!light) return;
-    const size = { width: width + LIGHT_BLEED * 2, height: HEIGHT + LIGHT_BLEED * 2 };
+    const activeLight = ensureLight();
+    if (!activeLight) return;
+    const size = { width: width + LIGHT_BLEED * 2, height: height + LIGHT_BLEED * 2 };
     Object.assign(canvas.style, { width: `${size.width}px`, height: `${size.height}px` });
-    light.setMask(paintMask({ lines, ...size, scale: Math.min(devicePixelRatio || 1, 2) }), { ...size, isDark });
+    activeLight.setMask(paintMask({ lines, ...size, scale: Math.min(devicePixelRatio || 1, 2), plotTop, baseline }), { ...size, isDark });
   }
   function layOut() {
-    xs = points.map((_, index) => PLOT.left + index / lastIndex * (width - PLOT.left - PLOT.right));
+    xs = pointPositions(points, plotLeft, width - PLOT.right, timeScale);
+    const pathOf = step ? stepPath : smoothPath;
     lines = series.map(({ key, tone }) => {
-      const ys = points.map(point => yOf(point[key])), linePath = smoothPath(xs, ys);
-      return { tone, ys, linePath, areaPath: `${linePath}L${xs[lastIndex]},${BASELINE}L${xs[0]},${BASELINE}Z` };
+      const ys = points.map(point => yOf(point[key])), linePath = pathOf(xs, ys);
+      return { tone, ys, linePath, areaPath: `${linePath}L${xs[lastIndex]},${baseline}L${xs[0]},${baseline}Z` };
     });
     svg.setAttribute('width', width);
-    const grid = Array.from({ length: GRID_STEPS + 1 }, (_, step) => {
-      const value = ceiling * step / GRID_STEPS, y = yOf(value);
-      const amount = svgElement('text', { x: PLOT.left - 8, y: y + 4, 'text-anchor': 'end' }, formatAxis(value));
-      return svgElement('g', {}, svgElement('line', { class: step ? 'gbtc-grid' : 'gbtc-axis', x1: PLOT.left, x2: width, y1: y, y2: y }), amount);
-    });
-    dates.replaceChildren(...dateIndexes().map(index => svgElement('text', { x: xs[index], y: BASELINE + 20, 'text-anchor': dateAnchor(index) }, shortDate(points[index].time))));
+    const grid = axis ? Array.from({ length: GRID_STEPS + 1 }, (_, stepIndex) => {
+      const value = ceiling * stepIndex / GRID_STEPS, y = yOf(value);
+      const amount = svgElement('text', { x: plotLeft - 8, y: y + 4, 'text-anchor': 'end' }, formatAxis(value));
+      return svgElement('g', {}, svgElement('line', { class: stepIndex ? 'gbtc-grid' : 'gbtc-axis', x1: plotLeft, x2: width, y1: y, y2: y }), amount);
+    }) : [svgElement('line', { class: 'gbtc-axis', x1: plotLeft, x2: width, y1: baseline, y2: baseline })];
+    dates.replaceChildren(...dateIndexes().map(index => svgElement('text', { x: xs[index], y: baseline + (axis ? 20 : 19), 'text-anchor': dateAnchor(index) }, shortDate(points[index].time))));
     const paths = lines.flatMap(({ tone, linePath, areaPath }) => [
       svgElement('path', { class: `gbtc-area ${tone}`, d: areaPath, mask: `url(#${id}-mask)` }), svgElement('path', { class: `gbtc-line ${tone}`, d: linePath })]);
     svg.replaceChildren(
       svgElement('defs', {},
         svgElement('linearGradient', { id: `${id}-fade`, x2: 0, y2: 1 },
           svgElement('stop', { 'stop-color': '#fff', 'stop-opacity': 0.5 }), svgElement('stop', { offset: 1, 'stop-color': '#fff', 'stop-opacity': 0 })),
-        svgElement('mask', { id: `${id}-mask`, maskUnits: 'userSpaceOnUse', x: 0, y: 0, width, height: HEIGHT },
-          svgElement('rect', { y: PLOT.top, width, height: PLOT_HEIGHT, fill: `url(#${id}-fade)` })),
+        svgElement('mask', { id: `${id}-mask`, maskUnits: 'userSpaceOnUse', x: 0, y: 0, width, height },
+          svgElement('rect', { y: plotTop, width, height: plotHeight, fill: `url(#${id}-fade)` })),
         svgElement('clipPath', { id: `${id}-reveal` }, reveal)),
       ...grid, dates, svgElement('g', { 'clip-path': `url(#${id}-reveal)` }, ...paths), marks);
     lightMask();
@@ -225,7 +292,7 @@ export function graphBtc(h, { label, hint, points, series, notes = [], formatAxi
   }
   function drawFrame(now) {
     frame = 0;
-    if (!element.isConnected) return;
+    if (!element.isConnected) return release();
     const { front, settle } = frontAt(now);
     reveal.setAttribute('width', Math.max(0, front));
     pointer.x += (pointer.targetX - pointer.x) * 0.22;
@@ -237,6 +304,19 @@ export function graphBtc(h, { label, hint, points, series, notes = [], formatAxi
   }
   function requestFrame() { frame ||= requestAnimationFrame(drawFrame); }
 
+  function placeCard(x) {
+    if (axis) {
+      card.style.transform = `translate(${x}px, ${plotTop}px)`;
+      card.classList.toggle('left', x > width / 2);
+      return;
+    }
+    const cardWidth = readout.offsetWidth || 0;
+    const desired = x > width / 2 ? x - cardWidth - 10 : x + 10;
+    const left = clamp(desired, 0, Math.max(0, width - cardWidth));
+    card.style.transform = `translate(${left}px, 0px)`;
+    card.classList.remove('left');
+  }
+
   function read(index) {
     active = index;
     const isReading = index !== null, shown = index ?? lastIndex;
@@ -247,20 +327,36 @@ export function graphBtc(h, { label, hint, points, series, notes = [], formatAxi
     requestFrame();
     if (!isReading) return marks.replaceChildren();
     const x = xs[index], point = points[index];
-    marks.replaceChildren(svgElement('line', { class: 'gbtc-cross', x1: x, x2: x, y1: 6, y2: BASELINE }),
+    marks.replaceChildren(svgElement('line', { class: 'gbtc-cross', x1: x, x2: x, y1: axis ? 6 : 0, y2: baseline }),
       ...lines.flatMap(({ tone, ys }) => [svgElement('circle', { class: `gbtc-halo ${tone}`, cx: x, cy: ys[index], r: 9 }), svgElement('circle', { class: `gbtc-dot ${tone}`, cx: x, cy: ys[index], r: 4 })]));
     readout.replaceChildren(h('b', {}, longDate(point.time)),
       ...[...series, ...notes].map(({ key, name, format, tone }) => h('p', {}, tone ? h('i', { class: tone }) : null, name, h('em', { class: 'num' }, format(point[key])))));
-    card.style.transform = `translate(${x}px, ${PLOT.top}px)`;
-    card.classList.toggle('left', x > width / 2);
+    placeCard(x);
     datePill.textContent = shortDate(point.time);
-    datePill.style.left = `${clamp(x, 36, width - 36)}px`;
+    datePill.style.left = `${clamp(x, 36, Math.max(36, width - 36))}px`;
     pointer.targetX = x; pointer.targetY = lines[0].ys[index];
     if (pointer.strength < 0.02) Object.assign(pointer, { x: pointer.targetX, y: pointer.targetY });
   }
+  const indexAtPointer = xAtPointer => {
+    if (!timeScale) {
+      const share = (xAtPointer - plotLeft) / Math.max(width - plotLeft - PLOT.right, 1);
+      return clamp(Math.round(share * lastIndex), 0, lastIndex);
+    }
+    if (step) {
+      if (xs[lastIndex] <= xAtPointer + 2) return lastIndex;
+      let chosen = 0;
+      for (let i = 0; i <= lastIndex; i++) if (xs[i] <= xAtPointer) chosen = i;
+      return chosen;
+    }
+    let chosen = 0, best = Infinity;
+    for (let i = 0; i <= lastIndex; i++) {
+      const distance = Math.abs(xs[i] - xAtPointer);
+      if (distance < best) { best = distance; chosen = i; }
+    }
+    return chosen;
+  };
   const readAtPointer = event => {
-    const share = (event.clientX - plot.getBoundingClientRect().left - PLOT.left) / (width - PLOT.left - PLOT.right);
-    const index = clamp(Math.round(share * lastIndex), 0, lastIndex);
+    const index = indexAtPointer(event.clientX - plot.getBoundingClientRect().left);
     if (index !== active) read(index);
   };
   plot.addEventListener('pointermove', readAtPointer);
@@ -278,24 +374,33 @@ export function graphBtc(h, { label, hint, points, series, notes = [], formatAxi
 
   const repaintLight = () => { if (width) { lightMask(); requestFrame(); } };
   const themeObserver = new MutationObserver(repaintLight);
+  const entry = { element, mounted: element.isConnected, hasWebgl: () => light !== null, release };
   function release() {
+    if (released) return;
+    released = true;
+    liveCharts.delete(entry);
     cancelAnimationFrame(frame); sizeObserver.disconnect(); themeObserver.disconnect();
-    systemTheme.removeEventListener('change', repaintLight); light?.release();
+    canvas.removeEventListener('webglcontextlost', onContextLost);
+    systemTheme.removeEventListener('change', repaintLight);
+    light?.release(); light = null;
+    if (!liveCharts.size && disconnectObserver) { disconnectObserver.disconnect(); disconnectObserver = null; }
   }
   function startDrawing() {
     if (reducedMotion.matches || (playKey && playedKeys.has(playKey))) return;
     if (playKey) playedKeys.add(playKey);
     drawStartedAt = performance.now();
   }
-  const sizeObserver = new ResizeObserver(([entry]) => {
-    if (!element.isConnected) return release();
-    const measured = Math.round(entry.contentRect.width);
+  const sizeObserver = new ResizeObserver(([box]) => {
+    if (!element.isConnected) return entry.mounted ? release() : undefined;
+    entry.mounted = true;
+    const measured = Math.round(box.contentRect.width);
     if (!measured || measured === width) return;
     const isFirstLayout = width === 0;
     width = measured;
     if (isFirstLayout) startDrawing();
     layOut();
   });
+  trackChart(entry);
   sizeObserver.observe(plot);
   themeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
   systemTheme.addEventListener('change', repaintLight);
