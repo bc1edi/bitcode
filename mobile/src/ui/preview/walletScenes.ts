@@ -1,7 +1,7 @@
 import type { AssetBalance, AssetInfo, Movement, SendReview, WalletStatus } from '../../wallet/types.ts';
 import type { ProposalView } from '../../wallet/share/proposals.ts';
 import type { RemoteCopy } from '../../wallet/share/copies.ts';
-import type { WalletShareState } from '../../wallet/share/share.ts';
+import type { RestoredCheck, WalletShareState } from '../../wallet/share/share.ts';
 import { FIRST_TOKEN, PUBLIC_SERVERS } from '../../wallet/setup.ts';
 import { BITCOIN } from '../wallet/bitcoin.ts';
 import { chat, NOW } from './data';
@@ -42,6 +42,8 @@ const stored = { copyId: 'c_1', walletId: 'preview', contents: 'now', madeAt: NO
 const on: WalletShareState = { ...off, sharing: { ...off.sharing, on: true, sentAt: NOW - 3 * MINUTE }, copies: { ...off.copies, on: true, stored }, proposals: { on: true } };
 const copies = (change: Partial<WalletShareState['copies']>, more: Partial<WalletShareState> = {}): WalletShareState => ({ ...on, ...more, copies: { ...on.copies, ...change } });
 const proposes = (change: Partial<ProposalView> = {}, more: Partial<WalletShareState> = {}): WalletShareState => ({ ...on, ...more, proposal: { ...proposal, ...change } });
+
+const restored = (check: RestoredCheck): WalletShareState => ({ ...off, restored: { madeAt: NOW, check } });
 
 const remoteCopy = (copyId: string, change: Partial<RemoteCopy> = {}): RemoteCopy => ({ copyId, walletId: 'w_1', origin: 'other_phone', madeAt: NOW - 30 * MINUTE, receivedAt: NOW - 30 * MINUTE, bytes: 48_000, sha256: '', outdated: false, ...change });
 const olderCopies = [remoteCopy('c_2', { madeAt: NOW - 3000 * MINUTE, outdated: true }), remoteCopy('c_3', { madeAt: NOW - 9000 * MINUTE, outdated: true, walletId: 'w_2', bytes: 1_300_000 })];
@@ -95,6 +97,9 @@ export const walletScenes = define({
   restoreUnread: { screen: 'restoreFromComputer', share: off, remote: 'UNAVAILABLE' },
   restoreCopies: { screen: 'restoreFromComputer', share: off, remote: [remoteCopy('c_1'), ...olderCopies] },
   restoreOld: { screen: 'restoreFromComputer', share: off, remote: olderCopies },
-  restored: { screen: 'restored', share: off },
+  restored: { screen: 'restored', share: restored('verified') },
+  restoredChecking: { screen: 'restored', share: restored('checking') },
+  restoredUnverified: { screen: 'restored', share: restored('unverified') },
+  restoredMissing: { screen: 'restored', share: restored('missing') },
 });
 export type WalletSceneName = keyof typeof walletScenes;

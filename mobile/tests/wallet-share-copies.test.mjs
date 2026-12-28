@@ -241,8 +241,8 @@ test('a copy is restored only with the hash the computer declared', async (t) =>
   assert.equal(world.state().copies.on, false);
 });
 
-async function erased(t) {
-  const world = await withCopies(t);
+async function erased(t, options) {
+  const world = await withCopies(t, options);
   const { copyId, madeAt } = world.state().copies.stored;
   await world.wallet.engine.erase();
   await world.settle();
@@ -262,6 +262,40 @@ test('only a restore that has happened has a result, until the wallet is deleted
   await world.wallet.engine.erase();
   await world.settle();
   assert.equal(world.state().restored, null);
+});
+
+test('a restored wallet is checked on the network before the old phone can go', async (t) => {
+  const { world, copyId } = await erased(t);
+  const checks = [];
+  world.share.subscribe(() => { if (world.state().restored) checks.push(world.state().restored.check); });
+  await world.share.actions.restoreCopy(copyId, servers);
+  await world.settle();
+  assert.deepEqual([...new Set(checks)], ['checking', 'verified']);
+});
+
+test('without an answer of the server the restored wallet stays to be checked, and a retry checks it', async (t) => {
+  for (const code of ['SERVER_UNREACHABLE', 'WALLET_BUSY']) {
+    const { world, copyId } = await erased(t);
+    world.wallet.failNext('refresh', code);
+    await world.share.actions.restoreCopy(copyId, servers);
+    await world.settle();
+    assert.equal(world.state().restored.check, 'unverified', code);
+    const refreshed = world.controller.refresh();
+    assert.equal(world.state().restored.check, 'checking');
+    await refreshed;
+    assert.equal(world.state().restored.check, 'verified');
+  }
+});
+
+test('a restored wallet without some tokens, or that contradicts the network, never counts as checked', async (t) => {
+  for (const problem of [{ assetsMissing: true }, { phase: 'blocked' }]) {
+    const { world, copyId } = await erased(t);
+    await world.share.actions.restoreCopy(copyId, servers);
+    await world.settle();
+    world.wallet.setState(problem);
+    await world.settle();
+    assert.equal(world.state().restored.check, 'missing');
+  }
 });
 
 test('a copy asked for by the user is made again, also when the one on the computer is good', async (t) => {

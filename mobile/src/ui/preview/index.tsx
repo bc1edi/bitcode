@@ -27,13 +27,14 @@ import WalletSettings from '../../screens/wallet/WalletSettings';
 import { Button } from '../Button';
 import { Screen } from '../Screen';
 import { useAnnouncements } from '../useAnnouncements';
-import { LONG_ANSWER, models, NOW } from './data';
+import { LONG_ANSWER, models } from './data';
 import { baseState, scenes, type SceneName } from './scenes';
 import Restore from '../../screens/wallet/Restore';
 import Restored from '../../screens/wallet/Restored';
 import RestoreFromComputer from '../../screens/wallet/RestoreFromComputer';
 import type { RemoteCopy } from '../../wallet/share/copies.ts';
 import type { WalletShareState } from '../../wallet/share/share.ts';
+import { useWalletShare } from '../wallet/WalletShareProvider';
 import { WalletPreview } from './WalletPreview';
 import { walletScenes, type WalletSceneName } from './walletScenes.ts';
 
@@ -171,6 +172,7 @@ function Index({ open }: { open: Open }) {
 }
 
 function Scene({ name, open }: { name: AnyScene; open: Open }) {
+  const { restored } = useWalletShare().state;
   const leave = () => open(null);
   const toProposal = () => open('proposal');
   switch (isWalletScene(name) ? walletScenes[name].screen : scenes[name].screen) {
@@ -189,7 +191,7 @@ function Scene({ name, open }: { name: AnyScene; open: Open }) {
     case 'restoreFromComputer':
       return <RestoreFromComputer onBack={() => open('restore')} onLink={() => open('scan')} onRestored={() => open('restored')} />;
     case 'restored':
-      return <Restored madeAt={NOW} onWallet={leave} onDesktop={() => open('desktopOff')} />;
+      return restored && <Restored {...restored} onWallet={leave} onDesktop={() => open('desktopOff')} />;
     case 'proposal':
       return <Proposal onBack={leave} onWallet={leave} onChat={() => open('chatProposal')} onMovement={leave} />;
     case 'welcome':

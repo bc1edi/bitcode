@@ -6,5 +6,5 @@ export default function RestoredRoute() {
   const router = useRouter();
   const { restored } = useWalletShare().state;
   if (!restored) return <Redirect href="/" />;
-  return <Restored madeAt={restored.madeAt} onWallet={() => router.dismissTo('/')} onDesktop={() => router.replace('/wallet/desktop')} />;
+  return <Restored {...restored} onWallet={() => router.dismissTo('/')} onDesktop={() => router.replace('/wallet/desktop')} />;
 }

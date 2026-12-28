@@ -2,7 +2,7 @@ import type { WalletLink } from '../../core/walletLink.ts';
 import { failed, success } from '../../core/core.ts';
 import type { Result } from '../../core/types.ts';
 import { settle } from '../controller.ts';
-import type { WalletController } from '../controller.ts';
+import type { WalletController, WalletViewState } from '../controller.ts';
 import type { FeeRate, WalletEngine, WalletServers, WalletStatus } from '../types.ts';
 import { createCopies } from './copies.ts';
 import type { CopyProblem, RemoteCopy } from './copies.ts';
@@ -14,6 +14,9 @@ import type { StoredCopyNote } from './saved.ts';
 import { isCopyOutdated, movementId, sharedState } from './sharedState.ts';
 import type { SharedState } from './sharedState.ts';
 import { createStateSender } from './stateSender.ts';
+
+/** `unverified`: the network has not been read since the restore. `missing`: it has coins that the copy cannot explain. */
+export type RestoredCheck = 'checking' | 'verified' | 'unverified' | 'missing';
 
 export type WalletShareState = {
   ready: boolean;
@@ -39,10 +42,16 @@ export type WalletShareState = {
   proposals: { on: boolean };
   proposal: ProposalView | null;
   /** The copy of the computer that this run of the app has restored. */
-  restored: { madeAt: number } | null;
+  restored: { madeAt: number; check: RestoredCheck } | null;
   /** The phone could not write the last choices. It keeps trying, and an app closed before that goes back to the old ones. */
   unsaved: boolean;
 };
+
+function checkOfRestored({ status, refreshing }: WalletViewState): RestoredCheck {
+  if (status?.assetsMissing || status?.phase === 'blocked') return 'missing';
+  if (status && status.refreshedAt !== null) return 'verified';
+  return refreshing ? 'checking' : 'unverified';
+}
 
 /** Joins the wallet with the linked computer. There is one for the whole process, like the wallet controller. */
 export function createWalletShare(link: WalletLink, engine: WalletEngine, controller: WalletController) {
@@ -54,7 +63,7 @@ export function createWalletShare(link: WalletLink, engine: WalletEngine, contro
   let hiddenIds = new Map<string, string>();
   let hiddenWith: string | null = null;
   let started: Promise<void> | null = null;
-  let restored: WalletShareState['restored'] = null;
+  let restoredFrom: number | null = null;
   let state: WalletShareState;
 
   const saved = createSavedShare(link, publish);
@@ -105,7 +114,7 @@ export function createWalletShare(link: WalletLink, engine: WalletEngine, contro
       },
       proposals: { on: areProposalsOn },
       proposal: proposals.view(),
-      restored,
+      restored: restoredFrom === null ? null : { madeAt: restoredFrom, check: checkOfRestored(controller.getState()) },
       unsaved: saved.isUnsaved(),
     };
   }
@@ -156,7 +165,7 @@ export function createWalletShare(link: WalletLink, engine: WalletEngine, contro
     const { status } = controller.getState();
     if (status?.phase === 'none') {
       openWallet = null;
-      restored = null;
+      restoredFrom = null;
       records.forget();
       const { sharing, copies: areCopiesOn, proposals: areProposalsOn } = saved.get();
       if (sharing || areCopiesOn || areProposalsOn) void turnOff({ sharing: false, copies: false, proposals: false });
@@ -302,7 +311,7 @@ export function createWalletShare(link: WalletLink, engine: WalletEngine, contro
         if (!result.ok) return result;
         // An older status, still without a wallet, would take the result away.
         await controller.reopen();
-        restored = { madeAt: result.value.madeAt };
+        restoredFrom = result.value.madeAt;
         void controller.refresh();
         publish();
         return success(undefined);
