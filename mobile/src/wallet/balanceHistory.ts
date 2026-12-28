@@ -46,12 +46,8 @@ function btcDelta(movement: Movement): bigint | null {
     return fee === null ? null : -(units + fee);
   }
 
-  // Outgoing token movements absorb the BTC transaction and keep its network fee.
-  if (movement.direction === 'out') {
-    const fee = parseUnits(movement.feeSats);
-    return fee === null ? null : -fee;
-  }
-  // Incoming token transfers may carry BTC delivery sats that Movement does not report.
+  // History.kt drops TransactionKind.ASSET rows and Movement omits carrierSats on RGB sends,
+  // and incoming RGB transfers may carry unreported delivery sats, so any confirmed token transfer hides BTC history.
   return null;
 }
 
@@ -96,8 +92,8 @@ export function confirmedAssetHistory(
 
     if (movement.state !== 'confirmed') {
       if (isBitcoin) {
-        if (isSameAsset || movement.kind === 'reserve') return null;
-        if (movement.direction === 'out' && (movement.state !== 'pending' || movement.txid !== null)) return null;
+        // RgbLibLedger sets reserved = colored.future, so pending/uncertain BTC or RGB movements can already alter it.
+        return null;
       } else {
         // Outgoing or uncertain token transfers may already lock or change spendable balance.
         if (movement.state === 'uncertain' || (movement.direction === 'out' && movement.txid !== null)) return null;

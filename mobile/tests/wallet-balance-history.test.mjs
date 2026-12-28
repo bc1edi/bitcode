@@ -19,19 +19,17 @@ const move = (overrides = {}) => ({
   ...overrides,
 });
 
-test('BTC history reconstructs backwards with BigInt, fees and USDT reserves', () => {
+test('BTC history reconstructs backwards with BigInt, fees and reserves', () => {
   const movements = [
-    move({ id: 'm4', asset: assets.usdt, direction: 'out', amount: '4000000', feeSats: '593', at: 4000 }),
     move({ id: 'm3', kind: 'reserve', asset: assets.btc, direction: 'out', amount: '0', feeSats: '312', at: 3000 }),
     move({ id: 'm2', asset: assets.btc, direction: 'out', amount: '20000', feeSats: '400', at: 2000 }),
     move({ id: 'm1', asset: assets.btc, direction: 'in', amount: '100000', feeSats: null, at: 1000 }),
   ];
   // Current total: 184200 + 32000 = 216200n
   assert.deepEqual(confirmedAssetHistory(BTC_BALANCE, movements), [
-    { time: 1000, value: 237505n },
-    { time: 2000, value: 217105n },
-    { time: 3000, value: 216793n },
-    { time: 4000, value: 216200n },
+    { time: 1000, value: 236912n },
+    { time: 2000, value: 216512n },
+    { time: 3000, value: 216200n },
   ]);
 });
 
@@ -83,7 +81,9 @@ test('incomplete, inconsistent or unconfirmed data hides the chart', () => {
   assert.equal(confirmedAssetHistory(BTC_BALANCE, [move({ id: 'a', at: 1000 }), move({ id: 'b', kind: 'reserve', at: 2000, direction: 'out', amount: '0', feeSats: null })]), null);
   // Invalid incoming reserve direction
   assert.equal(confirmedAssetHistory(BTC_BALANCE, [move({ id: 'a', at: 1000 }), move({ id: 'b', kind: 'reserve', at: 2000, direction: 'in', amount: '0', feeSats: '200' })]), null);
-  // Missing fee on outgoing USDT breaks BTC fee accounting
+  // Confirmed outgoing token hides BTC chart because Movement omits carrierSats
+  assert.equal(confirmedAssetHistory(BTC_BALANCE, [...twoBtc, move({ id: 'c', asset: assets.usdt, direction: 'out', amount: '1000', feeSats: '593', at: 3000 })]), null);
+  // Missing fee on outgoing USDT also hides BTC chart
   assert.equal(confirmedAssetHistory(BTC_BALANCE, [move({ id: 'a', at: 1000 }), move({ id: 'b', asset: assets.usdt, direction: 'out', amount: '1000', feeSats: null })]), null);
   // Incoming confirmed USDT may carry unreported BTC delivery sats
   assert.equal(confirmedAssetHistory(BTC_BALANCE, [move({ id: 'a', at: 1000 }), move({ id: 'b', asset: assets.usdt, direction: 'in', amount: '1000', feeSats: null })]), null);
@@ -91,8 +91,9 @@ test('incomplete, inconsistent or unconfirmed data hides the chart', () => {
   assert.equal(confirmedAssetHistory(BTC_BALANCE, [...twoBtc, move({ id: 'c', at: 3000, state: 'pending' })]), null);
   // Pending broadcast outgoing token may already have spent BTC fee
   assert.equal(confirmedAssetHistory(BTC_BALANCE, [...twoBtc, move({ id: 'c', asset: assets.usdt, direction: 'out', state: 'pending', at: 3000, txid: 'b'.repeat(64) })]), null);
-  // Unpaid waiting USDT request (no txid) does not hide BTC chart
-  assert.ok(confirmedAssetHistory(BTC_BALANCE, [...twoBtc, move({ id: 'c', asset: assets.usdt, direction: 'in', state: 'pending', at: 3000, txid: null })]));
+  // Pending incoming RGB transfer can already affect colored.future (reserved BTC)
+  assert.equal(confirmedAssetHistory(BTC_BALANCE, [...twoBtc, move({ id: 'c', asset: assets.usdt, direction: 'in', state: 'pending', at: 3000, txid: 'd'.repeat(64) })]), null);
+  assert.equal(confirmedAssetHistory(BTC_BALANCE, [...twoBtc, move({ id: 'c', asset: assets.usdt, direction: 'in', state: 'pending', at: 3000, txid: null })]), null);
   // Uncertain USDT movement hides USDT chart
   assert.equal(confirmedAssetHistory(USDT_BALANCE, [move({ id: 'a', asset: assets.usdt, at: 1000 }), move({ id: 'b', asset: assets.usdt, at: 2000 }), move({ id: 'c', asset: assets.usdt, at: 3000, state: 'uncertain' })]), null);
   // Broadcast pending outgoing USDT movement hides USDT chart
