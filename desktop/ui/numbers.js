@@ -11,6 +11,11 @@ export function compactNumber(value, locale) {
   return `${short(MILLION, 2)}M`;
 }
 
+export function axisNumber(value, locale) {
+  if (value >= MILLION) return compactNumber(value, locale);
+  return value >= 1000 ? `${(value / 1000).toLocaleString(locale)}K` : value.toLocaleString(locale);
+}
+
 export function compactDuration(durationMs, locale) {
   const minutes = Math.round((Number(durationMs) || 0) / 60000);
   if (minutes < HOURS_FROM_MINUTES) return `${minutes} min`;
