@@ -39,8 +39,9 @@ controllare il file scaricato.
 
 L'app Android legge le chat di bitcode Desktop e permette di scrivere dal
 telefono, sulla rete di casa. Ogni release dalla 1.2.0 include l'APK. Dalla
-1.3.0 ha anche un [wallet](docs/mobile-wallet.md) per bitcoin e USDT di prova. Vedi
-[bitcode per Android](docs/mobile.md) (in inglese).
+1.3.0 ha anche un [wallet](docs/mobile-wallet.md) per bitcoin e USDT di prova. Dalla
+1.4.0 puoi condividerne il saldo con Desktop, e l'agente può proporre pagamenti che
+firmi sul telefono. Vedi [bitcode per Android](docs/mobile.md) (in inglese).
 
 ## Usalo nel terminale
 
@@ -82,11 +83,13 @@ cercare gli indirizzi servono electrs e `txindex`. Vedi
 ### Pagamenti e asset RGB
 
 bitcode prepara pagamenti Bitcoin, Lightning, Cashu e RGB su reti di test. Tu
-controlli importo, commissione e destinatario, poi confermi.
+controlli importo, commissione e destinatario, poi confermi. Nell'app desktop la
+pagina Wallet mostra i BTC e gli USDT di prova del tuo nodo RGB.
 
 ```bash
 bitcode finance policy 20000 50000 1000 40000   # per pagamento, al giorno, commissione, riserva (sat)
 bitcode finance status
+bitcode finance wallet                          # saldi e movimenti del nodo RGB
 bitcode --profile rgb                           # assistente per il wallet RGB
 ```
 
@@ -124,16 +127,21 @@ indirizzi e importi.
 ## Sicurezza
 
 - I pagamenti funzionano su reti di test. La spesa su mainnet è disattivata.
-- Ogni pagamento lo conferma una persona. L'agente non può farlo.
-- Per Bitcoin, Lightning e Cashu il codice controlla i tuoi limiti per pagamento,
-  al giorno, sulle commissioni e sulla riserva.
+- Ogni pagamento preparato da bitcode lo conferma una persona, sul computer o, per il
+  wallet del telefono, sul telefono.
+- Il codice controlla i tuoi limiti per pagamento, al giorno, sulle commissioni e
+  sulla riserva. Per gli asset RGB contano i BTC spesi per consegna e commissioni, non
+  i token. Non valgono per il wallet del telefono.
 - Nell'app desktop e in modalità `full-auto` i comandi dell'agente girano in una
   sandbox senza accesso alla rete.
 - Chiavi private, frasi di recupero e i formati più comuni di chiavi API vengono
   tolti dai risultati degli strumenti prima che il modello li veda.
 
-Nelle altre modalità del terminale i comandi che approvi girano direttamente sul
-tuo computer, e così i plugin. I dettagli sono nelle
+Nelle altre modalità del terminale i comandi che approvi hanno il tuo accesso ai file
+e alla rete. Su Linux con Bubblewrap non vedono la cartella di bitcode, Docker o la
+tua sessione desktop, e `sudo` non funziona. Senza Bubblewrap questa protezione
+manca. I plugin ne restano fuori. Un nodo RGB senza autenticazione può essere
+chiamato da qualsiasi programma. I dettagli sono nelle
 [regole di esecuzione](docs/reference.md#execution-and-approval-policy) e nel
 [pacchetto per l'audit di sicurezza](docs/security-audit-1.0.md).
 
