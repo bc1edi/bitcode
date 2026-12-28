@@ -54,7 +54,7 @@ export function sat(id, { size = 28, state = 'idle', title, slot = null, motion 
   ]);
   const svg = el('svg', { viewBox: STATIC_VIEWBOX, width: size, height: size, class: `sat sat-${id} st-${resolvedState}`, style: `--sat:${meta.color}`, role: 'img', 'aria-label': title || id }, [
     title ? el('title', {}, [document.createTextNode(title)]) : '',
-    el('circle', { cx: 50, cy: 52, r: 38, class: 'halo' }),
+    el('circle', { cx: 50, cy: 52, r: 48, class: 'halo' }),
     el('g', { class: 'bob' }, [
       el('image', { href: `felt/${felt}.webp`, width: 100, height: 104, class: 'body' }),
       el('g', { class: 'eyes eye-legacy' }, [eye(37, 'left'), eye(63, 'right')]),

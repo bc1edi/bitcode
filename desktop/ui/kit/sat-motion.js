@@ -12,6 +12,9 @@ const CENTER_X = 50;
 const CENTER_Y = 52;
 const STATIC_VIEWBOX = '6 8 88 88';
 const ANIM_VIEWBOX = '-2 -2 104 104';
+const STATIC_HALO_RADIUS = 48;
+const ANIM_HALO_RADIUS = 38;
+const STALE_UNMOUNTED_MS = 10000;
 
 const clamp = (v, min, max) => Math.min(Math.max(v, min), max);
 
@@ -81,10 +84,15 @@ let frameCount = 0;
 let lastTickMs = 0;
 let listenersReady = false;
 let observer = null;
+let cleanupTimer = 0;
 
 const entries = new Set();
 const bySvg = new WeakMap();
 const slots = new Map();
+
+function nowMs() {
+  return typeof performance !== 'undefined' ? performance.now() : Date.now();
+}
 
 function effectiveMode(entry) {
   if (reducedMotion) return 'current';
@@ -123,9 +131,11 @@ function ensureGlobalListeners() {
   docHidden = Boolean(document.hidden);
   document.addEventListener('visibilitychange', () => {
     docHidden = Boolean(document.hidden);
+    pruneEntries();
     if (docHidden) {
       pauseClock();
       stopLoop();
+      scheduleCleanup();
     } else {
       resumeClock();
       syncLoopState();
@@ -253,6 +263,9 @@ function applyEntryMode(entry) {
   entry.svg.dataset.satMotion = mode;
   entry.svg.classList.toggle('sat-anim', animated);
   entry.svg.setAttribute('viewBox', animated ? ANIM_VIEWBOX : STATIC_VIEWBOX);
+  if (entry.halo) {
+    entry.halo.setAttribute('r', String(animated ? ANIM_HALO_RADIUS : STATIC_HALO_RADIUS));
+  }
   if (!animated) {
     entry.bob.removeAttribute('transform');
     entry.eyesGroup.removeAttribute('transform');
@@ -262,32 +275,67 @@ function applyEntryMode(entry) {
 }
 
 function applyAllModes() {
+  pruneEntries();
   for (const entry of entries) {
-    if (entry.svg.isConnected) entry.wasConnected = true;
-    else if (entry.wasConnected) {
-      cleanupEntry(entry);
-      continue;
-    }
     applyEntryMode(entry);
   }
+}
+
+function hasSharedData(data) {
+  for (const other of entries) {
+    if (other.data === data) return true;
+  }
+  return false;
 }
 
 function cleanupEntry(entry) {
   entries.delete(entry);
   if (observer) observer.unobserve(entry.svg);
-  if (entry.restoreTimer && ![...entries].some(other => other.data === entry.data)) {
-    clearTimeout(entry.restoreTimer);
-    entry.restoreTimer = 0;
+  if (!hasSharedData(entry.data)) {
+    if (entry.data.restoreTimer) {
+      clearTimeout(entry.data.restoreTimer);
+      entry.data.restoreTimer = 0;
+    }
+    if (entry.slot && slots.get(entry.slot) === entry.data) {
+      slots.delete(entry.slot);
+    }
   }
 }
 
-function hasActiveEntry() {
+function pruneEntries(ts = nowMs()) {
   for (const entry of entries) {
-    if (entry.svg.isConnected) entry.wasConnected = true;
-    else if (entry.wasConnected) {
+    if (entry.svg.isConnected) {
+      entry.wasConnected = true;
+    } else if (entry.wasConnected || ts - entry.createdAtMs >= STALE_UNMOUNTED_MS) {
       cleanupEntry(entry);
-      continue;
     }
+  }
+  for (const [key, data] of slots) {
+    if (!hasSharedData(data)) slots.delete(key);
+  }
+  if (entries.size === 0) clearCleanupTimer();
+}
+
+function clearCleanupTimer() {
+  if (cleanupTimer) {
+    clearTimeout(cleanupTimer);
+    cleanupTimer = 0;
+  }
+}
+
+function scheduleCleanup() {
+  if (cleanupTimer || rafId || entries.size === 0 || typeof setTimeout !== 'function') return;
+  cleanupTimer = setTimeout(() => {
+    cleanupTimer = 0;
+    pruneEntries();
+    if (!rafId && entries.size > 0) scheduleCleanup();
+  }, STALE_UNMOUNTED_MS);
+  if (cleanupTimer && typeof cleanupTimer.unref === 'function') cleanupTimer.unref();
+}
+
+function hasActiveEntry() {
+  pruneEntries();
+  for (const entry of entries) {
     if (entry.visible && effectiveMode(entry) !== 'current') return true;
   }
   return false;
@@ -302,19 +350,16 @@ function stopLoop() {
 
 function tick() {
   rafId = 0;
+  pruneEntries();
   if (docHidden || reducedMotion) {
     pauseClock();
+    scheduleCleanup();
     return;
   }
   const tStart = typeof performance !== 'undefined' ? performance.now() : 0;
   const now = nowSeconds();
   let active = 0;
   for (const entry of entries) {
-    if (entry.svg.isConnected) entry.wasConnected = true;
-    else if (entry.wasConnected) {
-      cleanupEntry(entry);
-      continue;
-    }
     if (!entry.svg.isConnected || !entry.visible || effectiveMode(entry) === 'current') continue;
     renderEntry(entry, now);
     active++;
@@ -323,14 +368,18 @@ function tick() {
   frameCount++;
   if (active > 0 && typeof requestAnimationFrame === 'function') {
     rafId = requestAnimationFrame(tick);
+  } else {
+    scheduleCleanup();
   }
 }
 
 function syncLoopState() {
   if (typeof requestAnimationFrame !== 'function' || docHidden || reducedMotion || !hasActiveEntry()) {
     stopLoop();
+    scheduleCleanup();
     return;
   }
+  clearCleanupTimer();
   resumeClock();
   if (!rafId) rafId = requestAnimationFrame(tick);
 }
@@ -339,6 +388,7 @@ export function registerSatMotion(svg, { id, size = 28, state = 'idle', slot = n
   if (!svg || typeof svg.querySelector !== 'function') return null;
   ensureGlobalListeners();
   const bob = svg.querySelector('.bob');
+  const halo = svg.querySelector('.halo');
   const eyesGroup = svg.querySelector('.eyes-bloub');
   const eyePaths = eyesGroup ? [...eyesGroup.querySelectorAll('.eye-bloub')] : [];
   const eyeGloss = eyesGroup ? [...eyesGroup.querySelectorAll('.gloss-bloub')] : [];
@@ -362,9 +412,11 @@ export function registerSatMotion(svg, { id, size = 28, state = 'idle', slot = n
     size,
     slot,
     overrideMode: motion,
+    createdAtMs: nowMs(),
     wasConnected: Boolean(svg.isConnected),
     visible: typeof globalThis.IntersectionObserver !== 'function',
     bob,
+    halo,
     eyesGroup,
     eyePaths,
     eyeGloss,
@@ -378,6 +430,7 @@ export function registerSatMotion(svg, { id, size = 28, state = 'idle', slot = n
   };
   bySvg.set(svg, entry);
   entries.add(entry);
+  pruneEntries();
   if (observer) observer.observe(svg);
   // Check immediately if element already sits inside viewport without waiting for IO async delay.
   if (svg.isConnected && typeof svg.getBoundingClientRect === 'function') {
@@ -407,6 +460,7 @@ function applyStateToData(data, state, now) {
 }
 
 export function updateSatMotionState(svg, state) {
+  pruneEntries();
   const entry = bySvg.get(svg);
   if (!entry) return;
   if (entry.state === state) return;
@@ -420,6 +474,7 @@ export function updateSatMotionState(svg, state) {
 
 // Test-page-only helper for previewing Bloub gestures (nod, startle, laugh, wink) and sleep.
 export function triggerSatAction(svg, action) {
+  pruneEntries();
   const entry = bySvg.get(svg);
   if (!entry) return false;
   if (action === 'sleep') {
@@ -479,6 +534,7 @@ export function sampleSatAt(svg, seconds) {
 }
 
 export function getSatMotionStats() {
+  pruneEntries();
   let visible = 0;
   let connected = 0;
   for (const entry of entries) {
@@ -492,15 +548,12 @@ export function getSatMotionStats() {
     hidden: docHidden,
     rafActive: rafId !== 0,
     total: connected,
+    tracked: entries.size,
+    slots: slots.size,
     visible,
     frameCount,
     lastTickMs
   };
 }
 
-// Re-sync visibility once DOM settles (used when callers append SVGs after sat()).
-export function observeSatVisibility() {
-  syncLoopState();
-}
-
-export { STATIC_VIEWBOX, ANIM_VIEWBOX };
+export { STATIC_VIEWBOX, ANIM_VIEWBOX, STATIC_HALO_RADIUS, ANIM_HALO_RADIUS };
