@@ -1,0 +1,29 @@
+{
+  "feltro": {
+    "color": {
+      "$type": "color",
+      "logoBody": { "$value": "{color.brand.accent}" },
+      "logoBaseLight": { "$value": "{color.brand.markBase}" },
+      "logoBaseDark": { "$value": "{color.dark.ink}" },
+      "satNode": { "$value": "{color.sat.node}" },
+      "satScript": { "$value": "{color.sat.script}" },
+      "satHash": { "$value": "{color.sat.hash}" },
+      "satMerkle": { "$value": "{color.sat.merkle}" }
+    },
+    "material": {
+      "$type": "number",
+      "roughness": { "$value": 0.92, "$description": "Matte wool felt finish" },
+      "metalness": { "$value": 0.0, "$description": "Non-metallic textile" },
+      "sheen": { "$value": 0.65, "$description": "Soft fabric grazing-angle sheen" },
+      "sheenRoughness": { "$value": 0.85 },
+      "envMapIntensity": { "$value": 0.35 }
+    },
+    "lighting": {
+      "$type": "number",
+      "ambientIntensity": { "$value": 0.65 },
+      "keyIntensity": { "$value": 1.35 },
+      "fillIntensity": { "$value": 0.55 },
+      "rimIntensity": { "$value": 0.85 }
+    }
+  }
+}
