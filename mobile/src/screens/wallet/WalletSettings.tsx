@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { StyleSheet, Switch, View } from 'react-native';
 import { useLocale } from '../../i18n';
+import type { WalletTextKey } from '../../i18n/wallet.it.ts';
 import { Button } from '../../ui/Button';
 import { Card } from '../../ui/Card';
 import { CardRow } from '../../ui/CardRow';
@@ -23,25 +24,26 @@ import { WalletScreen } from '../../ui/wallet/WalletScreen';
 import { latestCopy } from '../../wallet/backupReminder.ts';
 import type { BitcoinUnit } from '../../wallet/preferences.ts';
 
-export type WalletSettingsProps = { onBack(): void; onBackup(): void; onServer(): void; onApp(): void; onErased(): void };
+export type WalletSettingsProps = { onBack(): void; onBackup(): void; onDesktop(): void; onServer(): void; onApp(): void; onErased(): void };
 
 const UNITS = { btc: ['unit_btc', 'unit_btcBody'], sat: ['unit_sat', 'unit_satBody'] } as const;
 
-export default function WalletSettings({ onBack, onBackup, onServer, onApp, onErased }: WalletSettingsProps) {
+export default function WalletSettings({ onBack, onBackup, onDesktop, onServer, onApp, onErased }: WalletSettingsProps) {
   const t = useWalletText();
   const theme = useTheme();
   const locale = useLocale();
   const { state, actions, preferences, changePreferences, testToken } = useWallet();
-  const { stored } = useWalletShare().state.copies;
+  const { computer, sharing, copies, proposals } = useWalletShare().state;
   const [dialog, setDialog] = useState<'unit' | 'token' | 'erase' | null>(null);
   const phrase = useRequest();
   const erase = useRequest();
   const { status } = state;
   if (!status) return null;
   const { servers, phase } = status;
-  const copy = latestCopy(status, stored);
+  const copy = latestCopy(status, copies.stored);
   const madeOn = copy.madeAt === null ? null : longDate(copy.madeAt, Date.now(), locale);
   const backupDetail = madeOn === null ? t('backup_never') : t(copy.kind === 'outdated' ? 'set_backupOld' : 'set_backupCurrent', { date: madeOn });
+  const shared: WalletTextKey[] = [...(sharing.on ? ['desk_setBalance' as const] : []), ...(copies.on ? ['desk_setCopies' as const] : []), ...(proposals.on ? ['desk_setProposals' as const] : [])];
   const icon = (name: WalletIconName) => <WalletIcon name={name} color={theme.secondary} />;
   const more = <Icon name="chevronRight" size={20} color={theme.secondary} />;
   const close = () => {
@@ -63,6 +65,11 @@ export default function WalletSettings({ onBack, onBackup, onServer, onApp, onEr
           <CardRow icon={<SecurityMark icon="file" />} label={t('backup')} detail={backupDetail} trailing={more} onPress={onBackup} />
         </Card>
         <Problem text={phrase.problem} style={styles.problem} />
+        {computer === 'not_linked' ? null : (
+          <Card title={t('desk_linked')}>
+            <CardRow icon="remote" label={t('desk')} detail={shared.length ? shared.map((key) => t(key)).join(', ') : t('desk_setNone')} trailing={more} onPress={onDesktop} />
+          </Card>
+        )}
         <Card title={t('network')}>
           <CardRow icon={icon('server')} label={t('server')} detail={servers?.kind === 'own' ? servers.esploraUrl : t('server_public')} trailing={more} onPress={onServer} />
           <CardRow icon={<MutinynetMark size={22} />} label="Mutinynet" detail={`${t('test_network')}. ${t('test_noValue')}`} />
