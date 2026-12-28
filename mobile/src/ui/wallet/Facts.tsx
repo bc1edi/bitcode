@@ -43,16 +43,16 @@ export function Fact({ label, value, detail, strong = false }: FactProps) {
   );
 }
 
-type WordsFactProps = { label: string; text: string; detail?: string | null };
+type WordsFactProps = { label: string; text: string; detail?: string | null; strong?: boolean };
 
 /** Words of someone else, whole and on their own lines, under a label that says whose they are. */
-export function WordsFact({ label, text, detail }: WordsFactProps) {
+export function WordsFact({ label, text, detail, strong = false }: WordsFactProps) {
   return (
     <View accessible accessibilityLabel={[label, text, detail].filter(Boolean).join('. ')} style={[styles.fact, styles.words]}>
       <Text variant="small" tone="secondary">
         {label}
       </Text>
-      <Text>{text}</Text>
+      <Text variant={strong ? 'strong' : 'body'}>{text}</Text>
       {detail ? (
         <Text variant="small" tone="secondary">
           {detail}

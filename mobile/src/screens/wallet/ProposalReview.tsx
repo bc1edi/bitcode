@@ -71,6 +71,7 @@ export default function ProposalReview({ proposal, onBack }: ProposalReviewProps
   }, [minutes, t]);
 
   const prepare = () => void prepareProposal();
+  const reject = () => void actions.rejectProposal();
   const confirm = isReviewOld ? (
     <ActionButton primary icon="refresh" label={t('review_renew')} onPress={prepare} />
   ) : step === 'open' && failure !== null ? (
@@ -96,14 +97,18 @@ export default function ProposalReview({ proposal, onBack }: ProposalReviewProps
           <Problem text={failure && t(proposalFailure(failure))} />
           {confirm}
           {share.computer === 'offline' && !isBusy ? (
-            <ActionButton icon="refresh" busy={isConnecting} label={t(isConnecting ? 'prop_connecting' : 'prop_reconnect')} onPress={link.reconnect} />
-          ) : null}
-          <Button variant="text" label={t('prop_reject')} disabled={isBusy} onPress={() => void actions.rejectProposal()} />
+            <>
+              <ActionButton icon="refresh" busy={isConnecting} label={t(isConnecting ? 'prop_connecting' : 'prop_reconnect')} onPress={link.reconnect} />
+              <Button variant="text" label={t('prop_reject')} onPress={reject} />
+            </>
+          ) : (
+            <ActionButton label={t('prop_reject')} disabled={isBusy} onPress={reject} />
+          )}
         </>
       }
     >
       <View style={styles.pill}>
-        <Pill icon={<WalletIcon name="clock" size={17} />} label={left} attention={minutes < 2} />
+        <Pill icon={<WalletIcon name="clock" size={17} />} label={left} attention />
       </View>
       {share.computer === 'offline' ? <Alert icon="warning" title={t('desk_offline')} body={t('prop_offlineBody')} /> : null}
       {share.computer === 'needs_update' ? <Alert icon="refresh" title={t('desk_update')} body={t('desk_proposalsUpdate')} /> : null}
@@ -119,7 +124,7 @@ export default function ProposalReview({ proposal, onBack }: ProposalReviewProps
       </View>
       {isReviewOld ? <Alert icon="clock" title={t('review_expired')} body={t('review_expiredBody')} /> : null}
       <Group>
-        <WordsFact label={t('prop_who')} text={t('prop_chat', { chat: chatName })} detail={project ? t('prop_project', { project }) : null} />
+        <WordsFact label={t('prop_who')} strong text={t('prop_chat', { chat: chatName })} detail={project ? t('prop_project', { project }) : null} />
         <WordsFact label={t('prop_reason')} text={reason} />
       </Group>
       <Group>
@@ -134,7 +139,7 @@ export default function ProposalReview({ proposal, onBack }: ProposalReviewProps
       {isBitcoin ? null : <Alert icon="warning" title={t('prop_invoice')} body={t('prop_invoiceBody')} />}
       {asset?.source === 'unknown' ? <TokenNotices asset={asset} /> : null}
       <Group>
-        {review && totals ? <Fact label={t('fee')} value={money.amount(review.feeSats, BITCOIN)} detail={money.euroShort(review.feeSats, BITCOIN)} /> : <Fact label={t('fee')} value={t(failure ? 'tk_missing' : 'prop_preparing')} />}
+        {review && totals ? <Fact label={t('fee')} value={money.amount(review.feeSats, BITCOIN)} detail={money.euroShort(review.feeSats, BITCOIN)} /> : <Fact label={t('fee')} value={t(failure ? 'tk_missing' : 'copy_sendingPill')} />}
         {review && review.carrierSats !== '0' ? <Fact label={t('review_carrier')} value={money.amount(review.carrierSats, BITCOIN)} detail={money.euroShort(review.carrierSats, BITCOIN)} /> : null}
         {totals ? <Fact strong label={t(isBitcoin ? 'review_total' : 'review_totalBitcoin')} value={money.amount(totals.satsOut, BITCOIN)} detail={money.euroShort(totals.satsOut, BITCOIN)} /> : null}
         {totals && totals.assetLeft !== null && review ? <Fact label={t('review_left')} value={money.amount(totals.assetLeft, review.asset)} detail={money.euroShort(totals.assetLeft, review.asset)} /> : null}
