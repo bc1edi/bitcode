@@ -592,7 +592,7 @@ dialog.plan { width: min(860px, 92vw); }
 .todocard { display: grid; gap: 4px; margin: 8px 0; }
 .reasoning { margin: 6px 0; color: var(--mutedStrong); } .reasoning summary { cursor: pointer; font-size: 12.5px; }
 html.mini .sidebar, html.mini .panel, html.mini .topbar .satrow, html.mini .topbar .chip.opt { display: none !important; }
-html.mini .shell { grid-template-columns: 1fr !important; }
+html.mini .shell { grid-template-columns: minmax(0, 1fr) !important; } html.mini .center { grid-column: 1; }
 html.mini .home .sats4, html.mini .home .lockup { display: none; }
 .attachbtn.rec { color: var(--down); }
 html.mini .topbar > .ibtn { display: none; }
