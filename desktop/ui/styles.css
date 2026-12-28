@@ -83,7 +83,7 @@ button { cursor: pointer; }
 .col { font-size: calc(14.5px * var(--read)); max-width: calc(800px * var(--read)); margin: 0 auto; padding: 28px 24px 12px; display: flex; flex-direction: column; gap: calc(20px * var(--read)); }
 .m-user { align-self: flex-end; max-width: 80%; font-size: 1em; background: var(--userBubble); color: var(--ink); border-radius: 12px 12px 4px 12px; padding: 10px 14px; white-space: pre-wrap; overflow-wrap: anywhere; }
 .m-bot { color: var(--body); overflow-wrap: anywhere; line-height: 1.7; }
-.m-bot .who { display: flex; align-items: center; gap: 8px; font-size: .83em; color: var(--muted); margin-bottom: 4px; }
+.m-bot .who { display: flex; align-items: center; gap: 8px; font-size: .83em; color: var(--mutedStrong); margin-bottom: 4px; }
 .m-bot.live { opacity: .9; }
 .m-tools { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; font-size: .83em; color: var(--mutedStrong); }
 .m-tools .toolnames { display: flex; flex-wrap: wrap; gap: 4px 14px; }
