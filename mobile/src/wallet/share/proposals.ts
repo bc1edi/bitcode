@@ -8,6 +8,8 @@ import type { SavedShareStore } from './saved.ts';
 
 /** After this long a refresh of the wallet would show a payment that had left. Measured by the clock that the user cannot move. */
 const PROOF_MS = 5 * 60_000;
+/** From then on the user can close a payment in doubt on the computer, which can propose another. */
+const DOUBT_MS = 60 * 60_000;
 /** These depend on the proposal alone, so trying again cannot help. */
 const HOPELESS: WalletErrorCode[] = [
   'DESTINATION_INVALID', 'WRONG_NETWORK', 'ASSET_UNKNOWN', 'ASSET_MISMATCH', 'AMOUNT_INVALID', 'AMOUNT_TOO_SMALL', 'REQUEST_EXPIRED', 'REVIEW_MISMATCH',
@@ -78,17 +80,30 @@ export function createProposals(
   const find = (proposalId: string): ProposalRecord | null => records.get()?.proposals.find((record) => record.proposalId === proposalId) ?? null;
   const isBusy = (record: ProposalRecord): boolean => live?.proposalId === record.proposalId && live.step !== 'idle';
 
-  function setLive(change: Partial<Live>): void {
-    if (live) live = { ...live, ...change };
+  function setLive({ proposalId }: ProposalRecord, change: Partial<Live>): void {
+    if (live?.proposalId === proposalId) live = { ...live, ...change };
     onChange();
+  }
+
+  /** The payment that has to end before another one can be shown. */
+  function unfinished(): ProposalRecord | null {
+    const isInDoubt = ({ phase, outcome, isOrphan, at }: ProposalRecord): boolean =>
+      !isOrphan && (phase === 'handed' || outcome?.state === 'uncertain') && link.now() - at < DOUBT_MS;
+    return records.get()?.proposals.find((record) => isBusy(record) || isInDoubt(record)) ?? null;
+  }
+
+  function readPostponed(): void {
+    if (isReadDue) void reader.run();
   }
 
   function close(record: ProposalRecord, outcome: ProposalOutcome | null): Promise<boolean> {
     controller.discard(record.proposalId);
     Object.assign(record, { phase: 'closed', outcome, reported: outcome === null || record.isOrphan, at: link.now() });
-    if (live?.proposalId === record.proposalId) setLive({ step: 'idle' });
-    else onChange();
-    return records.save().finally(() => void reporter.run());
+    setLive(record, { step: 'idle' });
+    return records.save().finally(() => {
+      void reporter.run();
+      readPostponed();
+    });
   }
 
   function add(received: Pick<ReceivedProposal, 'proposalId' | 'chatName' | 'payment'>): ProposalRecord {
@@ -132,6 +147,12 @@ export function createProposals(
     const [listed] = result.value.proposals;
     const parsed = listed === undefined ? null : parseProposal(listed);
     const listedId = parsed ? (parsed.ok ? parsed.proposal.proposalId : parsed.proposalId) : null;
+    const current = unfinished();
+    if (current && listedId !== null && listedId !== current.proposalId) {
+      isReadDue = true;
+      if (!isBusy(current)) reader.runIn(Math.max(0, current.at + DOUBT_MS - link.now()));
+      return;
+    }
     // What the computer no longer lists cannot be signed any more.
     for (const record of records.get()?.proposals ?? []) {
       if (record.proposalId !== listedId && (record.phase === 'open' || record.phase === 'signing') && !isBusy(record)) await close(record, null);
@@ -220,7 +241,7 @@ export function createProposals(
     const record = actionable();
     if (!record) return;
     const { assetId, amount, destination } = record.payment;
-    setLive({ failure: null, wasRefusedByWallet: null });
+    setLive(record, { failure: null, wasRefusedByWallet: null });
     await controller.prepare({ assetId: assetId as AssetInfo['id'], amount, destination, feeRate }, record.proposalId);
     const { send, sendOwner, sendError } = controller.getState();
     if (sendOwner !== record.proposalId || record.phase === 'closed') return;
@@ -229,7 +250,7 @@ export function createProposals(
       return;
     }
     if (send.step !== 'idle' || !sendError) return;
-    setLive({ failure: sendError, wasRefusedByWallet: failureCodeOf(sendError) });
+    setLive(record, { failure: sendError, wasRefusedByWallet: failureCodeOf(sendError) });
     if (HOPELESS.includes(sendError)) await close(record, { state: 'failed', code: failureCodeOf(sendError) });
   }
 
@@ -241,9 +262,13 @@ export function createProposals(
     const record = actionable();
     const { send, sendOwner } = controller.getState();
     if (!record || send.step !== 'review' || sendOwner !== record.proposalId) return;
-    const { review } = send;
-    setLive({ step: 'asking', failure: null });
-    const stopWith = (failure: string) => setLive({ step: 'idle', failure });
+    await sign(record, send.review);
+    readPostponed();
+  }
+
+  async function sign(record: ProposalRecord, review: SendReview): Promise<void> {
+    setLive(record, { step: 'asking', failure: null });
+    const stopWith = (failure: string) => setLive(record, { step: 'idle', failure });
 
     record.phase = 'signing';
     record.at = link.now();
@@ -256,7 +281,7 @@ export function createProposals(
       else if (isLate()) expire();
       return;
     }
-    if (record.phase !== 'signing') return setLive({ step: 'idle' });
+    if (record.phase !== 'signing') return setLive(record, { step: 'idle' });
     // Turned off while the computer was answering: that is a no, and it comes before the signature.
     if (!saved.get().proposals) {
       await close(record, { state: 'rejected' });
@@ -270,7 +295,7 @@ export function createProposals(
     const payment = { txid: review.txid, assetId, amount, destination, at: link.now() };
     Object.assign(record, { phase: 'handed', txid: review.txid, at: payment.at });
     records.get()?.payments.push(payment);
-    setLive({ step: 'signing' });
+    setLive(record, { step: 'signing' });
     if (!(await records.save())) {
       // The old note may be the one on the phone, so this one goes back to it.
       Object.assign(record, { phase: 'signing', txid: null });
@@ -280,7 +305,7 @@ export function createProposals(
     const end = (await controller.confirm(record.proposalId)) ?? { state: 'failed' as const, code: 'REVIEW_NOT_FOUND' as const };
     if (end.state === 'failed') dropPayment(review.txid);
     await close(record, outcomeOf(end));
-    if (end.state === 'failed') setLive({ failure: end.code });
+    if (end.state === 'failed') setLive(record, { failure: end.code });
     controller.discard(record.proposalId);
     controller.dismiss(record.proposalId);
   }
