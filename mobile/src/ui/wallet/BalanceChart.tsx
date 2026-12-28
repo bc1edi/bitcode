@@ -47,10 +47,11 @@ function shortDate(time: number, now: number, locale: Locale): string {
 export type BalanceChartProps = {
   asset: AssetInfo;
   points: readonly HistoryPoint[];
+  walletId?: string | null;
 };
 
 /** Compact step chart with orange dotted light, real-time spacing, scrubbing, and TalkBack support. */
-export function BalanceChart({ asset, points }: BalanceChartProps) {
+export function BalanceChart({ asset, points, walletId = null }: BalanceChartProps) {
   const t = useWalletText();
   const locale = useLocale();
   const theme = useTheme();
@@ -66,7 +67,14 @@ export function BalanceChart({ asset, points }: BalanceChartProps) {
   const startActiveRef = useRef<number | null>(null);
   const xsRef = useRef<number[]>([]);
   const activeRef = useRef<number | null>(null);
-  activeRef.current = active;
+  const lastIndex = points.length - 1;
+  const safeActive = active !== null && active <= lastIndex ? active : null;
+  const shownIndex = safeActive ?? lastIndex;
+  activeRef.current = safeActive;
+
+  useEffect(() => {
+    if (active !== null && active > lastIndex) setActive(null);
+  }, [active, lastIndex]);
 
   useEffect(() => {
     let mounted = true;
@@ -81,15 +89,18 @@ export function BalanceChart({ asset, points }: BalanceChartProps) {
     };
   }, []);
 
+  const hasWidth = width > 0;
+  const playKey = `${walletId ?? ''}:${asset.id}`;
+
   useEffect(() => {
-    if (isReduced !== false || width <= 0 || playedAssets.has(asset.id)) {
+    if (isReduced !== false || !hasWidth || playedAssets.has(playKey)) {
       if (isReduced) {
         sweepProgress.stopAnimation();
         setSweeping(false);
       }
       return;
     }
-    playedAssets.add(asset.id);
+    playedAssets.add(playKey);
     sweepProgress.setValue(0);
     setSweeping(true);
     const animation = Animated.timing(sweepProgress, {
@@ -101,12 +112,12 @@ export function BalanceChart({ asset, points }: BalanceChartProps) {
     animation.start(({ finished }) => {
       if (finished) setSweeping(false);
     });
-    return () => animation.stop();
-  }, [asset.id, isReduced, sweepProgress, width]);
+    return () => {
+      animation.stop();
+      setSweeping(false);
+    };
+  }, [hasWidth, isReduced, playKey, sweepProgress]);
 
-  const lastIndex = points.length - 1;
-  const safeActive = active !== null && active <= lastIndex ? active : null;
-  const shownIndex = safeActive ?? lastIndex;
   const base = PLOT_HEIGHT - PLOT_BOTTOM;
 
   const geometry = useMemo(() => {
@@ -177,10 +188,13 @@ export function BalanceChart({ asset, points }: BalanceChartProps) {
       });
 
   const onAccessibilityAction = (event: AccessibilityActionEvent) => {
-    const current = activeRef.current ?? lastIndex;
+    const raw = activeRef.current;
+    const bounded = raw !== null && raw <= lastIndex ? raw : null;
+    activeRef.current = bounded;
+    const current = bounded ?? lastIndex;
     const next =
       event.nativeEvent.actionName === 'increment'
-        ? activeRef.current === null
+        ? bounded === null
           ? lastIndex
           : Math.min(lastIndex, current + 1)
         : event.nativeEvent.actionName === 'decrement'

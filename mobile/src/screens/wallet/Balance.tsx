@@ -83,7 +83,7 @@ export default function Balance({ onReceive, onSend, onMovements, onMovement, on
             const history = loaded
               ? confirmedAssetHistory(balance, movements, { error, verifiedTokens, assetsMissing: status.assetsMissing })
               : null;
-            return <AssetRow key={balance.asset.id} balance={balance} history={history} />;
+            return <AssetRow key={balance.asset.id} balance={balance} history={history} walletId={status.walletId} />;
           })}
         </Group>
       ) : state.error ? null : (
@@ -147,7 +147,7 @@ export default function Balance({ onReceive, onSend, onMovements, onMovement, on
   );
 }
 
-function AssetRow({ balance, history }: { balance: AssetBalance; history: ReturnType<typeof confirmedAssetHistory> }) {
+function AssetRow({ balance, history, walletId }: { balance: AssetBalance; history: ReturnType<typeof confirmedAssetHistory>; walletId: string | null }) {
   const t = useWalletText();
   const theme = useTheme();
   const money = useMoney();
@@ -192,7 +192,7 @@ function AssetRow({ balance, history }: { balance: AssetBalance; history: Return
           {isBitcoin ? null : <VerifyButton asset={asset} />}
         </View>
       </View>
-      {history ? <BalanceChart asset={asset} points={history} /> : null}
+      {history ? <BalanceChart asset={asset} points={history} walletId={walletId} /> : null}
     </View>
   );
 }
