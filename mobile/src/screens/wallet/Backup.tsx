@@ -18,8 +18,9 @@ import { useWallet } from '../../ui/wallet/WalletProvider';
 import { useWalletShare } from '../../ui/wallet/WalletShareProvider';
 import { WalletScreen } from '../../ui/wallet/WalletScreen';
 import { backupReminder, latestCopy } from '../../wallet/backupReminder.ts';
+import ComputerCopy, { type ComputerCopyProps } from './ComputerCopy';
 
-export type BackupProps = { onBack(): void };
+export type BackupProps = ComputerCopyProps;
 
 const TEXTS = {
   never: { pill: 'backup_never', title: 'backup_neverTitle' },
@@ -27,7 +28,12 @@ const TEXTS = {
   current: { pill: 'backup_current', title: 'backup_currentTitle' },
 } as const;
 
-export default function Backup({ onBack }: BackupProps) {
+/** With the automatic copies on, the one on the computer comes first. */
+export default function Backup(props: BackupProps) {
+  return useWalletShare().state.copies.on ? <ComputerCopy {...props} /> : <FileCopy onBack={props.onBack} />;
+}
+
+function FileCopy({ onBack }: Pick<BackupProps, 'onBack'>) {
   const t = useWalletText();
   const locale = useLocale();
   const money = useMoney();
