@@ -44,6 +44,8 @@ export type ProposalView = Omit<ProposedPayment, 'reason'> & {
   failure: string | null;
   /** Null with the step `closed` when the computer withdrew it. */
   outcome: ProposalOutcome | null;
+  /** The computer has been told the outcome, or can no longer take it. */
+  reported: boolean;
 };
 
 type Live = { proposalId: string; deadline: number; expiresAt: number; step: 'idle' | 'asking' | 'signing'; failure: string | null; wasRefusedByWallet: FailureCode | null };
@@ -194,6 +196,7 @@ export function createProposals(
       // A newer outcome found meanwhile has to be told too.
       if (record.outcome === outcome) {
         record.reported = true;
+        onChange();
         await records.save();
       }
     }
@@ -341,6 +344,7 @@ export function createProposals(
       review: isOurs && 'review' in send && send.step !== 'reserve' ? send.review : null,
       failure: live.failure,
       outcome: record.outcome,
+      reported: record.reported,
     };
   }
 
