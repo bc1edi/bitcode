@@ -608,6 +608,7 @@ html.mini .sidebar, html.mini .panel, html.mini .topbar .satrow, html.mini .topb
 html.mini .shell { grid-template-columns: minmax(0, 1fr) !important; } html.mini .center { grid-column: 1; }
 html.mini .home .sats4, html.mini .home .lockup { display: none; }
 .attachbtn.rec { color: var(--down); }
+.dictation { display: inline-flex; align-items: center; gap: 6px; } .dictation:empty { display: none; }
 html.mini .topbar > .ibtn { display: none; }
 .rdialog { width: min(1000px, 94vw); } .rterm { height: 60vh; background: var(--canvas); border-radius: 8px; padding: 6px; }
 
