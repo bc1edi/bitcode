@@ -24,8 +24,7 @@ class TokenCatalogTest {
 
   @Test fun `without a server or a saved list the current USDT is offered`() {
     assertEquals(listOf(tokenInfo), catalog.receivable())
-    assertEquals("USDT", catalog.find(OLD_USDT)?.ticker)
-    assertEquals(6, catalog.find(OLD_USDT)?.precision)
+    assertNull(catalog.find(OLD_USDT))
     assertNull(catalog.find(NAMESAKE))
   }
 
@@ -65,7 +64,8 @@ class TokenCatalogTest {
     assertEquals(listOf(tokenInfo, impostor.copy(source = AssetInfo.UNKNOWN)), catalog.receivable())
     assertEquals(AssetInfo.UNKNOWN, catalog.find(NAMESAKE)?.source)
     assertFalse(catalog.isRecognised(NAMESAKE))
-    assertTrue(listOf(TOKEN, OLD_USDT).all(catalog::isRecognised))
+    assertFalse(catalog.isRecognised(OLD_USDT))
+    assertTrue(catalog.isRecognised(TOKEN))
   }
 
   @Test fun `a damaged file is written again`() {
