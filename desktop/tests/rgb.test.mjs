@@ -62,6 +62,22 @@ test('rgb profile is refused when the node reports mainnet', async () => {
   } finally { c.shutdown(); }
 });
 
+test('settings show the warnings of the MCP server and the worker knows which tools come from it', async () => {
+  const node = fakeNode('SignetCustom'), warnings = [{ code: 'MCP_TOOLS_EXCLUDED', message: 'one left out' }];
+  const { tools } = await node.rgbMcpTools();
+  const { c, root, workers } = setup({ config: rgbConfig, ...node, rgbMcpTools: async () => ({ tools, servers: [{ name: 'kaleido', ok: true, warnings }] }) });
+  const shown = async () => (await c.invoke('library.list', {}, 'ui:1')).mcp.map(server => server.warnings);
+  try {
+    assert.deepEqual(await shown(), [[]]);
+    const { s } = await sessionIn(c, root);
+    await c.invoke('chat.submit', { sessionId: s.sessionId, text: '/profile rgb' }, 'ui:1');
+    await c.invoke('chat.submit', { sessionId: s.sessionId, text: 'balance' }, 'ui:1');
+    await until(() => workers.length);
+    assert.deepEqual(await shown(), [warnings]);
+    assert.ok(workers[0].sent[0].rgbTools.every(tool => tool.mcpServer === 'kaleido'));
+  } finally { c.shutdown(); }
+});
+
 test('rgb profile is refused when the node reports a network nobody recognises', async () => {
   const { c, root } = setup({ config: rgbConfig, ...fakeNode('Mutinynet2') });
   try {

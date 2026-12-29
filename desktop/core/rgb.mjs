@@ -42,6 +42,7 @@ const NOT_READY = {
 
 export function createRgb({ config, fetchImpl = fetch, mcpToolsImpl = mcpTools, wdkAccountImpl = wdkAccount,
   kaleidoHome = path.join(os.homedir(), '.kaleido'), kaleidoBin = () => kaleidoBinary(), financeRoot = null, comparisons, emit = () => {} } = {}) {
+  let lastReport = null; // what mcpTools said of the RGB server at the last connection
   let connection = null; // { key, opened } shared by all runs, opened on first use and again when the configuration changes
 
   // A copy: the operation that reads it keeps one node even if the configuration changes meanwhile.
@@ -91,6 +92,7 @@ export function createRgb({ config, fetchImpl = fetch, mcpToolsImpl = mcpTools, 
     const { name, server } = node, cfg = { ...node.cfg, mcp: { [name]: server } };
     const { tools: listed, servers, close } = await mcpToolsImpl(cfg);
     const report = servers?.find(s => s.name === name);
+    lastReport = report || null;
     if (report && !report.ok) throw fail('RGB_UNAVAILABLE', `RGB MCP server failed: ${report.error}`);
     const calls = new Set();
     const raw = listed.map(tool => ({ ...tool, run: (...args) => {
@@ -154,7 +156,7 @@ export function createRgb({ config, fetchImpl = fetch, mcpToolsImpl = mcpTools, 
     const env = await verify();
     if (env.environment !== 'test') throw fail('POLICY_DENIED', `RGB node reports ${env.reported}; only test networks are allowed in the app`);
     const list = await tools();
-    return { env, schemas: list.map(({ name, description, parameters, mutating, financial }) => ({ name, description, parameters, mutating, financial: !!financial })) };
+    return { env, schemas: list.map(({ name, mcpServer, description, parameters, mutating, financial }) => ({ name, mcpServer, description, parameters, mutating, financial: !!financial })) };
   }
 
   async function tool(name) {
@@ -234,5 +236,7 @@ export function createRgb({ config, fetchImpl = fetch, mcpToolsImpl = mcpTools, 
     return { command };
   }
 
-  return { verify, prepare, tool, railMcp, receive, overview, nodes, fix };
+  const mcpWarnings = name => (lastReport?.name === name && lastReport.warnings) || [];
+
+  return { verify, prepare, tool, railMcp, receive, overview, nodes, fix, mcpWarnings };
 }
