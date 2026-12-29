@@ -1173,6 +1173,7 @@ html.mini .ksplit { display: none; }
 .walert b { display: block; color: var(--ink); font-weight: 600; }
 .walert p { margin: 2px 0 0; font-size: 13.5px; line-height: 1.5; overflow-wrap: anywhere; }
 .walert .wbtns { margin-top: 12px; }
+.alertlist { display: grid; gap: 10px; }
 .wkeys { display: flex; align-items: center; gap: 12px; padding: 14px 16px; font-size: 13px; line-height: 1.45; color: var(--body); }
 * + .wkeys { border-top: 1px solid var(--hairline); }
 .wkeys b { color: var(--ink); font-weight: 600; }

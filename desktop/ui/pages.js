@@ -1,7 +1,7 @@
 // Full pages: activity and settings.
 import { t, setLang } from './i18n.js';
 import { SAT_MOTION_MODES, getSatMotionMode, sat, setSatMotionMode } from './marks.js';
-import { retheme } from './app.js';
+import { alertsView, retheme } from './app.js';
 import { loadModels, modelLocality, openModelDialog } from './composer.js';
 import { openSession, refreshGit, refreshStatus, selectProject } from './data.js';
 import { $, api, applyTheme, confirmAction, fill, guard, h, project, satName, toast } from './dom.js';
@@ -133,6 +133,7 @@ export function settingsPage() {
     h('div', { class: 'form' },
       h('label', {}, t('wb_notifyRuns')), h('input', { type: 'checkbox', checked: st.notifyRuns !== false, onChange: set('notifyRuns') }),
       h('label', {}, t('wb_notifyApprovals')), h('input', { type: 'checkbox', checked: st.notifyApprovals !== false, onChange: set('notifyApprovals') })),
+    alertsView.settingsForm(),
     h('div', { class: 'section' }, t('wb_snippets')),
     h('p', { class: 'status' }, t('wb_snippetsHint')),
     (st.snippets || []).length ? h('table', { class: 'list' }, st.snippets.map(x => h('tr', {}, h('td', { class: 'num' }, `#${x.name}`), h('td', {}, x.text.slice(0, 120)),

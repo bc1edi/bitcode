@@ -3,7 +3,7 @@ import { t } from './i18n.js';
 import { logo, sat } from './marks.js';
 import { icon } from './icons.js';
 import { word } from '../../src/work-meter.mjs';
-import { wb } from './app.js';
+import { alertsView, wb } from './app.js';
 import { loadSessions, openSession } from './data.js';
 import { $, activeRun, ago, api, confirmAction, fill, fmt, guard, h, toast } from './dom.js';
 import { closeDialog, removeAfterClose } from './kit/overlays.js';
@@ -154,6 +154,7 @@ export function renderSidebar() {
       action('wallet', t('wa_title'), () => openView('wallet'), { on: S.view === 'wallet' }),
       action('server', t('nd_title'), () => openView('node'), { on: S.view === 'node' }),
       action('activity', t('activity'), () => { S.view = 'activity'; renderShell(); }, { on: S.view === 'activity', badge: S.pending.length || null }),
+      alertsView.count() ? action('bell', t('al_title'), alertsView.open, { badge: alertsView.count() }) : null,
       // Less frequent pages stay one click away under "More" (and in the Ctrl+P palette), so the sidebar leads with chats.
       action(moreOpen ? 'chevronDown' : 'chevronRight', t('moreL'), toggleMore, { on: !moreOpen && MORE_VIEWS.includes(S.view) }),
       moreOpen ? h('div', { class: 'smore' },

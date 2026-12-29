@@ -3,12 +3,15 @@
 import { oneDark } from '@codemirror/theme-one-dark';
 import { t, setLang, errorText } from './i18n.js';
 import { icon } from './icons.js';
+import { createAlerts } from './alerts.js';
+import { closeButton } from './kit/actions.js';
+import { closeDialog, showPanel } from './kit/overlays.js';
 import { createNodesView } from './nodes.js';
 import { createFinanceView, viewName } from './finance.js';
 import { createWorkbench } from './workbench.js';
 import { renderComposer, resetHistory } from './composer.js';
 import { loadAll, loadSessions, openSession, refreshGit, refreshStatus, selectProject } from './data.js';
-import { $, ago, api, applyTheme, fill, fmtTime, guard, h, isDark, project, toast, wlang } from './dom.js';
+import { $, ago, api, applyTheme, fill, fmtTime, guard, h, isDark, project, satName, toast, wlang } from './dom.js';
 import { diffPre, openDiff, openFile, themeSlot } from './editor.js';
 import { panelLabel } from './panel.js';
 import { resumePairing } from './phones.js';
@@ -16,7 +19,7 @@ import { refreshProposals } from './proposals.js';
 import { md, showShortcuts, copyText, runInTerminal } from './reading.js';
 import { goHome, openFolder, openView, renderCenter, renderShell } from './shell.js';
 import { renderSidebar } from './sidebar.js';
-import { S } from './state.js';
+import { S, SATS } from './state.js';
 import { openRgbFixTerminal, term, termTheme } from './terminal.js';
 import './events.js';
 
@@ -38,6 +41,9 @@ export const wb = createWorkbench({ S, h, fill, api, toast, guard, t, icon, md, 
 export const nodeView = createNodesView({ h, api, guard, toast, copyText, runInTerminal, assist: async text => { S.agent = 'merkle'; if (S.sessionId) await api('session.update', { sessionId: S.sessionId, satId: 'merkle' }); S.view = 'chat'; S.draft = text; renderShell(); } });
 export const finView = createFinanceView({ h, api, toast, guard, t, icon, errorText, copyText, nodeView, language: wlang, showsEuro: () => S.settings?.showEuro !== false, openFixTerminal: openRgbFixTerminal, onTokenChange: () => refreshProposals(),
   currentView: () => viewName(S.view), showView: view => { S.view = view; renderShell(); }, openRemote: () => { S.remote = undefined; openView('remote'); }, rerender: renderCenter });
+export const alertsView = createAlerts({ h, fill, t, api, guard, icon, showPanel, closeButton, closeDialog, satName, time: fmtTime, sats: SATS,
+  actions: { openView, openChat: async id => { await openSession(id); renderShell(); } },
+  onChange: renderSidebar, onSettings: () => { if (S.view === 'settings') renderCenter(); } });
 // ---------- boot ----------
 export function retheme() {
   for (const tab of S.tabs) tab.view?.dispatch({ effects: themeSlot.reconfigure(isDark() ? oneDark : []) });
@@ -64,5 +70,6 @@ export function retheme() {
     renderShell();
     guard(resumePairing)();
     refreshProposals();
+    guard(alertsView.load)();
   } catch (e) { fill($('app'), h('div', { class: 'page' }, h('h1', {}, 'bitcode'), h('p', {}, errorText(e)))); }
 })();
