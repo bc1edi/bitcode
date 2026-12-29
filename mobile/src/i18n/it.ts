@@ -105,6 +105,7 @@ export const it = {
   chat_unavailableBody: 'Eliminata, archiviata o con progetto chiuso su Desktop.',
   chat_failed: 'Non riesco ad aprire la chat',
   chat_bottom: 'Vai in fondo',
+  chat_expand: 'Espandi · altri {n} caratteri',
   showAll: 'Mostra tutto',
   showLess: 'Riduci',
   showLines: 'Mostra tutte le righe ({n})',

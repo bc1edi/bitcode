@@ -1,3 +1,4 @@
+import { streamPreview } from '../../core/streamPreview.ts';
 import type { Message, OpenChat, QueuedMessage, RunOutcome } from '../../core/types.ts';
 import { parseMarkdown, type Block } from '../../ui/markdown/parse.ts';
 
@@ -8,6 +9,7 @@ export type ChatRow =
   | { key: string; kind: 'author'; copyText: string | null }
   | { key: string; kind: 'block'; block: Block }
   | { key: string; kind: 'cut' }
+  | { key: string; kind: 'more'; runId: string; hidden: number }
   | { key: string; kind: 'outcome'; outcome: Exclude<RunOutcome, 'success'> }
   | { key: string; kind: 'queued'; message: QueuedMessage; note: QueueNote };
 
@@ -46,6 +48,29 @@ function messageRows(key: string, { role, text, truncated }: Message, isPartial 
     ...blocks.map((block, index): ChatRow => ({ key: `${key}-${index}`, kind: 'block', block })),
     ...cut,
   ];
+}
+
+type Built = { key: string; rows: ChatRow[] };
+const finished = new WeakMap<Message, Built>();
+
+/** The same row objects for a message that did not change, so the list does not draw it again. */
+function finishedRows(key: string, message: Message) {
+  const known = finished.get(message);
+  if (known?.key === key) return known.rows;
+  const rows = messageRows(key, message);
+  finished.set(message, { key, rows });
+  return rows;
+}
+
+let writtenHead: (Built & { text: string }) | null = null;
+
+/** A long answer keeps the rows of its head while the text after it grows. */
+function partialRows(key: string, partial: NonNullable<OpenChat['partial']>, expandedRunId: string | null): ChatRow[] {
+  const { text, hidden } = streamPreview(partial.text, partial.runId === expandedRunId);
+  if (writtenHead?.key !== key || writtenHead.text !== text) writtenHead = { key, text, rows: messageRows(key, { role: 'assistant', text, truncated: false }, true) };
+  const more: ChatRow[] = hidden ? [{ key: `${key}-more`, kind: 'more', runId: partial.runId, hidden }] : [];
+  const cut: ChatRow[] = partial.truncated ? [{ key: `${key}-cut`, kind: 'cut' }] : [];
+  return [...writtenHead.rows, ...more, ...cut];
 }
 
 /** The messages on show and the number of the first one, from which the keys of the rows come. */
@@ -91,10 +116,16 @@ export function startIndex(rows: ChatRow[], key: string | null): number {
  * One row for each block, so a very long answer is virtualized too.
  * The answer being written has the key of the message it will become: the list keeps its place when it ends.
  */
-export function chatRows({ chat, messages, hasOlder, queue }: Omit<OpenChat, 'partial' | 'stale'>, partial: OpenChat['partial'], isConnected: boolean, first = 0): ChatRow[] {
+export function chatRows(
+  { chat, messages, hasOlder, queue }: Omit<OpenChat, 'partial' | 'stale'>,
+  partial: OpenChat['partial'],
+  isConnected: boolean,
+  first = 0,
+  expandedRunId: string | null = null,
+): ChatRow[] {
   const rows: ChatRow[] = hasOlder ? [{ key: 'older', kind: 'older' }] : [];
-  messages.forEach((message, index) => isReadable(message) && rows.push(...messageRows(`m${first + index}`, message)));
-  if (partial?.text) rows.push(...messageRows(`m${first + messages.length}`, { role: 'assistant', text: partial.text, truncated: partial.truncated }, true));
+  messages.forEach((message, index) => isReadable(message) && rows.push(...finishedRows(`m${first + index}`, message)));
+  if (partial?.text) rows.push(...partialRows(`m${first + messages.length}`, partial, expandedRunId));
   const outcome = chat.state === 'idle' && messages.length > 0 ? chat.lastRun?.outcome : undefined;
   if (isShown(outcome)) rows.push({ key: 'outcome', kind: 'outcome', outcome });
   queue.forEach((message, index) => rows.push({ key: message.requestId, kind: 'queued', message, note: queueNote({ chat, queue }, index, isConnected) }));
