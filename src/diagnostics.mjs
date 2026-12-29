@@ -3,7 +3,7 @@ import path from "node:path";
 import { cdkCliPath } from "./cashu/wallet.mjs";
 import { wavedBinPath, wavecliBinPath } from "./wavelength/daemon.mjs";
 import { bubblewrapStatus } from "./permissions.mjs";
-import { resolveModel } from "./config.mjs";
+import { allProviders, resolveModel } from "./config.mjs";
 import { isLocalProvider } from "./local-models.mjs";
 import { recommendLocalModel } from "./local-evals.mjs";
 import { formatModelCapabilities, modelCapabilities } from "./model-catalog.mjs";
@@ -21,6 +21,16 @@ export function dependencyReport(config = {}) {
     { name: "wavecli", path: executable(wavecliBinPath()), purpose: "Wavelength MCP; npm run build:wavelength" },
     { name: "waved", path: executable(wavedBinPath()), purpose: "Wavelength daemon; npm run build:wavelength" },
   ];
+}
+
+// `savedKey` finds the keys a surface keeps outside the configuration.
+export function providerReport(config = {}, { savedKey = () => undefined } = {}) {
+  return Object.entries(allProviders(config)).map(([name, provider]) => ({
+    name,
+    api: provider.api,
+    local: isLocalProvider(provider),
+    hasKey: Boolean(savedKey(name) || (provider.keyEnv && process.env[provider.keyEnv]) || provider.apiKey),
+  }));
 }
 
 // Hardware-tiered local model recommendation for `bitcode doctor`.

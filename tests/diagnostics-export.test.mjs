@@ -1,8 +1,17 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { execFile } from "node:child_process";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, statSync, symlinkSync, writeFileSync } from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { promisify } from "node:util";
+import { parseArgs } from "../src/cli.mjs";
 import { buildDiagnosticsBundle, knownSecretsIn, redactDiagnosticValue, serializeDiagnostics } from "../src/diagnostics-export.mjs";
-import { ENCODINGS, ORDINARY, piecesOf, secretShapes } from "./diagnostics-secrets.mjs";
+import { ENCODINGS, ORDINARY, piecesOf, randomSource, secretShapes } from "./diagnostics-secrets.mjs";
 
+const run = promisify(execFile);
+const entry = fileURLToPath(new URL("../bitcode.mjs", import.meta.url));
 const SEEDS = Array.from({ length: 25 }, (_, index) => index + 1);
 
 function assertHidden(output, secret, label) {
@@ -106,4 +115,60 @@ test("useful facts stay readable", () => {
   assert.equal(bundle.mcpServers[0].excludedTools, 1);
   assert.deepEqual(bundle.recentErrors, [{ code: "HTTP_401", status: 401, count: 2 }]);
   assert.doesNotMatch(serializeDiagnostics(bundle), /mine\.mjs|pay_now|10\.0\.0\.5|\/usr\/bin/);
+});
+
+test("--export belongs to doctor and takes an optional file or -", () => {
+  assert.equal(parseArgs(["doctor", "--export"]).exportTo, "");
+  assert.equal(parseArgs(["doctor", "--export", "-"]).exportTo, "-");
+  assert.equal(parseArgs(["doctor", "--export", "a.json", "--json"]).exportTo, "a.json");
+  assert.equal(parseArgs(["doctor", "--export", "--json"]).exportTo, "");
+  assert.throws(() => parseArgs(["tools", "--export"]), /doctor --export/);
+});
+
+test("doctor --export writes a private file, prints with - and refuses existing files and symlinks", async () => {
+  const cwd = mkdtempSync(path.join(os.tmpdir(), "bc-diagnostics-")), home = path.join(cwd, "state"), project = path.join(cwd, "Secret Project");
+  mkdirSync(path.join(home, "plugins"), { recursive: true }); mkdirSync(project);
+  const pick = randomSource(99), short = pick("abcdefghij", 10);
+  const shapes = secretShapes(99);
+  writeFileSync(path.join(home, "plugins", "alice-private.mjs"), `throw new Error("${shapes.shortKey.text}");`);
+  writeFileSync(path.join(home, "config.json"), JSON.stringify({
+    model: `cloud//home/alice/models/${short}.gguf`,
+    providers: { cloud: { api: "openai", baseURL: "https://alice:pw@cloud.example/v1", apiKey: short } },
+    lightning: { macaroon: shapes.hexSecret.text },
+    mcp: {
+      broken: { command: path.join(cwd, shapes.words12.text), args: ["--token", short], env: { SERVICE_TOKEN: short } },
+      [shapes.words12.text]: { enabled: false }, [shapes.segwit.text]: { enabled: false }, [short]: { enabled: false },
+    },
+  }));
+  const env = { ...process.env, BITCODE_HOME: home, NO_COLOR: "1" };
+  delete env.BITCODE_MODEL;
+  const doctor = (...args) => run(process.execPath, [entry, "doctor", "--export", ...args], { env, cwd: project, timeout: 20000 });
+  const assertSafe = text => {
+    for (const secret of [short, shapes.shortKey.text, shapes.hexSecret.text, shapes.words12.text, shapes.segwit.text, "alice", "Secret Project", os.homedir()]) assert.ok(!text.includes(secret), secret);
+  };
+
+  const { stdout } = await doctor();
+  const [name] = readdirSync(project), file = path.join(project, name);
+  assert.match(name, /^bitcode-diagnostics-[\dTZ-]+\.json$/);
+  assert.ok(stdout.includes(name));
+  assert.equal(statSync(file).mode & 0o777, 0o600);
+  const saved = readFileSync(file, "utf8"), bundle = JSON.parse(saved);
+  assertSafe(saved);
+  assert.equal(bundle.schema, "bitcode.diagnostics.v1");
+  assert.equal(bundle.app.surface, "cli");
+  assert.equal(bundle.app.network, "signet");
+  assert.deepEqual(bundle.plugins, { loaded: 0, failed: 1 });
+  assert.equal(bundle.mcpServers.find(server => server.name === "broken").errorCode, "ENOENT");
+
+  const printed = (await doctor("-")).stdout;
+  assertSafe(printed);
+  assert.equal(JSON.parse(printed).schema, "bitcode.diagnostics.v1");
+  assert.equal(readdirSync(project).length, 1);
+
+  await assert.rejects(doctor(file), /already exists/);
+  assert.equal(readFileSync(file, "utf8"), saved);
+  const target = path.join(cwd, "elsewhere.json"), link = path.join(cwd, "link.json");
+  symlinkSync(target, link);
+  await assert.rejects(doctor(link), /already exists/);
+  assert.equal(existsSync(target), false);
 });

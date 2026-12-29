@@ -6,7 +6,7 @@ import { loadAgents } from "./agents.mjs";
 import { resolveNetwork } from "./bitcoin/network.mjs";
 import { closeCashuDaemons } from "./cashu/mint.mjs";
 import { attachCommand } from "./commands/attach.mjs";
-import { doctorLines, loadExtensions, printModels, resolveFallbacks, startupModel } from "./commands/doctor.mjs";
+import { doctorBundle, doctorLines, exportDiagnostics, loadExtensions, printModels, resolveFallbacks, startupModel } from "./commands/doctor.mjs";
 import { financeCommand, runFinanceOneShot, walletCommand } from "./commands/finance.mjs";
 import { SLASH_COMMANDS, cliHelp, helpText } from "./commands/help.mjs";
 import { oneShot } from "./commands/oneshot.mjs";
@@ -63,6 +63,7 @@ export function parseArgs(argv) {
       if (!Number.isSafeInteger(opts.maxSteps) || opts.maxSteps < 1) throw new Error("--max-steps must be a positive integer");
     } else if (a === "--continue") opts.resume = "latest";
     else if (a === "--resume") opts.resume = argv[i + 1] && !argv[i + 1].startsWith("-") ? argv[++i] : "latest";
+    else if (a === "--export") opts.exportTo = argv[i + 1] === "-" || (argv[i + 1] && !argv[i + 1].startsWith("-")) ? argv[++i] : "";
     else if (a === "-m" || a === "--model") opts.model = value(++i, a);
     else if (a === "-p" || a === "--print") { opts.print = true; opts.prompt = value(++i, a); }
     else if (a.startsWith("-")) throw new Error(`unknown option: ${a}`);
@@ -74,6 +75,7 @@ export function parseArgs(argv) {
   if (opts.command) opts.commandArgs = positionals;
   else if (!opts.prompt && positionals.length) opts.prompt = positionals.join(" ");
   if (opts.command === "login" && (positionals.length > 1 || opts.json || opts.prompt)) throw new Error("usage: bitcode login [provider]; enter the API key only at the prompt");
+  if (opts.exportTo !== undefined && opts.command !== "doctor") throw new Error("usage: bitcode doctor --export [file]");
   if (opts.json && !opts.prompt && !opts.command) throw new Error("--json requires a one-shot prompt or command");
   if (opts.sats && (opts.prompt || opts.print || opts.command || opts.finance || opts.json)) throw new Error("--sats requires interactive mode; omit one-shot prompts and commands");
   if (opts.noSession && opts.resume) throw new Error("--no-session cannot be combined with --resume or --continue");
@@ -142,6 +144,11 @@ export async function main(argv) {
       const tools = buildTools(config, { profile, workspaceRoot: root, sandbox: permissions.sandbox, localOnly: Boolean(config?.localOnly) });
       if (opts.command === "tools") return printData(tools.map(({ name, description, parameters, mutating }) => ({ name, description, parameters, mutating })), opts);
       if (opts.command === "mcp") return printData(ext.mcpServers, opts);
+      if (opts.exportTo !== undefined) {
+        const file = exportDiagnostics(doctorBundle(config, { toolCount: tools.length, ...ext }), opts.exportTo);
+        if (file) opts.json ? printData({ file }, opts) : out(`Diagnostics saved to ${file}`);
+        return;
+      }
       const lines = doctorLines(config, { toolCount: tools.length, ...ext });
       return opts.json
         ? printData({ version: VERSION, node: process.version, tools: tools.length, dependencies: dependencyReport(config), sandbox: sandboxReport(), ...ext }, opts)

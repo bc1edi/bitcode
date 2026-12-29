@@ -72,6 +72,7 @@ Usage:
   bitcode mcp                         inspect MCP connections
   bitcode config                     print the config file path
   bitcode doctor                     print a diagnostics report
+  bitcode doctor --export [file]     save a redacted diagnostics file to share (- prints it)
   bitcode desktop                    open the bitcode desktop app, if installed
   bitcode attach [list|<session-id>] attach to an active desktop session
   bitcode wallet seed                reveal the wallet's mnemonic (human only)
