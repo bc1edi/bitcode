@@ -11,7 +11,7 @@ import { createFinanceView, viewName } from './finance.js';
 import { createWorkbench } from './workbench.js';
 import { renderComposer, resetHistory } from './composer.js';
 import { loadAll, loadSessions, openSession, refreshGit, refreshStatus, selectProject } from './data.js';
-import { $, ago, api, applyTheme, confirmAction, fill, fmtTime, guard, h, isDark, project, satName, toast, wlang } from './dom.js';
+import { $, ago, api, applyTheme, confirmAction, fill, fmtTime, guard, h, isDark, isDialogOpen, project, satName, toast, wlang } from './dom.js';
 import { diffPre, openDiff, openFile, themeSlot } from './editor.js';
 import { createLinkOpener } from './links.js';
 import { panelLabel } from './panel.js';
@@ -48,7 +48,7 @@ export const alertsView = createAlerts({ h, fill, t, api, guard, icon, showPanel
   onChange: renderSidebar, onSettings: () => { if (S.view === 'settings') renderCenter(); } });
 // A form or a review already open in the Wallet stays as the user left it.
 const showWallet = () => { if (S.view !== 'wallet') openView('wallet'); };
-export const links = createLinkOpener({ api, t, toast, confirm: confirmAction, isDialogOpen: () => !!document.querySelector('dialog[open]'),
+export const links = createLinkOpener({ api, t, toast, confirm: confirmAction, isDialogOpen,
   showWallet, showReview: () => { showWallet(); return finView.showPendingReview(); }, showPhones: openRemote,
   hasChat: async id => { await loadSessions(); return S.sessions.some(({ sessionId }) => sessionId === id); }, openChat: async id => { await openSession(id); renderShell(); } });
 // ---------- boot ----------

@@ -2,7 +2,7 @@
 import { MAX_PNG_BYTES, MIN_CROP, boxBetween, centeredBox, isCrop, moveBox, resizeBox } from '../core/screen-ask.mjs';
 import { t, errorText } from './i18n.js';
 import { addAttachments } from './attachments.js';
-import { $, api, fill, fmt, guard, h, toast } from './dom.js';
+import { $, api, fill, fmt, guard, h, isDialogOpen, toast } from './dom.js';
 import { closeDialog, removeAfterClose } from './kit/overlays.js';
 import { renderShell } from './shell.js';
 import { S } from './state.js';
@@ -169,6 +169,8 @@ function showOverlay(captureId, bitmap) {
 
 async function load(captureId) {
   if (open?.captureId === captureId || expectedId === captureId) return;
+  // Attaching shows the chat, so an open question about another page keeps its place.
+  if (!open && isDialogOpen()) { await api('screen.cancel', { captureId }); return toast(t('sa_busy'), true); }
   expectedId = captureId; open?.close();
   try {
     const { png } = await api('screen.image', { captureId });
