@@ -1,6 +1,6 @@
 import { useLocales } from 'expo-localization';
 import { useMemo } from 'react';
-import { useBitcode } from '../core/context';
+import { useSettings } from '../core/context';
 import { translator } from './text.ts';
 import { shortMoment, type Locale } from './time.ts';
 
@@ -11,7 +11,7 @@ export { countdown } from './time.ts';
 const translators = { it: translator('it'), en: translator('en') };
 
 export function useLocale(): Locale {
-  const chosen = useBitcode().state.settings.language;
+  const chosen = useSettings().language;
   const [system] = useLocales();
   return chosen === 'system' ? (system.languageCode === 'it' ? 'it' : 'en') : chosen;
 }

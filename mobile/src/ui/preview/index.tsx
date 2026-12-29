@@ -8,7 +8,7 @@ import { useLinkingURL } from 'expo-linking';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ScrollView } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
-import { BitcodeContext } from '../../core/context';
+import { BitcodeContext, SettingsContext } from '../../core/context';
 import type { Bitcode, BitcodeState, OpenChat, Result } from '../../core/types';
 import Chat from '../../screens/Chat';
 import Chats from '../../screens/Chats';
@@ -144,10 +144,12 @@ function Gallery() {
 
   return (
     <SafeAreaProvider>
-      <BitcodeContext value={{ state, actions }}>
-        <Announcer />
-        <WalletPreview key={scene} share={walletOf(scene).share} remote={walletOf(scene).remote}>{scene ? <Scene name={scene} open={open} /> : <Index open={open} />}</WalletPreview>
-      </BitcodeContext>
+      <SettingsContext value={state.settings}>
+        <BitcodeContext value={{ state, actions }}>
+          <Announcer />
+          <WalletPreview key={scene} share={walletOf(scene).share} remote={walletOf(scene).remote}>{scene ? <Scene name={scene} open={open} /> : <Index open={open} />}</WalletPreview>
+        </BitcodeContext>
+      </SettingsContext>
     </SafeAreaProvider>
   );
 }
