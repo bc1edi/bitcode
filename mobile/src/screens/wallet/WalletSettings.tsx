@@ -18,6 +18,7 @@ import { longDate } from '../../ui/wallet/days.ts';
 import { SecurityMark } from '../../ui/wallet/SecurityMark';
 import { MutinynetMark } from '../../ui/wallet/TestNetwork';
 import { TokenPanel } from '../../ui/wallet/TokenPanel';
+import { usePhoneAlerts } from '../../ui/wallet/usePhoneAlerts.ts';
 import { useRequest } from '../../ui/wallet/useRequest';
 import { useWalletText } from '../../ui/wallet/useWalletText';
 import { WalletIcon, type WalletIconName } from '../../ui/wallet/WalletIcon';
@@ -38,6 +39,7 @@ export default function WalletSettings({ onBack, onBackup, onReserve, onDesktop,
   const { state: app } = useBitcode();
   const { state, actions, preferences, changePreferences, testToken } = useWallet();
   const { computer, sharing, copies, proposals } = useWalletShare().state;
+  const alerts = usePhoneAlerts();
   const [dialog, setDialog] = useState<'unit' | 'token' | 'erase' | null>(null);
   const phrase = useRequest();
   const erase = useRequest();
@@ -50,6 +52,17 @@ export default function WalletSettings({ onBack, onBackup, onReserve, onDesktop,
   const shared: WalletTextKey[] = [...(sharing.on ? ['desk_setBalance' as const] : []), ...(copies.on ? ['desk_setCopies' as const] : []), ...(proposals.on ? ['desk_setProposals' as const] : [])];
   const icon = (name: WalletIconName) => <WalletIcon name={name} color={theme.secondary} />;
   const more = <Icon name="chevronRight" size={20} color={theme.secondary} />;
+  const switchRow = (name: WalletIconName, label: WalletTextKey, detail: WalletTextKey, value: boolean, change: (value: boolean) => void) => (
+    <CardRow
+      icon={icon(name)}
+      label={t(label)}
+      detail={t(detail)}
+      role="switch"
+      state={{ checked: value }}
+      onPress={() => change(!value)}
+      trailing={<Switch value={value} onValueChange={change} trackColor={{ false: theme.lineStrong, true: theme.accent }} thumbColor={value ? theme.ink : theme.secondary} />}
+    />
+  );
   const close = () => {
     setDialog(null);
     erase.clear();
@@ -86,22 +99,12 @@ export default function WalletSettings({ onBack, onBackup, onReserve, onDesktop,
         </Card>
         <Card title={t('set_look')}>
           <CardRow icon={icon('units')} label={t('unit')} detail={t(UNITS[preferences.unit][0])} trailing={more} onPress={() => setDialog('unit')} />
-          <CardRow
-            icon={icon('euro')}
-            label={t('set_euro')}
-            detail={t('set_euroBody')}
-            role="switch"
-            state={{ checked: preferences.showEuro }}
-            onPress={() => changePreferences({ showEuro: !preferences.showEuro })}
-            trailing={
-              <Switch
-                value={preferences.showEuro}
-                onValueChange={(showEuro) => changePreferences({ showEuro })}
-                trackColor={{ false: theme.lineStrong, true: theme.accent }}
-                thumbColor={preferences.showEuro ? theme.ink : theme.secondary}
-              />
-            }
-          />
+          {switchRow('euro', 'set_euro', 'set_euroBody', preferences.showEuro, (showEuro) => changePreferences({ showEuro }))}
+        </Card>
+        <Card title={t('alert_title')}>
+          {switchRow('clock', 'alert_pause', 'alert_pauseBody', alerts.settings.paused, (paused) => alerts.change({ paused }))}
+          {switchRow('send', 'alert_proposals', 'alert_proposalsBody', alerts.settings.proposals, (proposals) => alerts.change({ proposals }))}
+          {switchRow('shield', 'alert_reserve', 'alert_reserveBody', alerts.settings.reserve, (reserve) => alerts.change({ reserve }))}
         </Card>
         <Card>
           <CardRow icon="settings" label={t('set_app')} detail={t('set_appBody')} trailing={more} onPress={onApp} />
