@@ -8,6 +8,7 @@ capabilities:
 tools:
   - list_skills
   - read_skill
+  - todo_write
   - node_status
   - node_discover
   - node_plan
