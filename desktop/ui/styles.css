@@ -561,6 +561,7 @@ dialog.plan { width: min(860px, 92vw); }
 
 .qstrip { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-bottom: 8px; }
 .qlabel { font-size: 12px; color: var(--muted); }
+.qreason { flex-basis: 100%; }
 .qitem { max-width: 320px; overflow: hidden; text-overflow: ellipsis; }
 .qitem .x { border: 0; background: none; color: var(--muted); cursor: pointer; padding: 0 0 0 4px; }
 .ctxchip { cursor: pointer; margin-right: 8px; }
