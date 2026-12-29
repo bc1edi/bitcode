@@ -77,7 +77,7 @@ export const HUMAN_METHODS = [
   'chat.submit', 'chat.enqueue', 'queue.get', 'queue.pause', 'queue.resume', 'queue.cancel', 'worktree.integrate', 'worktree.discard', 'git.init', 'session.delete', 'session.deleteMany',
   'run.start', 'notes.set', 'session.fork', 'session.move', 'session.rename.ai', 'session.compact',
   'git.checkout', 'git.stash', 'git.remote', 'review.walkthrough', 'schedule.save', 'schedule.delete',
-  'schedule.runNow', 'mcp.add', 'mcp.remove', 'run.revert', 'audio.transcribe', 'remote.advice',
+  'schedule.runNow', 'mcp.add', 'mcp.remove', 'run.revert', 'audio.transcribe', 'remote.advice', 'diagnostics.export',
 ];
 
 export const CHAT_NAME_LENGTH = 80;
