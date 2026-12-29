@@ -1,4 +1,5 @@
 import { resolveNetwork } from "../bitcoin/network.mjs";
+import { mcpWarningLines } from "../cli-format.mjs";
 import { allProviders, configPath, resolveModel, saveConfig } from "../config.mjs";
 import { HOST_ACCESS, shellBoundaryStatus, shellBoundaryWarning } from "../shell-boundary.mjs";
 import { dependencyReport, localRecommendationReport, modelReport, sandboxReport } from "../diagnostics.mjs";
@@ -134,7 +135,7 @@ export function doctorLines(config, { toolCount, plugins = [], mcpServers = [], 
   if (config.shell?.hostAccess?.includes("git-network")) lines.push("  " + t.danger("shell.hostAccess gives the network to every Git command of Desktop: hooks and filters of a project can reach local nodes"));
   lines.push(t.label("MCP servers"));
   if (!mcpServers.length) lines.push("  " + t.faint("none"));
-  else for (const s of mcpServers) lines.push("  " + (s.ok ? t.ok(`${s.name} (${s.tools} tools)`) : t.danger(`${s.name} — ${s.error}`)));
+  else for (const s of mcpServers) lines.push("  " + (s.ok ? t.ok(`${s.name} (${s.tools} tools)`) : t.danger(`${s.name} — ${s.error}`)), ...mcpWarningLines(s));
   return lines;
 }
 
