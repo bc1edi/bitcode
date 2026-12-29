@@ -12,6 +12,8 @@ import { createController, fileVersion } from './core/controller.mjs';
 import { probeSandbox, spawnWorker } from './core/sandbox.mjs';
 import { atomicJSON, fail, loadJSON, workspacePath } from './core/primitives.mjs';
 import { createAttachments } from './core/attachments.mjs';
+import { createLinkInbox } from './core/deep-links.mjs';
+import { syncAppImageLauncher } from './core/linux-launcher.mjs';
 import { ensureCertificate, hashPassword, startLanServer } from './core/lan.mjs';
 import { createDevices } from './core/lan-devices.mjs';
 import { createRequestLog } from './core/lan-requests.mjs';
@@ -26,7 +28,14 @@ const appDir = path.dirname(fileURLToPath(import.meta.url)); // dist/
 const home = bitcodeHome();
 const UI = path.join(appDir, 'ui', 'index.html');
 let win = null, tray = null, quitting = false, controller, awakeBlocker = null;
-const startHidden = process.argv.includes(HIDDEN_ARG);
+// A bitcode:// link opens the window and nothing else: the flags given beside it are ignored.
+const links = createLinkInbox({ onReceived: received => {
+  if (!received.ok) console.warn(`bitcode link refused: ${received.reason}`);
+  if (controller) { show(); send('link', {}); }
+} });
+const isOpenedByLink = links.receive(process.argv);
+const hasFlag = flag => !isOpenedByLink && process.argv.includes(flag);
+const startHidden = hasFlag(HIDDEN_ARG);
 const windowFile = path.join(home, 'desktop', 'window.json');
 
 // Wayland grants global shortcuts only through the xdg-desktop-portal GlobalShortcuts interface.
@@ -34,7 +43,8 @@ if (process.platform === 'linux' && process.env.WAYLAND_DISPLAY) app.commandLine
 if (!app.requestSingleInstanceLock()) app.quit();
 // A second launch is a command to this instance: --quake and --mini-chat let a desktop keyboard shortcut drive the app
 // where global shortcuts are not granted (Wayland); plain launches just show the window.
-app.on('second-instance', (_, argv) => { if (argv.includes('--quake')) toggleQuake(); else if (argv.includes('--mini-chat')) openMiniChat(); else show(); });
+app.on('second-instance', (_, argv) => { if (links.receive(argv)) return; if (argv.includes('--quake')) toggleQuake(); else if (argv.includes('--mini-chat')) openMiniChat(); else show(); });
+app.on('open-url', (event, url) => { event.preventDefault(); links.receive([url]); });
 
 // ---- secret store (§11, 5A): libsecret via safeStorage, else memory only ----
 const secretFile = path.join(home, 'desktop', 'secrets.json');
@@ -381,6 +391,7 @@ const asBytes = data => (data instanceof ArrayBuffer ? new Uint8Array(data) : Ar
 // ---- trusted IPC: origin comes from the verified sender, never the payload ----
 const mainMethods = {
   'app.info': () => ({ version: app.getVersion(), home, secretStore: secretStore(), secrets: secrets.names(), platform: process.platform }),
+  'link.take': (_, w) => (w === win ? links.take() : null),
   'dialog.openFolder': async () => { const r = await dialog.showOpenDialog(win, { properties: ['openDirectory'] }); return r.canceled ? null : r.filePaths[0]; },
   'secrets.put': ({ name, value }) => secrets.put(name, value),
   'secrets.delete': ({ name }) => secrets.delete(name),
@@ -506,10 +517,16 @@ app.whenReady().then(() => {
     } });
   controller.invoke('project.list').then(list => list.forEach(watchProject));
   autostart.heal();
+  if (app.isPackaged) {
+    // On Linux the packages declare the scheme and the AppImage writes its launcher, so that neither takes the links from the other.
+    if (process.platform !== 'linux') app.setAsDefaultProtocolClient('bitcode');
+    syncAppImageLauncher({ home: app.getPath('home'), version: app.getVersion(), iconFile: path.join(appDir, 'ui', 'icon.png') })
+      .then(({ status, reason }) => { if (status === 'failed') console.warn(`bitcode launcher not written: ${reason}`); });
+  }
   try { tray = new Tray(nativeImage.createFromPath(path.join(appDir, 'ui', 'tray.png'))); tray.on('click', toggle); updateTray(); } catch { tray = null; }
   // --hidden (used by autostart) starts in the tray; without a tray the window must stay reachable.
-  createWindow({ visible: !(startHidden && tray) && !process.argv.includes('--quake') });
-  if (process.argv.includes('--quake')) toggleQuake(); else if (process.argv.includes('--mini-chat')) openMiniChat();
+  createWindow({ visible: !(startHidden && tray) && !hasFlag('--quake') });
+  if (hasFlag('--quake')) toggleQuake(); else if (hasFlag('--mini-chat')) openMiniChat();
   applyShortcuts();
   syncLan().catch(() => {});
   controller.startAttach().catch(() => {});
