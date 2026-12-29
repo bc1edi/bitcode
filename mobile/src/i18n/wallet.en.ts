@@ -342,6 +342,8 @@ export const walletEn: Record<WalletTextKey, string> = {
   set_token: 'From KaleidoSwap. See the ID.',
   set_app: 'App settings',
   set_appBody: 'Theme, language and app lock',
+  set_diagnostics: 'Share diagnostics',
+  set_diagnosticsBody: 'Versions, states and error codes, without chats, addresses or balances',
   set_look: 'Appearance',
   set_euro: 'Value in euro',
   set_euroBody: 'Downloads only the price, without sending addresses or amounts.',

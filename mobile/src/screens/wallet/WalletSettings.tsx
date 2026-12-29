@@ -1,5 +1,8 @@
+import Constants from 'expo-constants';
 import { useState } from 'react';
-import { StyleSheet, Switch, View } from 'react-native';
+import { Platform, Share, StyleSheet, Switch, View } from 'react-native';
+import { useBitcode } from '../../core/context';
+import { phoneDiagnosticsText } from '../../core/diagnostics.ts';
 import { useLocale } from '../../i18n';
 import type { WalletTextKey } from '../../i18n/wallet.it.ts';
 import { Button } from '../../ui/Button';
@@ -32,6 +35,7 @@ export default function WalletSettings({ onBack, onBackup, onReserve, onDesktop,
   const t = useWalletText();
   const theme = useTheme();
   const locale = useLocale();
+  const { state: app } = useBitcode();
   const { state, actions, preferences, changePreferences, testToken } = useWallet();
   const { computer, sharing, copies, proposals } = useWalletShare().state;
   const [dialog, setDialog] = useState<'unit' | 'token' | 'erase' | null>(null);
@@ -49,6 +53,10 @@ export default function WalletSettings({ onBack, onBackup, onReserve, onDesktop,
   const close = () => {
     setDialog(null);
     erase.clear();
+  };
+  const shareDiagnostics = () => {
+    const message = phoneDiagnosticsText({ appVersion: Constants.expoConfig?.version, osVersion: Platform.Version, app, wallet: state, now: Date.now() });
+    void Share.share({ message }).catch(() => undefined);
   };
   return (
     <WalletScreen title={t('settings')} onBack={onBack}>
@@ -97,6 +105,7 @@ export default function WalletSettings({ onBack, onBackup, onReserve, onDesktop,
         </Card>
         <Card>
           <CardRow icon="settings" label={t('set_app')} detail={t('set_appBody')} trailing={more} onPress={onApp} />
+          <CardRow icon={icon('share')} label={t('set_diagnostics')} detail={t('set_diagnosticsBody')} onPress={shareDiagnostics} />
         </Card>
         <Card>
           <CardRow icon={<WalletIcon name="trash" color={theme.danger} />} danger label={t('erase')} onPress={() => setDialog('erase')} />
