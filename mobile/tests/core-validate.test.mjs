@@ -32,6 +32,11 @@ test('a chat keeps a known Sat, and has none when the computer sends no Sat or a
   for (const sat of [undefined, null, 'satoshi', 4]) assert.equal(updated(chat({ sat })).chat.sat, null, String(sat));
 });
 
+test('a chat is shared only when the computer says so', () => {
+  assert.equal(updated(chat({ sat: 'hash', shared: true })).chat.shared, true);
+  for (const shared of [undefined, null, 'true', 1]) assert.equal(updated(chat({ shared })).chat.shared, false, String(shared));
+});
+
 test('malformed messages, projects and list entries are left out', async () => {
   const h = harness();
   h.computer.answer = (method, url) => {

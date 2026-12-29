@@ -189,7 +189,7 @@ function Conversation({ open, onBack, onProposal }: { open: OpenChat } & ChatPro
       <AppBar
         avatar={<ChatFace sat={chat.sat} size={38} />}
         title={chat.name}
-        subtitle={[project, modeText(t, chat.mode)].filter(Boolean).join(', ')}
+        subtitle={[project, modeText(t, chat.mode), chat.shared ? t('chat_shared') : null].filter(Boolean).join(', ')}
         onBack={onBack}
         onTitle={{ detail: whoName(chat.sat), hint: t('options_open'), press: openOptions }}
       />

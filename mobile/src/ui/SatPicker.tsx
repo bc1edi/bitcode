@@ -9,24 +9,26 @@ import { Text } from './Text';
 import { useTheme } from './theme';
 import { radii, space } from './tokens.ts';
 
-const WHO: readonly (SatId | null)[] = [null, 'node', 'script', 'hash', 'merkle'];
+const SATS: readonly SatId[] = ['node', 'script', 'hash', 'merkle'];
+const WHO: readonly (SatId | null)[] = [null, ...SATS];
 const ROLES: Record<SatId | 'bitcode', TextKey> = { bitcode: 'sat_bitcode', node: 'sat_node', script: 'sat_script', hash: 'sat_hash', merkle: 'sat_merkle' };
 
 export const whoName = (sat: SatId | null) => (sat ? SAT_NAMES[sat] : 'bitcode');
 
-type SatPickerProps = { title?: string; selected: SatId | null; onSelect: (sat: SatId | null) => void; disabled?: boolean };
+type SatPickerProps = { title?: string; selected: SatId | null; onSelect: (sat: SatId | null) => void; disabled?: boolean; isSatOnly?: boolean };
 
-export function SatPicker({ title, selected, onSelect, disabled = false }: SatPickerProps) {
+export function SatPicker({ title, selected, onSelect, disabled = false, isSatOnly = false }: SatPickerProps) {
   const t = useText();
   const theme = useTheme();
   const { fontScale, width } = useWindowDimensions();
-  const isOneRow = (Math.min(width, MAX_WIDTH) - EDGES) / WHO.length >= LONGEST_NAME * fontScale;
+  const choices = isSatOnly ? SATS : WHO;
+  const isOneRow = (Math.min(width, MAX_WIDTH) - EDGES) / choices.length >= LONGEST_NAME * fontScale;
   const role = (sat: SatId | null) => t(ROLES[sat ?? 'bitcode']);
   return (
     <Card title={title} group>
       <View>
         <View style={styles.faces}>
-          {WHO.map((sat) => {
+          {choices.map((sat) => {
             const isSelected = sat === selected;
             return (
               <Pressable
@@ -36,7 +38,7 @@ export function SatPicker({ title, selected, onSelect, disabled = false }: SatPi
                 accessibilityLabel={`${whoName(sat)}. ${role(sat)}`}
                 disabled={disabled}
                 onPress={() => onSelect(sat)}
-                style={[styles.choice, { width: isOneRow ? '20%' : '33%' }, disabled && !isSelected && styles.off]}
+                style={[styles.choice, { width: isOneRow ? `${100 / choices.length}%` : '33%' }, disabled && !isSelected && styles.off]}
               >
                 <View style={[styles.face, isSelected && { borderColor: theme.accent, backgroundColor: theme.accentSoft }]}>
                   <ChatFace sat={sat} size={42} />

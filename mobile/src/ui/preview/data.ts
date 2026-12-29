@@ -31,7 +31,7 @@ export const manyModels: ModelList = {
   models: [...models.models, ...Array.from({ length: 300 }, (_, index): Model => ({ id: `openrouter/vendor-${index % 20}/model-${index}-with-a-rather-long-name`, place: 'cloud' }))],
 };
 
-const base: Chat = { chatId: 'c1', projectId: 'p1', name: '', mode: 'manual', state: 'idle', runId: null, pending: [], canSend: true, updatedAt: NOW, lastRun: null, sat: null, model: null };
+const base: Chat = { chatId: 'c1', projectId: 'p1', name: '', mode: 'manual', state: 'idle', runId: null, pending: [], canSend: true, updatedAt: NOW, lastRun: null, sat: null, shared: false, model: null };
 
 export const chats: Chat[] = [
   { ...base, chatId: 'c1', name: 'Correggi il totale del carrello', mode: 'assisted', state: 'running', runId: 'r1', sat: 'script', updatedAt: NOW - MINUTE },

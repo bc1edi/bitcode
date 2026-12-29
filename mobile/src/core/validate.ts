@@ -41,13 +41,13 @@ function parseLastRun(value: unknown): Chat['lastRun'] | undefined {
 }
 
 export function parseChat(value: unknown): Chat | null {
-  const { chatId, projectId, name, mode, state, runId, pending, canSend, updatedAt, lastRun, sat, model } = fields(value) ?? {};
+  const { chatId, projectId, name, mode, state, runId, pending, canSend, updatedAt, lastRun, sat, shared, model } = fields(value) ?? {};
   const requests = parsePending(pending);
   const ended = parseLastRun(lastRun);
   if (!isText(chatId) || !isText(projectId) || !isText(name)) return null;
   if (!oneOf(MODES, mode) || !oneOf(STATES, state) || !(runId === null || isText(runId))) return null;
   if (!requests || ended === undefined || typeof canSend !== 'boolean' || !isNumber(updatedAt)) return null;
-  return { chatId, projectId, name, mode, state, runId, pending: requests, canSend, updatedAt, lastRun: ended, sat: oneOf(SATS, sat) ? sat : null, model: isText(model) ? model : null };
+  return { chatId, projectId, name, mode, state, runId, pending: requests, canSend, updatedAt, lastRun: ended, sat: oneOf(SATS, sat) ? sat : null, shared: shared === true, model: isText(model) ? model : null };
 }
 
 export function parseChats(values: unknown[]): Chat[] {
