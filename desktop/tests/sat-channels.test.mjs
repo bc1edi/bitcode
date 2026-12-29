@@ -138,15 +138,46 @@ test('the controller refuses the third delegation of a turn and a Sat that is no
   } finally { c.shutdown(); }
 });
 
-test('a queued message names the next owner when it starts, not before', async () => {
+test('naming another Sat during a run ends that turn with its approvals and starts the next one', async () => {
   const { c, sessionId, send, open, started, workers } = await channel();
   try {
     const { worker } = await send('work');
+    ask(worker);
+    await until(async () => (await approvals(c)).length === 1);
+    await c.invoke('chat.enqueue', { sessionId, text: '@hash stop and check' }, UI);
+    assert.equal((await open()).satId, 'hash');
+    assert.deepEqual(await approvals(c), []);
+    worker.onMessage({ type: 'failure', message: 'Cancelled' });
+    await until(() => workers.length === 2);
+    assert.equal(started()[1].agent, 'hash');
+  } finally { c.shutdown(); }
+});
+
+test('a message sent after Reassign starts by itself, before the old run has ended', async () => {
+  const { c, sessionId, send, started, workers } = await channel();
+  try {
+    const { worker } = await send('work');
+    await c.invoke('session.reassign', { sessionId, satId: 'hash' }, UI);
+    await c.invoke('chat.enqueue', { sessionId, text: 'go on' }, UI);
+    worker.onMessage({ type: 'failure', message: 'Cancelled' });
+    await until(() => workers.length === 2);
+    assert.equal(started()[1].agent, 'hash');
+  } finally { c.shutdown(); }
+});
+
+test('a message behind others names the next owner when it starts, not before', async () => {
+  const { c, sessionId, send, open, started, workers } = await channel();
+  try {
+    const { worker } = await send('work');
+    await c.invoke('chat.enqueue', { sessionId, text: 'then this' }, UI);
     await c.invoke('chat.enqueue', { sessionId, text: '@node look at the mempool' }, UI);
     assert.equal((await open()).satId, 'merkle');
     worker.onMessage({ type: 'done', answer: 'ok' });
     await until(() => workers.length === 2);
-    assert.equal(started()[1].agent, 'node');
+    assert.equal(started()[1].agent, 'merkle');
+    workers[1].onMessage({ type: 'done', answer: 'ok' });
+    await until(() => workers.length === 3);
+    assert.equal(started()[2].agent, 'node');
     assert.equal((await open()).satId, 'node');
   } finally { c.shutdown(); }
 });

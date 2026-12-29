@@ -74,14 +74,15 @@ export function createSessions(ctx) {
   }
 
   // Ends the turn of the previous owner with its delegations and approvals; the next one belongs to the new owner.
-  function reassignSession({ sessionId, satId }) {
+  // Messages that were waiting for the previous owner are held; one sent after the change goes on.
+  function reassignSession({ sessionId, satId }, { keepsQueue = !ctx.messageQueue?.has(sessionId) } = {}) {
     const s = session(sessionId);
     if (!isSharedChannel(s)) throw fail('INVALID_PARAMS', 'Not a shared channel');
     if (satId === '') throw fail('SAT_NOT_ALLOWED', 'A shared channel always has a Sat');
     if (!SATS.includes(satId)) throw fail('INVALID_PARAMS', 'Unknown Sat');
     if (satId === s.satId) return sessionMeta(s);
     loadMessages(s); s.satId = satId; persistSession(s);
-    ctx.cancelActiveRun(sessionId); changed(s);
+    ctx.cancelActiveRun(sessionId, { keepsQueue }); changed(s);
     sessionEvent(sessionId, 'updated', sessionMeta(s));
     return sessionMeta(s);
   }
@@ -114,7 +115,7 @@ export function createSessions(ctx) {
       if (satModels && typeof satModels === 'object') for (const a of SATS) if (a in satModels) s.satModels = { ...s.satModels, [a]: satModels[a] || null };
       persistSession(s); changed(s); return sessionMeta(s);
     },
-    'session.reassign': reassignSession,
+    'session.reassign': params => reassignSession(params),
     'session.delete': ({ sessionId }) => {
       const s = session(sessionId); if (sessionMeta(s).active) throw fail('BUSY', 'Session has an active run');
       rmSync(path.join(sessionsDir(project(s.projectId).root, { home }), `${sessionId}.json`), { force: true });

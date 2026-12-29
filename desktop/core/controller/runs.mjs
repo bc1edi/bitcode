@@ -75,7 +75,7 @@ export function createRuns(ctx) {
     emit('run', publicRun(r));
     // A partial answer that was never saved must disappear from the phone at its next read.
     if (r.endedAt && r.partial) ctx.chatSignal({ type: 'messages', chatId: r.sessionId });
-    if (r.endedAt) settleQueue(r.sessionId, r.state);
+    if (r.endedAt) settleQueue(r.sessionId, r.keepsQueue ? 'handed_over' : r.state);
   };
 
   // ---- queued messages: one dispatch at a time per chat, through the same checks as a typed message ----
@@ -108,8 +108,11 @@ export function createRuns(ctx) {
     ctx.messageQueue.ack(sessionId, item.id);
   }
   function enqueueMessage(sessionId, text) {
-    const running = ctx.sessionMeta(session(sessionId)).active;
-    const snapshot = ctx.messageQueue.enqueue(sessionId, text, { running });
+    const s = session(sessionId), isNext = !ctx.messageQueue.has(sessionId);
+    const snapshot = ctx.messageQueue.enqueue(sessionId, text, { running: ctx.sessionMeta(s).active });
+    // Naming another Sat while one works does not wait for the turn to end.
+    const satId = isNext && ctx.sessionMeta(s).active ? namedSat(s, text) : null;
+    if (satId) ctx.reassignSession({ sessionId, satId }, { keepsQueue: true });
     dispatchQueued(sessionId);
     return snapshot;
   }
@@ -197,11 +200,12 @@ export function createRuns(ctx) {
 
   // ---- runs (§8, §9) ----
   const isProjectFile = root => name => statSync(path.join(root, name), { throwIfNoEntry: false })?.isFile() ?? false;
+  const namedSat = (s, text) => (isSharedChannel(s) ? mentionedSat(text, { isFile: isProjectFile(project(s.projectId).root) }) : null);
 
   // typed is the part of the prompt the user wrote: only that can name the next owner of a shared channel.
   async function startRun({ sessionId, prompt, typed = '', agent, kind = 'chat', readOnly = false, systemExtra = '', fromDevice = false, isActive, queueId }) {
     const s = session(sessionId), p = project(s.projectId), isShared = isSharedChannel(s);
-    if (isShared) agent = mentionedSat(typed, { isFile: isProjectFile(p.root) }) ?? s.satId;
+    if (isShared) agent = namedSat(s, typed) ?? s.satId;
     else agent ??= kind === 'plan' ? undefined : s.satId;
     // Checked again after the asynchronous preparation, in the same synchronous step that registers the run.
     const assertStartable = () => {
@@ -301,9 +305,12 @@ export function createRuns(ctx) {
     return publicRun(r);
   }
 
-  function cancelActiveRun(sessionId) {
+  // A run that ends with keepsQueue does not hold the messages waiting behind it.
+  function cancelActiveRun(sessionId, { keepsQueue = false } = {}) {
     const active = [...runs.values()].find(r => r.sessionId === sessionId && !r.endedAt);
-    if (active) cancelRun(active.runId);
+    if (!active) return;
+    active.keepsQueue = keepsQueue;
+    cancelRun(active.runId);
   }
 
   function listCommands(root) {

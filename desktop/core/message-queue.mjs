@@ -96,7 +96,7 @@ export function createMessageQueue({ file, atomicJSON, loadJSON, fail, now = Dat
 
   const runStarted = sessionId => change(sessionId, chat => { chat.running = true; }, { hasHappened: true });
 
-  // Returns true when the next item may start. Anything but success holds the queue.
+  // Returns true when the next item may start. A run that was stopped or failed holds the queue.
   function runEnded(sessionId, outcome) {
     if (!chatOf(state, sessionId)) return false;
     const reason = { cancelled: 'run_cancelled', error: 'run_failed', interrupted: 'interrupted' }[outcome];
