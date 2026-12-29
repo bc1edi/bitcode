@@ -190,7 +190,7 @@ export function createModels(ctx) {
         satModels: v => v && typeof v === 'object' && Object.keys(v).every(k => SATS.includes(k)),
         notifyRuns: v => typeof v === 'boolean', notifyApprovals: v => typeof v === 'boolean',
         remoteMode: v => ['off', 'ssh', 'lan'].includes(v),
-        showEuro: v => typeof v === 'boolean',
+        showEuro: v => typeof v === 'boolean', promptSuggestions: v => typeof v === 'boolean',
         sideWidth: isPaneWidth, panelWidth: isPaneWidth,
         transcriptionModel: v => v === null || (typeof v === 'string' && /^[\w.-]+\/[\w.:/-]+$/.test(v)),
         snippets: v => Array.isArray(v) && v.length <= 100 && v.every(x => x && /^[\w-]{1,40}$/.test(x.name) && typeof x.text === 'string' && x.text.length <= 20_000),

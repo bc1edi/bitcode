@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { promptSuggestions } from '../core/prompt-suggestions.mjs';
+import { setup, sessionIn, until } from './helpers.mjs';
 
 const CONTRACT = 'rgb:rHl0WnFw-o_q5Ms6-iBo5mbV-v4V_Wmg-_UY93Ya-fQLQ7Vo';
 const user = content => ({ role: 'user', content });
@@ -43,4 +44,25 @@ test('a recent contract ID is offered, an invoice is not', () => {
   const about = text => promptSuggestions({ isEnabled: true, messages: [user(text), answer('ok')] });
   assert.deepEqual(about(`what is ${CONTRACT}?`), [{ id: 'check_contract', values: { id: CONTRACT } }]);
   assert.deepEqual(about(`pay ${CONTRACT}/RWA/1/utxob:abc`), []);
+});
+
+test('the transcript of a finished run carries the facts, and the switch is saved', async () => {
+  const { c, root, workers } = setup();
+  try {
+    const { s } = await sessionIn(c, root);
+    assert.equal((await c.invoke('settings.get', {})).promptSuggestions, true);
+    await c.invoke('chat.submit', { sessionId: s.sessionId, text: 'edit a file' }, 'ui:1');
+    await until(() => workers.length);
+    workers[0].onMessage({ type: 'checkpoint', messages: [user('edit a file'),
+      { role: 'assistant', content: '', toolCalls: [{ id: '1', name: 'write_file' }] },
+      { role: 'tool', toolCallId: '1', name: 'write_file', content: 'wrote a.txt' }, answer('done')] });
+    workers[0].onMessage({ type: 'done', answer: 'done' });
+    const { messages, todo } = await c.invoke('session.open', { sessionId: s.sessionId });
+    const [run] = await c.invoke('run.list');
+    assert.deepEqual(ids({ messages, todo, runState: run.state }), ['run_tests', 'summarize_changes']);
+
+    await c.invoke('settings.set', { key: 'promptSuggestions', value: false }, 'ui:1');
+    assert.equal((await c.invoke('settings.get', {})).promptSuggestions, false);
+    await assert.rejects(async () => c.invoke('settings.set', { key: 'promptSuggestions', value: 'no' }, 'ui:1'), { code: 'INVALID_PARAMS' });
+  } finally { c.shutdown(); }
 });
