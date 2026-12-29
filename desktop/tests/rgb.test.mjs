@@ -8,7 +8,7 @@ import { discoverNodes, fixCommand, probeNode, proxyEndpoint, sameNode } from '.
 import { setFinancePolicy, financeStatus } from '../../src/finance/engine.mjs';
 import { proposalFields } from '../../src/finance/review.mjs';
 
-const USDT = 'rgb:lX~ToKsO-Iup7dJ5-UM794sA-9WD21ge-VHYzBGb-E9PA_h0';
+const USDT = 'rgb:rHl0WnFw-o_q5Ms6-iBo5mbV-v4V_Wmg-_UY93Ya-fQLQ7Vo';
 const FUTURE_EXPIRY = Math.floor(Date.now() / 1000) + 86_400;
 const INVOICE = `rgb:~/~/~/sbc:utxob:_pnvbOef-ljmgfSr-i0bQvnR-qyC1g6i-IU1Lr9O-DKfmoTF-Cm5ty?expiry=${FUTURE_EXPIRY}&endpoints=rpcs://proxy.iriswallet.com/0.2/json-rpc`;
 const INVOICE_2 = `rgb:~/~/~/sbc:utxob:_secondRecipientId-abcdef012345?expiry=${FUTURE_EXPIRY}&endpoints=rpcs://proxy.iriswallet.com/0.2/json-rpc`;

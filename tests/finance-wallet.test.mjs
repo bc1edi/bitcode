@@ -19,7 +19,7 @@ import { rgbTools } from "../src/rgb/tools.mjs";
 import { isReadOnlyTool } from "../src/tool-effects.mjs";
 
 const ENTRY = fileURLToPath(new URL("../bitcode.mjs", import.meta.url));
-const USDT = "rgb:lX~ToKsO-Iup7dJ5-UM794sA-9WD21ge-VHYzBGb-E9PA_h0";
+const USDT = "rgb:rHl0WnFw-o_q5Ms6-iBo5mbV-v4V_Wmg-_UY93Ya-fQLQ7Vo";
 const TEST = "rgb:aaaaaaaa-bbbbbbb-ccccccc-ddddddd-eeeeeee-fffffff", OWN = "rgb:gggggggg-hhhhhhh-iiiiiii-jjjjjjj-kkkkkkk-lllllll", FAKE = "rgb:mmmmmmmm-nnnnnnn-ooooooo-ppppppp-qqqqqqq-rrrrrrr";
 const PUBKEY = "02" + "aa".repeat(32), HOUR = 3_600_000;
 const SECS = Math.floor(Date.now() / 1000);

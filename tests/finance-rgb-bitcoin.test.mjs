@@ -9,7 +9,7 @@ import { proposalFields, sendReview } from "../src/finance/review.mjs";
 import { openFinanceStore } from "../src/finance/store.mjs";
 import { maxBitcoinSendFeeSats, maxSendFeeSats } from "../src/rgb/send-fee.mjs";
 
-const USDT = "rgb:lX~ToKsO-Iup7dJ5-UM794sA-9WD21ge-VHYzBGb-E9PA_h0";
+const USDT = "rgb:rHl0WnFw-o_q5Ms6-iBo5mbV-v4V_Wmg-_UY93Ya-fQLQ7Vo";
 const TO = "tb1qw508d6qejxtdg4y5r3zarvary0c5xw7kxpjzsx";
 const OTHER = "tb1pqqqqp399et2xygdj5xreqhjjvcmzhxw4aywxecjdzew6hylgvsesf3hn0c";
 const vanilla = sats => ({ utxo: { btc_amount: sats, colorable: false, exists: true }, rgb_allocations: [], pending_blinded: 0 });

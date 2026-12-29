@@ -73,6 +73,8 @@ function Routes() {
             <Stack.Screen name="wallet/restore-computer" />
           </Stack.Protected>
           <Stack.Protected guard={isWalletOpen}>
+            <Stack.Screen name="wallet/asset/[id]" />
+            <Stack.Screen name="wallet/reserve" />
             <Stack.Screen name="wallet/movements" />
             <Stack.Screen name="wallet/movement/[id]" />
             <Stack.Screen name="wallet/backup" />

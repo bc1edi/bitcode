@@ -7,7 +7,7 @@ import { cleanLabel, cleanTicker, describeToken, imitatedName } from '../../src/
 import { config, sessionIn, setup, until } from './helpers.mjs';
 
 const UI = 'ui:1', NODE = 'http://node.invalid:3001', NOW = 1_798_376_400_000;
-const CATALOG = 'rgb:lX~ToKsO-Iup7dJ5-UM794sA-9WD21ge-VHYzBGb-E9PA_h0';
+const CATALOG = 'rgb:rHl0WnFw-o_q5Ms6-iBo5mbV-v4V_Wmg-_UY93Ya-fQLQ7Vo';
 const TEST = 'rgb:aaaaaaaa-bbbbbbb-ccccccc-ddddddd-eeeeeee-fffffff', TWIN = 'rgb:aaaaaaaa-bbbbbbb-ccccccc-ddddddd-eeeeeee-ffffffg', OWN = 'rgb:gggggggg-hhhhhhh-iiiiiii-jjjjjjj-kkkkkkk-lllllll', FAKE = 'rgb:mmmmmmmm-nnnnnnn-ooooooo-ppppppp-qqqqqqq-rrrrrrr';
 const character = code => String.fromCodePoint(code);
 const answer = body => ({ ok: true, status: 200, json: async () => body, text: async () => String(body) });

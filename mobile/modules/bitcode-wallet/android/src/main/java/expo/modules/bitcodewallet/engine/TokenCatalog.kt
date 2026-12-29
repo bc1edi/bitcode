@@ -78,11 +78,7 @@ internal class TokenCatalog(
     private const val FILE = "tokens.json"
     // The same contracts as Desktop and the terminal (src/rgb/tokens.mjs).
     private val CURRENT_USDT = usdt("rgb:rHl0WnFw-o_q5Ms6-iBo5mbV-v4V_Wmg-_UY93Ya-fQLQ7Vo")
-    private val BUILT_IN = listOf(
-      CURRENT_USDT,
-      // Traded until December 2026, when the service issued its test USDT again.
-      usdt("rgb:lX~ToKsO-Iup7dJ5-UM794sA-9WD21ge-VHYzBGb-E9PA_h0")
-    )
+    private val BUILT_IN = listOf(CURRENT_USDT)
 
     private fun usdt(id: String) = AssetInfo(id, "USDT", "Tether USD", 6, AssetInfo.KALEIDOSWAP_TEST)
   }

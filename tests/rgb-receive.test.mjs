@@ -4,7 +4,7 @@ import { createReceiveRequest } from "../src/rgb/receive.mjs";
 import { parseTestAddress } from "../src/rgb/test-address.mjs";
 import { assertNode011, parseFeeRate } from "../src/rgb/node-api.mjs";
 
-const USDT = "rgb:lX~ToKsO-Iup7dJ5-UM794sA-9WD21ge-VHYzBGb-E9PA_h0";
+const USDT = "rgb:rHl0WnFw-o_q5Ms6-iBo5mbV-v4V_Wmg-_UY93Ya-fQLQ7Vo";
 const ENDPOINT = "rpcs://proxy.example/1.0/json-rpc";
 const NOW = 1_800_000_000;
 const output = (extra = {}) => ({ utxo: { btc_amount: 32_000, colorable: true, exists: true }, rgb_allocations: [], pending_blinded: 0, ...extra });

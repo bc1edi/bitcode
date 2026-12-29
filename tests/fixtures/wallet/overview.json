@@ -21,7 +21,7 @@
           "reserved": "32000"
         },
         {
-          "assetId": "rgb:lX~ToKsO-Iup7dJ5-UM794sA-9WD21ge-VHYzBGb-E9PA_h0",
+          "assetId": "rgb:rHl0WnFw-o_q5Ms6-iBo5mbV-v4V_Wmg-_UY93Ya-fQLQ7Vo",
           "ticker": "USDT",
           "name": "Tether USD",
           "precision": 6,
@@ -43,7 +43,7 @@
       "movements": [
         {
           "id": "m1",
-          "assetId": "rgb:lX~ToKsO-Iup7dJ5-UM794sA-9WD21ge-VHYzBGb-E9PA_h0",
+          "assetId": "rgb:rHl0WnFw-o_q5Ms6-iBo5mbV-v4V_Wmg-_UY93Ya-fQLQ7Vo",
           "ticker": "USDT",
           "precision": 6,
           "direction": "in",
@@ -57,7 +57,7 @@
         },
         {
           "id": "m2",
-          "assetId": "rgb:lX~ToKsO-Iup7dJ5-UM794sA-9WD21ge-VHYzBGb-E9PA_h0",
+          "assetId": "rgb:rHl0WnFw-o_q5Ms6-iBo5mbV-v4V_Wmg-_UY93Ya-fQLQ7Vo",
           "ticker": "USDT",
           "precision": 6,
           "direction": "out",
@@ -134,7 +134,7 @@
           "reserved": "32000"
         },
         {
-          "assetId": "rgb:lX~ToKsO-Iup7dJ5-UM794sA-9WD21ge-VHYzBGb-E9PA_h0",
+          "assetId": "rgb:rHl0WnFw-o_q5Ms6-iBo5mbV-v4V_Wmg-_UY93Ya-fQLQ7Vo",
           "ticker": "USDT",
           "name": "Tether USD",
           "precision": 6,
@@ -156,7 +156,7 @@
       "movements": [
         {
           "id": "m1",
-          "assetId": "rgb:lX~ToKsO-Iup7dJ5-UM794sA-9WD21ge-VHYzBGb-E9PA_h0",
+          "assetId": "rgb:rHl0WnFw-o_q5Ms6-iBo5mbV-v4V_Wmg-_UY93Ya-fQLQ7Vo",
           "ticker": "USDT",
           "precision": 6,
           "direction": "in",
@@ -170,7 +170,7 @@
         },
         {
           "id": "m2",
-          "assetId": "rgb:lX~ToKsO-Iup7dJ5-UM794sA-9WD21ge-VHYzBGb-E9PA_h0",
+          "assetId": "rgb:rHl0WnFw-o_q5Ms6-iBo5mbV-v4V_Wmg-_UY93Ya-fQLQ7Vo",
           "ticker": "USDT",
           "precision": 6,
           "direction": "out",
@@ -220,7 +220,7 @@
           "reserved": "0"
         },
         {
-          "assetId": "rgb:lX~ToKsO-Iup7dJ5-UM794sA-9WD21ge-VHYzBGb-E9PA_h0",
+          "assetId": "rgb:rHl0WnFw-o_q5Ms6-iBo5mbV-v4V_Wmg-_UY93Ya-fQLQ7Vo",
           "ticker": "USDT",
           "name": "Tether USD",
           "precision": 6,
@@ -235,7 +235,7 @@
       "movements": [
         {
           "id": "p1",
-          "assetId": "rgb:lX~ToKsO-Iup7dJ5-UM794sA-9WD21ge-VHYzBGb-E9PA_h0",
+          "assetId": "rgb:rHl0WnFw-o_q5Ms6-iBo5mbV-v4V_Wmg-_UY93Ya-fQLQ7Vo",
           "ticker": "USDT",
           "precision": 6,
           "direction": "out",
@@ -335,7 +335,7 @@
           "reserved": "32000"
         },
         {
-          "assetId": "rgb:lX~ToKsO-Iup7dJ5-UM794sA-9WD21ge-VHYzBGb-E9PA_h0",
+          "assetId": "rgb:rHl0WnFw-o_q5Ms6-iBo5mbV-v4V_Wmg-_UY93Ya-fQLQ7Vo",
           "ticker": "USDT",
           "name": "Tether USD",
           "precision": 6,
@@ -357,7 +357,7 @@
       "movements": [
         {
           "id": "m1",
-          "assetId": "rgb:lX~ToKsO-Iup7dJ5-UM794sA-9WD21ge-VHYzBGb-E9PA_h0",
+          "assetId": "rgb:rHl0WnFw-o_q5Ms6-iBo5mbV-v4V_Wmg-_UY93Ya-fQLQ7Vo",
           "ticker": "USDT",
           "precision": 6,
           "direction": "in",
@@ -371,7 +371,7 @@
         },
         {
           "id": "m2",
-          "assetId": "rgb:lX~ToKsO-Iup7dJ5-UM794sA-9WD21ge-VHYzBGb-E9PA_h0",
+          "assetId": "rgb:rHl0WnFw-o_q5Ms6-iBo5mbV-v4V_Wmg-_UY93Ya-fQLQ7Vo",
           "ticker": "USDT",
           "precision": 6,
           "direction": "out",
@@ -599,7 +599,7 @@
           "reserved": "32000"
         },
         {
-          "assetId": "rgb:lX~ToKsO-Iup7dJ5-UM794sA-9WD21ge-VHYzBGb-E9PA_h0",
+          "assetId": "rgb:rHl0WnFw-o_q5Ms6-iBo5mbV-v4V_Wmg-_UY93Ya-fQLQ7Vo",
           "ticker": "USDT",
           "name": "Tether USD",
           "precision": 6,
@@ -621,7 +621,7 @@
       "movements": [
         {
           "id": "m1",
-          "assetId": "rgb:lX~ToKsO-Iup7dJ5-UM794sA-9WD21ge-VHYzBGb-E9PA_h0",
+          "assetId": "rgb:rHl0WnFw-o_q5Ms6-iBo5mbV-v4V_Wmg-_UY93Ya-fQLQ7Vo",
           "ticker": "USDT",
           "precision": 6,
           "direction": "in",
@@ -635,7 +635,7 @@
         },
         {
           "id": "m2",
-          "assetId": "rgb:lX~ToKsO-Iup7dJ5-UM794sA-9WD21ge-VHYzBGb-E9PA_h0",
+          "assetId": "rgb:rHl0WnFw-o_q5Ms6-iBo5mbV-v4V_Wmg-_UY93Ya-fQLQ7Vo",
           "ticker": "USDT",
           "precision": 6,
           "direction": "out",
