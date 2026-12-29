@@ -17,8 +17,15 @@ function generatedManifest() {
   return JSON.parse(output)._internal.modResults.android.manifest.manifest;
 }
 
+const mainActivity = () => generatedManifest().application[0].activity.find(({ $ }) => $['android:name'] === '.MainActivity');
+
+test('links open the app only with the scheme bitcode', () => {
+  const linkFilters = mainActivity()['intent-filter'].filter(({ action }) => action.some(({ $ }) => $['android:name'] === 'android.intent.action.VIEW'));
+  assert.deepEqual(linkFilters.map(({ data }) => data.map(({ $ }) => $)), [[{ 'android:scheme': 'bitcode' }]]);
+});
+
 test('a new text size or density recreates the activity', () => {
-  const activity = generatedManifest().application[0].activity.find(({ $ }) => $['android:name'] === '.MainActivity');
+  const activity = mainActivity();
   const handled = activity.$['android:configChanges'].split('|');
   assert.deepEqual(handled.filter((change) => ['fontScale', 'density'].includes(change)), []);
 });
