@@ -1,5 +1,5 @@
 import { useDeferredValue, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, FlatList, KeyboardAvoidingView, StyleSheet, useWindowDimensions, View, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
+import { FlatList, KeyboardAvoidingView, StyleSheet, useWindowDimensions, View, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useBitcode } from '../core/context';
 import type { OpenChat } from '../core/types';
@@ -7,6 +7,7 @@ import { failureText, modeText, useText } from '../i18n';
 import { ChatFace } from '../ui/Brand';
 import { Button, IconButton } from '../ui/Button';
 import { ConnectionNotice } from '../ui/ConnectionNotice';
+import { FeltLoader } from '../ui/FeltLoader';
 import { LinkDialog } from '../ui/LinkDialog';
 import { useKeyboardVisible } from '../ui/motion';
 import { Problem } from '../ui/Problem';
@@ -30,7 +31,6 @@ export type ChatProps = { onBack(): void; onProposal(): void };
 
 export default function Chat({ onBack, onProposal }: ChatProps) {
   const t = useText();
-  const theme = useTheme();
   const { openChat: open, openChatError: failure } = useBitcode().state;
   if (open) return <Conversation key={open.chat.chatId} open={open} onBack={onBack} onProposal={onProposal} />;
   if (failure) {
@@ -50,7 +50,7 @@ export default function Chat({ onBack, onProposal }: ChatProps) {
       <AppBar onBack={onBack} />
       <ConnectionNotice compact />
       <View style={styles.middle}>
-        <ActivityIndicator color={theme.secondary} />
+        <FeltLoader size={76} />
         <Text tone="secondary">{t('chat_loading')}</Text>
       </View>
     </Screen>
@@ -194,7 +194,7 @@ function Conversation({ open, onBack, onProposal }: { open: OpenChat } & ChatPro
       />
       <KeyboardAvoidingView behavior="padding" keyboardVerticalOffset={insets.top} style={styles.fill}>
         {isInList ? null : <ConnectionNotice compact line={isWriting} />}
-        <View style={[styles.fill, { borderTopWidth: 1, borderColor: theme.line }]}>
+        <View style={styles.fill}>
           {/* Until the list reaches its newest row, the user would see it jump there. */}
           <View collapsable={false} style={[styles.fill, placed !== listKey && styles.unplaced]}>
             {conversation}

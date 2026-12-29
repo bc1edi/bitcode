@@ -11,29 +11,23 @@ import { useTheme } from '../../ui/theme';
 import { space } from '../../ui/tokens.ts';
 import { ActionButton } from '../../ui/wallet/ActionButton';
 import { Alert } from '../../ui/wallet/Alert';
-import { BigAmount } from '../../ui/wallet/Amount';
-import { BalanceChart } from '../../ui/wallet/BalanceChart';
-import { Group } from '../../ui/wallet/Facts';
 import { FAILURE_TEXTS } from '../../ui/wallet/failures.ts';
 import { LARGE_TEXT } from '../../ui/wallet/layout.ts';
 import { MovementRow } from '../../ui/wallet/MovementRow';
 import { shownBalances } from '../../ui/wallet/ownedTokens.ts';
 import { ProposalAlert } from '../../ui/wallet/ProposalAlert';
 import { TestLine } from '../../ui/wallet/TestNetwork';
-import { VerifyButton } from '../../ui/wallet/TokenCheck';
-import { useMoney } from '../../ui/wallet/useMoney';
+import { WalletCardDeck } from '../../ui/wallet/WalletCardDeck';
 import { useRequest } from '../../ui/wallet/useRequest';
-import { useTokens } from '../../ui/wallet/useTokens';
 import { useWalletText } from '../../ui/wallet/useWalletText';
 import { useWallet } from '../../ui/wallet/WalletProvider';
 import { useWalletShare } from '../../ui/wallet/WalletShareProvider';
 import { WalletScreen } from '../../ui/wallet/WalletScreen';
 import { backupReminder } from '../../wallet/backupReminder.ts';
-import { confirmedAssetHistory } from '../../wallet/balanceHistory.ts';
 import { hasUncertainSend } from '../../wallet/controller.ts';
-import type { AssetBalance } from '../../wallet/types.ts';
 
 export type BalanceProps = {
+  onAsset(id: string): void;
   onReceive(): void;
   onSend(): void;
   onMovements(): void;
@@ -45,17 +39,17 @@ export type BalanceProps = {
 
 const RECENT = 3;
 
-export default function Balance({ onReceive, onSend, onMovements, onMovement, onBackup, onProposal, onSettings }: BalanceProps) {
+export default function Balance({ onAsset, onReceive, onSend, onMovements, onMovement, onBackup, onProposal, onSettings }: BalanceProps) {
   const t = useWalletText();
   const time = useTime();
   const theme = useTheme();
   const isLarge = useWindowDimensions().fontScale >= LARGE_TEXT;
-  const { state, actions, refresh, preferences, testToken, verifiedTokens } = useWallet();
+  const { state, actions, refresh, preferences, testToken } = useWallet();
   const { copies, proposal } = useWalletShare().state;
   const { stored } = copies;
   const { isBusy, problem, run } = useRequest();
   const [isPulled, setPulled] = useState(false);
-  const { status, balances, movements, loaded, error } = state;
+  const { status, balances, movements } = state;
   if (!status) return null;
 
   const isReady = status.phase === 'ready';
@@ -78,14 +72,7 @@ export default function Balance({ onReceive, onSend, onMovements, onMovement, on
     >
       {proposal && proposal.step !== 'closed' ? <ProposalAlert proposal={proposal} onPress={onProposal} /> : null}
       {isKnown ? (
-        <Group>
-          {shown.map((balance) => {
-            const history = loaded
-              ? confirmedAssetHistory(balance, movements, { error, verifiedTokens, assetsMissing: status.assetsMissing })
-              : null;
-            return <AssetRow key={balance.asset.id} balance={balance} history={history} walletId={status.walletId} />;
-          })}
-        </Group>
+        <WalletCardDeck balances={shown} onOpenAsset={onAsset} />
       ) : state.error ? null : (
         <View accessible accessibilityLabel={t('balance_loading')} style={styles.loading}>
           <ActivityIndicator color={theme.secondary} />
@@ -147,58 +134,6 @@ export default function Balance({ onReceive, onSend, onMovements, onMovement, on
   );
 }
 
-function AssetRow({ balance, history, walletId }: { balance: AssetBalance; history: ReturnType<typeof confirmedAssetHistory>; walletId: string | null }) {
-  const t = useWalletText();
-  const theme = useTheme();
-  const money = useMoney();
-  const tokens = useTokens();
-  const { asset, spendable, incoming, reserved } = balance;
-  const isBitcoin = asset.id === 'btc';
-  const isTest = asset.source === 'kaleidoswap-test';
-  const name = isBitcoin ? asset.name : isTest ? t('token_test', { ticker: tokens.ticker(asset) }) : tokens.label(asset);
-  const origin = isTest ? t('origin_kaleidoswap') : null;
-  const imitation = tokens.imitation(asset);
-  const euro = money.euro(spendable, asset);
-  const extra = [
-    incoming === '0' ? null : t('balance_incoming', { amount: money.amount(incoming, asset) }),
-    reserved === '0' ? null : t('balance_reserved', { amount: money.amount(reserved, asset) }),
-  ].filter((line) => line !== null);
-  return (
-    <View style={styles.assetWrap}>
-      <View style={styles.asset}>
-        <View importantForAccessibility="no-hide-descendants" style={[styles.coin, { backgroundColor: isBitcoin ? theme.accent : theme.fill, borderColor: isBitcoin ? theme.accent : theme.lineStrong }]}>
-          <Text variant="strong" tone={isBitcoin ? 'onAccent' : 'text'} allowFontScaling={false} style={styles.symbol}>
-            {isBitcoin ? '₿' : isTest ? '₮' : '?'}
-          </Text>
-        </View>
-        <View style={styles.assetTexts}>
-          <View accessible accessibilityLabel={[name, origin, imitation, money.amount(spendable, asset), euro, ...extra].filter(Boolean).join('. ')}>
-            <Text variant="small" tone="secondary">
-              <Text variant="small" style={styles.title}>
-                {name}
-              </Text>
-              {origin ? `, ${origin}` : null}
-            </Text>
-            {imitation ? <Text variant="small">{imitation}</Text> : null}
-            <BigAmount value={spendable} asset={asset} />
-            {[euro, ...extra].map((line) =>
-              line ? (
-                <Text key={line} variant="small" tone="secondary" style={styles.number}>
-                  {line}
-                </Text>
-              ) : null,
-            )}
-          </View>
-          {isBitcoin ? null : <VerifyButton asset={asset} />}
-        </View>
-      </View>
-      {history ? <BalanceChart asset={asset} points={history} walletId={walletId} /> : null}
-    </View>
-  );
-}
-
-const COIN = 40;
-
 const styles = StyleSheet.create({
   loading: { alignItems: 'center', gap: space.sm, padding: space.xl },
   actions: { paddingHorizontal: space.base, gap: space.sm },
@@ -209,10 +144,4 @@ const styles = StyleSheet.create({
   all: { minHeight: TOUCH, flexDirection: 'row', alignItems: 'center', gap: space.xxs, paddingLeft: space.sm },
   empty: { alignItems: 'center', gap: space.xs, paddingHorizontal: space.xl, paddingTop: space.sm },
   centered: { textAlign: 'center' },
-  assetWrap: { padding: space.base, gap: space.sm },
-  asset: { flexDirection: 'row', gap: space.sm },
-  assetTexts: { flex: 1, gap: space.xs },
-  coin: { width: COIN, height: COIN, borderRadius: COIN / 2, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
-  symbol: { fontSize: 20, lineHeight: 26 },
-  number: { fontVariant: ['tabular-nums'] },
 });

@@ -30,7 +30,7 @@ export function ActionButton({ label, onPress, icon, primary = false, disabled =
         disabled={disabled || busy}
         onPress={onPress}
         android_ripple={{ color: theme.lineStrong }}
-        style={[styles.button, { backgroundColor, borderColor: primary || disabled ? backgroundColor : theme.lineStrong }]}
+        style={[styles.button, { backgroundColor }]}
       >
         {busy ? <ActivityIndicator size="small" color={theme[tone]} /> : icon ? <WalletIcon name={icon} size={20} color={theme[tone]} /> : null}
         <Text variant="strong" tone={tone} style={styles.label}>
@@ -42,11 +42,10 @@ export function ActionButton({ label, onPress, icon, primary = false, disabled =
 }
 
 const styles = StyleSheet.create({
-  clip: { borderRadius: radii.xl, overflow: 'hidden' },
+  clip: { borderRadius: 24, overflow: 'hidden' },
   button: {
     minHeight: HEIGHT,
-    borderWidth: 1,
-    borderRadius: radii.xl,
+    borderRadius: 24,
     paddingHorizontal: space.base,
     paddingVertical: space.sm,
     flexDirection: 'row',

@@ -5,13 +5,13 @@ import { useTheme } from '../theme';
 import { radii, space } from '../tokens.ts';
 import { LARGE_TEXT } from './layout.ts';
 
-/** Rows in a box, divided by lines as wide as the box. */
+/** Borderless tonal rows separated by a small vertical gap. */
 export function Group({ children }: { children: ReactNode }) {
   const theme = useTheme();
   return (
-    <View style={[styles.group, { backgroundColor: theme.raised, borderColor: theme.line }]}>
+    <View style={styles.group}>
       {Children.toArray(children).map((child, index) => (
-        <View key={index} style={index ? { borderTopWidth: 1, borderColor: theme.line } : undefined}>
+        <View key={index} style={[styles.item, { backgroundColor: theme.raised }]}>
           {child}
         </View>
       ))}
@@ -80,7 +80,8 @@ export function CodeFact({ label, code, spoken = code, trailing }: CodeFactProps
 }
 
 const styles = StyleSheet.create({
-  group: { marginHorizontal: space.base, borderWidth: 1, borderRadius: radii.xl, overflow: 'hidden' },
+  group: { marginHorizontal: space.base, gap: 6 },
+  item: { borderRadius: radii.xl, overflow: 'hidden' },
   fact: { paddingHorizontal: space.base, paddingVertical: space.sm },
   line: { flexDirection: 'row', justifyContent: 'space-between', gap: space.base },
   label: { flexShrink: 0, maxWidth: '45%', paddingTop: 2 },

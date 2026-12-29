@@ -23,7 +23,7 @@ export function TabBar({ current, onSelect }: TabBarProps) {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
   return (
-    <View style={[styles.bar, { backgroundColor: theme.raised, borderColor: theme.line, paddingBottom: insets.bottom, paddingLeft: insets.left, paddingRight: insets.right }]}>
+    <View style={[styles.bar, { paddingBottom: insets.bottom, paddingLeft: insets.left, paddingRight: insets.right }]}>
       <View accessibilityRole="tablist" style={styles.tabs}>
         {TABS.map(({ tab, label }) => {
           const isCurrent = tab === current;
@@ -55,9 +55,10 @@ export function TabBar({ current, onSelect }: TabBarProps) {
 export function TabScreen({ children, ...bar }: TabBarProps & { children: ReactNode }) {
   const insets = useSafeAreaInsets();
   const isTyping = useKeyboardVisible();
+  const bottomSpace = isTyping ? 0 : insets.bottom + 72;
   return (
     <View style={styles.fill}>
-      <SafeAreaInsetsContext value={isTyping ? insets : { ...insets, bottom: 0 }}>
+      <SafeAreaInsetsContext value={isTyping ? insets : { ...insets, bottom: bottomSpace }}>
         <View style={styles.fill}>{children}</View>
       </SafeAreaInsetsContext>
       {isTyping ? null : <TabBar {...bar} />}
@@ -67,7 +68,7 @@ export function TabScreen({ children, ...bar }: TabBarProps & { children: ReactN
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
-  bar: { borderTopWidth: 1, alignItems: 'center' },
+  bar: { position: 'absolute', left: 0, right: 0, bottom: 0, alignItems: 'center', backgroundColor: 'transparent' },
   tabs: { width: '100%', maxWidth: MAX_WIDTH, flexDirection: 'row', paddingHorizontal: space.base, paddingVertical: space.xs },
   tab: { flex: 1, minHeight: 56, alignItems: 'center', justifyContent: 'center', gap: 2 },
   pill: { width: 64, height: 32, borderRadius: radii.xl, alignItems: 'center', justifyContent: 'center' },

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { AccessibilityInfo, ActivityIndicator, KeyboardAvoidingView, Pressable, RefreshControl, SectionList, StyleSheet, useWindowDimensions, View, type SectionListRenderItemInfo } from 'react-native';
+import { AccessibilityInfo, KeyboardAvoidingView, Pressable, RefreshControl, SectionList, StyleSheet, useWindowDimensions, View, type SectionListRenderItemInfo } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useBitcode } from '../core/context';
 import type { Chat } from '../core/types';
@@ -7,6 +7,7 @@ import { statusText, useText, useTime, type TextKey } from '../i18n';
 import { ChatFace, Lockup, SAT_NAMES } from '../ui/Brand';
 import { Button, IconButton } from '../ui/Button';
 import { ConnectionNotice } from '../ui/ConnectionNotice';
+import { FeltLoader } from '../ui/FeltLoader';
 import { Icon } from '../ui/Icon';
 import { useKeyboardVisible } from '../ui/motion';
 import { SearchField } from '../ui/SearchField';
@@ -143,12 +144,10 @@ function ChatRow({ chat, project, isFirst, isLast, onPress }: ChatRowProps) {
       android_ripple={{ color: theme.line }}
       style={[
         styles.row,
-        { backgroundColor: theme.raised, borderColor: theme.line },
-        isFirst && styles.rowFirst,
-        isLast && styles.rowLast,
+        { backgroundColor: theme.raised },
+        !isLast && styles.rowGap,
       ]}
     >
-      {isFirst ? null : <View style={[styles.divider, { backgroundColor: theme.line }]} />}
       <View style={styles.avatar}>
         <ChatFace sat={chat.sat} size={AVATAR_SIZE} />
       </View>
@@ -196,13 +195,12 @@ function ChatRow({ chat, project, isFirst, isLast, onPress }: ChatRowProps) {
 
 function Empty() {
   const t = useText();
-  const theme = useTheme();
   const { state } = useBitcode();
   const { phase } = state.link;
   if (state.lastSyncAt === null && (phase === 'connecting' || phase === 'connected')) {
     return (
       <View style={styles.empty}>
-        <ActivityIndicator color={theme.secondary} />
+        <FeltLoader size={84} />
         <Text tone="secondary">{t('chats_loading')}</Text>
       </View>
     );
@@ -230,12 +228,9 @@ const styles = StyleSheet.create({
     paddingLeft: space.sm,
     paddingRight: space.base,
     paddingVertical: space.base,
-    borderLeftWidth: CARD_BORDER,
-    borderRightWidth: CARD_BORDER,
+    borderRadius: radii.xl,
   },
-  rowFirst: { borderTopWidth: CARD_BORDER, borderTopLeftRadius: CARD_RADIUS, borderTopRightRadius: CARD_RADIUS },
-  rowLast: { borderBottomWidth: CARD_BORDER, borderBottomLeftRadius: CARD_RADIUS, borderBottomRightRadius: CARD_RADIUS },
-  divider: { position: 'absolute', top: 0, right: 0, left: space.sm + AVATAR_SIZE + space.sm, height: CARD_BORDER },
+  rowGap: { marginBottom: 6 },
   avatar: { width: AVATAR_SIZE, height: AVATAR_SIZE, alignItems: 'center', justifyContent: 'center' },
   body: { flex: 1, minWidth: 0, gap: 2 },
   line: { flexDirection: 'row', gap: space.sm, alignItems: 'baseline' },
