@@ -45,6 +45,9 @@ export function showResult(res) {
   if (r?.run) { S.notes = []; api('session.open', { sessionId: S.session.sessionId }).then(x => { S.session = x; renderThread(); renderSidebar(); }); }
 }
 
+// Kept outside the composer, which is drawn again while a message is on its way.
+let isSubmitting = false;
+
 export function renderComposer() {
   const el = $('composer'); if (!el) return;
   if (!project()) return fill(el);
@@ -98,14 +101,26 @@ export function renderComposer() {
     if (submitNow && !c.args) submit();
   }
   const submit = guard(async () => {
-    let text = input.value.trim(); if (!text && !S.attachments.length) return; if (!text) text = t('attachDefault');
+    if (isSubmitting) return;
+    const typed = input.value;
+    let text = typed.trim(); if (!text && !S.attachments.length) return; if (!text) text = t('attachDefault');
     const [cmdName] = text.slice(1).split(/\s+/);
     if (text.startsWith('/') && UI_COMMANDS[cmdName]) { S.draft = ''; input.value = ''; S.menu.items = []; drawMenu(); return UI_COMMANDS[cmdName](); }
+    isSubmitting = true;
+    try { await send(text, typed); } finally { isSubmitting = false; }
+  });
+  // What was typed while the message was on its way stays in the box.
+  const clearSent = typed => {
+    const box = $('prompt') || input;
+    if (box.value === typed) box.value = '';
+    S.draft = box.value; historyAt = -1;
+  };
+  async function send(text, typed) {
     if (!text.startsWith('/')) text = await wb.expandSkills(text);
     if (S.planMode && !text.startsWith('/')) text = `/plan ${text}`;
     if (S.session && !text.startsWith('/') && (activeRun(S.session.sessionId) || S.queue.get(S.session.sessionId)?.items.length)) {
       await api('chat.enqueue', { sessionId: S.session.sessionId, text: S.attachments.length ? `${text}\n\n${attachmentLines()}` : text });
-      S.attachments = []; S.draft = ''; historyAt = -1; input.value = ''; renderComposer(); setTimeout(() => $('prompt')?.focus(), 0); return;
+      S.attachments = []; clearSent(typed); renderComposer(); setTimeout(() => $('prompt')?.focus(), 0); return;
     }
     let session = S.session;
     if (!session) {
@@ -115,10 +130,10 @@ export function renderComposer() {
     const withFiles = S.attachments.length && !text.startsWith('/') ? `${text}\n\n${attachmentLines()}` : text;
     const res = await api('chat.submit', { sessionId: session.sessionId, text: withFiles, agent: S.agent });
     if (withFiles !== text) S.attachments = [];
-    S.draft = ''; historyAt = -1; if ($('prompt')) $('prompt').value = '';
+    clearSent(typed);
     if (res.command) showResult(res);
     else { S.notes = []; S.session = await api('session.open', { sessionId: session.sessionId }); renderThread(); renderComposer(); renderSidebar(); }
-  });
+  }
   const mode = s?.mode || S.newMode || 'assisted';
   const setMode = guard(async m => {
     if (!s) { S.newMode = m; return renderComposer(); }
