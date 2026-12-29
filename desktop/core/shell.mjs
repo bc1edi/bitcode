@@ -87,7 +87,7 @@ export const autostartFile = ({ env = process.env, home }) => {
 };
 // Desktop Entry Exec quoting: reserved characters need a quoted argument with
 // ", `, $ and \ escaped, then every backslash doubled by the string escaping.
-const execArg = value => /^[A-Za-z0-9_@%+=:,./-]+$/.test(value) ? value.replace(/%/g, '%%')
+export const execArg = value => /^[A-Za-z0-9_@%+=:,./-]+$/.test(value) ? value.replace(/%/g, '%%')
   : `"${value.replace(/(["`$\\])/g, '\\$1').replace(/%/g, '%%')}"`.replace(/\\/g, '\\\\');
 export function autostartEntry({ executable }) {
   if (!path.isAbsolute(executable) || /[\r\n]/.test(executable)) throw new Error('autostart needs an absolute executable path');
