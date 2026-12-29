@@ -19,6 +19,7 @@ import { createRgb } from './rgb.mjs';
 import { createTokenVerifications } from './tokens.mjs';
 import { createPhoneWallet } from './phone-wallet.mjs';
 import { createWalletOverview } from './wallet.mjs';
+import { createMessageQueue } from './message-queue.mjs';
 import {
   ATTACH_METHODS, BUILTIN_COMMANDS, BURN_WORD, DEFAULT_SETTINGS, HUMAN, HUMAN_METHODS,
   MODES, PROFILES, REMOTE_METHODS, fileVersion, projectIdFor,
@@ -110,6 +111,7 @@ export function createController({
     settings, projects, sessions, worktrees, runs, leases, projectLocks, policies, queue, local, redactor,
     config, saveMeta, log, project, session, run, lockFor, sessionEvent, chatSignal,
   };
+  ctx.messageQueue = createMessageQueue({ file: path.join(dir, 'message-queue.json'), atomicJSON, loadJSON, fail, now, emit: dispatch });
   const approvalsArea = createApprovalsArea(ctx); Object.assign(ctx, approvalsArea);
   const modelsArea = createModels(ctx); Object.assign(ctx, modelsArea);
   const sessionsArea = createSessions(ctx); Object.assign(ctx, sessionsArea);
@@ -203,7 +205,7 @@ export function createController({
     settings: () => ({ ...settings }),
     pending: () => ctx.approvals.list(),
     shutdown() {
-      clearInterval(timer); clearInterval(scheduleTimer); phoneWallet.stop(); ctx.approvals.close(); stopAttach().catch(() => {}); closeMcpConnections().catch(() => {});
+      ctx.messageQueue.close(); clearInterval(timer); clearInterval(scheduleTimer); phoneWallet.stop(); ctx.approvals.close(); stopAttach().catch(() => {}); closeMcpConnections().catch(() => {});
       for (const r of runs.values()) if (!r.endedAt) { r.aborter.abort(); r.worker?.stop(); ctx.setState(r, 'interrupted', { error: 'app_exit' }); }
     },
   };
