@@ -162,3 +162,42 @@ test('a chat that stops being visible sends no more text', t => {
   assert.deepEqual(phone.names(), ['hello', 'resync', 'chat.removed']);
   hub.dispose();
 });
+
+test('a phone that has to read everything again gets the next chat frame, the others do not', () => {
+  const { controller, hub } = setup();
+  const first = connect(hub);
+  controller.signal({ type: 'updated', chatId: CHAT });
+  const second = connect(hub, { deviceId: 'd_2' });
+  controller.signal({ type: 'updated', chatId: CHAT });
+  controller.signal({ type: 'updated', chatId: CHAT });
+  assert.deepEqual(first.names(), ['hello', 'resync', 'chat.updated']);
+  assert.deepEqual(second.names(), ['hello', 'resync', 'chat.updated']);
+  hub.dispose();
+});
+
+test('every change of a chat arrives, also back to an earlier state and after a reconnection', () => {
+  const { controller, hub } = setup();
+  const update = title => { controller.chats.set(CHAT, { chatId: CHAT, title }); controller.signal({ type: 'updated', chatId: CHAT }); };
+  const titles = phone => phone.events().filter(e => e.event === 'chat.updated').map(e => e.data.chat.title);
+  const phone = connect(hub);
+  update('a'); update('b'); update('b'); update('a');
+  assert.deepEqual(titles(phone), ['a', 'b', 'a']);
+  const last = hub.cursor();
+  phone.close();
+  update('c'); update('c'); update('a');
+  const back = connect(hub, { lastEventId: last });
+  assert.deepEqual(titles(back), ['c', 'a']);
+  update('a');
+  assert.deepEqual(titles(back), ['c', 'a']);
+  hub.dispose();
+});
+
+test('a removed chat is forgotten', () => {
+  const { controller, hub } = setup();
+  const phone = connect(hub);
+  controller.signal({ type: 'updated', chatId: CHAT });
+  controller.signal({ type: 'removed', chatId: CHAT });
+  controller.signal({ type: 'updated', chatId: CHAT });
+  assert.deepEqual(phone.names(), ['hello', 'resync', 'chat.updated', 'chat.removed', 'chat.updated']);
+  hub.dispose();
+});

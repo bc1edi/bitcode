@@ -18,7 +18,7 @@ const frame = (event, data, id) => `${id ? `id: ${id}\n` : ''}event: ${event}\nd
 /** `features` names the optional parts of the protocol this Desktop supports, for the app to find out. */
 export function createEventHub({ controller, features = [], now = Date.now, epoch = randomBytes(8).toString('hex') }) {
   const streams = new Map(); // deviceId -> stream
-  const kept = [], deltas = new Map(), sentChats = new Map();
+  const kept = [], deltas = new Map(), publishedChats = new Map();
   let sequence = 0, droppedSequence = 0, keptBytes = 0;
 
   const eventId = seq => `${epoch}.${seq}`;
@@ -43,21 +43,30 @@ export function createEventHub({ controller, features = [], now = Date.now, epoc
     } catch { hangUp(stream); }
   };
 
+  // A connection starts with no digest: it gets every chat once, whatever the other phones have already received.
+  const deliver = (stream, { text, chat }) => {
+    if (chat?.state && stream.sentChats.get(chat.chatId) === chat.state) return;
+    send(stream, text);
+    if (!chat) return;
+    if (chat.state) stream.sentChats.set(chat.chatId, chat.state);
+    else stream.sentChats.delete(chat.chatId);
+  };
+
   const close = (stream, reason) => {
     send(stream, frame('closing', { reason }));
     if (!stream.closed) hangUp(stream);
   };
 
   const isFor = ({ onlyChat, onlyDevice }, { chatId, deviceId }) => (!onlyChat || onlyChat === chatId) && (!onlyDevice || onlyDevice === deviceId);
-  const publish = (event, data, { onlyChat = null, onlyDevice = null } = {}) => {
+  const publish = (event, data, { onlyChat = null, onlyDevice = null, chat = null } = {}) => {
     sequence += 1;
     const text = frame(event, data, eventId(sequence)), bytes = Buffer.byteLength(text);
-    const entry = { sequence, text, bytes, onlyChat, onlyDevice };
+    const entry = { sequence, text, bytes, onlyChat, onlyDevice, chat };
     kept.push(entry); keptBytes += bytes;
     while (kept.length > STREAM_LIMITS.keptEvents || keptBytes > STREAM_LIMITS.keptBytes) {
       const dropped = kept.shift(); keptBytes -= dropped.bytes; droppedSequence = dropped.sequence;
     }
-    for (const stream of [...streams.values()]) if (isFor(entry, stream)) send(stream, text);
+    for (const stream of [...streams.values()]) if (isFor(entry, stream)) deliver(stream, entry);
   };
 
   const flushChat = chatId => {
@@ -96,14 +105,15 @@ export function createEventHub({ controller, features = [], now = Date.now, epoc
       flushChat(chatId); publish('messages.changed', { chatId });
     },
     removed: ({ chatId }) => {
-      dropDelta(chatId); sentChats.delete(chatId); publish('chat.removed', { chatId });
+      dropDelta(chatId); publishedChats.delete(chatId); publish('chat.removed', { chatId }, { chat: { chatId, state: null } });
     },
     updated: ({ chatId }) => {
       const chat = controller.deviceRead({ chatId });
       if (!chat) return;
       const state = JSON.stringify(chat);
-      if (sentChats.get(chatId) === state) return;
-      flushChat(chatId); sentChats.set(chatId, state); publish('chat.updated', { chat });
+      const hasIt = publishedChats.get(chatId) === state && [...streams.values()].every(stream => stream.sentChats.get(chatId) === state);
+      if (hasIt) return;
+      flushChat(chatId); publishedChats.set(chatId, state); publish('chat.updated', { chat }, { chat: { chatId, state } });
     },
     proposal: ({ deviceId, proposalId, state }) => publish('wallet.proposal', { proposalId, state }, { onlyDevice: deviceId }),
   };
@@ -126,10 +136,10 @@ export function createEventHub({ controller, features = [], now = Date.now, epoc
     flush();
     const previous = streams.get(deviceId);
     if (previous) close(previous, 'replaced');
-    const stream = { deviceId, chatId, write, end, bufferedBytes, closed: false };
+    const stream = { deviceId, chatId, write, end, bufferedBytes, closed: false, sentChats: new Map() };
     send(stream, frame('hello', { protocol: 1, desktopVersion: VERSION, pingMs: STREAM_LIMITS.pingMs, ...(features.length ? { features } : {}) }));
     const events = missed(lastEventId, stream);
-    if (events) for (const event of events) send(stream, event.text);
+    if (events) for (const event of events) deliver(stream, event);
     else send(stream, frame('resync', {}, eventId(sequence)));
     if (!stream.closed) {
       streams.set(deviceId, stream);
