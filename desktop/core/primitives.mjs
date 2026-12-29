@@ -76,7 +76,9 @@ export class Approvals {
       const settle = (decision, status) => {
         const entry = this.entries.get(id); if (!entry || entry.publicRequest.status !== 'pending') return;
         clearTimeout(timer); signal?.removeEventListener('abort', abort);
-        entry.publicRequest.status = status; this.emit('approval', entry.publicRequest); resolve(decision);
+        entry.publicRequest.status = status;
+        // Before the observers: one that throws must not leave the waiting run without its decision.
+        resolve(decision); this.emit('approval', entry.publicRequest);
       };
       this.entries.set(id, { publicRequest, action, settle, reject });
       signal?.addEventListener('abort', abort, { once: true }); this.emit('approval', publicRequest);
