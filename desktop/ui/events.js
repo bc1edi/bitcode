@@ -3,7 +3,7 @@ import { t, errorText } from './i18n.js';
 import { sat } from './marks.js';
 import { closingText, actionText } from '../../src/work-meter.mjs';
 import { finView, wb, nodeView } from './app.js';
-import { note, renderComposer } from './composer.js';
+import { drawSuggestions, note, renderComposer } from './composer.js';
 import { loadSessions, openSession, refreshGit } from './data.js';
 import { $, api, toast, wlang } from './dom.js';
 import { reload } from './editor.js';
@@ -21,7 +21,7 @@ import { renderThread } from './thread.js';
 window.bitcode.subscribe(({ channel, payload }) => {
   if (channel === 'approval') {
     S.pending = S.pending.filter(a => a.id !== payload.id); if (payload.status === 'pending') S.pending.push(payload); else forgetRequest(payload.id);
-    renderSidebar(); if (S.view === 'chat') renderThread(); else if (S.view === 'activity') renderCenter();
+    renderSidebar(); if (S.view === 'chat') { renderThread(); drawSuggestions(); } else if (S.view === 'activity') renderCenter();
   } else if (channel === 'run') {
     S.runs.set(payload.runId, payload);
     { const w = workOf(payload.runId); w.liveBase = payload.usage.outputTokens; w.liveOff = liveChars(); }
@@ -91,7 +91,7 @@ window.bitcode.subscribe(({ channel, payload }) => {
   } else if (channel === 'pty') { earlyPty(payload);
   } else if (channel === 'node') { nodeView.invalidate(); if (S.view === 'node') renderCenter();
   } else if (channel === 'refused') { toast(`${t('fileSkipped')}: ${payload.file}`, true);
-  } else if (channel === 'wallet' && payload.type === 'phone') { refreshProposals(); finView.onPhoneChange();
+  } else if (channel === 'wallet' && payload.type === 'phone') { refreshProposals().then(drawSuggestions); finView.onPhoneChange();
   } else if (channel === 'finance') { finView.onEvent(payload);
   } else if (channel === 'navigate') { if (payload.sessionId && S.sessions.some(x => x.sessionId === payload.sessionId)) openSession(payload.sessionId).then(renderShell, e => toast(errorText(e), true)); else { S.view = payload.view; renderShell(); } }
 });

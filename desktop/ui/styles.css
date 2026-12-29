@@ -102,6 +102,9 @@ button { cursor: pointer; }
 .composer-wrap { padding: 8px 24px 20px; }
 .composer { max-width: 800px; margin: 0 auto; background: var(--card); border: 1px solid var(--hairline); border-radius: 12px; padding: 10px 12px 10px; }
 .composer:focus-within { border-color: var(--hairlineStrong); }
+.suggestions { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+.suggestions[hidden] { display: none; }
+.suggestions .suggestion { height: auto; min-height: 28px; max-width: 100%; white-space: normal; text-align: left; }
 .composer textarea { width: 100%; border: 0; background: transparent; resize: none; outline: none; min-height: 48px; max-height: 240px; color: var(--ink); line-height: 1.5; padding: 4px 2px; }
 .composer textarea::placeholder { color: var(--muted); }
 .composer .bar { display: flex; gap: 6px; align-items: center; margin-top: 6px; flex-wrap: wrap; }

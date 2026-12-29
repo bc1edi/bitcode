@@ -4,6 +4,8 @@ import { logo, sat, typing } from './marks.js';
 import { icon } from './icons.js';
 import { promptHistory } from './workbench.js';
 import { wb } from './app.js';
+import { promptSuggestions } from '../core/prompt-suggestions.mjs';
+import { hasOpenProposal } from './proposals.js';
 import { attachmentChips, attachmentLines, importDropped, pickAttachments } from './attachments.js';
 import { loadSessions, openSession, refreshStatus } from './data.js';
 import { $, activeRun, api, confirmAction, fill, guard, h, modKey, project, satName, toast } from './dom.js';
@@ -45,6 +47,31 @@ export function showResult(res) {
   if (r?.run) { S.notes = []; api('session.open', { sessionId: S.session.sessionId }).then(x => { S.session = x; renderThread(); renderSidebar(); }); }
 }
 
+function currentSuggestions() {
+  const session = S.session;
+  if (!session) return [];
+  const { sessionId } = session;
+  const lastRun = [...S.runs.values()].filter(r => r.sessionId === sessionId).at(-1);
+  return promptSuggestions({
+    isEnabled: S.settings?.promptSuggestions !== false, isRunning: Boolean(activeRun(sessionId)),
+    hasPendingApproval: S.pending.some(a => a.sessionId === sessionId), queuedCount: S.queue.get(sessionId)?.items.length,
+    draft: S.draft, attachmentCount: S.attachments.length, messages: session.messages, todo: session.todo, runState: lastRun?.state,
+    hasOpenProposal: hasOpenProposal(sessionId), satId: S.agent, profile: session.profile, isPlanMode: S.planMode,
+  });
+}
+const worded = (key, values = {}) => Object.entries(values).reduce((text, [name, value]) => text.replace(`{${name}}`, () => value), t(key));
+function usePrompt(prompt) {
+  const input = $('prompt'); if (!input) return;
+  input.value = prompt; input.focus(); input.dispatchEvent(new Event('input'));
+}
+export function drawSuggestions() {
+  const strip = $('suggestions'); if (!strip) return;
+  const suggestions = currentSuggestions();
+  strip.hidden = !suggestions.length;
+  fill(strip, suggestions.map(({ id, values }) => h('button', { type: 'button', class: 'btn sm suggestion', title: worded(`ps_${id}_prompt`, values),
+    onClick: () => usePrompt(worded(`ps_${id}_prompt`, values)) }, worded(`ps_${id}`, values))));
+}
+
 // Kept outside the composer, which is drawn again while a message is on its way.
 let isSubmitting = false;
 
@@ -55,7 +82,7 @@ export function renderComposer() {
   const menuEl = h('div', { class: 'cmdmenu', role: 'listbox', hidden: true });
   const input = h('textarea', { id: 'prompt', rows: 2, placeholder: S.planMode ? t('modeHintPlan') : s ? t('placeholder') : t('placeholderNew'), 'aria-label': t('placeholder'), 'aria-autocomplete': 'list',
     onPaste: e => { const files = [...(e.clipboardData?.files || [])]; if (!files.length || !S.projectId) return; e.preventDefault(); const dt = new DataTransfer(); for (const f of files) dt.items.add(f.name === 'image.png' ? new File([f], `immagine-${new Date().toTimeString().slice(0, 8).replace(/:/g, '')}.png`, { type: f.type }) : f); importDropped(dt); },
-    onInput: e => { S.draft = e.target.value; e.target.style.height = 'auto'; e.target.style.height = `${Math.min(240, e.target.scrollHeight)}px`; updateMenu(); },
+    onInput: e => { S.draft = e.target.value; e.target.style.height = 'auto'; e.target.style.height = `${Math.min(240, e.target.scrollHeight)}px`; updateMenu(); drawSuggestions(); },
     onKeydown: e => {
       if (S.menu.items.length) {
         if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); S.menu.index = (S.menu.index + (e.key === 'ArrowDown' ? 1 : -1) + S.menu.items.length) % S.menu.items.length; drawMenu(); return; }
@@ -163,7 +190,7 @@ export function renderComposer() {
     const r = await api('session.compact', { sessionId: s.sessionId }); if (!r.compacted) return toast(t('wb_compactNothing'));
     S.session = await api('session.open', { sessionId: s.sessionId }); renderThread(); renderComposer(); toast(t('wb_compacted'));
   }) }, `≈ ${ctxTokens.toLocaleString()} ${t('tokens')}`) : null;
-  fill(el, h('div', { class: 'composer' }, menuEl, queueStrip, attachmentChips(), input,
+  fill(el, h('div', { class: 'composer' }, menuEl, queueStrip, h('div', { id: 'suggestions', class: 'suggestions', role: 'group', 'aria-label': t('ps_label'), hidden: true }), attachmentChips(), input,
     h('div', { class: 'bar' },
       h('button', { type: 'button', class: 'attachbtn', title: `${t('attachL')} · ${t('wb_goal')} · ${t('wb_multirun')}`, 'aria-label': t('attachL'), disabled: !!run, onClick: plusMenu }, icon('plus', { size: 16 })),
       planToggle, agentChip, modeChip,
@@ -178,6 +205,7 @@ export function renderComposer() {
       run ? h('button', { class: 'send stop', title: t('stop'), 'aria-label': t('stop'), onClick: guard(() => api('run.cancel', { runId: run.runId })) }, '■')
         : h('button', { class: 'send', title: t('send'), 'aria-label': t('send'), onClick: submit }, '↑'))),
     h('div', { class: 'hint' }, t('hint')));
+  drawSuggestions();
   if (S.draft) updateMenu();
 }
 
