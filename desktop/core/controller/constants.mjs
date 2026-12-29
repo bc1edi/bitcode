@@ -8,7 +8,7 @@ export const RETENTION_MS = 30 * 24 * 3600_000;
 export const BURN_WORD = 'burnall';
 export const DEFAULT_SETTINGS = {
   v: 1, lang: 'en', theme: 'dark', maxActive: 3, maxLocal: 1, model: null, satModels: {},
-  localOnly: false, notifyRuns: true, notifyApprovals: true, snippets: [], transcriptionModel: null, remoteMode: 'off',
+  localOnly: false, notifyRuns: true, notifyApprovals: true, snippets: [], transcriptionModel: null, smartTurn: true, dictationPauseMs: null, remoteMode: 'off',
   sideWidth: null, panelWidth: null, showEuro: true, promptSuggestions: true,
 };
 export const DEFAULT_POLICY = { version: 1, commands: [], network: { destinations: [] } };
@@ -77,7 +77,7 @@ export const HUMAN_METHODS = [
   'chat.submit', 'chat.enqueue', 'queue.get', 'queue.pause', 'queue.resume', 'queue.cancel', 'worktree.integrate', 'worktree.discard', 'git.init', 'session.reassign', 'session.delete', 'session.deleteMany',
   'run.start', 'notes.set', 'session.fork', 'session.move', 'session.rename.ai', 'session.compact',
   'git.checkout', 'git.stash', 'git.remote', 'review.walkthrough', 'schedule.save', 'schedule.delete',
-  'schedule.runNow', 'mcp.add', 'mcp.remove', 'run.revert', 'audio.transcribe', 'remote.advice', 'diagnostics.export',
+  'schedule.runNow', 'mcp.add', 'mcp.remove', 'run.revert', 'audio.transcribe', 'audio.cancel', 'remote.advice', 'diagnostics.export',
 ];
 
 export const CHAT_NAME_LENGTH = 80;

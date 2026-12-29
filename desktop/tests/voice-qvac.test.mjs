@@ -175,6 +175,7 @@ test('a window cancels its own transcription and not the one of another window',
   const refused = assert.rejects(c.invoke('audio.transcribe', { ...clip, requestId: 'one' }, 'ui:1'), { code: 'CANCELLED' });
   await until(() => qvac.requests.length);
   assert.deepEqual(await c.invoke('audio.cancel', { requestId: 'one' }, 'ui:2'), { cancelled: false });
+  await assert.rejects(c.invoke('audio.cancel', { requestId: 'one' }, 'worker'), { code: 'FORBIDDEN_ORIGIN' });
   assert.deepEqual(await c.invoke('audio.cancel', { requestId: 'one' }, 'ui:1'), { cancelled: true });
   await refused;
   await until(() => closed);
@@ -194,6 +195,8 @@ test('a clip over 10 MiB is refused before it is sent, and a silent server ends 
 
 test('the voice settings accept only a switch and a pause from 150 to 650 ms', async t => {
   const c = await controllerFor(t, {});
+  const { smartTurn, dictationPauseMs } = await c.invoke('settings.get');
+  assert.deepEqual({ smartTurn, dictationPauseMs }, { smartTurn: true, dictationPauseMs: null });
   const set = (key, value, origin = 'ui:1') => c.invoke('settings.set', { key, value }, origin);
   for (const value of [150, 650, null]) assert.equal((await set('dictationPauseMs', value)).dictationPauseMs, value);
   for (const value of [149, 651, 300.5, '300', undefined]) await assert.rejects(set('dictationPauseMs', value), { code: 'INVALID_PARAMS' });
