@@ -18,6 +18,7 @@ import { openFolder, renderShell } from './shell.js';
 import { proposalCards } from './proposals.js';
 import { S, SATS } from './state.js';
 import { removeAfterClose } from './kit/overlays.js';
+import { streamPreview, syncChildren } from './stream.js';
 
 export function showSatInfo(info) {
   const dialog = h('dialog', { class: 'sat-info', 'aria-labelledby': 'sat-info-title' });
@@ -34,6 +35,38 @@ export function showSatInfo(info) {
     info.history ? [h('h3', {}, t('satHistory')), info.history.length ? h('ul', {}, info.history.slice(-5).reverse().map(e => h('li', {}, `${fmtTime(e.at)} · ${e.state}`))) : h('p', {}, t('satHistoryEmpty'))] : null,
     info.id ? h('details', {}, h('summary', {}, 'Sat Manifest'), h('pre', {}, JSON.stringify(info, null, 2))) : null);
   removeAfterClose(dialog); document.body.append(dialog); dialog.showModal();
+}
+
+const messageRows = new WeakMap(), liveRows = new Map(), expandedRuns = new Set();
+
+function answerRow(message, model) {
+  const key = `${model}|${document.documentElement.lang}|${!!S.projectId}`, known = messageRows.get(message);
+  if (known?.key === key) return known.node;
+  const node = h('div', { class: 'm-bot' }, h('div', { class: 'who' }, logo({ size: 16 }), 'bitcode', h('span', { class: 'num' }, `· ${model}`), h('span', { class: 'spacer' }), messageCopyButton(button => copyText(message.content, button), { title: `${t('copyL')} (${/Mac/i.test(navigator.platform) ? '⌘' : 'Ctrl'}+Shift+C)` })), md(message.content));
+  messageRows.set(message, { key, node });
+  return node;
+}
+
+function liveHeader(agent, state) {
+  const isSat = SATS.includes(agent);
+  return h('div', { class: 'who' }, isSat ? sat(agent, { size: 20, state }) : logo({ size: 16 }), isSat ? satName(agent) : 'bitcode', typing(SAT_META[agent]?.color));
+}
+
+function liveRow(runId, { agent, text }) {
+  let row = liveRows.get(runId);
+  if (!row) {
+    const more = h('button', { class: 'linkbtn', type: 'button', id: `live-more-${runId}`, onClick: () => { expandedRuns.add(runId); renderThread(); } });
+    liveRows.set(runId, row = { node: h('div', { class: 'm-bot live' }), more });
+  }
+  const state = S.sats[agent]?.st || 'drafting', headerKey = `${agent}|${state}`;
+  if (row.headerKey !== headerKey) Object.assign(row, { headerKey, header: liveHeader(agent, state) });
+  const preview = streamPreview(text, { isExpanded: expandedRuns.has(runId) });
+  const bodyKey = `${document.documentElement.lang}|${!!S.projectId}|${preview.text}`;
+  if (row.bodyKey !== bodyKey) Object.assign(row, { bodyKey, body: md(preview.text) });
+  if (preview.hidden) row.more.textContent = fmt('liveMore', { n: preview.hidden });
+  row.node.classList.toggle('cut', preview.hidden > 0);
+  syncChildren(row.node, preview.hidden ? [row.header, row.body, row.more] : [row.header, row.body]);
+  return row.node;
 }
 
 export function renderThread() {
@@ -54,7 +87,7 @@ export function renderThread() {
   s.messages.forEach((m, i) => {
     if (m.role === 'tool') { heldCards.push(...proposals.after(i)); return; }
     if (m.role === 'user') { flushTools(); flushCards(); items.push(h('div', { class: 'm-user' }, m.content)); return; }
-    if (m.content) { flushTools(); items.push(h('div', { class: 'm-bot' }, h('div', { class: 'who' }, logo({ size: 16 }), 'bitcode', h('span', { class: 'num' }, `· ${model}`), h('span', { class: 'spacer' }), messageCopyButton(button => copyText(m.content, button), { title: `${t('copyL')} (${/Mac/i.test(navigator.platform) ? '⌘' : 'Ctrl'}+Shift+C)` })), md(m.content))); flushCards(); }
+    if (m.content) { flushTools(); items.push(answerRow(m, model)); flushCards(); }
     if (!m.tools?.length) return;
     toolGroup ??= { names: [], outputs: [] };
     toolGroup.names.push(...m.tools);
@@ -62,7 +95,8 @@ export function renderThread() {
   });
   flushTools();
   for (const [runId, thought] of S.reasoning) if (S.runs.get(runId)?.sessionId === s.sessionId && !S.runs.get(runId)?.endedAt) items.push(h('details', { class: 'reasoning', open: S.reasoningOpen }, h('summary', { onClick: e => { S.reasoningOpen = !e.currentTarget.parentElement.open; } }, t('wb_reasoning')), h('pre', { class: 'toolpre' }, thought)));
-  for (const [, l] of S.live) items.push(h('div', { class: 'm-bot live' }, h('div', { class: 'who' }, SATS.includes(l.agent) ? sat(l.agent, { size: 20, state: S.sats[l.agent]?.st || 'drafting' }) : logo({ size: 16 }), SATS.includes(l.agent) ? satName(l.agent) : 'bitcode', typing(SAT_META[l.agent]?.color)), md(l.text)));
+  for (const [runId, live] of S.live) items.push(liveRow(runId, live));
+  for (const runId of liveRows.keys()) if (!S.live.has(runId)) liveRows.delete(runId);
   flushCards();
   items.push(...proposals.last);
   items.push(...S.pending.filter(a => a.sessionId === s.sessionId).map(approvalCard));
@@ -73,7 +107,8 @@ export function renderThread() {
       statusIcon({ status: x.done ? 'done' : 'todo', label: t(x.done ? 'statusDone' : 'statusTodo'), key: `${s.sessionId}:${index}` }), h('span', { class: 'ttext' }, x.text)))));
   if (s.goal) items.unshift(h('div', { class: 'goalrow' }, h('span', { class: 'chip warn' }, `◎ ${t('wb_goal')}`), h('span', {}, s.goal)));
   if (!items.length) return fill(el, home(p));
-  fill(el, h('div', { class: 'col' }, items));
+  if (el.firstElementChild?.className !== 'col') fill(el, h('div', { class: 'col' }));
+  syncChildren(el.firstElementChild, items);
   if (stick) el.scrollTop = el.scrollHeight;
   if (focusedId) $(focusedId)?.focus({ preventScroll: true });
 }

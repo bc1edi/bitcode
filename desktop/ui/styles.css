@@ -85,6 +85,7 @@ button { cursor: pointer; }
 .m-bot { color: var(--body); overflow-wrap: anywhere; line-height: 1.7; }
 .m-bot .who { display: flex; align-items: center; gap: 8px; font-size: .83em; color: var(--mutedStrong); margin-bottom: 4px; }
 .m-bot.live { opacity: .9; }
+.m-bot.live.cut .codeblock.open .codeactions { display: none; }
 .m-tools { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; font-size: .83em; color: var(--mutedStrong); }
 .m-tools .toolnames { display: flex; flex-wrap: wrap; gap: 4px 14px; }
 .m-tools .toolname { display: inline-flex; gap: 6px; align-items: center; }
