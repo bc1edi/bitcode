@@ -76,6 +76,7 @@ export type Settings = {
   theme: 'system' | 'light' | 'dark';
   background: boolean;
   appLock: boolean;
+  suggestions: boolean;
   /** What a new chat starts with. */
   newChatSat: SatId | null;
   newChatModel: string | null;
