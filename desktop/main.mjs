@@ -273,6 +273,7 @@ function createWindow({ visible = true } = {}) {
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   for (const event of ['resize', 'move', 'maximize', 'unmaximize']) win.on(event, queueGeometry);
   for (const event of ['show', 'hide']) win.on(event, updateTray);
+  win.on('hide', () => win.webContents.send('bitcode:event', { channel: 'hidden', payload: {} }));
   watchRenderer(win);
   win.on('close', e => { saveGeometry(); if (!quitting) { e.preventDefault(); win.hide(); } });
   win.on('closed', () => { win = null; });
