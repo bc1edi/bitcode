@@ -30,6 +30,7 @@ import { createSessions } from './controller/sessions.mjs';
 import { createRuns } from './controller/runs.mjs';
 import { createProjects } from './controller/projects.mjs';
 import { createDeviceArea } from './controller/device.mjs';
+import { createDiagnosticsArea } from './controller/diagnostics.mjs';
 
 export { MODES, BURN_WORD, PROFILES, BUILTIN_COMMANDS, projectIdFor, fileVersion };
 
@@ -117,6 +118,7 @@ export function createController({
   const sessionsArea = createSessions(ctx); Object.assign(ctx, sessionsArea);
   const runsArea = createRuns(ctx); Object.assign(ctx, runsArea);
   const projectsArea = createProjects(ctx);
+  const diagnosticsArea = createDiagnosticsArea(ctx);
   ctx.createSession = sessionsArea.methods['session.create'];
   ctx.updateSession = sessionsArea.methods['session.update'];
   const device = createDeviceArea(ctx);
@@ -149,6 +151,7 @@ export function createController({
     ...sessionsArea.methods,
     ...runsArea.methods,
     ...projectsArea.methods,
+    ...diagnosticsArea.methods,
   };
 
   async function invoke(method, params = {}, origin, { isActive } = {}) {
