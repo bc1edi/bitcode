@@ -57,6 +57,12 @@ const MAIN_WORDS = {
 };
 export const mainWords = lang => MAIN_WORDS[lang === 'it' ? 'it' : 'en'];
 
+// The screen a notification opens for an alert of core/proactivity.mjs.
+export function alertTarget({ kind, sessionId }) {
+  if (sessionId) return { view: 'chat', sessionId };
+  return { view: kind === 'reserve' ? 'node' : 'wallet' };
+}
+
 // Calls announce once for each phone waiting to be linked; the list of phones changes for other reasons too.
 export function createPairingAlert(announce) {
   let announced = null;

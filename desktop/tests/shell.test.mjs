@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { HIDDEN_ARG, autostartEntry, autostartFile, createCrashPolicy, createPairingAlert, restoreBounds, trayModel } from '../core/shell.mjs';
+import { HIDDEN_ARG, alertTarget, autostartEntry, autostartFile, createCrashPolicy, createPairingAlert, restoreBounds, trayModel } from '../core/shell.mjs';
 
 test('renderer crashes reload twice in a row, then stop; unrelated exits and old crashes do not count', () => {
   let now = 0; const p = createCrashPolicy({ now: () => now });
@@ -34,6 +34,12 @@ test('a phone waiting to be linked is announced once, and the next one again', (
   alertPairing(null); assert.equal(announced, 0);
   alertPairing({ pairingId: 'a' }); alertPairing({ pairingId: 'a' }); alertPairing(null); assert.equal(announced, 1);
   alertPairing({ pairingId: 'b' }); assert.equal(announced, 2);
+});
+
+test('the notification of an alert opens the screen that alert is about', () => {
+  assert.deepEqual(alertTarget({ kind: 'invoice' }), { view: 'wallet' });
+  assert.deepEqual(alertTarget({ kind: 'reserve' }), { view: 'node' });
+  assert.deepEqual(alertTarget({ kind: 'followup', sessionId: 's' }), { view: 'chat', sessionId: 's' });
 });
 
 test('autostart entry follows XDG paths and quotes the executable for Desktop Entry Exec', () => {
