@@ -15,6 +15,7 @@ import { SATS } from './constants.mjs';
 
 const CLOUD_TTL = 10 * 60_000;
 const CLOUD_FAILURE_TTL = 60_000;
+const REFUSED_REQUEST = new Set([400, 413, 422]);
 const isPaneWidth = v => v === null || (Number.isInteger(v) && v >= 160 && v <= 2400);
 
 /** Create the model routing, settings, library, MCP catalog, transcription, and remote-advice controller area. */
@@ -164,9 +165,11 @@ export function createModels(ctx) {
         r.egress.add(target.spec);
       }
     }
-    const messagesWithImages = withAttachedImages(messages, { root: project(r.projectId).root, acceptsImages: acceptsImages(target) });
-    const call = () => callModelImpl({
-      provider: target.provider, model: target.model, apiKey: target.apiKey, system, messages: messagesWithImages, tools, signal: r.aborter.signal,
+    const withImages = refusal => withAttachedImages(messages, { root: project(r.projectId).root, attached: ctx.session(r.sessionId).images || [], refusal });
+    const messagesWithImages = withImages(acceptsImages(target) ? null : 'the model does not accept images');
+    const hasImages = messagesWithImages.some(({ content }) => Array.isArray(content));
+    const request = sentMessages => callModelImpl({
+      provider: target.provider, model: target.model, apiKey: target.apiKey, system, messages: sentMessages, tools, signal: r.aborter.signal,
       onDelta: text => {
         sessionEvent(r.sessionId, 'message.delta', { runId: r.runId, agentId: agent, text: redactor.text(text) });
         const kept = system === COMPACT_SYSTEM ? '' : ctx.collectAnswer(r, agent, text);
@@ -174,6 +177,13 @@ export function createModels(ctx) {
       },
       onReasoning: text => sessionEvent(r.sessionId, 'reasoning.delta', { runId: r.runId, agentId: agent, text: redactor.text(text) }),
     });
+    // The images are sent again with every message, so one that the provider refuses would block the chat for good.
+    const call = async () => {
+      try { return await request(messagesWithImages); } catch (error) {
+        if (!hasImages || !REFUSED_REQUEST.has(error.statusCode)) throw error;
+        return request(withImages('the provider refused the request with images'));
+      }
+    };
     let res;
     try {
       res = target.locality === 'local' ? await local.use(call, r.aborter.signal) : await call();

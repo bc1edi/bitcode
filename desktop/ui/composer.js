@@ -6,7 +6,7 @@ import { promptHistory } from './workbench.js';
 import { wb } from './app.js';
 import { promptSuggestions } from '../core/prompt-suggestions.mjs';
 import { hasOpenProposal } from './proposals.js';
-import { attachmentChips, attachmentLines, importDropped, pickAttachments } from './attachments.js';
+import { attachedImages, attachmentChips, attachmentLines, importDropped, pickAttachments } from './attachments.js';
 import { loadSessions, openSession, refreshStatus } from './data.js';
 import { createDictation, insertAtCursor } from './dictation.js';
 import { $, activeRun, api, confirmAction, fill, guard, h, modKey, project, satName, toast } from './dom.js';
@@ -149,7 +149,7 @@ export function renderComposer() {
     if (!text.startsWith('/')) text = await wb.expandSkills(text);
     if (S.planMode && !text.startsWith('/')) text = `/plan ${text}`;
     if (S.session && !text.startsWith('/') && (activeRun(S.session.sessionId) || S.queue.get(S.session.sessionId)?.items.length)) {
-      await api('chat.enqueue', { sessionId: S.session.sessionId, text: S.attachments.length ? `${text}\n\n${attachmentLines()}` : text });
+      await api('chat.enqueue', { sessionId: S.session.sessionId, text: S.attachments.length ? `${text}\n\n${attachmentLines()}` : text, images: attachedImages() });
       S.attachments = []; clearSent(typed); renderComposer(); setTimeout(() => $('prompt')?.focus(), 0); return;
     }
     let session = S.session;
@@ -159,7 +159,7 @@ export function renderComposer() {
       await loadSessions(); await openSession(meta.sessionId); session = S.session; renderShell();
     }
     const withFiles = S.attachments.length && !text.startsWith('/') ? `${text}\n\n${attachmentLines()}` : text;
-    const res = await api('chat.submit', { sessionId: session.sessionId, text: withFiles, agent: S.agent });
+    const res = await api('chat.submit', { sessionId: session.sessionId, text: withFiles, agent: S.agent, images: withFiles === text ? [] : attachedImages() });
     if (withFiles !== text) S.attachments = [];
     clearSent(typed);
     if (res.command) showResult(res);

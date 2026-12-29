@@ -39,6 +39,7 @@ export const kindOf = (name, isDir = false) => (isDir ? 'folder' : Object.entrie
 
 // ---- images of a chat, as the model receives them ----
 // The line the composer writes for each attached file. The chat keeps this text; the pixels are read again at every model request.
+// Pasted text can contain the same line, so only the files listed as attached to the chat are read.
 const IMAGE_LINE = new RegExp(`^📎 (${FOLDER}/[^/\\n]+\\.(?:png|jpe?g|webp|gif)) · `, 'gimu');
 const startsWith = (bytes, text, at = 0) => bytes.toString('latin1', at, at + text.length) === text;
 function imageMediaType(bytes) {
@@ -55,20 +56,23 @@ function readImage(root, rel) {
   return { mediaType, dataBase64: bytes.toString('base64') };
 }
 
-/** Adds the attached images to the user messages, the most recent ones first, and names those left out. */
-export function withAttachedImages(messages, { root, acceptsImages }) {
+const isAttachedImage = rel => typeof rel === 'string' && [...`📎 ${rel} · `.matchAll(IMAGE_LINE)].some(([, found]) => found === rel);
+export const attachedImages = list => (Array.isArray(list) ? list.slice(0, LIMITS.files).filter(isAttachedImage) : []);
+
+/** Adds the attached images to the user messages, the most recent ones first, and names those left out. With a refusal, all are left out. */
+export function withAttachedImages(messages, { root, attached, refusal = null }) {
   let left = DEFAULT_MAX_IMAGES;
   const load = rel => {
-    if (!acceptsImages) return { omitted: 'the model does not accept images' };
+    if (refusal) return { omitted: refusal };
     if (!left) return { omitted: `only the ${DEFAULT_MAX_IMAGES} most recent images are included` };
     const image = readImage(root, rel);
     if (!image.omitted) left--;
     return image;
   };
   const expand = message => {
-    const attached = message.role === 'user' && typeof message.content === 'string' ? [...message.content.matchAll(IMAGE_LINE)].map(([, rel]) => rel) : [];
-    if (!attached.length) return message;
-    const loaded = attached.toReversed().map(rel => ({ rel, ...load(rel) })).toReversed();
+    const listed = message.role === 'user' && typeof message.content === 'string' ? [...message.content.matchAll(IMAGE_LINE)].map(([, rel]) => rel).filter(rel => attached.includes(rel)) : [];
+    if (!listed.length) return message;
+    const loaded = listed.toReversed().map(rel => ({ rel, ...load(rel) })).toReversed();
     const notes = loaded.filter(({ omitted }) => omitted).map(({ rel, omitted }) => `\n[${rel}: image not included, ${omitted}]`);
     return { ...message, content: buildUserContent(message.content + notes.join(''), loaded.filter(({ omitted }) => !omitted)) };
   };
