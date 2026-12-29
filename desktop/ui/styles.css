@@ -784,6 +784,9 @@ details > .kcodeblock { margin-top: 8px; }
 .kappr-details dd { margin: 0; color: var(--ink); overflow-wrap: anywhere; }
 .kappr.enter .kappr-details > * { animation: kit-rise 300ms var(--kit-ease-out) calc(40ms + var(--row) * 35ms) backwards; }
 .kappr-expiry { display: flex; align-items: center; gap: 6px; margin: 12px 0 0; color: var(--mutedStrong); font-size: 12.5px; font-variant-numeric: tabular-nums; }
+.kappr-failure { margin: 12px 0 0; color: color-mix(in srgb, var(--down) 75%, var(--ink)); font-size: 13px; overflow-wrap: anywhere; }
+.kappr-failure:empty { display: none; }
+.kappr-footer:focus-visible { outline: none; }
 .kappr-footer { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-height: 34px; margin-top: 16px; }
 .kappr-deny { margin-right: auto; }
 @container (max-width: 380px) {

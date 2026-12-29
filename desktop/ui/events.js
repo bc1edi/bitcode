@@ -7,6 +7,7 @@ import { note, renderComposer } from './composer.js';
 import { loadSessions, openSession, refreshGit } from './data.js';
 import { $, api, toast, wlang } from './dom.js';
 import { reload } from './editor.js';
+import { forgetRequest } from './kit/agent.js';
 import { renderPanel } from './panel.js';
 import { liveChars, runSnapshot, workOf } from './runline.js';
 import { renderCenter, renderShell, renderTopbar } from './shell.js';
@@ -19,7 +20,7 @@ import { renderThread } from './thread.js';
 // ---------- events from main ----------
 window.bitcode.subscribe(({ channel, payload }) => {
   if (channel === 'approval') {
-    S.pending = S.pending.filter(a => a.id !== payload.id); if (payload.status === 'pending') S.pending.push(payload);
+    S.pending = S.pending.filter(a => a.id !== payload.id); if (payload.status === 'pending') S.pending.push(payload); else forgetRequest(payload.id);
     renderSidebar(); if (S.view === 'chat') renderThread(); else if (S.view === 'activity') renderCenter();
   } else if (channel === 'run') {
     S.runs.set(payload.runId, payload);
