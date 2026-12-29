@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { confirmedAssetHistory } from '../ui/wallet/balance-history.js';
 
 const BTC = { assetId: 'btc', ticker: 'BTC', precision: 8, source: 'bitcoin', verification: null, spendable: '184200', incoming: '0', reserved: '32000' };
-const USDT_ID = 'rgb:lX~ToKsO-Iup7dJ5-UM794sA-9WD21ge-VHYzBGb-E9PA_h0';
+const USDT_ID = 'rgb:rHl0WnFw-o_q5Ms6-iBo5mbV-v4V_Wmg-_UY93Ya-fQLQ7Vo';
 const USDT = { assetId: USDT_ID, ticker: 'USDT', precision: 6, source: 'kaleidoswap-test', verification: { method: 'catalog', at: null }, spendable: '21000000', incoming: '3000000', reserved: '0' };
 const move = (overrides = {}) => ({ id: 'm', assetId: 'btc', direction: 'in', amount: '100000', feeSats: null, state: 'done', at: 1_700_000_000_000, txid: 'a'.repeat(64), ...overrides });
 

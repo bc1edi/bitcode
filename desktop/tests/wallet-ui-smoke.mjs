@@ -11,7 +11,7 @@ import { ageProposal, openApp, prepareHome, readProposals, useNode } from './wal
 import { NODES, createInvoice, failLastTransfer, mine, node, onChain, pay, payInvoice, removeRegtest, settle, sleep, startNode, startRegtest, startRelay, stopNode, unlockNode, until } from './wallet-live/regtest.mjs';
 import { tokenChecks } from './wallet-live/tokens.mjs';
 
-const TEST_USDT = 'rgb:lX~ToKsO-Iup7dJ5-UM794sA-9WD21ge-VHYzBGb-E9PA_h0';
+const TEST_USDT = 'rgb:rHl0WnFw-o_q5Ms6-iBo5mbV-v4V_Wmg-_UY93Ya-fQLQ7Vo';
 const kaleidoMcp = process.env.BITCODE_KALEIDO_MCP || fileURLToPath(new URL('../../integrations/kaleido/node_modules/.bin/kaleido-mcp', import.meta.url));
 const output = process.env.BITCODE_SMOKE_OUTPUT || fileURLToPath(new URL('../../artifacts/wallet', import.meta.url));
 mkdirSync(output, { recursive: true });

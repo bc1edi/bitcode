@@ -12,7 +12,7 @@ import { openFinanceStore, proposalId } from '../../src/finance/store.mjs';
 import { setFinancePolicy } from '../../src/finance/engine.mjs';
 
 const fixtures = JSON.parse(readFileSync(new URL('../../tests/fixtures/wallet/overview.json', import.meta.url), 'utf8'));
-const USDT = 'rgb:lX~ToKsO-Iup7dJ5-UM794sA-9WD21ge-VHYzBGb-E9PA_h0';
+const USDT = 'rgb:rHl0WnFw-o_q5Ms6-iBo5mbV-v4V_Wmg-_UY93Ya-fQLQ7Vo';
 const OTHER = 'rgb:some-other-token';
 const NODE = 'http://node.invalid:3001';
 const NOW = 1_798_376_400_000;

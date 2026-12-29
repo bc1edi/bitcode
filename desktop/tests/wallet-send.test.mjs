@@ -5,7 +5,7 @@ import { setup, config } from './helpers.mjs';
 import { financeStatus, setFinancePolicy } from '../../src/finance/engine.mjs';
 import { openFinanceStore } from '../../src/finance/store.mjs';
 
-const USDT = 'rgb:lX~ToKsO-Iup7dJ5-UM794sA-9WD21ge-VHYzBGb-E9PA_h0';
+const USDT = 'rgb:rHl0WnFw-o_q5Ms6-iBo5mbV-v4V_Wmg-_UY93Ya-fQLQ7Vo';
 const TO = 'tb1qw508d6qejxtdg4y5r3zarvary0c5xw7kxpjzsx';
 const UI = 'ui:1';
 const EXPIRY = Math.floor(Date.now() / 1000) + 86_000;
