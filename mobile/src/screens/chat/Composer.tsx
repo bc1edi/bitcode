@@ -2,6 +2,7 @@ import { useRef, useState } from 'react';
 import { StyleSheet, TextInput, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useBitcode } from '../../core/context';
+import { turnKey } from '../../core/promptSuggestions.ts';
 import { MAX_MESSAGE_LENGTH, MAX_QUEUED_PER_CHAT } from '../../core/queue.ts';
 import type { Chat } from '../../core/types';
 import { failureText, useText } from '../../i18n';
@@ -11,6 +12,7 @@ import { Problem } from '../../ui/Problem';
 import { Text, textStyles } from '../../ui/Text';
 import { useTheme } from '../../ui/theme';
 import { radii, space } from '../../ui/tokens.ts';
+import { Suggestions } from './Suggestions';
 
 const MAX_LINES = 5;
 const MAX_SCALE = 1.5;
@@ -30,6 +32,7 @@ export function Composer({ chat, queueLength, isConnected, isHeld, onSent }: Com
   const isSending = useRef(false);
   const [isFocused, setFocused] = useState(false);
   const [failed, setFailed] = useState<string | null>(null);
+  const [sentAfter, setSentAfter] = useState<string | null>(null);
   const paddingBottom = space.xs + (isKeyboardVisible ? 0 : insets.bottom);
 
   if (!chat.canSend) {
@@ -49,9 +52,12 @@ export function Composer({ chat, queueLength, isConnected, isHeld, onSent }: Com
       : queueLength >= MAX_QUEUED_PER_CHAT
         ? t('fail_QUEUE_FULL')
         : null;
+  const messages = state.openChat?.messages ?? [];
+  const isJustSent = sentAfter === turnKey(chat, messages);
   const send = async () => {
     if (isSending.current) return;
     isSending.current = true;
+    setSentAfter(turnKey(chat, messages));
     setFailed(null);
     onSent();
     const result = await actions.send(chat.chatId, text);
@@ -64,6 +70,9 @@ export function Composer({ chat, queueLength, isConnected, isHeld, onSent }: Com
   return (
     <View style={[styles.composer, { paddingBottom }]}>
       <Problem text={problem} style={styles.problem} />
+      {isKeyboardVisible || isHeld || isJustSent ? null : (
+        <Suggestions chat={chat} messages={messages} queuedCount={queueLength} onPick={(prompt) => actions.setDraft(chat.chatId, prompt)} />
+      )}
       <View style={[styles.field, { backgroundColor: theme.raised, borderColor: isFocused ? theme.accent : 'transparent' }]}>
         <TextInput
           multiline
