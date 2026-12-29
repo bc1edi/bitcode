@@ -94,6 +94,7 @@ test('Reassign during a run closes its approvals and delegations, and the next t
     const [pending] = await approvals(c);
     await c.invoke('chat.enqueue', { sessionId, text: 'later' }, UI);
 
+    await assert.rejects(c.invoke('session.reassign', { sessionId, satId: 'hash' }), { code: 'FORBIDDEN_ORIGIN' });
     assert.equal((await c.invoke('session.reassign', { sessionId, satId: 'hash' }, UI)).satId, 'hash');
     assert.deepEqual(await approvals(c), []);
     assert.equal(events.filter(([ch, a]) => ch === 'approval' && a.id === pending.id).at(-1)[1].status, 'cancelled');
