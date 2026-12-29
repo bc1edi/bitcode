@@ -7,6 +7,7 @@ import { useBitcode } from '../core/context';
 import { nativeLink } from '../core/nativeLink';
 import { useKeptRoute } from '../core/useKeptRoute';
 import Lock from '../screens/Lock';
+import { LinkRequest } from '../ui/LinkRequest';
 import { useReducedMotion } from '../ui/motion';
 import { useAnnouncements } from '../ui/useAnnouncements';
 import { useLinkedMoment } from '../ui/useLinkedMoment';
@@ -87,6 +88,7 @@ function Routes() {
           </Stack.Protected>
         </Stack>
       </View>
+      <LinkRequest canReview={isWalletOpen} />
       {/* A window of its own also covers a dialog left open. */}
       <Modal visible={state.locked} animationType="none" onRequestClose={() => undefined}>
         <Lock />
