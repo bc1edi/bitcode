@@ -2,7 +2,7 @@
 // The agentic loop: call the model, run any requested tools, feed results back,
 // repeat until the model returns a final text answer with no tool calls.
 
-import { callModel, isRetryable } from "./providers.mjs";
+import { callModel, isRetryable, refusedMcpTool } from "./providers.mjs";
 import { validateArgs, formatResult, isMutating, throwIfAborted, wait, withToolContext } from "./runtime.mjs";
 import { createRunContext, observe, toolSummary } from "./runtime/events.mjs";
 import { isReadOnlyTool, VALUE_MOVING_TOOL_NAMES } from "./tool-effects.mjs";
@@ -12,6 +12,7 @@ import { isLocalProvider } from "./local-models.mjs";
 import { modelCapabilities } from "./model-catalog.mjs";
 
 const MAX_STEPS = 50;
+const MAX_REFUSED_TOOLS_PER_CALL = 3;
 
 /**
  * @param {{ profile?: string, network?: string, lightning?: boolean, project?: { root?: string, commands?: { command: string }[] } }} [options]
@@ -131,6 +132,7 @@ export function agentLimits(config = {}) {
  * @property {(toolCall: any, tool: any) => unknown} [onMutation]
  * @property {(toolCall: any, result: string, detail: { outcome: string, text: string }) => unknown} [onToolEnd]
  * @property {(from: any, to: any, error: Error) => void} [onFallback]
+ * @property {(refusal: { tool: string, error: Error }) => void} [onToolRefused]
  * @property {(question: string) => unknown} [askUser]
  */
 
@@ -215,8 +217,19 @@ export async function runAgent({ target, messages, system, tools, hooks = {}, li
   signal ??= context?.signal;
   context = createRunContext({ ...context, signal });
   // Read-only investigations only get tools whose effect is "read", and never delegate.
-  const available = readOnly ? tools.filter(t => isReadOnlyTool(t) && t.name !== "subagent") : tools;
-  const schemas = available.map(t => ({ name: t.name, description: t.description || t.name, parameters: t.parameters || { type: "object", properties: {} } }));
+  let available = readOnly ? tools.filter(t => isReadOnlyTool(t) && t.name !== "subagent") : tools;
+  const describeTools = () => available.map(t => ({ name: t.name, description: t.description || t.name, parameters: t.parameters || { type: "object", properties: {} } }));
+  let schemas = describeTools();
+  // Leaves out, for the rest of the run, the MCP tool a provider refused. Returns the tools to offer again, or null.
+  const withoutRefusedTool = error => {
+    const tool = refusedMcpTool(error, available);
+    if (!tool) return null;
+    available = available.filter(t => t.name !== tool);
+    schemas = describeTools();
+    observe(context, "tool.refused", { tool, summary: tool });
+    hooks.onToolRefused?.({ tool, error });
+    return schemas;
+  };
   const started = performance.now();
   let outcome = "error";
   context.bus?.enter(context);
@@ -253,7 +266,7 @@ export async function runAgent({ target, messages, system, tools, hooks = {}, li
         }
       }
       observe(context, "model.started");
-      const response = await callWithFallback([target, ...fallbacks], { system, messages, tools: schemas, onDelta: hooks.onDelta, signal }, hooks, callModelImpl);
+      const response = await callWithFallback([target, ...fallbacks], { system, messages, tools: schemas, onDelta: hooks.onDelta, signal }, hooks, callModelImpl, withoutRefusedTool);
       throwIfAborted(signal);
       observe(context, "model.finished");
       const { text, toolCalls = [], usage, providerState } = response;
@@ -369,7 +382,8 @@ export async function runAgent({ target, messages, system, tools, hooks = {}, li
   }
 }
 
-async function callWithFallback(targets, req, hooks, callModelImpl) {
+async function callWithFallback(targets, req, hooks, callModelImpl, withoutRefusedTool) {
+  let refusals = 0;
   for (let i = 0; i < targets.length; i++) {
     const target = targets[i];
     let streamed = false;
@@ -377,6 +391,8 @@ async function callWithFallback(targets, req, hooks, callModelImpl) {
       return await callModelImpl({ provider: target.provider, model: target.model, apiKey: target.apiKey, ...req,
         onDelta: piece => { streamed = true; req.onDelta?.(piece); } });
     } catch (err) {
+      const tools = !req.signal?.aborted && !streamed && refusals < MAX_REFUSED_TOOLS_PER_CALL ? withoutRefusedTool(err) : null;
+      if (tools) { req = { ...req, tools }; refusals++; i--; continue; }
       if (req.signal?.aborted || streamed || !isRetryable(err) || i === targets.length - 1) throw err;
       hooks.onFallback?.(target, targets[i + 1], err);
     }

@@ -103,6 +103,20 @@ const RETRYABLE_CODES = new Set(["ECONNRESET", "ETIMEDOUT", "EPIPE", "ECONNREFUS
 export const isRetryable = err => RETRYABLE_STATUS.has(err?.statusCode) || RETRYABLE_CODES.has(err?.code);
 const MAX_HTTP_RETRIES = 3;
 
+/**
+ * Name of the MCP tool that a provider's HTTP 400 refuses, or null. `tools` is in the order
+ * it was sent: some providers name the tool, others only its position ("tools.3.custom…").
+ */
+export function refusedMcpTool(err, tools) {
+  if (err?.statusCode !== 400) return null;
+  const message = String(err.message);
+  const isNamed = name => new RegExp(`(?<![\\w-])${name}(?![\\w-])`).test(message);
+  const named = tools.map(tool => tool.name).sort((a, b) => b.length - a.length).find(isNamed);
+  const position = message.match(/\btools(?:\.|\[)(\d+)\b/)?.[1];
+  const refused = named ? tools.find(tool => tool.name === named) : tools[position];
+  return refused?.mcpServer ? refused.name : null;
+}
+
 async function openStreamRetry(urlString, headers, body, signal) {
   let lastErr;
   for (let a = 0; a <= MAX_HTTP_RETRIES; a++) {

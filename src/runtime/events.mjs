@@ -15,6 +15,7 @@ const TYPES = new Set([
   "approval.resolved",
   "tool.started",
   "tool.finished",
+  "tool.refused",
   "run.finished",
 ]);
 const OUTCOMES = new Set([
