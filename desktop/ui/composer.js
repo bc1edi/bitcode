@@ -35,11 +35,11 @@ export function showResult(res) {
   if (r?.status) { const st = r.status; return note(t('statusTitle'), [`${t('model')}: ${st.model}`, `${t('mode')}: ${t(st.mode)}`, `Sat: ${st.sat || '—'}`, `${t('messages')}: ${st.messages}`, `${t('tokens')}: ${st.usage.inputTokens + st.usage.outputTokens}`, `${t('planL')}: ${st.plan || '—'}`]); }
   if (r?.model && !r.session) return note(t('model'), [`${r.model.spec} · ${t(r.model.locality) || r.model.locality}`]);
   if (r?.model && r.session) { S.session.model = r.session.model; toast(`${t('model')}: ${r.model.spec}`); renderComposer(); return; }
-  if (r?.satId) { S.agent = r.satId; S.session.satId = S.agent; renderComposer(); return toast(`${satName(S.agent)} · ${r.role}`); }
+  if (r?.satId) { S.agent = r.satId; S.session.satId = S.agent; renderThread(); renderComposer(); return toast(`${satName(S.agent)} · ${r.role}`); }
   if (r?.workspace) return showSatInfo(r);
   if (r?.mode) { S.session.mode = r.mode; loadSessions(); renderComposer(); return; }
   if (r?.profile) {
-    if (r.session) { S.session.profile = r.session.profile; S.session.rgbNetwork = r.session.rgbNetwork; S.agent = r.session.satId || ''; renderComposer(); }
+    if (r.session) { S.session.profile = r.session.profile; S.session.rgbNetwork = r.session.rgbNetwork; S.agent = r.session.satId || ''; Object.assign(S.session, { satId: r.session.satId, shared: r.session.shared }); renderThread(); renderComposer(); }
     return note(t('profileTitle'), r.profile === 'rgb'
       ? [t('rgbProfileOn'), `${t('network')}: ${r.network || '—'}`, `${t('nodeL')}: ${r.node || '—'}`, r.height ? `${t('height')}: ${r.height}` : null].filter(Boolean)
       : [r.session ? t('codeProfileOn') : `${t('profileTitle')}: ${r.profile}`]);
