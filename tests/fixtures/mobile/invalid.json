@@ -466,5 +466,24 @@
       "id": "llamacpp//home/user/models/small.gguf",
       "place": "computer"
     }
+  },
+  {
+    "name": "shared chat that is not a boolean",
+    "schema": "Chat",
+    "value": {
+      "chatId": "2026-12-23T20-05-00-120Z-0a1b2c",
+      "projectId": "p_0f3a9c5d7e1b2a48",
+      "name": "Review the login fix",
+      "mode": "manual",
+      "state": "running",
+      "runId": "8a4f2b16-5d3c-4e7f-9b80-1c2d3e4f5a6b",
+      "pending": [],
+      "canSend": true,
+      "updatedAt": 1798056300000,
+      "lastRun": null,
+      "sat": "script",
+      "model": null,
+      "shared": "yes"
+    }
   }
 ]

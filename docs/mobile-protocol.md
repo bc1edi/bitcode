@@ -200,7 +200,8 @@ A chat has these fields and no others:
 | `canSend` | `false` for unattended chats. It does not say whether a run is active |
 | `updatedAt` | Time of the last change |
 | `lastRun` | `runId`, `outcome` and `endedAt` of the last finished run, or `null` if none finished since Desktop started |
-| `sat` | Optional. The Sat that answers: `node`, `script`, `hash` or `merkle`, or `null` for the general agent. During a run it is the Sat of that run, otherwise the one selected in the chat. The app treats a missing or unknown value as `null` |
+| `sat` | Optional. The Sat that answers: `node`, `script`, `hash` or `merkle`, or `null` for the general agent. During a run it is the Sat of that run, otherwise the one selected in the chat. In a shared chat it is always the current owner, also while the run of the previous owner is stopping. The app treats a missing or unknown value as `null` |
+| `shared` | Optional. `true` when the four Sats share the chat and `sat` owns the turn. Desktop leaves it out of the other chats, and the app treats a missing value as `false` |
 | `model` | Optional. The id of the model chosen for the chat, or `null` when Desktop's settings decide or when the model is named by an absolute path. The app treats a missing value as `null` |
 
 Desktop's run state `starting` is reported as `queued`. `pending` counts only the requests of the active run, and the state is `awaiting_approval` exactly when it is not empty. The controller must keep these rules:
@@ -245,7 +246,9 @@ In `assisted` mode file edits run without confirmation, and commands covered by 
 
 `POST /chats/:chatId/options` has `sat` and `model`, with the same values as a new chat, and replaces both. If the chat's model could not be shown and was sent as `null`, a `null` that comes back leaves it as it is. The response has `chat`. The call can be repeated safely, so it has no `requestId`.
 
-The choice applies from the next message. During a run the answer is `CHAT_BUSY` and nothing changes. An unattended chat returns `CHAT_READ_ONLY`. An RGB chat has no Sats: any Sat is `SAT_NOT_ALLOWED`, while the model can change.
+The choice applies from the next message. During a run the answer is `CHAT_BUSY` and nothing changes, except in a shared chat. An unattended chat returns `CHAT_READ_ONLY`. An RGB chat has no Sats: any Sat is `SAT_NOT_ALLOWED`, while the model can change.
+
+In a shared chat a different `sat` is accepted during a run too: Desktop stops that run, closes its pending requests, and the next message belongs to the new Sat. A shared chat always has a Sat, so `null` is `SAT_NOT_ALLOWED`. A message that starts with `@node`, `@script`, `@hash` or `@merkle`, or has one after a space, also chooses the Sat, unless the project has a file with that exact name. Only Desktop can make a chat shared.
 
 A model chosen on the phone also replaces the one Desktop's settings have for that Sat, in this chat only. If the user then chooses a model on Desktop, the last choice wins.
 
