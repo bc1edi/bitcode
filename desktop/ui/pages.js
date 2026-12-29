@@ -1,4 +1,5 @@
 // Full pages: activity and settings.
+import { screenShortcut } from '../core/screen-ask.mjs';
 import { t, setLang } from './i18n.js';
 import { SAT_MOTION_MODES, getSatMotionMode, sat, setSatMotionMode } from './marks.js';
 import { alertsView, retheme } from './app.js';
@@ -129,9 +130,11 @@ export function settingsPage() {
       S.shell ? [
         h('label', { title: t('wb_quakeHint') }, `${t('wb_quake')} (${S.shell.quakeKey})`), h('span', { class: 'row' }, h('input', { type: 'checkbox', checked: S.shell.quake, onChange: guard(async e => { S.shell = await api('shell.set', { key: 'quake', value: e.target.checked }); renderCenter(); }) }),
           S.shell.quake ? h('span', { class: `chip ${S.shell.registered.quake ? 'ok' : 'warn'}` }, S.shell.registered.quake ? t('wb_shortcutOn') : t('wb_shortcutRefused')) : null),
-        h('label', {}, t('wb_systemShortcut')), h('span', { class: 'status' }, t('wb_systemShortcutHint'), ' ', h('code', {}, 'bitcode-desktop --quake'), ' · ', h('code', {}, 'bitcode-desktop --mini-chat')),
+        h('label', {}, t('wb_systemShortcut')), h('span', { class: 'status' }, t('wb_systemShortcutHint'), ' ', h('code', {}, 'bitcode-desktop --quake'), ' · ', h('code', {}, 'bitcode-desktop --mini-chat'), ' · ', h('code', {}, 'bitcode-desktop --screen-ask')),
         h('label', {}, `${t('wb_miniKey')} (Ctrl+Alt+Space)`), h('span', { class: 'row' }, h('input', { type: 'checkbox', checked: S.shell.miniKey, onChange: guard(async e => { S.shell = await api('shell.set', { key: 'miniKey', value: e.target.checked }); renderCenter(); }) }),
-          S.shell.miniKey ? h('span', { class: `chip ${S.shell.registered.mini ? 'ok' : 'warn'}` }, S.shell.registered.mini ? t('wb_shortcutOn') : t('wb_shortcutRefused')) : null)] : null,
+          S.shell.miniKey ? h('span', { class: `chip ${S.shell.registered.mini ? 'ok' : 'warn'}` }, S.shell.registered.mini ? t('wb_shortcutOn') : t('wb_shortcutRefused')) : null),
+        h('label', { for: 'set-screen-key', title: t('sa_settingHint') }, `${t('sa_title')} (${screenShortcut(S.info?.platform)})`), h('span', { class: 'row' }, h('input', { type: 'checkbox', id: 'set-screen-key', checked: S.shell.screenKey, onChange: guard(async e => { S.shell = await api('shell.set', { key: 'screenKey', value: e.target.checked }); renderCenter(); }) }),
+          S.shell.screenKey ? h('span', { class: `chip ${S.shell.registered.screen ? 'ok' : 'warn'}` }, S.shell.registered.screen ? t('wb_shortcutOn') : t('wb_shortcutRefused')) : null)] : null,
       h('label', { title: t('wb_updateHint') }, t('wb_checkUpdates')), h('span', { class: 'row' },
         h('button', { class: 'btn sm', onClick: guard(async e => { e.currentTarget.disabled = true; S.update = await api('app.update.check'); renderCenter(); }) }, t('wb_checkUpdates')),
         S.update ? (S.update.newer ? [h('span', { class: 'chip warn' }, `${t('wb_updateAvailable')} ${S.update.latest}`), S.update.url ? h('button', { class: 'btn sm ghost', onClick: guard(() => api('app.openExternal', { url: S.update.url })) }, t('wb_updateOpen')) : null]

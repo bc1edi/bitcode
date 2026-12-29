@@ -15,6 +15,7 @@ import { renderSidebar } from './sidebar.js';
 import { S, SATS } from './state.js';
 import { earlyPty, ptyExited, ptyId, remoteTerms, term } from './terminal.js';
 import { refreshProposals } from './proposals.js';
+import { receiveScreen } from './screen-overlay.js';
 import { renderThread } from './thread.js';
 
 // ---------- events from main ----------
@@ -92,6 +93,7 @@ window.bitcode.subscribe(({ channel, payload }) => {
   } else if (channel === 'node') { nodeView.invalidate(); if (S.view === 'node') renderCenter();
   } else if (channel === 'refused') { toast(`${t('fileSkipped')}: ${payload.file}`, true);
   } else if (channel === 'wallet' && payload.type === 'phone') { refreshProposals().then(drawSuggestions); finView.onPhoneChange();
+  } else if (channel === 'screen') { receiveScreen(payload);
   } else if (channel === 'proactivity') { alertsView.receive(payload);
   } else if (channel === 'link') { guard(links.open)();
   } else if (channel === 'finance') { finView.onEvent(payload);

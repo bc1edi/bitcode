@@ -2,6 +2,14 @@
 import { walletTexts } from './wallet/texts.js';
 
 const it = {
+  sa_title: 'Chiedi dello schermo', sa_lead: 'Disegna l’area da allegare. Quello che resta fuori viene scartato.', sa_stage: 'Cattura dello schermo', sa_tools: 'Strumenti',
+  sa_crop: 'Ritaglia', sa_redaction: 'Copri', sa_highlight: 'Evidenzia', sa_removeLast: 'Togli l’ultimo', sa_attach: 'Allega alla chat',
+  sa_noCrop: 'Nessuna area scelta.', sa_size: 'Area {width} × {height} px · riquadri coperti: {covers}', sa_tooSmall: 'Area troppo piccola: almeno {min} px per lato.',
+  sa_keys: 'Da tastiera: Spazio aggiunge un riquadro, le frecce lo spostano, Maiusc + frecce lo ridimensiona, Ctrl + frecce va di 1 px, Canc lo toglie. Invio allega, Esc annulla.',
+  sa_noImages: 'Il modello {model} non risulta leggere immagini: riceverà solo il nome del file.', sa_settingHint: 'Cattura lo schermo e fa scegliere quale parte allegare alla chat.',
+  E_SCREEN_PERMISSION: 'bitcode non può vedere lo schermo. Consentilo in Impostazioni di Sistema → Privacy e sicurezza → Registrazione schermo, poi riapri bitcode.',
+  E_SCREEN_UNAVAILABLE: 'Schermo non catturato: la richiesta è stata rifiutata oppure il sistema non ha dato un’immagine.', E_SCREEN_UNMATCHED: 'Schermo non catturato: non è chiaro quale dei monitor usare.',
+  E_SCREEN_EXPIRED: 'La cattura è scaduta: ripetila.', E_SCREEN_TOO_LARGE: 'Il ritaglio supera 5 MB: scegli un’area più piccola.', E_SCREEN_BUSY: 'Il ritaglio si sta già allegando.', E_SCREEN_INVALID: 'Il ritaglio non è valido: ripeti la cattura.',
   set_suggestions: 'Suggerimenti di prompt', set_suggestionsHint: 'Fino a tre passi successivi dopo una risposta. Riempiono la casella, non inviano.',
   ps_label: 'Suggerimenti di prompt',
   ps_review_proposal: 'Rivedi la proposta di pagamento', ps_review_proposal_prompt: 'Riassumi la proposta di pagamento aperta (importo, destinatario e commissioni) così posso controllarla.',
@@ -166,6 +174,14 @@ const it = {
   E_PROVIDER_UNAVAILABLE: 'Modello non configurato.', E_PTY_UNAVAILABLE: 'Terminale non disponibile.', E_FORBIDDEN_ORIGIN: 'Origine non autorizzata.', E_WORKTREE_UNAVAILABLE: 'La modalità senza supervisione richiede un repository Git.'
 };
 const en = {
+  sa_title: 'Ask about the screen', sa_lead: 'Draw the area to attach. Everything outside it is discarded.', sa_stage: 'Screen capture', sa_tools: 'Tools',
+  sa_crop: 'Crop', sa_redaction: 'Cover', sa_highlight: 'Highlight', sa_removeLast: 'Remove last', sa_attach: 'Attach to the chat',
+  sa_noCrop: 'No area chosen.', sa_size: 'Area {width} × {height} px · covered boxes: {covers}', sa_tooSmall: 'The area is too small: at least {min} px per side.',
+  sa_keys: 'With the keyboard: Space adds a box, arrows move it, Shift + arrows resize it, Ctrl + arrows go by 1 px, Delete removes it. Enter attaches, Esc cancels.',
+  sa_noImages: 'The model {model} is not known to read images: it will only get the file name.', sa_settingHint: 'Captures the screen and lets you choose which part to attach to the chat.',
+  E_SCREEN_PERMISSION: 'bitcode cannot see the screen. Allow it in System Settings → Privacy & Security → Screen Recording, then open bitcode again.',
+  E_SCREEN_UNAVAILABLE: 'Screen not captured: the request was refused or the system gave no image.', E_SCREEN_UNMATCHED: 'Screen not captured: it is not clear which monitor to use.',
+  E_SCREEN_EXPIRED: 'The capture has expired: take it again.', E_SCREEN_TOO_LARGE: 'The crop is over 5 MB: choose a smaller area.', E_SCREEN_BUSY: 'The crop is already being attached.', E_SCREEN_INVALID: 'The crop is not valid: take the capture again.',
   set_suggestions: 'Prompt suggestions', set_suggestionsHint: 'Up to three next steps after an answer. They fill the box and do not send.',
   ps_label: 'Prompt suggestions',
   ps_review_proposal: 'Review the payment proposal', ps_review_proposal_prompt: 'Summarize the open payment proposal (amount, recipient and fees) so I can check it.',
