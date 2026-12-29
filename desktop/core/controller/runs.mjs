@@ -78,7 +78,10 @@ export function createRuns(ctx) {
   };
 
   // ---- queued messages: one dispatch at a time per chat, through the same checks as a typed message ----
-  const logQueueError = (sessionId, e) => log({ kind: 'queue', sessionId, status: 'error', error: redactor.text(e.message) });
+  const logQueueError = (sessionId, e) => {
+    try { log({ kind: 'queue', sessionId, status: 'error', error: redactor.text(e.message) }); }
+    catch { /* a full disk refuses the log too */ }
+  };
   // Deferred, so a run that just ended has released its worker and leases first.
   const dispatchQueued = sessionId => setImmediate(() => sendNextQueued(sessionId).catch(e => logQueueError(sessionId, e)));
   function settleQueue(sessionId, outcome) {
@@ -95,12 +98,13 @@ export function createRuns(ctx) {
       if (!ctx.configOverride && !s.model && !ctx.defaultSpec()) await ctx.refreshAutoLocal();
       if (projects.has(s.projectId)) ctx.loadMessages(s);
       await startRun({ sessionId, prompt: item.text, queueId: item.id });
-      ctx.messageQueue.ack(sessionId, item.id);
     } catch (e) {
       ctx.messageQueue.requeue(sessionId, item.id);
       // BUSY: the active run dispatches the queue again when it ends.
       if (e.code !== 'BUSY') ctx.messageQueue.pause(sessionId, 'start_failed', { code: e.code || 'INTERNAL', message: redactor.text(e.message) });
+      return;
     }
+    ctx.messageQueue.ack(sessionId, item.id);
   }
   function enqueueMessage(sessionId, text) {
     const running = ctx.sessionMeta(session(sessionId)).active;

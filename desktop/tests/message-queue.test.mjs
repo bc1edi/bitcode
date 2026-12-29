@@ -98,6 +98,27 @@ test('a failed write leaves the queue as it was', () => {
   assert.deepEqual(texts(queue), ['kept']);
 });
 
+test('an item already sent or refused never stays in the starting state when the disk is full', () => {
+  let broken = false;
+  const file = scratchFile();
+  const queue = open(file, { atomicJSON: (...args) => { if (broken) throw new Error('disk full'); atomicJSON(...args); } });
+  queue.enqueue('s', 'a'); queue.enqueue('s', 'b');
+  const refused = queue.takeNext('s');
+  broken = true;
+  queue.requeue('s', refused.id);
+  queue.pause('s', 'start_failed');
+  assert.equal(queue.isDispatching('s'), false);
+  broken = false;
+  queue.resume('s');
+  const sent = queue.takeNext('s');
+  broken = true;
+  queue.ack('s', sent.id);
+  assert.deepEqual(texts(queue), ['b']);
+  broken = false;
+  queue.pause('s');
+  assert.deepEqual(texts(open(file)), ['b'], 'the next write saves what the failed one could not');
+});
+
 const pause = () => new Promise(resolve => setTimeout(resolve, 30));
 const human = 'ui:1';
 const userMessages = async (c, sessionId) => (await c.invoke('session.open', { sessionId })).messages.filter(m => m.role === 'user').map(m => m.content);

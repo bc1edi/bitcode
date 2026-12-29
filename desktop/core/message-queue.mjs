@@ -39,13 +39,14 @@ export function createMessageQueue({ file, atomicJSON, loadJSON, fail, now = Dat
   }
 
   // Memory changes only after the write succeeded; a chat without items is forgotten.
-  function change(sessionId, mutate, { create = false } = {}) {
+  // An outcome that already happened is kept even when the write fails: the next change writes it.
+  function change(sessionId, mutate, { create = false, hasHappened = false } = {}) {
     const draft = structuredClone(state);
     const chat = chatOf(draft, sessionId) || (create ? (draft.chats[sessionId] = newChat()) : null);
     if (!chat) return snapshot(sessionId);
     mutate(chat);
     if (!chat.items.length) delete draft.chats[sessionId];
-    atomicJSON(file, draft);
+    try { atomicJSON(file, draft); } catch (e) { if (!hasHappened) throw e; }
     state = draft;
     const result = snapshot(sessionId);
     emit('queue', result);
@@ -66,7 +67,7 @@ export function createMessageQueue({ file, atomicJSON, loadJSON, fail, now = Dat
     }, { create: true });
   }
 
-  const pause = (sessionId, reason = 'user', error = null) => change(sessionId, chat => markPaused(chat, reason, error));
+  const pause = (sessionId, reason = 'user', error = null) => change(sessionId, chat => markPaused(chat, reason, error), { hasHappened: reason !== 'user' });
   const resume = sessionId => change(sessionId, chat => Object.assign(chat, { paused: false, reason: null, error: null }));
 
   // An item being started can no longer be withdrawn: the run is stopped instead.
@@ -87,13 +88,13 @@ export function createMessageQueue({ file, atomicJSON, loadJSON, fail, now = Dat
     return { id, text: chat.items[0].text };
   }
 
-  const ack = (sessionId, itemId) => change(sessionId, chat => { chat.items = chat.items.filter(x => x.id !== itemId); });
+  const ack = (sessionId, itemId) => change(sessionId, chat => { chat.items = chat.items.filter(x => x.id !== itemId); }, { hasHappened: true });
   const requeue = (sessionId, itemId) => change(sessionId, chat => {
     const item = chat.items.find(x => x.id === itemId);
     if (item) item.status = 'queued';
-  });
+  }, { hasHappened: true });
 
-  const runStarted = sessionId => change(sessionId, chat => { chat.running = true; });
+  const runStarted = sessionId => change(sessionId, chat => { chat.running = true; }, { hasHappened: true });
 
   // Returns true when the next item may start. Anything but success holds the queue.
   function runEnded(sessionId, outcome) {
@@ -103,7 +104,7 @@ export function createMessageQueue({ file, atomicJSON, loadJSON, fail, now = Dat
       chat.running = false;
       // Runs stopped because Desktop is closing were interrupted, not cancelled by anyone.
       if (reason && !chat.paused) markPaused(chat, closed ? 'interrupted' : reason);
-    });
+    }, { hasHappened: true });
     return !chatOf(state, sessionId).paused;
   }
 
