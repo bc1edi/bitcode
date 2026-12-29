@@ -43,6 +43,8 @@ const PATTERNS = [
   [/(?<![A-Za-z0-9])(?:[0-9a-f]{2}:){15,}[0-9a-f]{2}(?![A-Za-z0-9])/gi, "[redacted hex]"],
   [/(?<![A-Za-z0-9])[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}(?![A-Za-z0-9])/gi, "[redacted id]"],
   [/[\w.%+-]+@[a-z0-9-]+(?:\.[a-z0-9-]+)*\.[a-z]{2,}/gi, "[redacted email]"],
+  // A model a local server names by its absolute path, with or without the provider in front.
+  [/(?<=^(?:[\w.-]+\/)?)\/(?!\/)[^\n"'<>|]*/g, "[redacted path]"],
   [/(?:file:\/\/)?(?<![A-Za-z0-9_.:-])(?:~|\/(?:home|Users|root|var|tmp|private|mnt|media|run|opt|srv|data|storage|Volumes))\/[^\n"'<>|]*/g, "[redacted path]"],
   [/(?<![A-Za-z])[A-Za-z]:(?:\\+|\/(?!\/))[^\n"'<>|]*|\\\\+[\w.$-]+\\+[^\n"'<>|]*/g, "[redacted path]"],
 ];
@@ -159,7 +161,6 @@ export function knownSecretsIn(config = {}, env = process.env) {
 
 const isCount = value => Number.isSafeInteger(value) && value >= 0;
 const count = value => (isCount(value) ? value : null);
-const code = value => (/^[A-Z][A-Z0-9_]{1,79}$/.test(value) ? value : "UNCLASSIFIED_ERROR");
 const httpStatus = value => (Number.isInteger(value) && value >= 100 && value <= 599 ? value : null);
 const rows = value => (Array.isArray(value) ? value.slice(0, MAX_ROWS) : []);
 
@@ -200,7 +201,9 @@ export function buildDiagnosticsBundle({
     // Redaction labels are the only values with spaces.
     return text.length <= MAX_ID_LENGTH && !/[\s\p{C}]/u.test(text.replace(/\[redacted[a-z0-9 ]*\]/g, "")) ? text : REDACTED;
   };
-  const bundle = {
+  // An address in capitals looks like an error code.
+  const code = value => (/^[A-Z][A-Z0-9_]{1,79}$/.test(value) && clean(value) === value ? value : "UNCLASSIFIED_ERROR");
+  return {
     schema: DIAGNOSTICS_SCHEMA,
     generatedAt: new Date(now()).toISOString(),
     app: { version: id(version), surface, network: id(network) },
@@ -225,7 +228,6 @@ export function buildDiagnosticsBundle({
       return { code: errorCode, status, count: times };
     }),
   };
-  return clean(bundle);
 }
 
 export const serializeDiagnostics = bundle => `${JSON.stringify(bundle, null, 2)}\n`;

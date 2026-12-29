@@ -29,6 +29,11 @@ test('the phone hides the same secret shapes as the computer', () => {
   for (const value of ORDINARY) assert.equal(redactDiagnosticText(value), value);
 });
 
+test('a model named by an absolute path hides the path', () => {
+  assert.equal(redactDiagnosticText('vllm//app/clients/rossi/m'), 'vllm/[redacted path]');
+  assert.equal(redactDiagnosticText('vllm/org/model'), 'vllm/org/model');
+});
+
 test('the bundle of a real wallet state has no amounts, identifiers, names or addresses', async () => {
   const { engine } = createFakeEngine({ phase: 'ready', sats: '87654321', usdt: '40000000' });
   const controller = createWalletController(engine);

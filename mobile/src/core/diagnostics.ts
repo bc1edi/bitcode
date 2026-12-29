@@ -32,6 +32,8 @@ const PATTERNS: [RegExp, string][] = [
   [/(?<![A-Za-z0-9])(?:[0-9a-f]{2}:){15,}[0-9a-f]{2}(?![A-Za-z0-9])/gi, '[redacted hex]'],
   [/(?<![A-Za-z0-9])[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}(?![A-Za-z0-9])/gi, '[redacted id]'],
   [/[\w.%+-]+@[a-z0-9-]+(?:\.[a-z0-9-]+)*\.[a-z]{2,}/gi, '[redacted email]'],
+  // A model a local server names by its absolute path, with or without the provider in front.
+  [/(?<=^(?:[\w.-]+\/)?)\/(?!\/)[^\n"'<>|]*/g, '[redacted path]'],
   [/(?:file:\/\/)?(?<![A-Za-z0-9_.:-])(?:~|\/(?:home|Users|root|var|tmp|private|mnt|media|run|opt|srv|data|storage|Volumes))\/[^\n"'<>|]*/g, '[redacted path]'],
   [/(?<![A-Za-z])[A-Za-z]:(?:\\+|\/(?!\/))[^\n"'<>|]*|\\\\+[\w.$-]+\\+[^\n"'<>|]*/g, '[redacted path]'],
 ];

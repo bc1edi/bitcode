@@ -117,6 +117,17 @@ test("useful facts stay readable", () => {
   assert.doesNotMatch(serializeDiagnostics(bundle), /mine\.mjs|pay_now|10\.0\.0\.5|\/usr\/bin/);
 });
 
+test("a model named by its absolute path hides the path, and a placeholder key changes nothing else", () => {
+  const bundle = spec => buildDiagnosticsBundle({ surface: "cli", version: "1.4.1", model: { ok: true, spec, local: true }, knownSecrets: ["local", "code"] });
+  for (const spec of ["vllm//app/clients/rossi/m", "llamacpp//workspace/acme/model.gguf", "/nix/store/acme/m"]) {
+    assert.doesNotMatch(serializeDiagnostics(bundle(spec)), /rossi|acme|workspace/, spec);
+  }
+  assert.equal(bundle("vllm//app/m").model.id, "vllm/[redacted path]");
+  assert.equal(bundle("vllm/org/model").model.id, "vllm/org/model");
+  assert.equal(bundle("vllm/org/model").schema, "bitcode.diagnostics.v1");
+  assert.equal(bundle("vllm/org/model").model.local, true);
+});
+
 test("--export belongs to doctor and takes an optional file or -", () => {
   assert.equal(parseArgs(["doctor", "--export"]).exportTo, "");
   assert.equal(parseArgs(["doctor", "--export", "-"]).exportTo, "-");
