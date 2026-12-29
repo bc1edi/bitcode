@@ -46,7 +46,7 @@ window.bitcode.subscribe(({ channel, payload }) => {
   } else if (channel === 'session' && payload.type === 'created') { loadSessions().then(renderSidebar);
   } else if (channel === 'session' && payload.type === 'updated') {
     loadSessions().then(renderSidebar);
-    if (S.session?.sessionId === payload.sessionId) { const { model, satId, satModels } = payload.data; Object.assign(S.session, { model, satId, satModels }); S.agent = satId; renderComposer(); renderTopbar(); }
+    if (S.session?.sessionId === payload.sessionId) { const { model, satId, satModels, shared } = payload.data; Object.assign(S.session, { model, satId, satModels, shared }); S.agent = satId; renderThread(); renderComposer(); renderTopbar(); }
   } else if (channel === 'session' && payload.sessionId === S.sessionId) {
     const { type, data } = payload;
     if (type === 'plan.saved') note(t('planSaved'), [data.file, t('planBuildHint')]);

@@ -69,7 +69,7 @@ export function renderTopbar() {
     const b = e.currentTarget.getBoundingClientRect(), name = satName(x);
     openMenu(b.left, b.bottom + 4, [
       { label: fmt('useSat', { sat: name }), disabled: S.agent === x || !!activeRun(s.sessionId), run: () => chooseAgent(x) },
-      ...(S.agent ? [{ label: t('useBitcode'), disabled: !!activeRun(s.sessionId), run: () => chooseAgent('') }] : []),
+      ...(S.agent && !s.shared ? [{ label: t('useBitcode'), disabled: !!activeRun(s.sessionId), run: () => chooseAgent('') }] : []),
       '-', { label: fmt('aboutSat', { sat: name }), run: guard(async () => showSatInfo((await api('chat.submit', { sessionId: s.sessionId, text: `/sat info ${x}` })).result)) }]);
   };
   fill(el,

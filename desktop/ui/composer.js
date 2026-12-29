@@ -15,7 +15,7 @@ import { goHome, renderShell, renderTopbar } from './shell.js';
 import { renderSidebar } from './sidebar.js';
 import { MODES, S, SATS, unattendedBlocked } from './state.js';
 import { fit } from './terminal.js';
-import { renderThread, showSatInfo } from './thread.js';
+import { renderThread, setShared, showSatInfo } from './thread.js';
 
 // ---------- composer: slash menu, model picker, command results ----------
 export const UI_COMMANDS = {
@@ -151,7 +151,8 @@ export function renderComposer() {
     }
     let session = S.session;
     if (!session) {
-      const meta = await api('session.create', { projectId: S.projectId, name: text.replace(/^\/\S+\s*/, '').replace(/\s+/g, ' ') || text, nameLimit: 48, mode: S.newMode || 'assisted', satId: S.agent, model: S.newModel || undefined });
+      const meta = await api('session.create', { projectId: S.projectId, name: text.replace(/^\/\S+\s*/, '').replace(/\s+/g, ' ') || text, nameLimit: 48, mode: S.newMode || 'assisted', satId: S.agent, shared: !!S.newShared, model: S.newModel || undefined });
+      S.newShared = false;
       await loadSessions(); await openSession(meta.sessionId); session = S.session; renderShell();
     }
     const withFiles = S.attachments.length && !text.startsWith('/') ? `${text}\n\n${attachmentLines()}` : text;
@@ -170,9 +171,10 @@ export function renderComposer() {
   const modeChip = h('button', { type: 'button', class: 'cchip', title: unattendedBlocked() || t('permissionsL'), disabled: !!run,
     onClick: e => menuAt(e, MODES.map(m => ({ label: `${m === mode ? '✓ ' : ''}${t(m)}`, disabled: m === 'unattended' && !!unattendedBlocked() && mode !== m, run: () => setMode(m) }))) },
     h('span', { class: 'clabel' }, t(mode)), h('span', { class: 'caret' }, '▾'));
+  const isShared = s ? s.shared : S.newShared;
   const agentChip = s?.profile === 'rgb' ? null : h('button', { type: 'button', class: 'cchip agent', title: t('agentL'), disabled: !!run,
-    onClick: e => menuAt(e, [{ label: `${!S.agent ? '✓ ' : ''}bitcode`, run: () => chooseAgent('') }, ...SATS.map(x => ({ label: `${S.agent === x ? '✓ ' : ''}${satName(x)} · ${t(`role_${x}`)}`, run: () => chooseAgent(x) }))]) },
-    S.agent ? sat(S.agent, { size: 18, state: S.sats[S.agent]?.st || 'idle' }) : logo({ size: 14 }), h('span', { class: 'clabel' }, S.agent ? satName(S.agent) : 'bitcode'), h('span', { class: 'caret' }, '▾'));
+    onClick: e => menuAt(e, [...(isShared ? [] : [{ label: `${!S.agent ? '✓ ' : ''}bitcode`, run: () => chooseAgent('') }]), ...SATS.map(x => ({ label: `${S.agent === x ? '✓ ' : ''}${satName(x)} · ${t(`role_${x}`)}`, run: () => chooseAgent(x) })), { label: `${isShared ? '✓ ' : ''}${t('sharedChannel')}`, run: () => setShared(!isShared) }]) },
+    S.agent ? sat(S.agent, { size: 18, state: S.sats[S.agent]?.st || 'idle' }) : logo({ size: 14 }), h('span', { class: 'clabel' }, `${S.agent ? satName(S.agent) : 'bitcode'}${isShared ? ` · ${t('sharedShort')}` : ''}`), h('span', { class: 'caret' }, '▾'));
   const planToggle = h('div', { class: `seg modeseg${S.planMode ? ' plan' : ''}`, role: 'group', 'aria-label': t('mode') },
     h('button', { type: 'button', class: S.planMode ? '' : 'on', title: t('modeHintBuild'), onClick: () => { S.planMode = false; renderComposer(); $('prompt')?.focus(); } }, t('buildModeL')),
     h('button', { type: 'button', class: S.planMode ? 'on' : '', title: t('modeHintPlan'), onClick: () => { S.planMode = true; renderComposer(); $('prompt')?.focus(); } }, t('planModeL')));
@@ -210,7 +212,7 @@ export function renderComposer() {
 }
 
 export const chooseAgent = guard(async id => {
-  if (S.session) { await api('session.update', { sessionId: S.session.sessionId, satId: id }); S.session.satId = id; }
+  if (S.session) { await api('session.update', { sessionId: S.session.sessionId, satId: id }); S.session.satId = id; renderThread(); }
   S.agent = id; renderComposer(); renderTopbar();
 });
 
