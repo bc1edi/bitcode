@@ -2,6 +2,45 @@
 
 ## [Unreleased]
 
+### Desktop
+
+- Messages sent while a run is active wait in a queue that survives a restart. The
+  queue stops when a run fails or is cancelled, and you can remove what is
+  waiting or resume it.
+- Alerts for RGB invoices about to expire, open payment proposals and a low reserve
+  of UTXOs. An alert opens a screen and never starts a model. You can turn off each
+  kind or pause them all.
+- Shared chats: a chat can belong to the four Sats, with one of them answering at a
+  time. Write `@hash` or use Reassign to pass the turn. Merkle can delegate twice
+  in a turn.
+- Up to three suggested next prompts under a finished turn. They fill the message
+  box and send nothing.
+- Ask about the screen with Alt+Q (Option+Space on macOS) or from the tray menu.
+  You crop and cover the capture before it is attached. Nothing is written to disk
+  until you attach it.
+- Images attached to a chat now reach models that accept images. Before, the model
+  only received the file name.
+- Dictation ends when you stop speaking and can use a local QVAC server. The text
+  goes in the message box and is never sent by itself.
+- `bitcode://` links open a chat, the wallet or the payment waiting for review. The
+  AppImage adds itself to the applications menu.
+
+### Android app
+
+- Wallet alerts, suggested prompts, and the Sat that owns a shared chat, with
+  Reassign.
+- `bitcode://` links open a chat, the wallet or a payment waiting for review, after
+  the app is unlocked. A pairing link shows the address of the computer and asks first.
+- The answer appears while the model is still writing it.
+
+### Reliability and diagnostics
+
+- An approval is sent once, even with a double click or a slow connection.
+- A tool server with an invalid schema or a dropped connection no longer stops the
+  other tools.
+- The diagnostics file leaves out keys, addresses, chat text and personal paths.
+  You can save it from Desktop, the phone and the CLI.
+
 ## [1.4.0] - 2026-12-28
 
 Desktop gets a Wallet page, the phone can share its wallet with Desktop, and the
