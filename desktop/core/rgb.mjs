@@ -11,7 +11,7 @@ import { findRgbTool, missingToolMessage, normalizeRgbNetwork } from '../../src/
 import { classify } from './networks.mjs';
 import { proposalFields } from '../../src/finance/review.mjs';
 import { readNodeKey, rlnRequest } from '../../src/rgb/node-api.mjs';
-import { createReceiveRequest } from '../../src/rgb/receive.mjs';
+import { createReceiveRequest, readReceiveState } from '../../src/rgb/receive.mjs';
 import { fail } from './primitives.mjs';
 import { FIX, discoverNodes, fixCommand, kaleidoBinary, probeNode, proxyEndpoint, sameNode } from './rgb-nodes.mjs';
 import os from 'node:os';
@@ -70,6 +70,12 @@ export function createRgb({ config, fetchImpl = fetch, mcpToolsImpl = mcpTools, 
   function receive({ assetId, amount, network }) {
     const { env } = spec().server;
     return createReceiveRequest(rlnRequest(env.RLN_NODE_URL, fetchImpl), { assetId, amount, network, transportEndpoint: env.RGB_PROXY_ENDPOINT || PROXY_V1 });
+  }
+
+  async function receiveState() {
+    const { nodeUrl, environment } = await verify();
+    if (environment !== 'test') throw fail('RGB_UNAVAILABLE', 'The RGB node is not on a test network');
+    return readReceiveState(rlnRequest(nodeUrl, fetchImpl));
   }
 
   function withProxyEndpoint(server) {
@@ -238,5 +244,5 @@ export function createRgb({ config, fetchImpl = fetch, mcpToolsImpl = mcpTools, 
 
   const mcpWarnings = name => (lastReport?.name === name && lastReport.warnings) || [];
 
-  return { verify, prepare, tool, railMcp, receive, overview, nodes, fix, mcpWarnings };
+  return { verify, prepare, tool, railMcp, receive, receiveState, overview, nodes, fix, mcpWarnings };
 }

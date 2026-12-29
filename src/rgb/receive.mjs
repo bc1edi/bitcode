@@ -8,6 +8,31 @@ const REQUEST_LIFETIME_SECS = 86_400;
 const isFree = ({ utxo, rgb_allocations: allocations, pending_blinded: pending }) =>
   utxo?.colorable === true && utxo.exists !== false && !allocations?.length && !pending;
 
+/** Nobody has paid it yet: from the first payment on the transfer has a transaction or another status. @param {any} transfer */
+const isOpenInvoice = transfer => String(transfer.kind).startsWith("Receive") && transfer.status === "WaitingCounterparty" && !transfer.txid;
+
+/** @param {(route: string, body: any) => Promise<any>} request */
+async function listOpenInvoices(request) {
+  const { transfers } = await request("/listtransfers", { asset_filter: { type: "AnyOrNone" } });
+  if (!Array.isArray(transfers)) throw new Error("the RGB node did not list its transfers");
+  return transfers.filter(isOpenInvoice)
+    .filter(({ expiration_timestamp: expiry }) => Number.isSafeInteger(expiry))
+    .map(({ idx, recipient_id: recipient, expiration_timestamp: expiry }) => ({ id: recipient || String(idx), expiresAt: expiry * 1000 }));
+}
+
+/**
+ * What the node already knows about receiving, without a sync, a refresh or a new address.
+ * A list that the node does not give is null.
+ * @param {(route: string, body: any) => Promise<any>} request
+ */
+export async function readReceiveState(request) {
+  const [invoices, unspents] = await Promise.allSettled([listOpenInvoices(request), listNodeUnspents(request, { skipSync: true })]);
+  return {
+    invoices: invoices.status === "fulfilled" ? invoices.value : null,
+    freeOutputs: unspents.status === "fulfilled" ? unspents.value.filter(isFree).length : null,
+  };
+}
+
 async function unlessNodeSays(name, attempt, fallback) {
   try { return await attempt(); }
   catch (err) {
