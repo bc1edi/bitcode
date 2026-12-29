@@ -501,6 +501,7 @@ app.whenReady().then(() => {
       send(channel, payload);
       if (channel === 'approval' && payload.status === 'pending' && controller.settings().notifyApprovals) notify(words().approval, `${payload.subject?.project || ''} · ${payload.kind}`, { view: 'activity' });
       if (channel === 'run' && ['success', 'error', 'interrupted'].includes(payload.state) && controller.settings().notifyRuns) notify(words().runDone(payload.state === 'success'), payload.prompt.slice(0, 60), { view: 'chat', sessionId: payload.sessionId });
+      if (channel === 'proactivity' && payload.fresh.length) notify(words().alerts(payload.fresh.length), words().alertsBody, { view: 'wallet' });
       if (channel === 'run' || channel === 'approval') updateTray();
     } });
   controller.invoke('project.list').then(list => list.forEach(watchProject));

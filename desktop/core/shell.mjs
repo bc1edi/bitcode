@@ -45,13 +45,15 @@ const MAIN_WORDS = {
     reload: 'Reload', crashTitle: 'The bitcode window keeps closing', crashDetail: reason => `Reason: ${reason}. Running work continues in the main process.`,
     cancelBtn: 'Cancel', quitRuns: 'Stop running work and quit', quitDetail: 'Quitting stops running work; it does not resume automatically.',
     phone: 'bitcode · a phone wants to link', phoneBody: 'Open bitcode and compare the number with the one on the phone.',
-    approval: 'bitcode · approval requested', runDone: ok => `bitcode · run ${ok ? 'finished' : 'failed'}` },
+    approval: 'bitcode · approval requested', runDone: ok => `bitcode · run ${ok ? 'finished' : 'failed'}`,
+    alerts: n => `bitcode · ${n} new ${n === 1 ? 'alert' : 'alerts'}`, alertsBody: 'Open bitcode and look under Alerts.' },
   it: { runs: n => `${n} attività`, requests: n => `${n} richieste`, hide: 'Nascondi bitcode', open: 'Apri bitcode', mini: 'Nuova mini chat',
     pending: 'Richieste in attesa', more: n => `Altre ${n}…`, running: n => `${n} attività in corso`, idle: 'Nessuna attività in corso', cancel: label => `Annulla: ${label}`, quit: 'Esci',
     reload: 'Ricarica', crashTitle: 'La finestra di bitcode continua a chiudersi', crashDetail: reason => `Motivo: ${reason}. Le attività in corso proseguono nel processo principale.`,
     cancelBtn: 'Annulla', quitRuns: 'Termina attività ed esci', quitDetail: 'Uscendo le attività vengono interrotte e non riprendono automaticamente.',
     phone: 'bitcode · un telefono chiede di collegarsi', phoneBody: 'Apri bitcode e confronta il numero con quello sul telefono.',
-    approval: 'bitcode · approvazione richiesta', runDone: ok => `bitcode · attività ${ok ? 'completata' : 'terminata con errore'}` },
+    approval: 'bitcode · approvazione richiesta', runDone: ok => `bitcode · attività ${ok ? 'completata' : 'terminata con errore'}`,
+    alerts: n => `bitcode · ${n} ${n === 1 ? 'nuovo avviso' : 'nuovi avvisi'}`, alertsBody: 'Apri bitcode e guarda in Avvisi.' },
 };
 export const mainWords = lang => MAIN_WORDS[lang === 'it' ? 'it' : 'en'];
 
