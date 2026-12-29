@@ -2,10 +2,10 @@
 import { t, errorText } from './i18n.js';
 import { sat } from './marks.js';
 import { closingText, actionText } from '../../src/work-meter.mjs';
-import { alertsView, finView, wb, nodeView } from './app.js';
+import { alertsView, finView, links, wb, nodeView } from './app.js';
 import { drawSuggestions, note, renderComposer } from './composer.js';
 import { loadSessions, openSession, refreshGit } from './data.js';
-import { $, api, toast, wlang } from './dom.js';
+import { $, api, guard, toast, wlang } from './dom.js';
 import { reload } from './editor.js';
 import { forgetRequest } from './kit/agent.js';
 import { renderPanel } from './panel.js';
@@ -93,6 +93,7 @@ window.bitcode.subscribe(({ channel, payload }) => {
   } else if (channel === 'refused') { toast(`${t('fileSkipped')}: ${payload.file}`, true);
   } else if (channel === 'wallet' && payload.type === 'phone') { refreshProposals().then(drawSuggestions); finView.onPhoneChange();
   } else if (channel === 'proactivity') { alertsView.receive(payload);
+  } else if (channel === 'link') { guard(links.open)();
   } else if (channel === 'finance') { finView.onEvent(payload);
   } else if (channel === 'navigate') { if (payload.sessionId && S.sessions.some(x => x.sessionId === payload.sessionId)) openSession(payload.sessionId).then(renderShell, e => toast(errorText(e), true)); else { S.view = payload.view; renderShell(); } }
 });

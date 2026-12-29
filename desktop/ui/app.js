@@ -11,8 +11,9 @@ import { createFinanceView, viewName } from './finance.js';
 import { createWorkbench } from './workbench.js';
 import { renderComposer, resetHistory } from './composer.js';
 import { loadAll, loadSessions, openSession, refreshGit, refreshStatus, selectProject } from './data.js';
-import { $, ago, api, applyTheme, fill, fmtTime, guard, h, isDark, project, satName, toast, wlang } from './dom.js';
+import { $, ago, api, applyTheme, confirmAction, fill, fmtTime, guard, h, isDark, project, satName, toast, wlang } from './dom.js';
 import { diffPre, openDiff, openFile, themeSlot } from './editor.js';
+import { createLinkOpener } from './links.js';
 import { panelLabel } from './panel.js';
 import { resumePairing } from './phones.js';
 import { refreshProposals } from './proposals.js';
@@ -39,11 +40,17 @@ export const wb = createWorkbench({ S, h, fill, api, toast, guard, t, icon, md, 
   reloadSessions: async () => { await loadSessions(); renderSidebar(); }
 } });
 export const nodeView = createNodesView({ h, api, guard, toast, copyText, runInTerminal, assist: async text => { S.agent = 'merkle'; if (S.sessionId) await api('session.update', { sessionId: S.sessionId, satId: 'merkle' }); S.view = 'chat'; S.draft = text; renderShell(); } });
+const openRemote = () => { S.remote = undefined; openView('remote'); };
 export const finView = createFinanceView({ h, api, toast, guard, t, icon, errorText, copyText, nodeView, language: wlang, showsEuro: () => S.settings?.showEuro !== false, openFixTerminal: openRgbFixTerminal, onTokenChange: () => refreshProposals(),
-  currentView: () => viewName(S.view), showView: view => { S.view = view; renderShell(); }, openRemote: () => { S.remote = undefined; openView('remote'); }, rerender: renderCenter });
+  currentView: () => viewName(S.view), showView: view => { S.view = view; renderShell(); }, openRemote, rerender: renderCenter });
 export const alertsView = createAlerts({ h, fill, t, api, guard, icon, showPanel, closeButton, closeDialog, satName, time: fmtTime, sats: SATS,
   actions: { openView, openChat: async id => { await openSession(id); renderShell(); } },
   onChange: renderSidebar, onSettings: () => { if (S.view === 'settings') renderCenter(); } });
+// A form or a review already open in the Wallet stays as the user left it.
+const showWallet = () => { if (S.view !== 'wallet') openView('wallet'); };
+export const links = createLinkOpener({ api, t, toast, confirm: confirmAction, isDialogOpen: () => !!document.querySelector('dialog[open]'),
+  showWallet, showReview: () => { showWallet(); return finView.showPendingReview(); }, showPhones: openRemote,
+  hasChat: async id => { await loadSessions(); return S.sessions.some(({ sessionId }) => sessionId === id); }, openChat: async id => { await openSession(id); renderShell(); } });
 // ---------- boot ----------
 export function retheme() {
   for (const tab of S.tabs) tab.view?.dispatch({ effects: themeSlot.reconfigure(isDark() ? oneDark : []) });
@@ -71,5 +78,6 @@ export function retheme() {
     guard(resumePairing)();
     refreshProposals();
     guard(alertsView.load)();
+    guard(links.start)();
   } catch (e) { fill($('app'), h('div', { class: 'page' }, h('h1', {}, 'bitcode'), h('p', {}, errorText(e)))); }
 })();

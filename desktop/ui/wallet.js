@@ -76,5 +76,11 @@ export function createWalletView({ h, t, api, toast, errorText, copyText, langua
   }
   // A payment on its way keeps its page: leaving it must not hide the outcome.
   function reset() { if (!W.send.sending) W.page = 'home'; W.showAll = false; if (W.data) load(); }
-  return { page, reset, load, reload, openLimits, parts, state: W };
+  // Shows the payment that waits for a review, if there is one: only the button of that page sends it.
+  async function showPendingReview() {
+    await reload();
+    const proposal = W.data?.computer.openProposal;
+    if (proposal && isShown() && W.page === 'home') send.openReview(proposal);
+  }
+  return { page, reset, load, showPendingReview, reload, openLimits, parts, state: W };
 }
