@@ -3,6 +3,7 @@ import { t, errorText } from './i18n.js';
 import { finView } from './app.js';
 import { $, api, h, toast, wlang } from './dom.js';
 import { announce } from './kit/actions.js';
+import { createDecisionGuard } from './kit/decision-guard.js';
 import { S } from './state.js';
 import { renderThread } from './thread.js';
 import { createParts } from './wallet/parts.js';
@@ -22,11 +23,13 @@ function askPrice() {
   isPriceAsked = true;
   finView.readPrice().then(redraw, () => {});
 }
+// The question takes the place of the button that asked it: the second click of a double click must not answer.
+const closeGuard = createDecisionGuard();
 const focus = id => $(id)?.focus({ preventScroll: true });
 const { card, spokenText } = createProposalCard({ parts, price,
   onWithdraw: proposalId => command('wallet.withdrawPhoneProposal', { proposalId }),
-  onClose: proposalId => command('wallet.closePhoneProposal', { proposalId, confirmedId: proposalId }),
-  onAskClose: proposalId => { closingId = proposalId; renderThread(); focus(`pp-ask-${proposalId}`); },
+  onClose: proposalId => { if (closeGuard.begin(proposalId, 'close')) command('wallet.closePhoneProposal', { proposalId, confirmedId: proposalId }); },
+  onAskClose: proposalId => { closeGuard.arm(proposalId); closingId = proposalId; renderThread(); focus(`pp-ask-${proposalId}`); },
   onCancelClose: proposalId => { closingId = null; renderThread(); focus(`pp-close-${proposalId}`); },
 });
 
