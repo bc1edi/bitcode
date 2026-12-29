@@ -8,6 +8,8 @@ import { COMPACT_SYSTEM, loadSkills, readSkillResource } from '../../../src/cont
 import { MCP_CATALOG } from '../catalog.mjs';
 import { atomicJSON, fail } from '../primitives.mjs';
 import { runError } from '../run-errors.mjs';
+import { transcribeClip } from '../qvac-transcribe.mjs';
+import { isPauseLimit } from '../voice-turn.mjs';
 import { SATS } from './constants.mjs';
 
 const CLOUD_TTL = 10 * 60_000;
@@ -22,7 +24,8 @@ export function createModels(ctx) {
   } = ctx;
 
   let autoLocal = null;
-  const cloudCache = new Map();
+  const cloudCache = new Map(), transcriptions = new Map();
+  const transcriptionKey = (origin, requestId) => `${origin} ${requestId}`;
 
   // ---- model routing (§8): workers never hold provider credentials ----
   const resolveTarget = spec => {
@@ -193,6 +196,7 @@ export function createModels(ctx) {
         showEuro: v => typeof v === 'boolean', promptSuggestions: v => typeof v === 'boolean',
         sideWidth: isPaneWidth, panelWidth: isPaneWidth,
         transcriptionModel: v => v === null || (typeof v === 'string' && /^[\w.-]+\/[\w.:/-]+$/.test(v)),
+        smartTurn: v => typeof v === 'boolean', dictationPauseMs: isPauseLimit,
         snippets: v => Array.isArray(v) && v.length <= 100 && v.every(x => x && /^[\w-]{1,40}$/.test(x.name) && typeof x.text === 'string' && x.text.length <= 20_000),
       };
       if (!checks[key]?.(value)) throw fail('INVALID_PARAMS', `Invalid setting ${key}`);
@@ -241,20 +245,27 @@ export function createModels(ctx) {
       const { [id]: _, ...rest } = cfg.mcp; saveConfig({ ...cfg, mcp: rest }); return { installed: false };
     },
     // Dictation: the recorded clip goes to the transcription model chosen in Settings (OpenAI-compatible /audio/transcriptions), never to a default service.
-    'audio.transcribe': async ({ audio, mime = 'audio/webm', lang }) => {
+    'audio.transcribe': async ({ audio, mime = 'audio/webm', lang, requestId = null }, origin) => {
       if (!settings.transcriptionModel) throw fail('NOT_CONFIGURED', 'Choose a transcription model in Settings');
       if (typeof audio !== 'string' || !audio || !/^audio\/[\w.+-]+(;.*)?$/.test(mime)) throw fail('INVALID_PARAMS');
+      if (requestId !== null && !/^[\w-]{1,64}$/.test(requestId)) throw fail('INVALID_PARAMS');
       const target = resolveTarget(settings.transcriptionModel);
-      if (settings.localOnly && target.locality !== 'local') throw fail('LOCAL_ONLY', 'Local-only mode rejects cloud transcription');
       if (target.provider.api !== 'openai' || !target.provider.baseURL) throw fail('INVALID_PARAMS', 'The transcription provider must be OpenAI-compatible');
-      const form = new FormData();
-      form.append('file', new Blob([Buffer.from(audio, 'base64')], { type: mime.split(';')[0] }), 'dictation.webm');
-      form.append('model', target.model); if (lang === 'it' || lang === 'en') form.append('language', lang);
-      const res = await transcribeFetch(`${target.provider.baseURL.replace(/\/$/, '')}/audio/transcriptions`, {
-        method: 'POST', body: form, headers: target.apiKey ? { authorization: `Bearer ${target.apiKey}` } : {}, signal: AbortSignal.timeout(120_000),
-      });
-      if (!res.ok) throw fail('NETWORK', `Transcription HTTP ${res.status}`);
-      const body = await res.json(); return { text: String(body.text || '').trim().slice(0, 20_000), model: target.spec, locality: target.locality };
+      const key = transcriptionKey(origin, requestId), aborter = new AbortController();
+      if (requestId) transcriptions.set(key, aborter);
+      try {
+        const text = await transcribeClip({
+          target, audio: Buffer.from(audio, 'base64'), mime, language: ['it', 'en'].includes(lang) ? lang : null,
+          localOnly: settings.localOnly, signal: aborter.signal, fetchImpl: transcribeFetch,
+        });
+        return { text, model: target.spec, locality: target.locality };
+      } finally { transcriptions.delete(key); }
+    },
+    // A window stops only the transcription it asked for.
+    'audio.cancel': ({ requestId }, origin) => {
+      const aborter = transcriptions.get(transcriptionKey(origin, requestId));
+      aborter?.abort();
+      return { cancelled: !!aborter };
     },
     // Remote mode advice from the Hash Sat (security). Hash only recommends from the facts it is given; the human applies the choice.
     'remote.advice': async ({ facts }) => {
