@@ -65,6 +65,7 @@ bitcode provider list
 bitcode provider health
 bitcode session list --json
 bitcode doctor --json
+bitcode doctor --export [file]         # redacted diagnostics file to attach to a bug report; - prints it
 bitcode attach [list|<session-id>]     # attach to a running Desktop session over 0600 Unix socket
 bitcode wallet import                  # terminal-only BIP39 mnemonic import (never an agent tool)
 bitcode wallet seed                    # terminal-only mnemonic reveal
@@ -76,6 +77,20 @@ npm run eval:local -- --mock           # repeatable local-model eval harness (QV
 and 2 when a runtime budget stops the task. JSON catalogs are also supported
 by `tools`, `commands`, `skills`, `models`, `mcp`, `doctor`, `provider list`
 and `session list`.
+
+## Diagnostics file
+
+`bitcode doctor --export` writes `bitcode-diagnostics-<time>.json` in the current
+folder, readable only by you. It never replaces an existing file or follows a
+symlink. Desktop has the same export in Settings, under Diagnostics, and the
+Android app in the wallet settings.
+
+The file uses the `bitcode.diagnostics.v1` schema: versions, platform, network,
+active model, configured providers, tool counts, the state of each MCP server and
+error codes. Chats, project and file names, device names, addresses and balances
+are left out. Text that looks like a key, a token, a recovery phrase, an address,
+an RGB ID or a home path is replaced before the file is written. The names you gave
+to providers and MCP servers are included, so read the file before you share it.
 
 ## Financial proposals (test networks only)
 
