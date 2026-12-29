@@ -1,4 +1,5 @@
 import path from 'node:path';
+import { isSharedChannel } from '../../../src/sats/channels.mjs';
 import { fail } from '../primitives.mjs';
 import { CHAT_NAME_LENGTH, DEVICE_CREATE_MODES, DEVICE_LIMITS, DEVICE_METHODS, DEVICE_MODEL_ID, DEVICE_PENDING_KINDS, SATS, truncateText } from './constants.mjs';
 
@@ -42,7 +43,7 @@ export function createDeviceArea(ctx) {
       else if (!last || r.endedAt >= last.endedAt) last = r;
     }
     const pending = pendingOf(active);
-    const sat = satOf(active ? active.agentId : s.satId);
+    const isShared = isSharedChannel(s), sat = satOf(active && !isShared ? active.agentId : s.satId);
     let state = 'idle';
     if (active) state = pending.length ? 'awaiting_approval' : WAITING_STATES.has(active.state) ? 'queued' : 'running';
     return {
@@ -50,7 +51,7 @@ export function createDeviceArea(ctx) {
       state, runId: active?.runId || null, pending, canSend: s.mode !== 'unattended',
       updatedAt: Math.max(s.updatedAt || 0, active?.startedAt || 0, last?.endedAt || 0),
       lastRun: last ? { runId: last.runId, outcome: last.state, endedAt: last.endedAt } : null,
-      sat, model: shownModel(chosenModel(s, sat)),
+      sat, model: shownModel(chosenModel(s, sat)), ...(isShared ? { shared: true } : {}),
     };
   };
 
@@ -144,7 +145,9 @@ export function createDeviceArea(ctx) {
       // The phone saw null for a model it cannot be told about, and sends it back when only the Sat changes.
       const { model, satModels } = isHidden ? chosenFor(satId, current) : checked;
       if (satId && s.profile === 'rgb') throw fail('SAT_NOT_ALLOWED', 'Sats are not available in the RGB wallet profile');
-      const meta = ctx.updateSession({ sessionId, satId, model, satModels });
+      const isReassigned = isSharedChannel(s) && satId !== s.satId;
+      if (isReassigned) ctx.reassignSession({ sessionId, satId });
+      const meta = ctx.updateSession({ sessionId, ...(isReassigned ? {} : { satId }), model, satModels });
       emit('session', { sessionId, type: 'updated', data: meta });
       return meta;
     },
@@ -170,7 +173,7 @@ export function createDeviceArea(ctx) {
       const s = visibleChat(sessionId);
       if (!s) throw fail('NOT_FOUND', 'Unknown session');
       ctx.loadMessages(s);
-      return { command: false, run: await ctx.startRun({ sessionId, prompt: text, fromDevice: true, isActive }) };
+      return { command: false, run: await ctx.startRun({ sessionId, prompt: text, typed: text, fromDevice: true, isActive }) };
     },
     'run.cancel': params => {
       onlyKeys(params, ['runId']);
