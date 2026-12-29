@@ -4,7 +4,7 @@ import { SAT_MOTION_MODES, getSatMotionMode, sat, setSatMotionMode } from './mar
 import { alertsView, retheme } from './app.js';
 import { loadModels, modelLocality, openModelDialog } from './composer.js';
 import { openSession, refreshGit, refreshStatus, selectProject } from './data.js';
-import { $, api, applyTheme, confirmAction, fill, guard, h, project, satName, toast } from './dom.js';
+import { $, api, applyTheme, confirmAction, fill, fmt, guard, h, project, satName, toast } from './dom.js';
 import { openDiff } from './editor.js';
 import { copyText } from './reading.js';
 import { closeButton, holdToConfirm } from './kit/actions.js';
@@ -13,6 +13,7 @@ import { burnDialog } from './sidebar.js';
 import { S, SATS } from './state.js';
 import { removeAfterClose } from './kit/overlays.js';
 import { compactNumber } from './numbers.js';
+import { PAUSE_LIMIT_MS } from '../core/voice-turn.mjs';
 
 // ---------- pages ----------
 export const openRunError = guard(async runId => {
@@ -73,6 +74,16 @@ export function activityPage() {
       h('button', { class: 'btn sm primary', onClick: guard(async () => { if (!await confirmAction({ title: `${t('integrate')}?`, body: w.dir, confirmLabel: t('integrate') })) return; await api('worktree.integrate', { runId: w.runId }); S.worktrees = await api('worktree.list'); refreshGit(); renderCenter(); }) }, t('integrate')),
       holdToConfirm(h, { label: t('discard'), hint: t('holdHint'), danger: true, size: 'sm', onConfirm: guard(async () => { await api('worktree.discard', { runId: w.runId }); S.worktrees = await api('worktree.list'); renderCenter(); }) })))))) : h('p', { class: 'status' }, t('none')));
 }
+// The models that the local QVAC server lists. bitcode does not start or install the server.
+function qvacChoice(current, onChange) {
+  const qvac = S.picker.data?.local.find(server => server.provider === 'qvac');
+  if (!qvac) return h('span', { class: 'status' }, '…');
+  const refresh = h('button', { type: 'button', class: 'btn sm ghost', onClick: guard(async () => { await loadModels(true); renderCenter(); }) }, t('refresh'));
+  if (!qvac.models.length) return h('span', { class: 'row' }, h('span', { class: 'status' }, qvac.running ? t('wb_qvacEmpty') : fmt('wb_qvacOff', { url: qvac.baseURL })), refresh);
+  return h('span', { class: 'row' },
+    h('select', { id: 'set-qvac', 'aria-describedby': 'set-qvac-hint', onChange }, h('option', { value: '' }, '—'), qvac.models.map(m => h('option', { value: m.spec, selected: m.spec === current }, m.model))),
+    refresh, h('span', { class: 'status', id: 'set-qvac-hint' }, t('wb_qvacHint')));
+}
 export function settingsPage() {
   const st = S.settings, info = S.info;
   const set = (key, parse = v => v) => guard(async e => {
@@ -127,7 +138,10 @@ export function settingsPage() {
           : S.update.latest ? h('span', { class: 'chip ok' }, `${t('wb_upToDate')} (${S.update.current})`) : h('span', { class: 'chip' }, t('wb_noRelease'))) : null)),
     h('div', { class: 'section' }, t('wb_dictation')),
     h('div', { class: 'form' },
-      h('label', { title: t('wb_dictationHint') }, t('wb_transcriptionModel')), h('input', { type: 'text', placeholder: 'openai/whisper-1 · local/whisper', value: st.transcriptionModel || '', onChange: guard(async e => { S.settings = await api('settings.set', { key: 'transcriptionModel', value: e.target.value.trim() || null }); renderCenter(); }) })),
+      h('label', { title: t('wb_dictationHint') }, t('wb_transcriptionModel')), h('input', { type: 'text', placeholder: 'openai/whisper-1 · local/whisper', value: st.transcriptionModel || '', onChange: guard(async e => { S.settings = await api('settings.set', { key: 'transcriptionModel', value: e.target.value.trim() || null }); renderCenter(); }) }),
+      h('label', { for: 'set-qvac' }, t('wb_qvac')), qvacChoice(st.transcriptionModel, set('transcriptionModel', v => v || null)),
+      h('label', { for: 'set-smart-turn' }, t('wb_smartTurn')), h('span', { class: 'row' }, h('input', { type: 'checkbox', id: 'set-smart-turn', 'aria-describedby': 'set-smart-turn-hint', checked: st.smartTurn !== false, onChange: set('smartTurn') }), h('span', { class: 'status', id: 'set-smart-turn-hint' }, t('wb_smartTurnHint'))),
+      h('label', { for: 'set-pause' }, t('wb_dictPause')), h('span', { class: 'row' }, h('input', { type: 'number', id: 'set-pause', 'aria-describedby': 'set-pause-hint', min: PAUSE_LIMIT_MS.min, max: PAUSE_LIMIT_MS.smart, value: st.dictationPauseMs ?? '', onChange: set('dictationPauseMs', v => (v === '' ? null : Number(v))) }), h('span', { class: 'status', id: 'set-pause-hint' }, t('wb_dictPauseHint')))),
     h('p', { class: 'status' }, t('wb_dictationHint')),
     h('div', { class: 'section' }, t('wb_notifications')),
     h('div', { class: 'form' },
