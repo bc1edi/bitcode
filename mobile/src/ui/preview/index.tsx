@@ -177,9 +177,9 @@ function Scene({ name, open }: { name: AnyScene; open: Open }) {
   const toProposal = () => open('proposal');
   switch (isWalletScene(name) ? walletScenes[name].screen : scenes[name].screen) {
     case 'balance':
-      return <Balance onReceive={leave} onSend={leave} onMovements={leave} onMovement={leave} onBackup={() => open('copyOutdated')} onProposal={toProposal} onSettings={() => open('walletSettings')} />;
+      return <Balance onAsset={leave} onReceive={leave} onSend={leave} onMovements={leave} onMovement={leave} onBackup={() => open('copyOutdated')} onProposal={toProposal} onSettings={() => open('walletSettings')} />;
     case 'walletSettings':
-      return <WalletSettings onBack={leave} onBackup={() => open('copyCurrent')} onDesktop={() => open('desktopOn')} onServer={leave} onApp={leave} onErased={leave} />;
+      return <WalletSettings onBack={leave} onBackup={() => open('copyCurrent')} onReserve={leave} onDesktop={() => open('desktopOn')} onServer={leave} onApp={leave} onErased={leave} />;
     case 'desktop':
       return <Desktop onBack={leave} onCopyPassword={() => open('copyPassword')} onCopy={() => open('copyCurrent')} onProposal={toProposal} />;
     case 'copyPassword':

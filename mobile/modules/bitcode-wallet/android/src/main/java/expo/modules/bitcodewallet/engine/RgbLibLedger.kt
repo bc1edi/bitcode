@@ -246,8 +246,8 @@ private class RgbLibLedger(private val wallet: Wallet) : Ledger {
     }
   }
 
-  override fun draftReserve(sats: ULong, feeRate: ULong): Draft =
-    Draft(DraftKind.RESERVE, translated { wallet.createUtxosBegin(connected(), false, 1u, sats.toUInt(), feeRate, false, false) })
+  override fun draftReserve(sats: ULong, count: UInt, feeRate: ULong): Draft =
+    Draft(DraftKind.RESERVE, translated { wallet.createUtxosBegin(connected(), false, count.toUByte(), sats.toUInt(), feeRate, false, false) })
 
   override fun inspect(psbt: String): PsbtFacts = translated {
     val seen = wallet.inspectPsbt(psbt)

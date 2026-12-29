@@ -3,7 +3,7 @@ import { KeyboardAvoidingView, ScrollView, StyleSheet, TextInput, View } from 'r
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useBitcode } from '../core/context';
 import { MAX_MESSAGE_LENGTH } from '../core/queue.ts';
-import type { ChatOptions, NewChatMode } from '../core/types';
+import type { ChatOptions, NewChatMode, SatId } from '../core/types';
 import { failureText, useText } from '../i18n';
 import { Button } from '../ui/Button';
 import { Card } from '../ui/Card';
@@ -22,9 +22,9 @@ import { useTheme } from '../ui/theme';
 import { radii, space } from '../ui/tokens.ts';
 import { NEW_CHAT, startChat } from './newChat/startChat.ts';
 
-export type NewChatProps = { onBack(): void; onCreated(chatId: string): void };
+export type NewChatProps = { initialSat?: SatId; onBack(): void; onCreated(chatId: string): void };
 
-export default function NewChat({ onBack, onCreated }: NewChatProps) {
+export default function NewChat({ initialSat, onBack, onCreated }: NewChatProps) {
   const t = useText();
   const theme = useTheme();
   const insets = useSafeAreaInsets();
@@ -33,7 +33,7 @@ export default function NewChat({ onBack, onCreated }: NewChatProps) {
   const [chosenProject, setChosenProject] = useState<string | null>(null);
   const [isChoosing, setChoosing] = useState(false);
   const [isChoosingModel, setChoosingModel] = useState(false);
-  const [chosen, setChosen] = useState<Partial<ChatOptions>>({});
+  const [chosen, setChosen] = useState<Partial<ChatOptions>>(() => (initialSat ? { sat: initialSat } : {}));
   const [isFocused, setFocused] = useState(false);
   const [isBusy, setBusy] = useState(false);
   const isStarting = useRef(false);

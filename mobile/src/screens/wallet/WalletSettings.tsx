@@ -24,11 +24,11 @@ import { WalletScreen } from '../../ui/wallet/WalletScreen';
 import { latestCopy } from '../../wallet/backupReminder.ts';
 import type { BitcoinUnit } from '../../wallet/preferences.ts';
 
-export type WalletSettingsProps = { onBack(): void; onBackup(): void; onDesktop(): void; onServer(): void; onApp(): void; onErased(): void };
+export type WalletSettingsProps = { onBack(): void; onBackup(): void; onReserve(): void; onDesktop(): void; onServer(): void; onApp(): void; onErased(): void };
 
 const UNITS = { btc: ['unit_btc', 'unit_btcBody'], sat: ['unit_sat', 'unit_satBody'] } as const;
 
-export default function WalletSettings({ onBack, onBackup, onDesktop, onServer, onApp, onErased }: WalletSettingsProps) {
+export default function WalletSettings({ onBack, onBackup, onReserve, onDesktop, onServer, onApp, onErased }: WalletSettingsProps) {
   const t = useWalletText();
   const theme = useTheme();
   const locale = useLocale();
@@ -63,6 +63,7 @@ export default function WalletSettings({ onBack, onBackup, onDesktop, onServer, 
             onPress={() => void phrase.run(actions.showPhrase)}
           />
           <CardRow icon={<SecurityMark icon="file" />} label={t('backup')} detail={backupDetail} trailing={more} onPress={onBackup} />
+          <CardRow icon={<WalletIcon name="shield" color={theme.accent} />} label={t('reserve')} detail="2 × 5 000 sats · utxob" trailing={more} onPress={onReserve} />
         </Card>
         <Problem text={phrase.problem} style={styles.problem} />
         {computer === 'not_linked' ? null : (

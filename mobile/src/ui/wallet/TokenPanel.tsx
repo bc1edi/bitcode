@@ -1,14 +1,19 @@
 import { useState } from 'react';
-import { AccessibilityInfo, Modal, StyleSheet, View } from 'react-native';
+import { AccessibilityInfo, Modal, Pressable, StyleSheet, View } from 'react-native';
+import { useRouter } from 'expo-router';
+import { useBitcode } from '../../core/context';
 import { useLocale } from '../../i18n';
+import { NEW_CHAT } from '../../screens/newChat/startChat.ts';
 import { cleanName, cleanTicker, compareIds, type Comparison } from '../../wallet/tokens.ts';
 import type { AssetInfo, WalletErrorCode } from '../../wallet/types.ts';
 import { ChatFace } from '../Brand';
 import { Button } from '../Button';
 import { CopyButton } from '../CopyButton';
+import { Icon } from '../Icon';
 import { Problem } from '../Problem';
 import { Heading, Text } from '../Text';
-import { space } from '../tokens.ts';
+import { useTheme } from '../theme';
+import { color, radii, space } from '../tokens.ts';
 import { ActionButton } from './ActionButton';
 import { Alert } from './Alert';
 import { clock, longDate } from './days.ts';
@@ -30,10 +35,14 @@ type TokenPanelProps = { asset: AssetInfo; onClose: () => void };
 /** What the wallet knows about a contract, and the comparison that only the user can make. Opening it verifies nothing. */
 export function TokenPanel({ asset, onClose }: TokenPanelProps) {
   const t = useWalletText();
+  const theme = useTheme();
   const locale = useLocale();
   const money = useMoney();
   const tokens = useTokens();
+  const router = useRouter();
+  const { state: bitcode, actions: bitcodeActions } = useBitcode();
   const { actions, setVerifiedTokens } = useWallet();
+  const isDesktopReady = bitcode.linked && bitcode.link.phase === 'connected';
   const [published, setPublished] = useState('');
   const [comparison, setComparison] = useState<Comparison | null>(null);
   const [failure, setFailure] = useState<WalletErrorCode | null>(null);
@@ -62,6 +71,16 @@ export function TokenPanel({ asset, onClose }: TokenPanelProps) {
     setPublished('');
     setComparison(null);
   };
+  const askHash = () => {
+    const declaredName = cleanName(asset.name) || missing;
+    const declaredTicker = cleanTicker(asset.ticker) || missing;
+    bitcodeActions.setDraft(
+      NEW_CHAT,
+      `Controlla questo token RGB: ID ${asset.id} (nome dichiarato: ${declaredName}, ticker: ${declaredTicker}). Cerca chi lo ha emesso e confrontalo con fonti pubbliche note, spiegando cosa è confermato e cosa no.`,
+    );
+    onClose();
+    router.push({ pathname: '/new', params: { sat: 'hash' } });
+  };
 
   return (
     <Modal statusBarTranslucent navigationBarTranslucent animationType="slide" onRequestClose={onClose}>
@@ -86,6 +105,32 @@ export function TokenPanel({ asset, onClose }: TokenPanelProps) {
         <Group>
           <CodeFact label={t('tk_id')} code={asset.id} trailing={<CopyButton label={t('tk_copyId')} text={asset.id} />} />
         </Group>
+        <View style={styles.side}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityState={{ disabled: !isDesktopReady }}
+            disabled={!isDesktopReady}
+            onPress={askHash}
+            android_ripple={{ color: theme.lineStrong }}
+            style={[
+              styles.hashCard,
+              { backgroundColor: isDesktopReady ? color.sats.hash : theme.raised },
+            ]}
+          >
+            <ChatFace sat="hash" size={32} />
+            <View style={styles.hashTexts}>
+              <Text variant="strong" tone={isDesktopReady ? 'onAccent' : 'secondary'}>
+                Chiedi a Hash
+              </Text>
+              <Text variant="small" tone={isDesktopReady ? 'onAccent' : 'secondary'} style={styles.hashBody}>
+                {isDesktopReady
+                  ? 'Analizza questo ID su Desktop. Un modello non sostituisce la fonte ufficiale.'
+                  : 'Collega bitcode Desktop per chiedere a Hash.'}
+              </Text>
+            </View>
+            {isDesktopReady ? <Icon name="chevronRight" size={20} color={theme.onAccent} /> : null}
+          </Pressable>
+        </View>
         <Hint>{t('tk_proof')}</Hint>
         <Problem text={failure && t(FAILURE_TEXTS[failure])} style={styles.side} />
         {verification === null ? (
@@ -128,4 +173,14 @@ const styles = StyleSheet.create({
   side: { paddingHorizontal: space.base + space.xxs },
   form: { gap: space.sm },
   button: { marginHorizontal: space.base },
+  hashCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.sm,
+    paddingHorizontal: space.base,
+    paddingVertical: space.sm,
+    borderRadius: radii.xl,
+  },
+  hashTexts: { flex: 1, gap: 2 },
+  hashBody: { opacity: 0.85 },
 });

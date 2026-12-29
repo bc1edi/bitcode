@@ -100,7 +100,7 @@ test('reduced and text levels never animate or touch the streams; they only clos
 });
 
 import { diffLine, box, reviewCard, financeBox, welcomeSats } from '../src/cli-brand.mjs';
-const USDT = 'rgb:lX~ToKsO-Iup7dJ5-UM794sA-9WD21ge-VHYzBGb-E9PA_h0';
+const USDT = 'rgb:rHl0WnFw-o_q5Ms6-iBo5mbV-v4V_Wmg-_UY93Ya-fQLQ7Vo';
 const full = { level: 'full', color: true }, text = { level: 'text', color: false };
 
 test('diff gutter, boxes and cards keep their facts and fall back to plain text', () => {
