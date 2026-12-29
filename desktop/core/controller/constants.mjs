@@ -74,7 +74,7 @@ export const PLAN_SYSTEM = 'Investigate the task using read-only tools. Return a
 
 export const HUMAN_METHODS = [
   'project.close', 'models.addLocalProvider', 'approval.resolve', 'mode.set', 'policy.propose', 'settings.set',
-  'chat.submit', 'worktree.integrate', 'worktree.discard', 'git.init', 'session.delete', 'session.deleteMany',
+  'chat.submit', 'chat.enqueue', 'queue.get', 'queue.pause', 'queue.resume', 'queue.cancel', 'worktree.integrate', 'worktree.discard', 'git.init', 'session.delete', 'session.deleteMany',
   'run.start', 'notes.set', 'session.fork', 'session.move', 'session.rename.ai', 'session.compact',
   'git.checkout', 'git.stash', 'git.remote', 'review.walkthrough', 'schedule.save', 'schedule.delete',
   'schedule.runNow', 'mcp.add', 'mcp.remove', 'run.revert', 'audio.transcribe', 'remote.advice',

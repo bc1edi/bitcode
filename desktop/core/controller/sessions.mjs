@@ -9,7 +9,7 @@ import { BURN_WORD, CHAT_NAME_LENGTH, MODES, RETENTION_MS, SATS, truncateText } 
 export function createSessions(ctx) {
   const { home, now, projects, sessions, runs, sandbox, redactor, saveMeta, project, session, chatSignal } = ctx;
   const changed = s => chatSignal({ type: s.archived ? 'removed' : 'updated', chatId: s.sessionId });
-  const removed = chatId => chatSignal({ type: 'removed', chatId });
+  const removed = chatId => { ctx.messageQueue?.remove(chatId); chatSignal({ type: 'removed', chatId }); };
 
   const chatName = (text, limit = CHAT_NAME_LENGTH) => truncateText(ctx.redactKnownKeys(String(text)), limit);
 
@@ -86,6 +86,7 @@ export function createSessions(ctx) {
       if (typeof name === 'string') { s.name = chatName(name); delete s.namePending; }
       if (typeof keep === 'boolean') s.keep = keep;
       if (typeof archived === 'boolean') s.archived = archived;
+      if (archived === true) ctx.messageQueue?.pause(sessionId, 'archived');
       if (typeof goal === 'string') s.goal = goal.trim().slice(0, 2000);
       // The last choice wins: a model given earlier to one Sat of this chat would hide the new one.
       if (model !== undefined) { s.model = model || null; s.satModels = s.model && s.satId ? { [s.satId]: s.model } : {}; }
