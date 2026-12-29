@@ -2,9 +2,10 @@ import { loadConfig, saveConfig, resolveModel, allProviders } from '../../../src
 import { localInventory, KNOWN_RUNTIMES, bestLocalModel, runtimeProvider } from '../../../src/local-inventory.mjs';
 import { createMemoryProbe } from '../../../src/local-memory.mjs';
 import { discoverLocalModels, isLocalProvider, isLoopbackProvider, describeLocalModel, localSetupHint } from '../../../src/local-models.mjs';
-import { providerModels } from '../../../src/model-catalog.mjs';
+import { modelCapabilities, providerModels } from '../../../src/model-catalog.mjs';
 import { findSat } from '../../../src/sats.mjs';
 import { COMPACT_SYSTEM, loadSkills, readSkillResource } from '../../../src/context.mjs';
+import { withAttachedImages } from '../attachments.mjs';
 import { MCP_CATALOG } from '../catalog.mjs';
 import { atomicJSON, fail } from '../primitives.mjs';
 import { runError } from '../run-errors.mjs';
@@ -126,6 +127,12 @@ export function createModels(ctx) {
     catch (e) { return { spec: spec || null, locality: 'unknown', error: e.message }; }
   };
 
+  const acceptsImages = ({ providerName, model, provider }) => modelCapabilities(providerName, model, { provider }).images;
+  const describeForChat = spec => {
+    const description = describeModel(spec);
+    return description.error ? description : { ...description, acceptsImages: acceptsImages(resolveTarget(spec)) };
+  };
+
   // One text-only model call on the chat's own model, outside any run (rename, compaction).
   const askModel = async (s, system, content) => {
     const target = resolveTarget(s?.model || defaultSpec());
@@ -157,8 +164,9 @@ export function createModels(ctx) {
         r.egress.add(target.spec);
       }
     }
+    const messagesWithImages = withAttachedImages(messages, { root: project(r.projectId).root, acceptsImages: acceptsImages(target) });
     const call = () => callModelImpl({
-      provider: target.provider, model: target.model, apiKey: target.apiKey, system, messages, tools, signal: r.aborter.signal,
+      provider: target.provider, model: target.model, apiKey: target.apiKey, system, messages: messagesWithImages, tools, signal: r.aborter.signal,
       onDelta: text => {
         sessionEvent(r.sessionId, 'message.delta', { runId: r.runId, agentId: agent, text: redactor.text(text) });
         const kept = system === COMPACT_SYSTEM ? '' : ctx.collectAnswer(r, agent, text);
@@ -209,7 +217,7 @@ export function createModels(ctx) {
       name, defaultModel: p.defaultModel || null, locality: isLoopbackProvider(p) ? 'local' : 'cloud',
       hasKey: hasKey(name, p) || isLocalProvider(p),
     })),
-    'model.describe': ({ spec }) => describeModel(spec),
+    'model.describe': ({ spec }) => describeForChat(spec),
     'models.available': ({ refresh = false } = {}) => availableModels({ refresh }),
     'models.addLocalProvider': ({ name, baseURL }) => {
       const known = KNOWN_RUNTIMES.find(r => r.name === name && r.baseURL === baseURL);
