@@ -12,6 +12,45 @@ import { TokenPanel } from './TokenPanel';
 import { useTokens } from './useTokens';
 import { useWalletText } from './useWalletText';
 
+/**
+ * Tiny inline verification badge placed before a token name/ticker.
+ * Verified: micro lime Hash Sat face. Unverified: micro neutral "?" circle.
+ * Opens TokenPanel (notes + contract ID proof) on tap.
+ */
+export function InlineVerifiedMark({ asset, size = 12 }: { asset: AssetInfo; size?: number }) {
+  const theme = useTheme();
+  const tokens = useTokens();
+  const [isOpen, setOpen] = useState(false);
+  const label = tokens.verifyText(asset);
+  const isVerified = Boolean(tokens.verification(asset));
+  const dotSize = size + 1;
+  return (
+    <>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={`${label} ${tokens.ticker(asset)} ${asset.id}`}
+        hitSlop={12}
+        onPress={(event) => {
+          event.stopPropagation?.();
+          setOpen(true);
+        }}
+        style={styles.inline}
+      >
+        {isVerified ? (
+          <ChatFace sat="hash" size={size} />
+        ) : (
+          <View style={[styles.unverifiedDot, { width: dotSize, height: dotSize, borderRadius: dotSize / 2, backgroundColor: theme.lineStrong }]}>
+            <Text allowFontScaling={false} style={[styles.unverifiedQ, { color: theme.text }]}>
+              ?
+            </Text>
+          </View>
+        )}
+      </Pressable>
+      {isOpen ? <TokenPanel asset={asset} onClose={() => setOpen(false)} /> : null}
+    </>
+  );
+}
+
 /** Opens the check of a token. Its text says how far the token is verified. */
 export function VerifyButton({ asset }: { asset: AssetInfo }) {
   const theme = useTheme();
@@ -56,7 +95,7 @@ export function TokenNotices({ asset }: { asset: AssetInfo }) {
 
 /** Rows of a group: the name with its verification, and the ID that really tells which token it is. */
 export function TokenFact({ asset }: { asset: AssetInfo }) {
-  return <Fact label={useWalletText()('tokenToPay')} value={useTokens().label(asset)} />;
+  return <Fact label={useWalletText()('tokenToPay')} value={useTokens().displayName(asset)} />;
 }
 
 export function TokenIdFact({ asset }: { asset: AssetInfo }) {
@@ -64,6 +103,9 @@ export function TokenIdFact({ asset }: { asset: AssetInfo }) {
 }
 
 const styles = StyleSheet.create({
+  inline: { alignItems: 'center', justifyContent: 'center', marginRight: 5 },
+  unverifiedDot: { alignItems: 'center', justifyContent: 'center' },
+  unverifiedQ: { fontSize: 9, lineHeight: 11, fontWeight: '600' },
   clip: { alignSelf: 'flex-start', borderRadius: radii.xl, overflow: 'hidden' },
   button: {
     minHeight: TOUCH,

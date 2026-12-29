@@ -8,16 +8,18 @@ import { Icon } from './Icon';
 import { Heading, Text } from './Text';
 import { useNativeAppearance, useTheme } from './theme';
 import { radii, space } from './tokens.ts';
+import { WorldBackground } from './WorldBackground';
 
 export const MAX_WIDTH = 640;
 
 /** Background, system bars, top and side insets. The content handles the bottom one, so lists can scroll under the bar. */
-export function Screen({ children }: { children: ReactNode }) {
+export function Screen({ children, worldVariant = 'default' }: { children: ReactNode; worldVariant?: 'default' | 'hero' }) {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
   useNativeAppearance();
   return (
     <View style={[styles.screen, { backgroundColor: theme.canvas, paddingTop: insets.top, paddingLeft: insets.left, paddingRight: insets.right }]}>
+      <WorldBackground variant={worldVariant} />
       <StatusBar style={theme.isDark ? 'light' : 'dark'} />
       <View style={styles.column}>{children}</View>
     </View>

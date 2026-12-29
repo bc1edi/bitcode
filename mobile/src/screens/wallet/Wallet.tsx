@@ -1,9 +1,9 @@
 import { useState } from 'react';
-import { ActivityIndicator, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import type { WalletTextKey } from '../../i18n/wallet.it.ts';
 import { Confirm } from '../../ui/Dialog';
+import { FeltLoader } from '../../ui/FeltLoader';
 import { Problem } from '../../ui/Problem';
-import { useTheme } from '../../ui/theme';
 import { space } from '../../ui/tokens.ts';
 import { ActionButton } from '../../ui/wallet/ActionButton';
 import { Alert } from '../../ui/wallet/Alert';
@@ -40,7 +40,6 @@ export default function Wallet({ isOpen, onCreate, onRestore, onServers, ...bala
 
 function Opening() {
   const t = useWalletText();
-  const theme = useTheme();
   const { state, reopen } = useWallet();
   if (state.error) {
     return (
@@ -52,7 +51,7 @@ function Opening() {
   return (
     <WalletScreen title={t('tab_wallet')}>
       <View accessible accessibilityLabel={t('opening')} style={styles.opening}>
-        <ActivityIndicator color={theme.secondary} />
+        <FeltLoader size={88} />
       </View>
     </WalletScreen>
   );

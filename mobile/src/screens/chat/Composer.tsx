@@ -64,7 +64,7 @@ export function Composer({ chat, queueLength, isConnected, isHeld, onSent }: Com
   return (
     <View style={[styles.composer, { paddingBottom }]}>
       <Problem text={problem} style={styles.problem} />
-      <View style={[styles.field, { backgroundColor: theme.raised, borderColor: isFocused ? theme.accent : theme.lineStrong }]}>
+      <View style={[styles.field, { backgroundColor: theme.raised, borderColor: isFocused ? theme.accent : 'transparent' }]}>
         <TextInput
           multiline
           underlineColorAndroid="transparent"
@@ -92,9 +92,9 @@ export function Composer({ chat, queueLength, isConnected, isHeld, onSent }: Com
 
 const styles = StyleSheet.create({
   composer: { paddingHorizontal: space.base, paddingTop: space.xs },
-  field: { flexDirection: 'row', alignItems: 'flex-end', borderWidth: 1.5, borderRadius: radii.xl },
+  field: { flexDirection: 'row', alignItems: 'flex-end', borderWidth: 1.5, borderRadius: 24 },
   input: { flex: 1, minHeight: TOUCH + space.xs, paddingLeft: space.base, paddingRight: space.xs, paddingVertical: space.sm + 2 },
   send: { padding: space.xxs },
   problem: { paddingBottom: space.xs },
-  readOnly: { paddingHorizontal: space.base, paddingTop: space.base, borderTopWidth: 1 },
+  readOnly: { paddingHorizontal: space.base, paddingTop: space.base },
 });

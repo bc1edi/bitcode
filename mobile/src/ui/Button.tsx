@@ -86,7 +86,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: space.xs,
   },
-  largeClip: { borderRadius: radii.xl },
+  largeClip: { borderRadius: 24 },
   large: { minHeight: 56, paddingHorizontal: space.base },
   outline: { borderWidth: 1, borderRadius: radii.lg, paddingHorizontal: space.base },
   quiet: { paddingHorizontal: space.sm },

@@ -82,7 +82,7 @@ function Bubble({ text, isQueued = false }: { text: string; isQueued?: boolean }
   const isShortened = isLong && !isExpanded;
   const visible = isShortened ? text.slice(0, LONG_TEXT * 2) : text;
   return (
-    <View style={[styles.bubble, isQueued ? { borderColor: theme.lineStrong } : { backgroundColor: theme.fill, borderColor: theme.fill }]}>
+    <View style={[styles.bubble, { backgroundColor: isQueued ? theme.raised : theme.fill }]}>
       <Text selectable accessibilityLabel={`${t('you')}: ${visible}`} numberOfLines={isShortened ? LONG_LINES : undefined}>
         {visible}
       </Text>
@@ -124,7 +124,7 @@ const styles = StyleSheet.create({
   failed: { flexDirection: 'row', alignItems: 'center', gap: space.xs, paddingVertical: space.sm },
   note: { paddingVertical: space.sm },
   user: { alignItems: 'flex-end', marginTop: space.base, marginBottom: space.xs, paddingLeft: space.xxl },
-  bubble: { borderRadius: radii.xl, borderBottomRightRadius: radii.xs, borderWidth: 1, paddingHorizontal: space.sm, paddingVertical: space.xs, maxWidth: '100%' },
+  bubble: { borderRadius: 20, borderBottomRightRadius: 6, paddingHorizontal: space.sm + 2, paddingVertical: space.xs + 2, maxWidth: '100%' },
   more: { alignSelf: 'flex-start', marginLeft: -space.sm },
   author: { flexDirection: 'row', alignItems: 'center', gap: space.xs, minHeight: TOUCH, marginRight: -space.sm },
   name: { flex: 1 },

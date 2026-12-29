@@ -5,7 +5,7 @@ import { Text } from './Text';
 import { useTheme } from './theme';
 import { radii, space } from './tokens.ts';
 
-/** Rows in a box, with a line between them and an optional title above. */
+/** Borderless tonal rows separated by a small vertical gap, with an optional title above. */
 export function Card({ title, children, group = false }: { title?: string; children: ReactNode; group?: boolean }) {
   const theme = useTheme();
   return (
@@ -15,10 +15,9 @@ export function Card({ title, children, group = false }: { title?: string; child
           {title}
         </Text>
       ) : null}
-      <View accessibilityRole={group ? 'radiogroup' : undefined} style={[styles.card, { backgroundColor: theme.raised, borderColor: theme.line }]}>
+      <View accessibilityRole={group ? 'radiogroup' : undefined} style={styles.stack}>
         {Children.toArray(children).map((child, index) => (
-          <View key={index}>
-            {index ? <View style={[styles.divider, { backgroundColor: theme.line }]} /> : null}
+          <View key={index} style={[styles.row, { backgroundColor: theme.raised }]}>
             {child}
           </View>
         ))}
@@ -30,7 +29,6 @@ export function Card({ title, children, group = false }: { title?: string; child
 const styles = StyleSheet.create({
   section: { paddingHorizontal: space.base, paddingTop: space.base },
   title: { fontFamily: font.semibold, paddingHorizontal: space.xxs, paddingBottom: space.xs },
-  /** From the text of the rows, which comes after an icon. */
-  divider: { height: 1, marginLeft: space.base + 22 + space.sm },
-  card: { borderWidth: 1, borderRadius: radii.xl, overflow: 'hidden' },
+  stack: { gap: 6 },
+  row: { borderRadius: radii.xl, overflow: 'hidden' },
 });

@@ -25,7 +25,7 @@ export function SearchField({ label, value, onChange, takesBack }: SearchFieldPr
     return () => subscription.remove();
   }, [isEmpty, takesBack, onChange]);
   return (
-    <View style={[styles.field, { backgroundColor: theme.raised, borderColor: isFocused ? theme.accent : theme.lineStrong }]}>
+    <View style={[styles.field, { backgroundColor: theme.raised, borderColor: isFocused ? theme.accent : 'transparent' }]}>
       <Icon name="search" size={20} color={theme.secondary} />
       <TextInput
         accessibilityLabel={label}
@@ -49,6 +49,6 @@ export function SearchField({ label, value, onChange, takesBack }: SearchFieldPr
 }
 
 const styles = StyleSheet.create({
-  field: { flex: 1, minHeight: HEIGHT, flexDirection: 'row', alignItems: 'center', gap: space.xs, borderWidth: 1.5, borderRadius: radii.xl, paddingLeft: space.base },
+  field: { flex: 1, minHeight: HEIGHT, flexDirection: 'row', alignItems: 'center', gap: space.xs, borderWidth: 1.5, borderRadius: 24, paddingLeft: space.base },
   input: { flex: 1, minHeight: HEIGHT, paddingVertical: 0, fontFamily: font.regular, fontSize: 16 },
 });
