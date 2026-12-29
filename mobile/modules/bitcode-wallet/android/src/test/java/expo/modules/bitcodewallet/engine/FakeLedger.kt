@@ -118,8 +118,8 @@ internal class FakeLibrary : LedgerLibrary {
       return draft(DraftKind.BITCOIN, listOf(PsbtOutput(address, "0014", sats, false, false)), feeRate)
     }
 
-    override fun draftReserve(sats: ULong, feeRate: ULong) =
-      draft(DraftKind.RESERVE, listOf(PsbtOutput("tb1pcolored", "5120", sats, true, false)), feeRate)
+    override fun draftReserve(sats: ULong, count: UInt, feeRate: ULong) =
+      draft(DraftKind.RESERVE, List(count.toInt()) { PsbtOutput("tb1pcolored", "5120", sats, true, false) }, feeRate)
 
     override fun draftAsset(request: AssetDraftRequest): Draft {
       if (colored == 0uL) fail(WalletErrorCode.INSUFFICIENT_SATS)

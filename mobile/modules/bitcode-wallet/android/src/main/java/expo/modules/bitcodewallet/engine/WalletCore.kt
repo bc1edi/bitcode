@@ -214,8 +214,9 @@ internal class WalletCore(
     requireAssets(ledger)
     dropPending()
     val rate = rateOf(ledger, feeRate)
-    val draft = ledger.draftReserve(RESERVE_SATS, rate)
-    val review = keep(ledger, draft, BITCOIN, 0uL) { facts -> ReviewChecks.reserve(facts, RESERVE_SATS, rate) }
+    val each = RESERVE_SATS / RESERVE_COUNT.toULong()
+    val draft = ledger.draftReserve(each, RESERVE_COUNT, rate)
+    val review = keep(ledger, draft, BITCOIN, 0uL) { facts -> ReviewChecks.reserve(facts, each, RESERVE_COUNT, rate) }
     ReserveReview(review.first.id, RESERVE_SATS, review.second, review.first.expiresAt)
   }
 
@@ -599,6 +600,7 @@ internal class WalletCore(
     const val REVIEW_LIFE_MS = 120_000L
     const val CARRIER_SATS = 1_000uL
     const val RESERVE_SATS = 10_000uL
+    const val RESERVE_COUNT = 2u
     /** Below this a coin may not pay for a transfer, so it does not count as a reserve. */
     const val MIN_RESERVE_SATS = 2_000uL
     /** The last date that JavaScript can hold. */

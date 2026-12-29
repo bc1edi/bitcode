@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { AccessibilityInfo, ActivityIndicator, Share, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useLocale } from '../../i18n';
 import { copyText } from '../../ui/clipboard';
+import { Button } from '../../ui/Button';
 import { useNow } from '../../ui/motion';
 import { Problem } from '../../ui/Problem';
 import { Text } from '../../ui/Text';
@@ -17,15 +18,16 @@ import { groupAddress } from '../../ui/wallet/money.ts';
 import { offeredTokens } from '../../ui/wallet/ownedTokens.ts';
 import { Hint } from '../../ui/wallet/Paragraph';
 import { QrCode } from '../../ui/wallet/QrCode';
-import { Segment } from '../../ui/wallet/Segment';
-import { TokenFact, TokenIdFact, TokenNotices } from '../../ui/wallet/TokenCheck';
+import { AssetDropdown } from '../../ui/wallet/AssetDropdown';
+import { BITCOIN } from '../../ui/wallet/bitcoin.ts';
+import { TokenFact, TokenNotices } from '../../ui/wallet/TokenCheck';
 import { useTokens } from '../../ui/wallet/useTokens';
 import { useWalletText } from '../../ui/wallet/useWalletText';
 import { useWallet } from '../../ui/wallet/WalletProvider';
 import { WalletScreen } from '../../ui/wallet/WalletScreen';
 import type { AssetId, ReceiveRequest, ReceiveTarget, WalletErrorCode } from '../../wallet/types.ts';
 
-export type ReceiveProps = { onBack(): void };
+export type ReceiveProps = { onBack(): void; onReserve?(): void };
 
 type Request = { target: ReceiveTarget } | { failure: WalletErrorCode } | 'loading';
 
@@ -33,7 +35,7 @@ const QR_SIZE = 280;
 const EXPIRY_CHECK_MS = 5000;
 const COPIED_MS = 2000;
 
-export default function Receive({ onBack }: ReceiveProps) {
+export default function Receive({ onBack, onReserve }: ReceiveProps) {
   const t = useWalletText();
   const theme = useTheme();
   const locale = useLocale();
@@ -88,12 +90,9 @@ export default function Receive({ onBack }: ReceiveProps) {
         ) : null
       }
     >
-      <Segment
+      <AssetDropdown
         label={t('receive_what')}
-        options={[
-          { value: 'btc' as AssetId, label: 'BTC' },
-          ...tokens.map((asset) => ({ value: asset.id, label: names.label(asset) })),
-        ]}
+        assets={[BITCOIN, ...tokens]}
         selected={assetId}
         onSelect={setAssetId}
       />
@@ -123,11 +122,15 @@ export default function Receive({ onBack }: ReceiveProps) {
         <Group>
           <Fact label={t('amount')} value={t('receive_anyAmount')} />
           {token ? <TokenFact asset={token} /> : null}
-          {token ? <TokenIdFact asset={token} /> : null}
           {target.expiresAt === null ? null : <Fact label={t('receive_expires')} value={longMoment(target.expiresAt, now, locale)} />}
         </Group>
       )}
       {target && !isExpired ? <Hint>{isBitcoin ? t('receive_bitcoinHint') : [t('receive_tokenHint'), t('tellToken'), target.payerAddsSats ? t('payerAdds') : null].filter(Boolean).join(' ')}</Hint> : null}
+      {!isBitcoin && target && !isExpired && target.payerAddsSats && onReserve ? (
+        <View style={styles.side}>
+          <Button variant="text" label={`${t('reserve')} (2 × 5 000 sats)`} onPress={onReserve} />
+        </View>
+      ) : null}
     </WalletScreen>
   );
 }

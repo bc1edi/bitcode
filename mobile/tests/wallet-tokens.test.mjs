@@ -13,7 +13,7 @@ import { cleanLabel, cleanTicker, compareIds, imitatedName, imitationKey, labelO
 import { FIRST_TOKEN } from '../src/wallet/setup.ts';
 import { assets, createFakeEngine } from './wallet-fake-engine.mjs';
 
-const USDT = 'rgb:lX~ToKsO-Iup7dJ5-UM794sA-9WD21ge-VHYzBGb-E9PA_h0';
+const USDT = 'rgb:rHl0WnFw-o_q5Ms6-iBo5mbV-v4V_Wmg-_UY93Ya-fQLQ7Vo';
 const TEST = 'rgb:aaaaaaaa-bbbbbbb-ccccccc-ddddddd-eeeeeee-fffffff';
 const TWIN = 'rgb:aaaaaaaa-bbbbbbb-ccccccc-ddddddd-eeeeeee-ffffffg';
 const NOW = 1_798_376_400_000;
@@ -63,7 +63,7 @@ test('a token is verified by the engine or by the user, for its own ID only', ()
 test('the phone recognises the same contracts as Desktop and the terminal', () => {
   const contractsIn = (path) => readFileSync(new URL(path, import.meta.url), 'utf8').match(/rgb:[A-Za-z0-9_~]{8}(?:-[A-Za-z0-9_~]{7}){5}/g);
   const onPhone = contractsIn('../modules/bitcode-wallet/android/src/main/java/expo/modules/bitcodewallet/engine/TokenCatalog.kt');
-  assert.equal(onPhone.length, 2);
+  assert.equal(onPhone.length, 1);
   assert.deepEqual(onPhone, contractsIn('../../src/rgb/tokens.mjs'));
   assert.ok(onPhone.every(isRecognised));
   assert.equal(FIRST_TOKEN.id, onPhone[0]);

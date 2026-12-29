@@ -98,7 +98,7 @@ internal interface Ledger : AutoCloseable {
   fun feeRate(blocks: Int): ULong
   fun draftBitcoin(address: String, sats: ULong, feeRate: ULong): Draft
   fun draftAsset(request: AssetDraftRequest): Draft
-  fun draftReserve(sats: ULong, feeRate: ULong): Draft
+  fun draftReserve(sats: ULong, count: UInt, feeRate: ULong): Draft
   fun inspect(psbt: String): PsbtFacts
   fun inspectAssets(draft: Draft): List<AssetMove>
   /** Hands the transaction to the network, or to the receiver of an asset. An error does not tell whether it left. */

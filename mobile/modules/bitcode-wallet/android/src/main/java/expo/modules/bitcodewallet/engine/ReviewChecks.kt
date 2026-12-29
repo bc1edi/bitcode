@@ -45,11 +45,14 @@ internal object ReviewChecks {
     return Costs(fee, carrierOutput?.sats ?: 0uL, change)
   }
 
-  fun reserve(facts: PsbtFacts, sats: ULong, feeRate: ULong): Costs {
+  fun reserve(facts: PsbtFacts, sats: ULong, count: UInt, feeRate: ULong): Costs {
     val fee = checkTotals(facts, feeRate)
     if (facts.outputs.any { it.isOpReturn }) mismatch("data output")
-    val reserved = facts.outputs.firstOrNull { it.isMine && it.sats == sats } ?: mismatch("reserve")
-    return Costs(fee, 0uL, changeOf(facts.outputs - reserved))
+    val matched = facts.outputs.filter { it.isMine && it.sats == sats }.take(count.toInt())
+    if (matched.size != count.toInt()) mismatch("reserve")
+    val remaining = facts.outputs.toMutableList()
+    matched.forEach { remaining.remove(it) }
+    return Costs(fee, 0uL, changeOf(remaining))
   }
 
   private fun checkTotals(facts: PsbtFacts, feeRate: ULong): ULong {

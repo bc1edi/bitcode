@@ -12,5 +12,5 @@ test('a link chooses what to open and never what a screen claims', () => {
     const parameters = [...source.matchAll(/const \{([^}]*)\} = use(?:Local|Global)SearchParams/g)].map(([, names]) => names.trim());
     if (/use(?:Local|Global)SearchParams/.test(source)) found[name] = parameters.join();
   }
-  assert.deepEqual(found, { 'chat/[chatId].tsx': 'chatId', 'wallet/movement/[id].tsx': 'id', 'wallet/servers.tsx': 'purpose' });
+  assert.deepEqual(found, { 'chat/[chatId].tsx': 'chatId', 'new.tsx': 'sat', 'wallet/asset/[id].tsx': 'id', 'wallet/movement/[id].tsx': 'id', 'wallet/servers.tsx': 'purpose' });
 });
