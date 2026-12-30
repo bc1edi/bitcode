@@ -5,7 +5,7 @@ import { satCards } from "../cli-brand.mjs";
 import { listText, mcpText, satInfoText, statusText } from "../cli-format.mjs";
 import { applyModel, pickLanguage, pickModel, pickPermission, pickProfile, pickProvider, pickSat, settingsMenu } from "../cli-pickers.mjs";
 import { loadCommands } from "../commands.mjs";
-import { allProviders, configGet, configPath, configSet, resolveModel, saveConfig } from "../config.mjs";
+import { allProviders, configGet, configPath, configSet, resolveModel, resolveSatModel, saveConfig } from "../config.mjs";
 import { compactContext, contextStats, loadSkills } from "../context.mjs";
 import { expandMentions } from "../mentions.mjs";
 import { latestPlan, savePlan } from "../plans.mjs";
@@ -344,14 +344,26 @@ async function slashSubagent(rest, arg, ctx) {
     return;
   }
   if (!prompt) { out(t.danger("usage: /subagent [name] <prompt>")); return; }
-  out(t.faint(`— delegating to ${persona ? persona.name : "(default)"} —`));
+  let childTarget;
+  try {
+    childTarget = resolveSatModel({
+      satId: persona?.name,
+      config: ctx.config,
+      fallbackTarget: ctx.getActive(),
+      localOnly: Boolean(ctx.localOnly || ctx.config?.localOnly),
+    });
+  } catch (err) {
+    out(t.danger(`error: ${err.message}`));
+    return;
+  }
+  out(t.faint(`— delegating to ${persona ? persona.name : "(default)"} (${childTarget.spec}) —`));
   try {
     ctx.checkpoint?.reset();
     await withInterrupt((signal) => runSubagent({
       agent: persona?.name,
       prompt: expandMentions(prompt, ctx.cwd),
       agents: ctx.agents,
-      target: ctx.getActive(),
+      target: childTarget,
       system: ctx.system,
       tools: ctx.tools,
       parentContext: { ...(ctx.createContext?.() || {}), runId: undefined },

@@ -1,3 +1,5 @@
+import { loadConfig } from "../config.mjs";
+import { assertTestNetwork } from "../finance/network-guard.mjs";
 // Lightning agent tools. `ln_decode_invoice` needs no node and is always
 // available (see src/tools.mjs). Everything else — LND (payments, channels,
 // balance) and Taproot Assets (stablecoins over Lightning) — is only
@@ -132,6 +134,17 @@ export function lightningTools(lnCfg, { root = process.cwd() } = {}) {
           required: ["tap_addrs"],
         },
         run: async ({ tap_addrs }) => {
+          // resolveLightning strips network fields, so also check the persisted settings.
+          const config = loadConfig();
+          const configured = [lnCfg.network, lnCfg.bitcoin?.network, lnCfg.lnd.network,
+            lnCfg.tapd.network, config.bitcoin?.network, config.lightning?.network].filter(n => n != null);
+          for (const name of configured) assertTestNetwork(name, configured[0]);
+          const { chains } = await node.getInfo();
+          if (!Array.isArray(chains) || chains.length !== 1) throw new Error("Expected one Lightning test network");
+          const network = chains[0]?.network;
+          assertTestNetwork(network, configured[0]);
+          const info = await tap.getInfo();
+          assertTestNetwork(info?.network, network);
           const r = await tap.send({ tapAddrs: tap_addrs });
           return `sent · transfer txid ${r.transfer?.anchor_tx_hash || "(pending)"}`;
         },

@@ -243,7 +243,7 @@ export function createCashuRail({ walletImpl, mintImpl } = {}) {
     },
     reference(p) {
       if (!p.sendStartedAt) return null;
-      return p.action === "melt" ? (p.meltQuoteId || p.paymentHash) : (p.tokenHash || p.id);
+      return p.action === "melt" ? (p.txid || p.paymentHash) : (p.tokenHash || p.id);
     },
     async execute(ctx, p, record) {
       try { record({ sendStartedAt: new Date().toISOString() }, "sending"); }
@@ -255,21 +255,24 @@ export function createCashuRail({ walletImpl, mintImpl } = {}) {
         const feePaidSats = checkedFee(p.feeSats, typeof raw === "object" ? raw.feePaidSats : undefined) ?? 0;
         return { status: "confirmed", feePaidSats, token, tokenHash: sha256(token) };
       }
-      const raw = await ctx.wallet.melt(p.invoice, { maxFeeSats: p.feeLimitSats, quoteId: p.meltQuoteId });
+      // meltQuoteId is the approval-bound fee estimate. The CLI creates its own
+      // quote, whose ID is the transaction reference for this melt.
+      const raw = await ctx.wallet.melt(p.invoice, {
+        maxFeeSats: p.feeLimitSats,
+        onQuote: txid => record({ txid }, "melt_quote"),
+      });
       const outcome = parseMeltOutcome(p, raw);
       if (!outcome) throw new Error("cashu melt is in an unknown pending state");
       return outcome;
     },
     async reconcile(ctx, p) {
       if (p.action === "melt") {
-        if (typeof ctx.mint?.meltQuoteState === "function") {
-          const q = await ctx.mint.meltQuoteState(p.meltQuoteId || p.paymentHash);
-          return parseMeltOutcome(p, q) || { status: "submitted" };
-        }
-        if (typeof ctx.wallet?.checkPending === "function") {
-          return parseMeltOutcome(p, await ctx.wallet.checkPending(p)) || { status: "submitted" };
-        }
-        throw new Error("cannot reconcile Cashu melt without meltQuoteState or checkPending");
+        // Throwing leaves the reservation intact, including for legacy records.
+        if (!p.txid) throw new Error("Cashu melt outcome unknown: missing execution quote ID");
+        if (typeof ctx.mint?.meltQuoteState !== "function") throw new Error("cannot query Cashu melt quote");
+        const q = await ctx.mint.meltQuoteState(p.txid);
+        if (q?.quote != null && String(q.quote) !== p.txid) throw new Error("Cashu melt quote ID mismatch");
+        return parseMeltOutcome(p, q) || { status: "submitted" };
       }
       if (typeof ctx.wallet?.checkPending !== "function") throw new Error("cannot reconcile Cashu send without wallet checkPending");
       const res = await ctx.wallet.checkPending(p);

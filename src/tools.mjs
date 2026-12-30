@@ -16,6 +16,7 @@ import { lightningTools, bolt11Tool } from "./lightning/tools.mjs";
 import { cashuTools } from "./cashu/tools.mjs";
 import { coinjoinTools } from "./coinjoin/tools.mjs";
 import { runSubagent } from "./subagents.mjs";
+import { resolveSatModel } from "./config.mjs";
 import { projectRoot } from "./project.mjs";
 import { rgbTools } from "./rgb/tools.mjs";
 import {
@@ -191,7 +192,7 @@ export function registeredTools() {
 // mutable box so the subagent always uses whichever model is currently
 // active (it can change at runtime via /model or /models), not whatever was
 // active when the tool set was built.
-function subagentTool({ modelRef, agents, system, realTools }) {
+function subagentTool({ modelRef, agents, system, realTools, config = {}, localOnly = false }) {
   return {
     name: "subagent",
     mutating: true,
@@ -209,7 +210,8 @@ function subagentTool({ modelRef, agents, system, realTools }) {
     run: async ({ agent, prompt }, execution = {}) => {
       const { context: parentContext, limits, fallbacks, signal, state, readOnly, callModelImpl } = execution;
       const approve = execution.approve ?? execution.hooks?.approve;
-      const text = await runSubagent({ agent, prompt, agents, target: modelRef.current, system, tools: realTools, parentContext, approve, limits, fallbacks, signal, state, readOnly, callModelImpl,
+      const target = resolveSatModel({ satId: agent, config, fallbackTarget: modelRef.current, localOnly: Boolean(localOnly || config?.localOnly) });
+      const text = await runSubagent({ agent, prompt, agents, target, system, tools: realTools, parentContext, approve, limits, fallbacks, signal, state, readOnly, callModelImpl,
         // Autonomous child output stays in the child context. Mutation tracking
         // and user questions still belong to the parent interaction.
         hooks: { onMutation: execution.hooks?.onMutation, askUser: execution.hooks?.askUser, onFallback: execution.hooks?.onFallback, onToolRefused: execution.hooks?.onToolRefused, onUsage: execution.hooks?.onUsage } });
@@ -263,7 +265,7 @@ export function buildTools(config = {}, { modelRef, agents = [], system = "", li
   const realTools = [...new Map(base.map((t) => [t.name, t])).values()]
     .filter(t => !(webSearchBlocked && t.name === "web_search"));
   if (!modelRef) return realTools;
-  return [...realTools.filter(t => t.name !== "subagent"), subagentTool({ modelRef, agents, system, realTools })];
+  return [...realTools.filter(t => t.name !== "subagent"), subagentTool({ modelRef, agents, system, realTools, config, localOnly })];
 }
 
 // Shared file-tool exports for backward compatibility and hosts that configure their own boundary.

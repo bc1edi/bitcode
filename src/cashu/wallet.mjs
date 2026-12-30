@@ -11,13 +11,27 @@ import { fileURLToPath } from "node:url";
 
 const execute = promisify(execFile);
 const CLI_SRC = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "..", "deps", "cdk", "bin", "cdk-cli");
-
 export function cdkCliPath() {
   if (existsSync(CLI_SRC)) return CLI_SRC;
   return "cdk-cli";
 }
 
-export async function runCdk(ctx, args) {
+// Keep the streams separate: a quote line can span multiple data events.
+function watchQuote(stream, onQuote) {
+  let pending = "";
+  const readLine = line => {
+    const match = line.match(/^\s*Quote ID:\s*(\S+)\s*$/i);
+    if (match) onQuote(match[1]);
+  };
+  stream.on("data", chunk => {
+    const lines = (pending + chunk).split("\n");
+    pending = lines.pop();
+    for (const line of lines) readLine(line);
+  });
+  stream.on("end", () => readLine(pending));
+}
+
+export async function runCdk(ctx, args, onQuote) {
   const bin = ctx.cliPath || cdkCliPath();
   const cmd = [
     "--work-dir", ctx.workDir,
@@ -26,8 +40,23 @@ export async function runCdk(ctx, args) {
     ...(ctx.proxy ? ["--proxy", ctx.proxy] : []),
     ...args,
   ];
+  const timeout = args[0] === "melt" ? (ctx.meltTimeoutMs ?? 120_000) : 30_000;
   try {
-    const { stdout } = await execute(bin, cmd, { encoding: "utf8", timeout: 30_000, signal: currentToolSignal(), maxBuffer: 2 * 1024 * 1024 });
+    const running = execute(bin, cmd, { encoding: "utf8", timeout, signal: currentToolSignal(), maxBuffer: 2 * 1024 * 1024 });
+    let recorded = false;
+    let recordError;
+    if (onQuote) {
+      const capture = id => {
+        if (recorded) return;
+        recorded = true;
+        // A store error must not escape the stream event handler.
+        try { onQuote(id); } catch (err) { recordError = err; }
+      };
+      watchQuote(running.child.stdout, capture);
+      watchQuote(running.child.stderr, capture);
+    }
+    const { stdout } = await running;
+    if (recordError) throw recordError;
     return stdout.trim();
   } catch (err) {
     const stderr = err.stderr?.trim() || "";
@@ -49,9 +78,8 @@ export function cashuWallet(ctx) {
       return out;
     },
 
-    melt: async (invoice) => {
-      const out = await runCdk(ctx, ["melt", "--mint-url", ctx.mintUrl, "--invoice", invoice]);
-      return out;
+    melt: async (invoice, { onQuote } = {}) => {
+      return runCdk(ctx, ["melt", "--mint-url", ctx.mintUrl, "--invoice", invoice], onQuote);
     },
 
     send: async (amount, locktimeSec) => {

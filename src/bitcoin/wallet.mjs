@@ -15,6 +15,7 @@ import * as bip39 from "@scure/bip39";
 import { wordlist } from "@scure/bip39/wordlists/english";
 import { hexToBytes, bytesToHex } from "@noble/hashes/utils";
 import { esplora } from "./esplora.mjs";
+import { verifyEsplora } from "../finance/network-guard.mjs";
 import { withChecksum } from "./descriptor.mjs";
 
 const DUST = 330n; // p2wpkh dust floor (sats)
@@ -219,9 +220,12 @@ export function wallet(ctx) {
 
     // Sign a PSBT locally with the seed and finalize. Optionally broadcast.
     async signPsbt({ psbt, broadcast = false, gap = 20 }) {
-      if (ctx.name === "mainnet" && broadcast && !ctx.allowMainnetSpend) {
-        throw new Error("mainnet broadcast disabled — set bitcoin.allowMainnetSpend=true to spend real BTC");
+      const network = ctx.name.replace(/^coinjoin\./, "");
+      const mainnet = ctx.coin === 0 || network === "mainnet";
+      if (mainnet && ctx.allowMainnetSpend !== true) {
+        throw new Error("mainnet signing disabled — set bitcoin.allowMainnetSpend=true to spend real BTC");
       }
+      if (broadcast && !mainnet) await verifyEsplora(api, network);
       const tx = btc.Transaction.fromPSBT(fromB64(psbt));
       const seen = new Set();
       for (const change of [0, 1]) {
