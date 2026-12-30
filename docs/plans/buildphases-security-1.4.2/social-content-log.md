@@ -120,7 +120,7 @@ Usando lo stesso motore grafico di `design/mockup-smartphone/` e `design/roadmap
 - **Nuovi test di regressione**: **+72** (`+39` Wave 1, `+12` Wave 2, `+21` Wave 3) distribuiti su 22 file di test (`tests/` e `desktop/tests/`).
 - **Suite verificate sull'host**:
   - Root `npm run check`: PASS (`lint` 301 file OK, `tsc` 0 errori, `check:version` 1.4.1, `check:brand` OK, coverage `src` **88.84%** linee / `agent core + finance` **97.82%** linee).
-  - Desktop `npm run test:desktop`: **481 / 482 PASS** (unico fail preesistente dal baseline `74a103c`: `desktop/tests/sat-channels.test.mjs:245`).
+  - Desktop `npm run test:desktop`: **482 / 482 PASS** (dopo `npm run build:desktop`).
   - Mobile `typecheck` + `test`: PASS (`tsc` 0 errori, **374 / 374** test verdi).
 - **`npm audit` prima vs dopo (`F-15`)**:
   - `root`: `0 / 0 / 0` → **`0 Critical / 0 High / 0 Moderate`**

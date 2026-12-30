@@ -45,6 +45,7 @@ mkdirSync(path.join(dist, 'icons'));
 for (const size of [16, 24, 32, 48, 64, 128, 256, 512]) writeFileSync(path.join(dist, 'icons', `${size}x${size}.png`), appIcon(size));
 for (const dir of ['agents', 'commands', 'sats', 'skills']) cpSync(path.join(repo, 'content', dir), path.join(dist, dir), { recursive: true });
 cpSync(path.join(repo, 'src/node'), path.join(dist, 'node-resources'), { recursive: true });
+cpSync(path.join(repo, 'src/workers'), path.join(dist, 'workers'), { recursive: true });
 copyCli(path.join(dist, 'cli'));
 console.log('desktop build → dist/');
 
