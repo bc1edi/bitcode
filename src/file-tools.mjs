@@ -383,32 +383,35 @@ export function listDirTool(root = process.cwd(), { resolvePath = defaultResolve
   };
 }
 
+import { Worker } from "node:worker_threads";
+import { currentToolSignal } from "./runtime.mjs";
+
+const MAX_PATTERN_CHARS = 1024;
+const GREP_TIMEOUT_MS = 2500;
+
 /** Build the grep tool bound to `root` and optional boundary/output filter hooks. */
 export function grepTool(root = process.cwd(), { resolvePath = defaultResolvePath, filterSearchOutput } = {}) {
   return {
     name: "grep",
     mutating: false,
     description:
-      "Search file contents by JavaScript regular expression across the working tree. Returns matches as path:line:text. Skips node_modules, .git, and binary/large files.",
+      "Search file contents by JavaScript regular expression across the working tree. Returns matches as path:line:text. Skips node_modules, .git, and binary/large files. Regex matching runs off the main thread and a slow pattern is stopped with a timeout.",
     parameters: {
       type: "object",
       properties: {
-        pattern: { type: "string", description: "JavaScript regular expression matched per line." },
+        pattern: { type: "string", maxLength: MAX_PATTERN_CHARS, description: `JavaScript regular expression matched per line (at most ${MAX_PATTERN_CHARS} chars).` },
         path: { type: "string", description: "Directory or file to search (default '.')." },
-        glob: { type: "string", description: "Optional filename glob to restrict files, e.g. '*.mjs'." },
+        glob: { type: "string", maxLength: MAX_PATTERN_CHARS, description: "Optional filename glob to restrict files, e.g. '*.mjs'." },
         ignore_case: { type: "boolean", description: "Case-insensitive match (default false)." },
         max_results: { type: "number", description: "Max matching lines (default 200)." },
       },
       required: ["pattern"],
     },
-    run: async ({ pattern, path: p = ".", glob, ignore_case, max_results = 200 }) => {
-      let re;
-      try {
-        re = new RegExp(pattern, ignore_case ? "i" : "");
-      } catch (e) {
-        return `ERROR: invalid regex: ${e.message}`;
+    run: async ({ pattern, path: p = ".", glob, ignore_case, max_results = 200 } = {}, ctx) => {
+      if (typeof pattern !== "string") return "ERROR: invalid regex: pattern must be a string";
+      if (pattern.length > MAX_PATTERN_CHARS || glob?.length > MAX_PATTERN_CHARS) {
+        return `ERROR: grep pattern or glob too long (max ${MAX_PATTERN_CHARS} chars)`;
       }
-      const nameRe = glob ? globToRegExp(glob) : null;
       const searchRoot = resolvePath(root, p, { write: false });
       if (resolvePath !== defaultResolvePath) checkPath(p, searchRoot);
       const buffer = makeResultBuffer({
@@ -416,32 +419,80 @@ export function grepTool(root = process.cwd(), { resolvePath = defaultResolvePat
         filter: filterSearchOutput,
         meta: { tool: "grep", root, path: p },
       });
+      const signal = ctx?.signal ?? currentToolSignal();
+      const cancelled = "ERROR: grep cancelled";
+      if (signal?.aborted) return cancelled;
+      const worker = new Worker(new URL("./workers/grep-worker.mjs", import.meta.url), {
+        workerData: { pattern, flags: ignore_case ? "i" : "", nameRe: glob ? globToRegExp(glob) : null },
+      });
+      // Only one request is in flight. Cover startup and all files with one deadline.
+      let pending, failure, termination;
+      const stop = message => {
+        if (termination) return;
+        failure = message;
+        termination = worker.terminate();
+        pending?.(null);
+      };
+      const abort = () => stop(cancelled);
+      const timer = setTimeout(() => stop(`ERROR: grep timeout after ${GREP_TIMEOUT_MS}ms`), GREP_TIMEOUT_MS);
+      signal?.addEventListener("abort", abort, { once: true });
+      worker.on("error", err => stop(`ERROR: grep worker: ${err.message}`));
+      worker.on("exit", () => stop("ERROR: grep worker exited unexpectedly"));
+      worker.on("message", reply => {
+        if (reply.error) stop(`ERROR: invalid regex: ${reply.error}`);
+        else pending?.(reply);
+      });
+      const request = data => new Promise(resolve => {
+        if (failure) return resolve(null);
+        pending = resolve;
+        worker.postMessage(data);
+      });
       let capped = false;
-      for await (const file of walkFiles(searchRoot)) {
-        if (nameRe && !nameRe.test(glob.includes("/") ? path.relative(searchRoot, file).split(path.sep).join("/") : path.basename(file))) continue;
-        let content;
-        try {
-          content = await fsReadFile(file, "utf8");
-        } catch {
-          continue;
-        }
-        if (content.includes("\u0000")) continue;
-        const rel = relPath(root, file);
-        const lines = content.split("\n");
-        for (let i = 0; i < lines.length; i++) {
-          if (re.test(lines[i])) {
-            if (buffer.push(`${rel}:${i + 1}:${lines[i].slice(0, 300)}`)) {
-              capped = true;
-              break;
-            }
+      try {
+        if (!await request({ init: true })) return failure;
+        for await (const file of walkFiles(searchRoot)) {
+          if (failure) break;
+          if (glob) {
+            const name = glob.includes("/") ? path.relative(searchRoot, file).split(path.sep).join("/") : path.basename(file);
+            const reply = await request({ name });
+            if (!reply) break;
+            if (!reply.include) continue;
           }
+          let content;
+          try {
+            content = await fsReadFile(file, "utf8");
+          } catch {
+            continue;
+          }
+          if (failure) break;
+          if (content.includes("\u0000")) continue;
+          const rel = relPath(root, file);
+          const lines = content.split("\n");
+          for (let start = 0; start < lines.length; start += 1024) {
+            const reply = await request({ lines: lines.slice(start, start + 1024) });
+            if (!reply) break;
+            for (const index of reply.matches) {
+              const i = start + index;
+              if (buffer.push(`${rel}:${i + 1}:${lines[i].slice(0, 300)}`)) {
+                capped = true;
+                break;
+              }
+            }
+            if (capped) break;
+          }
+          if (failure || capped) break;
         }
-        if (capped) break;
+        if (failure) return failure;
+        const results = buffer.finish();
+        if (!results.length) return "[no matches]";
+        const text = results.join("\n");
+        return clip(capped ? `${text}\n…[capped at ${max_results} matches]` : text);
+      } finally {
+        clearTimeout(timer);
+        signal?.removeEventListener("abort", abort);
+        stop();
+        await termination;
       }
-      const results = buffer.finish();
-      if (!results.length) return "[no matches]";
-      const text = results.join("\n");
-      return clip(capped ? `${text}\n…[capped at ${max_results} matches]` : text);
     },
   };
 }

@@ -323,17 +323,15 @@ async function quit() {
 }
 function shutdown() { try { globalShortcut.unregisterAll(); } catch {} stopLan().catch(() => {}); quitting = true; saveGeometry(); keepAwake(false); controller?.shutdown(); for (const t of ptys.values()) t.kill(); }
 
-// Update check (plan 7A): one request to the public release feed, only on demand; installing stays a human apt step.
-const RELEASES = 'https://api.github.com/repos/bc1edi/bitcode/releases/latest';
-const versionParts = v => String(v).replace(/^v/, '').split(/[.-]/).slice(0, 3).map(n => Number.parseInt(n, 10) || 0);
-const newerThan = (a, b) => { const x = versionParts(a), y = versionParts(b); for (let i = 0; i < 3; i++) if (x[i] !== y[i]) return x[i] > y[i]; return false; };
-async function checkForUpdate() {
-  const res = await fetch(RELEASES, { headers: { accept: 'application/vnd.github+json', 'user-agent': `bitcode-desktop/${app.getVersion()}` }, signal: AbortSignal.timeout(8000) }).catch(e => { throw fail('NETWORK', e.message); });
-  if (res.status === 404) return { current: app.getVersion(), latest: null, newer: false, url: null };
-  if (!res.ok) throw fail('NETWORK', `GitHub HTTP ${res.status}`);
-  const body = await res.json(), latest = String(body.tag_name || '').slice(0, 40);
-  const url = typeof body.html_url === 'string' && body.html_url.startsWith('https://github.com/') ? body.html_url : null;
-  return { current: app.getVersion(), latest, newer: !!latest && newerThan(latest, app.getVersion()), url };
+// A trusted renderer alone is not proof of a user gesture. Require a native
+// confirmation for the button and direct updater IPC calls alike.
+async function confirmUpdate(method, params, w) {
+  const { response } = await dialog.showMessageBox(w, {
+    type: 'question', buttons: ['Cancel', 'Continue'], defaultId: 0, cancelId: 0,
+    message: method === 'updater.verify' ? 'Verify a local Desktop release artifact?' : 'Check GitHub for signed bitcode Desktop updates?',
+  });
+  if (response !== 1) throw fail('CANCELLED', 'Update verification cancelled');
+  return controller.invoke(method, method === 'updater.verify' ? params : {}, `ui:${w.id}`);
 }
 
 // Local dev servers for the Preview panel: loopback or wildcard TCP listeners from /proc, probed over HTTP on 127.0.0.1 only.
@@ -454,7 +452,9 @@ const mainMethods = {
   'window.isMini': (_, w) => minis.has(w),
   'shell.get': () => shellState(),
   'shell.set': ({ key, value }) => setShell(key, value),
-  'app.update.check': () => checkForUpdate(),
+  'app.update.check': (_, w) => confirmUpdate('app.update.check', {}, w),
+  'updater.check': (_, w) => confirmUpdate('updater.check', {}, w),
+  'updater.verify': (params, w) => confirmUpdate('updater.verify', params, w),
   'preview.servers': () => localServers(),
   'app.autostart.set': ({ enabled }) => autostart.set(enabled === true),
   'app.openExternal': async ({ url }) => { const u = new URL(String(url)); if (!['http:', 'https:'].includes(u.protocol) || u.username || u.password) throw fail('INVALID_PARAMS'); await shell.openExternal(u.href); return true; },

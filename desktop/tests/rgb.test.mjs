@@ -205,17 +205,23 @@ const SEND_ROUTES = [['the node API', WITNESS_INVOICE], ['the MCP server', INVOI
 /** Two nodes that hold the same asset; `paidBy` lists the address behind every send. */
 function twoNodes(t) {
   const env = { RLN_NODE_URL: FIRST_NODE };
-  const node = { env, keys: { ...NODE_KEYS }, opened: [], closed: [], paidBy: [], onRequest: () => {} };
+  const node = { env, keys: { ...NODE_KEYS }, opened: [], closed: [], paidBy: [], transfers: [], onRequest: () => {} };
   const unspents = [{ utxo: { outpoint: `${'ee'.repeat(32)}:0`, btc_amount: 14_000, colorable: true, exists: true }, rgb_allocations: [{ asset_id: USDT, assignment: { type: 'Fungible', value: 93000000 }, settled: true }], pending_blinded: 0 }];
   const routes = {
     '/networkinfo': () => ({ network: 'SignetCustom', height: 10 }),
     '/nodeinfo': origin => ({ pubkey: node.keys[origin] }),
     '/listunspents': () => ({ unspents }),
     '/listtransactions': () => ({ transactions: [] }),
-    '/listtransfers': () => ({ transfers: [] }),
+    '/listtransfers': () => ({ transfers: node.transfers }),
     '/decodergbinvoice': (_, { invoice }) => invoice === WITNESS_INVOICE
       ? { recipient_id: 'sbc:wvout:_witnessRecipient-abcdef012345', encryption: 'Required', public_key: '4a'.repeat(32), expiration_timestamp: FUTURE_EXPIRY } : {},
-    '/sendrgb': origin => { node.paidBy.push(origin); return { txid: 'cd'.repeat(32) }; },
+    '/sendrgb': (origin, body) => {
+      node.paidBy.push(origin);
+      const txid = 'cd'.repeat(32);
+      const rec = body?.recipient_map?.[USDT]?.[0];
+      node.transfers.push({ kind: 'Send', status: 'WaitingConfirmations', txid, recipient_id: rec?.recipient_id, requested_assignment: rec?.assignment });
+      return { txid };
+    },
   };
   const rgbFetch = async (url, { body } = {}) => ({ ok: true, json: async () => {
     const { origin, pathname } = new URL(url);
@@ -226,7 +232,12 @@ function twoNodes(t) {
     get_node_info: () => ({ pubkey: NODE_KEYS[url] }),
     list_assets: () => [{ asset_id: USDT, ticker: 'USDT', precision: 6, balance: { spendable: 93000000 } }],
     get_balances: () => ({ btc_onchain: { vanilla_spendable_sats: 21_000, colored_spendable_sats: 14_000 } }),
-    send_asset: ({ amount }) => { node.paidBy.push(url); return { txid: 'ab'.repeat(32), amount_raw: amount }; },
+    send_asset: ({ amount, recipient_id }) => {
+      node.paidBy.push(url);
+      const txid = 'ab'.repeat(32);
+      node.transfers.push({ kind: 'Send', status: 'WaitingConfirmations', txid, recipient_id, amount_raw: amount, requested_assignment: { type: 'Fungible', value: amount } });
+      return { txid, amount_raw: amount };
+    },
   }).map(([name, answerTo]) => ({ name: `mcp_kaleido_rln_${name}`, mcpServer: 'kaleido', run: async args => JSON.stringify(answerTo(args)) }));
   const { c, home } = setup({ config: { ...config, mcp: { kaleido: { command: '/bin/false', env } } }, rgbFetch, rgbMcpTools: async ({ mcp }) => {
     const url = mcp.kaleido.env.RLN_NODE_URL;

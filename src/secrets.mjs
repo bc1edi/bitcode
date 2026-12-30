@@ -9,7 +9,16 @@ const BIP39_WORDS = new Set(wordlist);
 const MIN_PHRASE_WORDS = 12;
 const BASE58 = "[1-9A-HJ-NP-Za-km-z]";
 
+// Only credential labels, not the diagnostic export's blanket identifier rules.
+const LABELS = "(?:api|access|private|secret|encryption|signing)[ _-]?key|(?:access|auth|refresh|session|id|bearer)[ _-]?token|token|(?<!payment_)secret|password|passwd|pwd|passphrase|mnemonic|seed(?:[ _-]?phrase)?|recovery[ _-]?phrase|macaroon|authorization|(?:set-)?cookie|credentials?";
+const LABELED = new RegExp(String.raw`((?:^|[^A-Za-z])(?:${LABELS})["']?\s*[:=]\s*)("(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|\[redacted[^\]]*\]|[^\s&,;#"'{}\[\]]+)`, "gi");
+
 const PATTERNS = [
+  [/\bBearer\s+[^\s"',;]+/gi, "Bearer [redacted]"],
+  [/\bBasic\s+[A-Za-z0-9+/=]{12,}/gi, "Basic [redacted]"],
+  [/([?&#](?:access_token|key|pk|auth|code|k)=)[^&\s"'#]+/gi, "$1[redacted]"],
+  [/(?<![A-Za-z0-9])eyJ[\w-]{6,}(?:\.[\w-]*){1,4}/g, "[redacted credential]"],
+  [/\b(?:0201036[cC]6[eE]64[0-9a-fA-F]{54,}|AgEDbG5k[A-Za-z0-9+/_=-]{20,})\b/g, "[redacted macaroon]"],
   [/-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?-----END [A-Z ]*PRIVATE KEY-----/g, "[redacted private key]"],
   [new RegExp(`\\b[xtyzuv]prv${BASE58}{100,112}\\b`, "g"), "[redacted extended private key]"],
   // WIF private keys: 5/9 + 50 characters (uncompressed), K/L/c + 51 (compressed).
@@ -38,7 +47,7 @@ function redactPhrases(text) {
   for (let i = 0; i < words.length; i++) {
     const word = words[i];
     const isPhraseWord = BIP39_WORDS.has(word[0].toLowerCase());
-    const joined = i > 0 && /^[\s\d.,):-]*$/.test(text.slice(words[i - 1].index + words[i - 1][0].length, word.index));
+    const joined = i > 0 && /^[\s\d.,):'"\\-]*$/.test(text.slice(words[i - 1].index + words[i - 1][0].length, word.index));
     if (!isPhraseWord) { close(i); continue; }
     if (start >= 0 && !joined) close(i);
     if (start < 0) start = i;
@@ -52,7 +61,12 @@ function redactPhrases(text) {
 /** @param {string} text */
 export function redactSecrets(text) {
   if (typeof text !== "string" || !text) return text;
-  let out = text;
+  let out = redactPhrases(redactCashuProofs(text));
   for (const [pattern, replacement] of PATTERNS) out = out.replace(/** @type {RegExp} */ (pattern), /** @type {string} */ (replacement));
-  return redactPhrases(redactCashuProofs(out));
+  return out.replace(LABELED, (match, label, value) => {
+    const quote = /^['"]/.test(value) ? value[0] : "";
+    const body = quote ? value.slice(1, -1) : value;
+    if (/^\[redacted[^\]]*\]$/.test(body)) return match;
+    return label + quote + "[redacted credential]" + quote;
+  });
 }

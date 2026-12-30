@@ -7,6 +7,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { promisify } from "node:util";
 import { fileURLToPath } from "node:url";
+import { signedInvoice } from "./fixtures/bolt11.mjs";
 import { bech32 } from "@scure/base";
 import { executeProposal, financeStatus, notExecuted, prepareProposal, reconcileProposal, recoverProposal, setFinancePolicy } from "../src/finance/engine.mjs";
 import { openFinanceStore } from "../src/finance/store.mjs";
@@ -30,9 +31,8 @@ function invoice({ prefix = "lntb", amount = "50u", hash = "ab".repeat(32), time
     ...tag(1, bech32.toWords(Buffer.from(hash, "hex"))),
     ...tag(13, bech32.toWords(Buffer.from(description, "utf8"))),
     ...tag(6, intWords(expiry, 4)),
-    ...new Array(104).fill(0),
   ];
-  return bech32.encode(prefix + amount, words, false);
+  return signedInvoice(prefix + amount, words);
 }
 
 function approveMints(urls) {

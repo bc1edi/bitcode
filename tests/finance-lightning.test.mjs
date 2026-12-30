@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { mkdtempSync, mkdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import { signedInvoice } from "./fixtures/bolt11.mjs";
 import { bech32 } from "@scure/base";
 import { executeProposal, financeStatus, prepareProposal, reconcileProposal, setFinancePolicy } from "../src/finance/engine.mjs";
 import { createLightningRail, defaultFeeLimitSats } from "../src/finance/rails/lightning.mjs";
@@ -13,8 +14,8 @@ const intWords = (value, length) => Array.from({ length }, (_, i) => Math.floor(
 const tag = (type, words) => [type, ...intWords(words.length, 2), ...words];
 
 function invoice({ prefix = "lntbs", amount = "10u", hash = "ab".repeat(32), timestamp = Math.floor(Date.now() / 1000), expiry = 3600 } = {}) {
-  const words = [...intWords(timestamp, 7), ...tag(1, bech32.toWords(Buffer.from(hash, "hex"))), ...tag(6, intWords(expiry, 4)), ...new Array(104).fill(0)];
-  return bech32.encode(prefix + amount, words, false);
+  const words = [...intWords(timestamp, 7), ...tag(1, bech32.toWords(Buffer.from(hash, "hex"))), ...tag(6, intWords(expiry, 4)), 13, 0, 0];
+  return signedInvoice(prefix + amount, words);
 }
 
 function setup(t, { network = "signet" } = {}) {

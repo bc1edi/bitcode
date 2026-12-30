@@ -8,6 +8,7 @@ import { createServer } from "node:http";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { signedInvoice } from "./fixtures/bolt11.mjs";
 import { bech32 } from "@scure/base";
 import { shellBoundaryStatus } from "../src/shell-boundary.mjs";
 
@@ -17,7 +18,7 @@ const skip = !shellBoundaryStatus().available ? `no boundary here: ${shellBounda
 
 const words = (value, size) => Array.from({ length: size }, (_, index) => Math.floor(value / 32 ** (size - 1 - index)) % 32);
 const field = (type, content) => [type, ...words(content.length, 2), ...content];
-const INVOICE = bech32.encode(`lntbs${SATS * 10}n`, [...words(Math.floor(Date.now() / 1000), 7), ...field(1, bech32.toWords(Buffer.from(HASH, "hex"))), ...field(6, words(3600, 4)), ...new Array(104).fill(0)], false);
+const INVOICE = signedInvoice(`lntbs${SATS * 10}n`, [...words(Math.floor(Date.now() / 1000), 7), ...field(1, bech32.toWords(Buffer.from(HASH, "hex"))), ...field(6, words(3600, 4)), 13, 0, 0]);
 
 async function serve(t, handler) {
   const server = createServer(async (request, response) => {

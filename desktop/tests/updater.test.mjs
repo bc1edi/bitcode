@@ -1,7 +1,9 @@
 import { test } from 'node:test';
+import { fail } from '../core/primitives.mjs';
+import { setup } from './helpers.mjs';
 import assert from 'node:assert/strict';
 import { createHash, generateKeyPairSync, sign } from 'node:crypto';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { readFileSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import {
@@ -250,4 +252,46 @@ test('checkForUpdate rejects missing/bad signatures and refuses same-version or 
     err => err.code === 'INVALID_SIGNATURE',
   );
   void privateKey;
+});
+
+test('Desktop update button rejects renderer trust overrides and requires a human origin', async t => {
+  const publisher = makeEd25519Keys(), other = makeEd25519Keys();
+  const tag = 'v99.0.0', base = `https://github.com/bc1edi/bitcode/releases/download/${tag}`;
+  const filename = `bitcode-${process.arch}.deb`;
+  const checksumsText = `${'a'.repeat(64)}  ${filename}\n`;
+  const signature = signEd25519Base64(checksumsText, other.privateKey);
+  const files = { [`${base}/SHA256SUMS`]: checksumsText, [`${base}/SHA256SUMS.sig`]: signature };
+  const assets = [filename, 'SHA256SUMS', 'SHA256SUMS.sig'].map(name => ({ name, browser_download_url: `${base}/${name}` }));
+  const { fetchImpl, requested } = makeMockReleaseFetch({ tag, assets, files });
+  const { c } = setup({ githubFetch: fetchImpl, releasePublicKeyPem: publisher.publicKey });
+  t.after(() => c.shutdown());
+  const params = { repo: 'other/repo', publicKeyPem: other.publicKey, signature, checksumsText, filename };
+  // Exercise the actual Electron handler with only the native dialog stubbed (see main-phones.test.mjs).
+  const source = readFileSync(new URL('../main.mjs', import.meta.url), 'utf8');
+  const confirm = /^async function confirmUpdate[\s\S]*?^}/m.exec(source)[0];
+  const handler = /^  'app.update.check': (.*),$/m.exec(source)[1];
+  let response = 0;
+  const button = new Function('controller', 'dialog', 'fail', `${confirm}\nreturn ${handler};`)(
+    c, { showMessageBox: async () => ({ response }) }, fail);
+  await assert.rejects(button(params, { id: 1 }), { code: 'CANCELLED' });
+  assert.equal(requested.length, 0);
+  response = 1;
+  await assert.rejects(button(params, { id: 1 }), { code: 'INVALID_SIGNATURE' });
+  for (const method of ['app.update.check', 'updater.check', 'updater.verify']) {
+    for (const origin of ['worker', 'remote', 'attach']) {
+      await assert.rejects(c.invoke(method, params, origin), { code: 'FORBIDDEN_ORIGIN' });
+    }
+    await assert.rejects(c.invoke(method, params, 'ui:1'), { code: 'INVALID_SIGNATURE' });
+  }
+  assert.deepEqual(requested.filter(url => url.endsWith('/latest')), Array(3).fill('https://api.github.com/repos/bc1edi/bitcode/releases/latest'));
+  files[`${base}/SHA256SUMS.sig`] = signEd25519Base64(checksumsText, publisher.privateKey);
+  const result = await button(params, { id: 1 });
+  assert.equal(result.newer, true);
+  assert.equal(result.url, `https://github.com/bc1edi/bitcode/releases/tag/${tag}`);
+});
+
+test('Desktop update button fails closed without a bundled key', async t => {
+  const { c } = setup({ releasePublicKeyPem: null, githubFetch: () => assert.fail('unexpected request') });
+  t.after(() => c.shutdown());
+  await assert.rejects(c.invoke('app.update.check', { publicKeyPem: makeEd25519Keys().publicKey }, 'ui:1'), { code: 'MISSING_PUBLIC_KEY' });
 });

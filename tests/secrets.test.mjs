@@ -27,7 +27,7 @@ test("key material is redacted", () => {
     redactSecrets(JSON.stringify({ mint: "https://testnut.cashu.space", proofs: [{ id: "009a1f293253e41e", amount: 8, secret: "my-bearer-proof-secret", C: "02" + "ab".repeat(32) }, { id: "009a1f293253e41e", amount: 4, secret: "secret-without-c" }] })),
     JSON.stringify({ mint: "https://testnut.cashu.space", proofs: [{ id: "009a1f293253e41e", amount: 8, secret: "[redacted cashu proof secret]", C: "02" + "ab".repeat(32) }, { id: "009a1f293253e41e", amount: 4, secret: "[redacted cashu proof secret]" }] }),
   );
-  assert.equal(redactSecrets('{"secret":"ordinary-non-proof-value"}'), '{"secret":"ordinary-non-proof-value"}');
+  assert.equal(redactSecrets('{"secret":"non-proof-value"}'), '{"secret":"[redacted credential]"}');
 });
 
 test("ordinary output, addresses, transactions and invoices are kept", () => {
@@ -38,6 +38,8 @@ test("ordinary output, addresses, transactions and invoices are kept", () => {
     "mipcBbFg9gMiCh81Kj8tqqdgoZub1ZJRfn",
     "lntb10u1pjexampleinvoicestring",
     "cashuA_short",
+    "0201036c6e64" + "aa".repeat(26),
+    `{"payment_secret":"${"ab".repeat(32)}"}`,
     "cashu_decode_token",
     "https://mempool.space/signet/api/tx",
     "const tokens = [\"alpha\", \"beta\"]; // short word list",
@@ -64,4 +66,20 @@ test("tool results are redacted before the model, hooks and the transcript see t
     assert.equal(text.includes(phrase), false);
     assert.match(text, /\[redacted extended private key\]/);
   }
+});
+
+test("credential redaction preserves adjacent Bitcoin data", () => {
+  const txid = "ab".repeat(32);
+  const address = "mipcBbFg9gMiCh81Kj8tqqdgoZub1ZJRfn";
+  const words = Array(12).fill("abandon");
+  for (const phrase of [JSON.stringify(words), words.map(w => `'${w}'`).join(" ")]) {
+    assert.doesNotMatch(redactSecrets(phrase), /abandon/);
+  }
+  for (const value of ["Grpc-Metadata-macaroon: hidden", "0201036c6e64" + "af".repeat(40), "eyJhbGciOiJIUzI1NiJ9.payload.signature", "api_key='hidden value'", '"password":"hidden"', "Authorization: Bearer hidden"]) {
+    const result = redactSecrets(`${value} ${txid} ${address}`);
+    assert.match(result, /redacted/);
+    assert.doesNotMatch(result, /hidden|0201036c|eyJ/);
+    assert.ok(result.endsWith(`${txid} ${address}`));
+  }
+  assert.equal(redactSecrets(`https://example.org/?access_token=hidden&txid=${txid}`), `https://example.org/?access_token=[redacted]&txid=${txid}`);
 });
