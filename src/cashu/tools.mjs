@@ -1,3 +1,4 @@
+import { assertTestNetwork } from "../finance/network-guard.mjs";
 // Cashu agent tools — wallet and mint operations through cdk-cli / cdk-mintd.
 //
 // These are registered similarly to lightning tools: always available when
@@ -174,8 +175,21 @@ export function cashuTools(config, { root = process.cwd(), walletImpl, mintImpl 
         required: ["request"],
       },
       run: async ({ request }) => {
-        const r = await w.payRequest(request);
-        return r;
+        assertTestNetwork(ctx.name);
+        if (config?.bitcoin?.network != null) assertTestNetwork(config.bitcoin.network);
+        const { mint, mintUrl } = await rail.context(config);
+        if (mintUrl !== ctx.mintUrl) throw new Error("Cashu mint configuration changed");
+        const info = await mint?.info?.();
+        assertTestNetwork(info?.network ?? info?.chain, ctx.name);
+        if (info?.chain != null && info.chain !== "bitcoin") assertTestNetwork(info.chain, ctx.name);
+        // CDK chooses among wallet mints when NUT-18 omits or lists multiple mints.
+        // Only accept an unambiguous, locally decoded request bound to this mint.
+        const decoded = await w.decodeRequest(request);
+        const { m } = typeof decoded === "string" ? JSON.parse(decoded) : decoded;
+        if (!Array.isArray(m) || m.length !== 1 || m[0] !== mintUrl.replace(/\/$/, "")) {
+          throw new Error("Cashu request must specify only the verified test mint");
+        }
+        return w.payRequest(request);
       },
     },
     {

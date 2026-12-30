@@ -203,3 +203,30 @@ export function resolveModel({ cliModel, config }) {
     apiKey,
   };
 }
+
+const LOOPBACK_HOSTS = new Set(["127.0.0.1", "localhost", "::1", "[::1]"]);
+
+function isLoopbackTarget(provider) {
+  if (!provider?.baseURL) return false;
+  try {
+    return LOOPBACK_HOSTS.has(new URL(provider.baseURL).hostname);
+  } catch {
+    return false;
+  }
+}
+
+// Resolve a per-Sat model override from `config.satModels[satId]` (shared with Desktop's
+// satModels convention). Falls back cleanly to `fallbackTarget` when unset, and refuses
+// cloud overrides whenever `localOnly` is active.
+export function resolveSatModel({ satId, config = {}, fallbackTarget, localOnly = false }) {
+  const raw = satId && typeof config?.satModels?.[satId] === "string" ? config.satModels[satId].trim() : "";
+  if (!raw) return fallbackTarget;
+  const resolved = resolveModel({ cliModel: raw, config });
+  if (localOnly && !isLoopbackTarget(resolved.provider)) {
+    throw Object.assign(
+      new Error(`Local-only mode rejects cloud Sat model "${resolved.spec}" for "${satId}"`),
+      { code: "LOCAL_ONLY" },
+    );
+  }
+  return resolved;
+}

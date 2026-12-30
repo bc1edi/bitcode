@@ -48,8 +48,11 @@ function atomicJson(file, value) {
   } finally { closeSync(fd); }
   chmodSync(tmp, 0o600);
   renameSync(tmp, file);
-  const dirFd = openSync(path.dirname(file), "r");
-  try { fsyncSync(dirFd); } finally { closeSync(dirFd); }
+  // Windows cannot fsync a directory (EPERM); POSIX keeps the durable rename.
+  if (process.platform !== "win32") {
+    const dirFd = openSync(path.dirname(file), "r");
+    try { fsyncSync(dirFd); } finally { closeSync(dirFd); }
+  }
 }
 
 function appendDurable(file, lines) {

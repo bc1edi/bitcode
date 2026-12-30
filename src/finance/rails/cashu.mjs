@@ -1,6 +1,9 @@
 // @ts-check
 import { createHash } from "node:crypto";
-import { cashuWallet } from "../../cashu/wallet.mjs";
+import { readFileSync } from "node:fs";
+import path from "node:path";
+import { bitcodeHome } from "../../paths.mjs";
+import { cashuWallet, parseCheckPending } from "../../cashu/wallet.mjs";
 import { resolveCashuNetwork } from "../../cashu/network.mjs";
 import { decodeBolt11 } from "../../lightning/bolt11.mjs";
 import { httpGet, httpPostJson } from "../../http.mjs";
@@ -36,14 +39,31 @@ function parseMintUrl(mintUrl) {
   let u;
   try { u = new URL(mintUrl); } catch { throw new Error("invalid Cashu mintUrl"); }
   if (!["http:", "https:"].includes(u.protocol) || u.username || u.password) throw new Error("Cashu mintUrl must be a plain HTTP(S) URL without credentials");
-  if (MAINNET_MINT_HOSTS.has(u.hostname.toLowerCase())) throw new Error("financial execution is limited to Cashu mints on test networks");
-  return u;
+  const host = u.hostname.replace(/\.+$/, "");
+  if (!host || u.href.includes("?") || u.href.includes("#")) throw new Error("invalid Cashu mintUrl");
+  if (MAINNET_MINT_HOSTS.has(host)) throw new Error("financial execution is limited to Cashu mints on test networks");
+  u.hostname = host;
+  return u.href.replace(/\/$/, "");
+}
+
+// Desktop owns approval. Never infer it from the configured URL or mint info.
+function approvedMintUrl(raw) {
+  const url = parseMintUrl(raw);
+  let entries;
+  try {
+    entries = JSON.parse(readFileSync(path.join(bitcodeHome(), "desktop", "cashu-test-mints.json"), "utf8"));
+  } catch { entries = []; }
+  if (Array.isArray(entries) && entries.some(entry => {
+    if (typeof entry !== "string") return false;
+    try { return parseMintUrl(entry) === url; } catch { return false; }
+  })) return url;
+  throw new Error("Cashu mint not approved; add this test mint to the Desktop allowlist first");
 }
 
 function extractToken(raw) {
   if (!raw) return null;
   const text = typeof raw === "object" ? raw.token : raw;
-  const m = typeof text === "string" ? text.match(/\b(cashu[AB][A-Za-z0-9_-]{8,}={0,2})\b/) : null;
+  const m = typeof text === "string" ? text.match(/\b(cashu[AB][A-Za-z0-9_-]{8,}={0,2})(?![A-Za-z0-9_=-])/) : null;
   return m ? m[1] : null;
 }
 
@@ -62,9 +82,13 @@ export function parseCashuBalanceSats(raw, mintUrl) {
     if (!text || /no\s+(?:funds|balance|mints|proofs)/i.test(text)) return 0;
     if (/^\d+$/.test(text)) return Number(text);
     const lines = text.split("\n").map(l => l.trim()).filter(Boolean);
-    const target = mintUrl.replace(/\/$/, "").toLowerCase();
     if (lines.some(l => /https?:\/\/\S+/i.test(l))) {
-      const line = lines.find(l => l.match(/https?:\/\/\S+/i)?.[0]?.replace(/\/$/, "").toLowerCase() === target);
+      const target = parseMintUrl(mintUrl);
+      const line = lines.find(l => {
+        const url = l.match(/https?:\/\/\S+/i)?.[0];
+        if (!url) return false;
+        try { return parseMintUrl(url) === target; } catch { return false; }
+      });
       if (!line) return 0;
       const m = line.replace(/^\d+:\s*/, "").replace(/https?:\/\/\S+/i, "").match(/(\d[\d,]*)\s*(?:sats?)?\b/i);
       if (m) return Number(m[1].replace(/,/g, ""));
@@ -85,6 +109,49 @@ function checkedFee(limit, rawFee) {
   return fee;
 }
 
+/**
+ * Parses a melt fee and compares it with the approved maximum.
+ * A fee that cannot be parsed is returned as `undefined`; the caller decides
+ * how to report it. A paid melt is never turned into a failure or an unknown
+ * outcome because of its fee: the ecash is already spent, so the payment must
+ * be recorded as confirmed with the fee it actually cost, and a fee above the
+ * approved maximum is reported loudly instead of hidden behind a throw the
+ * engine would turn into `status: "unknown"`.
+ * @param {number | null | undefined} limit approved maximum fee in sats
+ * @param {unknown} rawFee fee reported by the mint or the CLI
+ * @returns {number | undefined}
+ */
+function meltFeePaidSats(limit, rawFee) {
+  if (rawFee == null || rawFee === "") return undefined;
+  const fee = Number(rawFee);
+  if (!Number.isSafeInteger(fee) || fee < 0) return undefined;
+  if (limit != null && fee > limit) {
+    // The payment happened; it cannot be undone or marked failed. Warn so the
+    // violation is visible, and record the real fee so the daily limit counts
+    // what was actually spent.
+    console.warn(`Cashu melt paid a fee of ${fee} sats, above the approved maximum of ${limit} sats`);
+  }
+  return fee;
+}
+
+/**
+ * A paid melt whose fee the CLI did not report is a real gap: the sats are
+ * spent but their cost is unknown. It is recorded as confirmed without
+ * `feePaidSats`, so the store keeps charging the daily limit the approved
+ * maximum (`reservedSats`) instead of a guessed fee. Nothing is thrown, so the
+ * payment is not misreported as failed or unknown.
+ * @param {unknown} raw
+ */
+function warnUnparsedMeltFee(raw) {
+  const text = typeof raw === "string" ? raw : JSON.stringify(raw);
+  console.warn(`Cashu melt succeeded but its fee could not be read from the wallet output: ${String(text).slice(0, 200)}`);
+}
+
+// `fee: 12 sats`, `Fee paid: 40 sat`, cdk-cli `fee_paid=500` and
+// `fee paid = 500 sats` all carry the same number.
+const FEE_PAID_PATTERN = /\bfee(?:[\s_]+paid)?\s*[:=]\s*(\d[\d,]*)\s*(?:sats?)?\b/i;
+const PREIMAGE_PATTERN = /\bpreimage\s*[:=]\s*([0-9a-f]{64})\b/i;
+
 function parseMeltOutcome(p, raw) {
   if (raw && typeof raw === "object") {
     const status = String(raw.status ?? raw.state ?? "").toUpperCase();
@@ -92,7 +159,9 @@ function parseMeltOutcome(p, raw) {
       return { status: "failed", failureReason: String(raw.failureReason || raw.failure_reason || status) };
     }
     if (["PAID", "SUCCEEDED", "CONFIRMED"].includes(status)) {
-      const feePaidSats = checkedFee(p.feeLimitSats, raw.feePaidSats ?? raw.fee_paid);
+      const rawFee = raw.feePaidSats ?? raw.fee_paid ?? raw.feePaid;
+      const feePaidSats = meltFeePaidSats(p.feeLimitSats, rawFee);
+      if (feePaidSats == null) warnUnparsedMeltFee(raw);
       const preimage = raw.preimage || raw.payment_preimage;
       return { status: "confirmed", ...(feePaidSats != null ? { feePaidSats } : {}), ...(preimage ? { preimage: String(preimage) } : {}) };
     }
@@ -106,9 +175,10 @@ function parseMeltOutcome(p, raw) {
     }
     if (/\bpending\b/i.test(text)) return null;
     if (/\bpaid\b|melt\s+successful|\bsucceeded\b/i.test(text)) {
-      const feeMatch = text.match(/fee(?:\s+paid)?\s*[:=]\s*(\d+)\s*sat/i);
-      const preimageMatch = text.match(/preimage\s*[:=]\s*([0-9a-f]{64})/i);
-      const feePaidSats = checkedFee(p.feeLimitSats, feeMatch?.[1]);
+      const feeMatch = text.match(FEE_PAID_PATTERN);
+      const preimageMatch = text.match(PREIMAGE_PATTERN);
+      const feePaidSats = meltFeePaidSats(p.feeLimitSats, feeMatch?.[1]);
+      if (feePaidSats == null) warnUnparsedMeltFee(text);
       return { status: "confirmed", ...(feePaidSats != null ? { feePaidSats } : {}), ...(preimageMatch ? { preimage: preimageMatch[1] } : {}) };
     }
   }
@@ -127,7 +197,7 @@ export function createCashuRail({ walletImpl, mintImpl } = {}) {
       const net = resolveCashuNetwork(config);
       if (!TEST_NETWORKS.has(net.name)) throw new Error("financial execution is limited to Cashu mints on test networks");
       if (net.unit !== "sat") throw new Error('Cashu financial execution only supports unit "sat"');
-      parseMintUrl(net.mintUrl);
+      net.mintUrl = approvedMintUrl(net.mintUrl);
       const wallet = walletImpl || cashuWallet(net);
       const mint = mintImpl || (walletImpl ? null : cashuMintApi(net.mintUrl));
       return { network: net.name, mintUrl: net.mintUrl, workDir: net.workDir, unit: net.unit, wallet, mint };
@@ -237,13 +307,14 @@ export function createCashuRail({ walletImpl, mintImpl } = {}) {
       return taken ? "this invoice already has an open or paid Cashu melt proposal" : null;
     },
     async live(ctx, p) {
+      approvedMintUrl(ctx.mintUrl); // Approval may have been revoked during human review.
       if (p.mintUrl !== ctx.mintUrl) throw new Error("proposal was prepared for a different Cashu mint");
       if (p.wallet !== ctx.workDir) throw new Error("proposal was prepared for a different Cashu wallet");
       return { balanceSats: await readBalanceSats(ctx) };
     },
     reference(p) {
       if (!p.sendStartedAt) return null;
-      return p.action === "melt" ? (p.meltQuoteId || p.paymentHash) : (p.tokenHash || p.id);
+      return p.action === "melt" ? (p.txid || p.paymentHash) : (p.tokenHash || p.id);
     },
     async execute(ctx, p, record) {
       try { record({ sendStartedAt: new Date().toISOString() }, "sending"); }
@@ -252,36 +323,47 @@ export function createCashuRail({ walletImpl, mintImpl } = {}) {
         const raw = await ctx.wallet.send(p.amountSats, p.locktimeSeconds);
         const token = extractToken(raw);
         if (!token) throw new Error("wallet did not return an ecash token");
+        // The CLI doesn't know our proposal ID. Persist only the token digest
+        // before settlement; interruptions before this point need manual review.
+        const tokenHash = sha256(token);
+        record({ tokenHash }, "send_token_hash");
         const feePaidSats = checkedFee(p.feeSats, typeof raw === "object" ? raw.feePaidSats : undefined) ?? 0;
-        return { status: "confirmed", feePaidSats, token, tokenHash: sha256(token) };
+        return { status: "confirmed", feePaidSats, token, tokenHash };
       }
-      const raw = await ctx.wallet.melt(p.invoice, { maxFeeSats: p.feeLimitSats, quoteId: p.meltQuoteId });
+      // meltQuoteId is the approval-bound fee estimate. The CLI creates its own
+      // quote, whose ID is the transaction reference for this melt.
+      // F-05: the pinned cdk-cli is not vendored, so no `--max-fee-sats` style
+      // flag could be verified; an invented flag could be ignored and pay above
+      // the limit silently. The limit is therefore enforced before approval by
+      // the `fee_reserve` check in `prepare`, and after payment by the `fee_paid`
+      // check in `parseMeltOutcome`, which warns on a violation instead of
+      // hiding it behind a failed or unknown status.
+      const raw = await ctx.wallet.melt(p.invoice, {
+        maxFeeSats: p.feeLimitSats,
+        onQuote: txid => record({ txid }, "melt_quote"),
+      });
       const outcome = parseMeltOutcome(p, raw);
       if (!outcome) throw new Error("cashu melt is in an unknown pending state");
       return outcome;
     },
     async reconcile(ctx, p) {
       if (p.action === "melt") {
-        if (typeof ctx.mint?.meltQuoteState === "function") {
-          const q = await ctx.mint.meltQuoteState(p.meltQuoteId || p.paymentHash);
-          return parseMeltOutcome(p, q) || { status: "submitted" };
-        }
-        if (typeof ctx.wallet?.checkPending === "function") {
-          return parseMeltOutcome(p, await ctx.wallet.checkPending(p)) || { status: "submitted" };
-        }
-        throw new Error("cannot reconcile Cashu melt without meltQuoteState or checkPending");
+        // Throwing leaves the reservation intact, including for legacy records.
+        if (!p.txid) throw new Error("Cashu melt outcome unknown: missing execution quote ID");
+        if (typeof ctx.mint?.meltQuoteState !== "function") throw new Error("cannot query Cashu melt quote");
+        const q = await ctx.mint.meltQuoteState(p.txid);
+        if (q?.quote != null && String(q.quote) !== p.txid) throw new Error("Cashu melt quote ID mismatch");
+        return parseMeltOutcome(p, q) || { status: "submitted" };
       }
-      if (typeof ctx.wallet?.checkPending !== "function") throw new Error("cannot reconcile Cashu send without wallet checkPending");
-      const res = await ctx.wallet.checkPending(p);
-      const st = String(res?.status || "").toLowerCase();
-      if (st === "confirmed" || st === "spent") {
-        const token = extractToken(res.token);
-        const tokenHash = token ? sha256(token) : res.tokenHash;
-        return { status: "confirmed", ...(token ? { token } : {}), ...(tokenHash ? { tokenHash } : {}) };
-      }
-      if (st === "failed" || st === "unspent") return { status: "failed", failureReason: String(res.failureReason || "not_sent") };
-      if (st === "submitted" || st === "pending") return { status: "submitted" };
-      throw new Error("Cashu send outcome could not be verified automatically; inspect wallet proofs");
+      const guidance = "Cashu send outcome unknown; manually check the original wallet's outgoing history and token proofs at the approved mint before retrying";
+      if (p.wallet !== ctx.workDir || p.mintUrl !== ctx.mintUrl) throw new Error(guidance);
+      let raw;
+      try { raw = await ctx.wallet.checkPending(p); } catch { throw new Error(guidance); }
+      const result = parseCheckPending(raw, p);
+      // The engine preserves the existing reservation on throw; unknown isn't a settlement.
+      if (result.status === "unknown") throw new Error(guidance);
+      if (result.status === "failed") return { status: "failed", failureReason: "not_sent" };
+      return { status: result.status, ...(result.tokenHash ? { tokenHash: result.tokenHash } : {}) };
     },
   };
 }

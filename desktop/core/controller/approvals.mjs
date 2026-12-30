@@ -152,10 +152,39 @@ export function createApprovalsArea(ctx) {
       ctx.setState(r, 'running');
       if (!ok) throw fail('POLICY_DENIED', 'Network destination denied');
     }
-    const res = await fetch(u, { redirect: 'manual', signal: r.aborter.signal, headers: { 'user-agent': 'bitcode-desktop' } });
-    if (res.status >= 300 && res.status < 400) return `HTTP ${res.status} redirect to ${res.headers.get('location')} (not followed; request it explicitly)`;
-    const body = (await res.text()).slice(0, 256 * 1024);
-    return `HTTP ${res.status}\n${body}`;
+    const limit = 256 * 1024;
+    const download = new AbortController();
+    const signal = AbortSignal.any([r.aborter.signal, AbortSignal.timeout(15_000), download.signal]);
+    const res = await fetch(u, { redirect: 'manual', signal, headers: { 'user-agent': 'bitcode-desktop' } });
+    if (res.status >= 300 && res.status < 400) {
+      download.abort();
+      return `HTTP ${res.status} redirect to ${res.headers.get('location')} (not followed; request it explicitly)`;
+    }
+    const reader = res.body?.getReader();
+    if (!reader) return `HTTP ${res.status}\n`;
+    const cancel = () => { reader.cancel(signal.reason).catch(() => {}); };
+    signal.addEventListener('abort', cancel, { once: true });
+    try {
+      signal.throwIfAborted();
+      const bytes = new Uint8Array(limit);
+      let size = 0;
+      while (true) {
+        const { done, value } = await reader.read();
+        signal.throwIfAborted();
+        if (done) break;
+        if (size + value.byteLength > limit) {
+          const error = fail('RESPONSE_TOO_LARGE', 'Network response exceeds 256 KiB');
+          download.abort(error);
+          throw error;
+        }
+        bytes.set(value, size);
+        size += value.byteLength;
+      }
+      return `HTTP ${res.status}\n${new TextDecoder().decode(bytes.subarray(0, size))}`;
+    } finally {
+      signal.removeEventListener('abort', cancel);
+      reader.releaseLock();
+    }
   }
 
   // Every RGB state change (invoice, issue, UTXOs, send) is a payment-kind

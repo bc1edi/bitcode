@@ -2,11 +2,12 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
 import http from "node:http";
-import { mkdtempSync, mkdirSync, readFileSync, rmSync } from "node:fs";
+import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { promisify } from "node:util";
 import { fileURLToPath } from "node:url";
+import { signedInvoice } from "./fixtures/bolt11.mjs";
 import { bech32 } from "@scure/base";
 import { executeProposal, financeStatus, notExecuted, prepareProposal, reconcileProposal, recoverProposal, setFinancePolicy } from "../src/finance/engine.mjs";
 import { openFinanceStore } from "../src/finance/store.mjs";
@@ -14,6 +15,7 @@ import { createCashuRail, parseCashuBalanceSats } from "../src/finance/rails/cas
 import { createRails } from "../src/finance/rails/index.mjs";
 import { proposalFields, proposalText } from "../src/finance/review.mjs";
 import { reviewCard } from "../src/cli-brand.mjs";
+import { cashuWallet } from "../src/cashu/wallet.mjs";
 import { cashuTools } from "../src/cashu/tools.mjs";
 import { financeAgentTools } from "../src/finance/agent.mjs";
 import { redactSecrets } from "../src/secrets.mjs";
@@ -29,9 +31,14 @@ function invoice({ prefix = "lntb", amount = "50u", hash = "ab".repeat(32), time
     ...tag(1, bech32.toWords(Buffer.from(hash, "hex"))),
     ...tag(13, bech32.toWords(Buffer.from(description, "utf8"))),
     ...tag(6, intWords(expiry, 4)),
-    ...new Array(104).fill(0),
   ];
-  return bech32.encode(prefix + amount, words, false);
+  return signedInvoice(prefix + amount, words);
+}
+
+function approveMints(urls) {
+  const dir = path.join(process.env.BITCODE_HOME, "desktop");
+  mkdirSync(dir, { recursive: true });
+  writeFileSync(path.join(dir, "cashu-test-mints.json"), JSON.stringify(urls));
 }
 
 function setup(t, { network = "testnet", mintUrl = "https://testnut.cashu.space", balance = 50_000, policy = { maxPaymentSats: 20_000, dailyLimitSats: 30_000, maxFeeSats: 500, minReserveSats: 5_000 } } = {}) {
@@ -46,6 +53,7 @@ function setup(t, { network = "testnet", mintUrl = "https://testnut.cashu.space"
     else process.env.BITCODE_HOME = old;
     rmSync(base, { recursive: true, force: true });
   });
+  approveMints([mintUrl, "https://mint.race.test", "http://127.0.0.1:3338", "https://other.mint"]);
   setFinancePolicy(policy, { root });
   const calls = { balance: 0, send: [], melt: [], quote: [], quoteState: [], checkPending: 0, info: 0 };
   const sampleToken = `cashuAeyJ0b2tlbiI6W3sibWludCI6Imh0dHBzOi8vdGVzdG51dC5jYXNodS5zcGFjZSJ9XX0`;
@@ -140,24 +148,149 @@ test("Cashu melt proposal binds BOLT11 invoice, quote fee_reserve, conflicts, fa
 
   // Interrupted melt stays unknown until reconciled via mintImpl.meltQuoteState
   const stuckRail = createCashuRail({
-    walletImpl: { ...x.walletImpl, melt: async () => { throw new Error("mint timeout"); } },
+    walletImpl: { ...x.walletImpl, melt: async (_, { onQuote }) => { onQuote("mq_exec"); throw new Error("mint timeout"); } },
     mintImpl: x.mintImpl,
   });
   const p3 = await prepareProposal(stuckRail, x.config, { action: "melt", invoice: inv2 }, { root: x.root });
-  await assert.rejects(executeProposal({ cashu: stuckRail }, x.config, p3.id, { root: x.root, approve: () => true }), /outcome unknown for mq_123/);
+  await assert.rejects(executeProposal({ cashu: stuckRail }, x.config, p3.id, { root: x.root, approve: () => true }), /outcome unknown for mq_exec/);
   assert.equal(financeStatus({ root: x.root }).proposals.find(p => p.id === p3.id).status, "unknown");
   const rec = await reconcileProposal({ cashu: x.rail }, x.config, p3.id, { root: x.root });
-  assert.deepEqual(rec, { id: p3.id, rail: "cashu", reference: "mq_123", status: "confirmed", feePaidSats: 12, preimage: "cd".repeat(32) });
+  assert.deepEqual(rec, { id: p3.id, rail: "cashu", reference: "mq_exec", status: "confirmed", feePaidSats: 12, preimage: "cd".repeat(32) });
 
-  // Fee above approved maximum fails and leaves status unknown
+  // Fee above approved maximum still confirmed: the ecash was spent, so the
+  // payment is recorded with the fee it cost and the breach is warned about.
   const inv3 = invoice({ hash: "11".repeat(32) });
   const greedyRail = createCashuRail({
     walletImpl: { ...x.walletImpl, melt: async () => "Paid\nFee paid: 40 sat" },
     mintImpl: x.mintImpl,
   });
   const p4 = await prepareProposal(greedyRail, x.config, { action: "melt", invoice: inv3 }, { root: x.root });
-  await assert.rejects(executeProposal({ cashu: greedyRail }, x.config, p4.id, { root: x.root, approve: () => true }), /above the approved maximum/);
-  assert.equal(financeStatus({ root: x.root }).proposals.find(p => p.id === p4.id).status, "unknown");
+  const warnings = [];
+  const originalWarn = console.warn;
+  console.warn = (...args) => warnings.push(args.join(" "));
+  let greedy;
+  try { greedy = await executeProposal({ cashu: greedyRail }, x.config, p4.id, { root: x.root, approve: () => true }); }
+  finally { console.warn = originalWarn; }
+  assert.equal(greedy.status, "confirmed");
+  assert.equal(greedy.feePaidSats, 40);
+  assert.equal(greedy.failureReason, undefined);
+  assert.equal(financeStatus({ root: x.root }).proposals.find(p => p.id === p4.id).status, "confirmed");
+  assert.ok(warnings.some(w => /40/.test(w) && /25/.test(w)), JSON.stringify(warnings));
+});
+
+test("parseMeltOutcome parses real cdk-cli fee_paid output and never turns a fee breach into a failure", async t => {
+  const x = setup(t, { policy: { maxPaymentSats: 20_000, dailyLimitSats: 200_000, maxFeeSats: 500, minReserveSats: 5_000 } });
+  const preimage = "ab".repeat(32);
+  const quiet = async run => {
+    const warnings = [];
+    const originalWarn = console.warn;
+    console.warn = (...args) => warnings.push(args.join(" "));
+    try { return { value: await run(), warnings }; }
+    finally { console.warn = originalWarn; }
+  };
+
+  // Real cdk-cli output: `fee_paid=500`, no " sat" suffix, against the
+  // approved limit bound from the quote fee reserve (25).
+  const inv = invoice({ hash: "31".repeat(32) });
+  const paidRail = createCashuRail({
+    walletImpl: { ...x.walletImpl, melt: async () => `Paid\nfee_paid=500\npreimage=${preimage}` },
+    mintImpl: x.mintImpl,
+  });
+  const p = await prepareProposal(paidRail, x.config, { action: "melt", invoice: inv }, { root: x.root });
+  assert.equal(p.feeLimitSats, 25);
+  const paid = await quiet(() => executeProposal({ cashu: paidRail }, x.config, p.id, { root: x.root, approve: () => true }));
+  assert.equal(paid.value.status, "confirmed");
+  assert.equal(paid.value.feePaidSats, 500);
+  assert.equal(paid.value.preimage, preimage);
+  assert.equal(paid.value.failureReason, undefined);
+  assert.equal(financeStatus({ root: x.root }).proposals.find(i => i.id === p.id).status, "confirmed");
+  assert.ok(paid.warnings.some(w => /500/.test(w) && /25/.test(w)), JSON.stringify(paid.warnings));
+
+  // Legacy `Fee paid: <n> sat` output still parses.
+  const legacyRail = createCashuRail({
+    walletImpl: { ...x.walletImpl, melt: async () => "Paid\nFee paid: 12 sat\nPreimage: " + "cd".repeat(32) },
+    mintImpl: x.mintImpl,
+  });
+  const pLegacy = await prepareProposal(legacyRail, x.config, { action: "melt", invoice: invoice({ hash: "32".repeat(32) }) }, { root: x.root });
+  const legacy = await quiet(() => executeProposal({ cashu: legacyRail }, x.config, pLegacy.id, { root: x.root, approve: () => true }));
+  assert.equal(legacy.value.status, "confirmed");
+  assert.equal(legacy.value.feePaidSats, 12);
+  assert.deepEqual(legacy.warnings, []);
+
+  // `fee: <n> sats`, `fee paid = 9 sats` and a bare `fee_paid=3` also parse.
+  const variants = [
+    ["Paid\nfee: 7 sats", 7],
+    ["Paid\nFee paid = 9 sats", 9],
+    ["Melt successful\nfee_paid=3", 3],
+  ];
+  let variantStep = 0;
+  for (const [out, fee] of variants) {
+    const rail = createCashuRail({ walletImpl: { ...x.walletImpl, melt: async () => out }, mintImpl: x.mintImpl });
+    const variant = await prepareProposal(rail, x.config, { action: "melt", invoice: invoice({ hash: (++variantStep + 40).toString(16).padStart(2, "0").repeat(32) }) }, { root: x.root });
+    const res = await quiet(() => executeProposal({ cashu: rail }, x.config, variant.id, { root: x.root, approve: () => true }));
+    assert.equal(res.value.status, "confirmed");
+    assert.equal(res.value.feePaidSats, fee);
+    assert.deepEqual(res.warnings, []);
+  }
+
+  // A paid melt with no readable fee stays confirmed without a fee and warns.
+  const blindRail = createCashuRail({ walletImpl: { ...x.walletImpl, melt: async () => "Paid" }, mintImpl: x.mintImpl });
+  const pBlind = await prepareProposal(blindRail, x.config, { action: "melt", invoice: invoice({ hash: "34".repeat(32) }) }, { root: x.root });
+  const blind = await quiet(() => executeProposal({ cashu: blindRail }, x.config, pBlind.id, { root: x.root, approve: () => true }));
+  assert.equal(blind.value.status, "confirmed");
+  assert.equal(blind.value.feePaidSats, undefined);
+  assert.ok(blind.warnings.length >= 1, JSON.stringify(blind.warnings));
+
+  // Reconciliation through the mint API also reports a fee above the limit.
+  const reconcileRail = createCashuRail({
+    walletImpl: { ...x.walletImpl, melt: async (_, { onQuote }) => { onQuote("mq_greedy"); throw new Error("timeout"); } },
+    mintImpl: { ...x.mintImpl, meltQuoteState: async () => ({ state: "PAID", fee_paid: 500, payment_preimage: preimage }) },
+  });
+  const pRec = await prepareProposal(reconcileRail, x.config, { action: "melt", invoice: invoice({ hash: "35".repeat(32) }) }, { root: x.root });
+  assert.equal(pRec.feeLimitSats, 25);
+  await assert.rejects(executeProposal({ cashu: reconcileRail }, x.config, pRec.id, { root: x.root, approve: () => true }), /outcome unknown for mq_greedy/);
+  const rec = await quiet(() => reconcileProposal({ cashu: reconcileRail }, x.config, pRec.id, { root: x.root }));
+  assert.equal(rec.value.status, "confirmed");
+  assert.equal(rec.value.feePaidSats, 500);
+  assert.ok(rec.warnings.some(w => /500/.test(w) && /25/.test(w)), JSON.stringify(rec.warnings));
+});
+
+test("Cashu retains a padded token's hash for reconciliation after interrupted settlement", async t => {
+  const x = setup(t);
+  const token = "cashuA" + "z".repeat(14) + "==";
+  const rail = createCashuRail({ walletImpl: {
+    ...x.walletImpl,
+    send: async () => ({ token, feePaidSats: 1 }), // post-send fee validation interrupts settlement
+    checkPending: async () => `Token: ${token} spent`,
+  } });
+  const p = await prepareProposal(rail, x.config, { amountSats: 10 }, { root: x.root });
+  const opts = { root: x.root, approve: () => true };
+  await assert.rejects(executeProposal({ cashu: rail }, x.config, p.id, opts), /outcome unknown/);
+  const saved = financeStatus(opts).proposals[0];
+  assert.match(saved.tokenHash, /^[a-f0-9]{64}$/);
+  assert.equal(saved.token, undefined);
+  assert.equal((await reconcileProposal({ cashu: rail }, x.config, p.id, opts)).status, "confirmed");
+});
+
+test("Cashu requires Desktop approval of the normalized mint before I/O and after review", async t => {
+  const x = setup(t);
+  const config = mintUrl => ({ cashu: { ...x.config.cashu, mintUrl } });
+  const prepare = url => prepareProposal(x.rail, config(url), { amountSats: 10 }, { root: x.root });
+  approveMints(["https://mint.minibits.cash./Bitcoin", "https://TESTNUT.cashu.space./"]);
+  for (const dots of ["", ".", ".."]) {
+    await assert.rejects(prepare(`https://mint.minibits.cash${dots}/Bitcoin`), /test networks/);
+    await assert.rejects(prepare(`https://other.mint${dots}`), /not approved/);
+  }
+  for (const url of ["http://testnut.cashu.space", "https://testnut.cashu.space:123", "https://testnut.cashu.space/other"]) {
+    await assert.rejects(prepare(url), /not approved/);
+  }
+  assert.equal(x.calls.info + x.calls.balance, 0);
+  const p = await prepare("https://testnut.cashu.space.");
+  assert.equal(p.mintUrl, x.config.cashu.mintUrl);
+  await assert.rejects(executeProposal({ cashu: x.rail }, x.config, p.id, {
+    root: x.root, approve: () => { approveMints([]); return true; },
+  }), /not approved/);
+  assert.equal(x.calls.send.length, 0);
 });
 
 test("Cashu mainnet, invalid intents, live balance drop and recovery checks fail closed before network calls", async t => {
@@ -210,7 +343,7 @@ test("Cashu mainnet, invalid intents, live balance drop and recovery checks fail
     walletImpl: {
       ...x.walletImpl,
       send: async () => { throw new Error("cdk crash"); },
-      checkPending: async () => ({ status: "failed", failureReason: "proofs_unspent" }),
+      checkPending: async () => `Payment ID: ${p.id} Status: unsent`,
     },
     mintImpl: x.mintImpl,
   });
@@ -276,16 +409,19 @@ test("Cashu mainnet, invalid intents, live balance drop and recovery checks fail
   const noTokRail = createCashuRail({ walletImpl: { ...x.walletImpl, send: async () => "no token here" }, mintImpl: x.mintImpl });
   const pNoTok = await prepareProposal(noTokRail, x.config, { action: "send", amountSats: 200 }, { root: x.root });
   await assert.rejects(executeProposal({ cashu: noTokRail }, x.config, pNoTok.id, { root: x.root, approve: () => true }), /outcome unknown/);
-  assert.equal((await reconcileProposal({ cashu: x.rail }, x.config, pNoTok.id, { root: x.root })).status, "confirmed");
+  await assert.rejects(reconcileProposal({ cashu: x.rail }, x.config, pNoTok.id, { root: x.root }), /unknown.*manually check/);
+  assert.equal(financeStatus({ root: x.root }).proposals.find(i => i.id === pNoTok.id).status, "unknown");
+  const sentRail = createCashuRail({ walletImpl: { checkPending: async () => `Payment ID: ${pNoTok.id} Status: sent` } });
+  assert.equal((await reconcileProposal({ cashu: sentRail }, x.config, pNoTok.id, { root: x.root })).status, "confirmed");
 
-  const submitCheckRail = createCashuRail({ walletImpl: { ...x.walletImpl, checkPending: async () => ({ status: "pending" }) }, mintImpl: x.mintImpl });
+  const submitCheckRail = createCashuRail({ walletImpl: { ...x.walletImpl, checkPending: async p => ({ status: "pending", paymentId: p.id }) }, mintImpl: x.mintImpl });
   const pSub = await prepareProposal(submitCheckRail, x.config, { action: "send", amountSats: 201 }, { root: x.root });
   openFinanceStore(x.root).update(s => { const item = s.proposals.find(i => i.id === pSub.id); item.status = "unknown"; item.sendStartedAt = new Date().toISOString(); });
   assert.equal((await reconcileProposal({ cashu: submitCheckRail }, x.config, pSub.id, { root: x.root })).status, "submitted");
 
   // Pending melt & melt reconciliation branches (PENDING -> submitted, UNPAID -> failed, string failure)
   const pendingMeltRail = createCashuRail({
-    walletImpl: { ...x.walletImpl, melt: async () => "PENDING" },
+    walletImpl: { ...x.walletImpl, melt: async (_, { onQuote }) => { onQuote("pending_exec"); return "PENDING"; } },
     mintImpl: { ...x.mintImpl, meltQuoteState: async () => ({ state: "PENDING" }) },
   });
   const pPend = await prepareProposal(pendingMeltRail, x.config, { action: "melt", invoice: invoice({ hash: "26".repeat(32) }) }, { root: x.root });
@@ -299,12 +435,50 @@ test("Cashu mainnet, invalid intents, live balance drop and recovery checks fail
   assert.equal((await executeProposal({ cashu: strFailRail }, x.config, pStrFail.id, { root: x.root, approve: () => true })).status, "failed");
 });
 
+for (const [scenario, script] of [
+  ["disconnect", 'console.error("Quote ID: q2"); process.exitCode = 1;'],
+  ["timeout", 'process.stdout.write("Quote ID: q"); setTimeout(() => console.log("2"), 10); setInterval(() => {}, 1000);'],
+  ["missing quote", 'console.error("disconnected"); process.exitCode = 1;'],
+]) {
+  test(`Cashu melt ${scenario}: never settle against unused UNPAID q1`, async t => {
+    const x = setup(t, { policy: { maxPaymentSats: 5000, dailyLimitSats: 5025, maxFeeSats: 25, minReserveSats: 0 } });
+    const cliPath = path.join(x.base, "fake-cdk");
+    writeFileSync(cliPath, `#!${process.execPath}\n${script}\n`, { mode: 0o700 });
+    const wallet = cashuWallet({ ...x.config.cashu, cliPath, unit: "sat", meltTimeoutMs: 1000 });
+    const rail = createCashuRail({
+      walletImpl: { ...x.walletImpl, melt: wallet.melt },
+      mintImpl: {
+        ...x.mintImpl,
+        meltQuote: async () => ({ quote: "q1", state: "UNPAID", fee_reserve: 25 }),
+        meltQuoteState: async quote => {
+          x.calls.quoteState.push(quote);
+          return { quote, state: quote === "q2" ? "PAID" : "UNPAID" };
+        },
+      },
+    });
+    const opts = { root: x.root, approve: () => true };
+    const p = await prepareProposal(rail, x.config, { invoice: invoice() }, opts);
+    await assert.rejects(executeProposal({ cashu: rail }, x.config, p.id, opts), /outcome unknown/);
+    const reconcile = () => reconcileProposal({ cashu: rail }, x.config, p.id, opts);
+    if (scenario === "missing quote") {
+      await assert.rejects(reconcile(), /missing execution quote ID/);
+      assert.equal(financeStatus(opts).proposals[0].status, "unknown");
+      assert.deepEqual(x.calls.quoteState, []);
+      await assert.rejects(prepareProposal(rail, x.config, { invoice: invoice({ hash: "aa".repeat(32) }) }, opts), /daily limit/);
+    } else {
+      assert.equal(financeStatus(opts).proposals[0].txid, "q2");
+      assert.equal((await reconcile()).status, "confirmed");
+      assert.deepEqual(x.calls.quoteState, ["q2"]);
+    }
+  });
+}
+
 test("default HTTP cashuMintApi communicates with /v1/info and /v1/melt/quote/bolt11", async t => {
   const server = http.createServer(async (req, res) => {
     res.setHeader("content-type", "application/json");
     if (req.method === "GET" && req.url === "/v1/info") return res.end(JSON.stringify({ name: "HTTP Mint", nuts: { 3: {}, 5: {} } }));
     if (req.method === "POST" && req.url === "/v1/melt/quote/bolt11") return res.end(JSON.stringify({ quote: "q_http", amount: 5000, fee_reserve: 20, expiry: Math.floor(Date.now() / 1000) + 600 }));
-    if (req.method === "GET" && req.url === "/v1/melt/quote/bolt11/q_http") return res.end(JSON.stringify({ quote: "q_http", state: "PAID", fee_paid: 4, payment_preimage: "ff".repeat(32) }));
+    if (req.method === "GET" && req.url === "/v1/melt/quote/bolt11/q_http_exec") return res.end(JSON.stringify({ quote: "q_http_exec", state: "PAID", fee_paid: 4, payment_preimage: "ff".repeat(32) }));
     res.statusCode = 404;
     res.end("{}");
   });
@@ -317,22 +491,23 @@ test("default HTTP cashuMintApi communicates with /v1/info and /v1/melt/quote/bo
   const root = path.join(base, "project");
   const bin = path.join(base, "fake-cdk");
   mkdirSync(root);
-  const { writeFileSync } = await import("node:fs");
-  writeFileSync(bin, `#!${process.execPath}\nconst a=process.argv.slice(2);\nif(a.includes("balance"))console.log("0: http://127.0.0.1:${port} 50000 sat");\nelse if(a.includes("melt"))console.log("PENDING");\n`, { mode: 0o700 });
+  writeFileSync(bin, `#!${process.execPath}\nconst a=process.argv.slice(2);\nif(a.includes("balance"))console.log("0: http://127.0.0.1:${port} 50000 sat");\nelse if(a.includes("melt"))console.log("Quote ID: q_http_exec\\nPENDING");\n`, { mode: 0o700 });
   t.after(() => { if (old === undefined) delete process.env.BITCODE_HOME; else process.env.BITCODE_HOME = old; rmSync(base, { recursive: true, force: true }); });
   setFinancePolicy({ maxPaymentSats: 20_000, dailyLimitSats: 30_000, maxFeeSats: 500, minReserveSats: 5_000 }, { root });
 
+  approveMints([`http://127.0.0.1:${port}`]);
   const cfg = { cashu: { network: "regtest", mintUrl: `http://127.0.0.1:${port}`, workDir: path.join(base, "w"), cliPath: bin } };
   const rail = createCashuRail();
   const p = await prepareProposal(rail, cfg, { action: "melt", invoice: invoice({ prefix: "lnbcrt", hash: "99".repeat(32) }) }, { root });
   assert.equal(p.meltQuoteId, "q_http");
   assert.equal(p.feeLimitSats, 20);
-  await assert.rejects(executeProposal({ cashu: rail }, cfg, p.id, { root, approve: () => true }), /outcome unknown for q_http/);
+  await assert.rejects(executeProposal({ cashu: rail }, cfg, p.id, { root, approve: () => true }), /outcome unknown for q_http_exec/);
   const rec = await reconcileProposal({ cashu: rail }, cfg, p.id, { root });
-  assert.deepEqual(rec, { id: p.id, rail: "cashu", reference: "q_http", status: "confirmed", feePaidSats: 4, preimage: "ff".repeat(32) });
+  assert.deepEqual(rec, { id: p.id, rail: "cashu", reference: "q_http_exec", status: "confirmed", feePaidSats: 4, preimage: "ff".repeat(32) });
 });
 
 test("parseCashuBalanceSats handles cdk-cli multi-mint text, structured objects and errors", () => {
+  assert.equal(parseCashuBalanceSats("0: https://testnut.cashu.space. 100 sat", "https://testnut.cashu.space"), 100);
   assert.equal(parseCashuBalanceSats("0: https://testnut.cashu.space 1,500 sat", "https://testnut.cashu.space"), 1500);
   assert.equal(parseCashuBalanceSats("0: https://other.mint 9000 sat\n1: http://127.0.0.1:3338 250 sat", "http://127.0.0.1:3338"), 250);
   assert.equal(parseCashuBalanceSats("0: https://other.mint 9000 sat", "https://testnut.cashu.space"), 0);

@@ -12,7 +12,7 @@ import { onRefusedFile } from '../../src/project-files.mjs';
 import { VERSION } from '../../src/version.mjs';
 import { Redactor, Semaphore, atomicJSON, fail, loadJSON } from './primitives.mjs';
 import { attachSocketPath, startAttachServer } from './attach.mjs';
-import { checkForUpdate, verifyReleaseArtifact } from './updater.mjs';
+import { DEFAULT_REPO, checkForUpdate, verifyReleaseArtifact } from './updater.mjs';
 import { createNodes } from './nodes.mjs';
 import { createFinance } from './finance.mjs';
 import { createRgb } from './rgb.mjs';
@@ -35,12 +35,16 @@ import { createProactivityArea } from './controller/proactivity.mjs';
 
 export { MODES, BURN_WORD, PROFILES, BUILTIN_COMMANDS, projectIdFor, fileVersion };
 
+// Fail closed until the publisher supplies an authenticated SHA256SUMS signing key.
+// Never source this pin from IPC, release metadata, settings or the environment.
+const RELEASE_PUBLIC_KEY_PEM = null;
+
 /** Create the Desktop controller coordinating projects, sessions, runs, approvals, and finance. */
 export function createController({
   home, appDir, agents = [], emit = () => {}, sandbox = { available: false }, spawnWorker,
   callModelImpl = callModel, config: configOverride, inventoryHome, financeFetch, githubFetch = fetch,
   transcribeFetch = fetch, modelsFetch = fetch, walletFetch = fetch, rgbFetch, rgbMcpTools, rgbWdkAccount, rgbHome, rgbKaleido,
-  releasePublicKeyPem, secrets = { get: () => undefined }, now = Date.now,
+  releasePublicKeyPem = RELEASE_PUBLIC_KEY_PEM, secrets = { get: () => undefined }, now = Date.now,
 } = {}) {
   const listeners = new Set(), chatListeners = new Set();
   // What the event stream of a linked phone reacts to: which chat changed, never the controller payload.
@@ -129,18 +133,30 @@ export function createController({
   ctx.collectAnswer = device.collectAnswer;
   ctx.deviceRead = device.read;
 
-  const human = ['node.execute', 'updater.verify', ...finance.human, ...Object.keys(verifications.methods), ...phoneWallet.human, ...proactivity.human, ...HUMAN_METHODS];
+  function signingKey() {
+    if (!releasePublicKeyPem) throw fail('MISSING_PUBLIC_KEY', 'Cannot verify Desktop updates: no trusted release public key is bundled.');
+    return releasePublicKeyPem;
+  }
+  const checkRelease = () => checkForUpdate({
+    currentVersion: VERSION, repo: DEFAULT_REPO, fetchImpl: githubFetch, publicKeyPem: signingKey(),
+  });
+  const human = ['node.execute', 'app.update.check', 'updater.check', 'updater.verify', ...finance.human, ...Object.keys(verifications.methods), ...phoneWallet.human, ...proactivity.human, ...HUMAN_METHODS];
   const methods = {
     ...nodes.methods,
     ...finance.methods,
     ...verifications.methods,
     ...phoneWallet.methods,
-    'updater.check': params => checkForUpdate({
-      currentVersion: VERSION, repo: params.repo, arch: params.arch || process.arch,
-      format: params.format || 'deb', fetchImpl: githubFetch, publicKeyPem: params.publicKeyPem || releasePublicKeyPem,
-    }),
-    'updater.verify': params => verifyReleaseArtifact({
-      ...params, publicKeyPem: params.publicKeyPem || releasePublicKeyPem,
+    'app.update.check': async () => {
+      const result = await checkRelease();
+      if (result.updateAvailable && !result.verified) throw fail('INVALID_SIGNATURE', 'Desktop release signature verification failed');
+      return {
+        current: result.currentVersion, latest: result.latestVersion, newer: result.updateAvailable,
+        url: result.updateAvailable ? `https://github.com/${DEFAULT_REPO}/releases/tag/v${result.latestVersion}` : null,
+      };
+    },
+    'updater.check': checkRelease,
+    'updater.verify': ({ filePath, filename, checksumsText, signature }) => verifyReleaseArtifact({
+      filePath, filename, checksumsText, signature, publicKeyPem: signingKey(),
     }),
     'rgb.overview': () => rgb.overview(),
     'rgb.nodes': () => rgb.nodes(),

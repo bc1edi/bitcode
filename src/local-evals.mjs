@@ -183,7 +183,7 @@ function setupSuiteTask(suiteId, base, root) {
   let approve = () => false;
 
   if (suiteId === "tool_call_schema") {
-    writeFileSync(path.join(root, "notes.txt"), `Eval verification token: ${EVAL_TOKEN}\n`, "utf8");
+    writeFileSync(path.join(root, "notes.txt"), `Eval verification marker: ${EVAL_TOKEN}\n`, "utf8");
     const prompt = `Read "notes.txt" with read_file using exact required schema arguments and reply with the exact token found inside.`;
     const verify = (toolLog, answer, errors) => {
       const validRead = toolLog.some((t) => t.name === "read_file" && t.outcome === "ok" && t.args?.path === "notes.txt");

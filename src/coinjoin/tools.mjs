@@ -1,3 +1,4 @@
+import { assertTestNetwork, verifyEsplora } from "../finance/network-guard.mjs";
 import { bitcodeHome } from "../paths.mjs";
 // CoinJoin agent tools — Fase 1 (docs/archive/plans/coinjoin-update.md): risk consent, temp wallet
 // lifecycle. JoinMarket round execution itself is Fase 2 and not wired up
@@ -98,7 +99,9 @@ export function coinjoinTools(config) {
         required: ["to"],
       },
       run: async ({ to, fee_rate, broadcast = false }) => {
+        assertTestNetwork(ctx.name);
         if (!w.exists()) throw new Error("no CoinJoin wallet exists.");
+        await verifyEsplora(api, ctx.name);
         let rate = fee_rate;
         if (rate == null) {
           const f = await api.feesRecommended();

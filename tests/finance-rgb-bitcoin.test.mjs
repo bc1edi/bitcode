@@ -61,7 +61,7 @@ function setup(t, { network = "SignetCustom", encryption = "Required" } = {}) {
   return {
     node, root, rails,
     prepare: (input = {}) => prepareProposal(rail, {}, { to: TO, amountSats: 20_000, ...input }, { root }),
-    prepareUsdt: () => prepareProposal(rails.rgb, {}, { assetId: USDT, invoice: `rgb:~/~/~/sbc:wvout:abc?expiry=${Math.floor(Date.now() / 1000) + 7_200}&endpoints=rpcs://proxy.example/1.0/json-rpc`, baseAmount: "1000000" }, { root }),
+    prepareUsdt: () => prepareProposal(rails.rgb, {}, { assetId: USDT, invoice: `rgb:~/~/~/sbc:wvout:abc?expiry=${Math.floor(Date.now() / 1000) + 7_200}&endpoints=rpcs://8.8.8.8/1.0/json-rpc`, baseAmount: "1000000" }, { root }),
     execute: id => executeProposal(rails, {}, id, { root, approve: () => true }),
     reconcile: id => reconcileProposal(rails, {}, id, { root }),
     find: id => financeStatus({ root }).proposals.find(p => p.id === id),

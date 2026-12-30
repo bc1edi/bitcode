@@ -2,11 +2,13 @@
 // Path confinement, search output filtering, and write/lease hooks are
 // injected via options so callers enforce their own security boundary.
 
-import { readFile as fsReadFile, writeFile as fsWriteFile, mkdir, readdir, stat } from "node:fs/promises";
+import { constants, readlinkSync } from "node:fs";
+import { open, mkdir, readdir, stat } from "node:fs/promises";
 import { createHash } from "node:crypto";
 import path from "node:path";
 import { resolveWorkspacePath, relativeProjectPath } from "./project.mjs";
 import { isProtected, protectedPaths } from "./shell-boundary.mjs";
+import { isDeniedPath, isDeniedTarget } from "./security/path-denylist.mjs";
 
 const MAX_RESULT_CHARS = 100_000;
 const MAX_READ_BYTES = 10 * 1024 * 1024;
@@ -52,9 +54,10 @@ export function assertFreshContent(abs, content, expectedHash, label, readHashes
   }
 }
 
-/** Resolve a path of the project, except what is private to bitcode. */
+/** Resolve a path of the project, except what is private to bitcode or on the shared denylist. */
 export function defaultResolvePath(root, p) {
   const abs = resolveWorkspacePath(root, p);
+  checkPath(p, abs);
   if (isProtected(abs)) throw new Error("path is private to bitcode");
   return abs;
 }
@@ -108,11 +111,57 @@ function makeResultBuffer({ maxResults, filter, meta }) {
   };
 }
 
-// Recursively yield readable file paths under `root`, skipping vendor/VCS dirs
-// and files larger than MAX_WALK_FILE_BYTES. If `root` is itself a file, yields
-// just that file.
+// Whether a walked entry is out of bounds. The denylist also covers links whose
+// target is denied, so the real path is judged and not only the name.
+function isHiddenEntry(full, hidden) {
+  return hidden.includes(full) || isDeniedTarget(full);
+}
+
+// One refusal for every tool, also when a caller injects its own path resolver.
+function checkPath(p, abs) {
+  if (isDeniedPath(p) || isDeniedTarget(abs)) {
+    throw Object.assign(new Error("path is denied: it holds credentials"), { code: "PATH_DENIED" });
+  }
+}
+
+// Recheck the opened file before reading or truncating it. A write lease can
+// yield control between resolution and open; never follow a replacement link.
+async function withCheckedFile(file, flags, use) {
+  const handle = await open(file, flags | (constants.O_NOFOLLOW || 0) | (constants.O_NONBLOCK || 0));
+  try {
+    const opened = await handle.stat();
+    if (!opened.isFile()) throw new Error("not a regular file");
+    let actual;
+    try {
+      actual = readlinkSync(`/proc/self/fd/${handle.fd}`);
+    } catch {
+      const current = await stat(file);
+      if (current.dev !== opened.dev || current.ino !== opened.ino) throw new Error("file changed while opening");
+      actual = file;
+    }
+    checkPath(file, actual);
+    return await use(handle);
+  } finally {
+    await handle.close();
+  }
+}
+
+function fsReadFile(file, encoding) {
+  return withCheckedFile(file, constants.O_RDONLY, handle => handle.readFile(encoding));
+}
+
+function fsWriteFile(file, text, encoding) {
+  return withCheckedFile(file, constants.O_WRONLY | constants.O_CREAT, async handle => {
+    await handle.truncate(0);
+    await handle.writeFile(text, encoding);
+  });
+}
+
+// Recursively yield readable file paths under `root`, skipping vendor/VCS dirs,
+// denied paths and files larger than MAX_WALK_FILE_BYTES. If `root` is itself a
+// file, yields just that file.
 async function* walkFiles(root, hidden = protectedPaths()) {
-  if (hidden.includes(root)) return;
+  if (isHiddenEntry(root, hidden)) return;
   let st;
   try {
     st = await stat(root);
@@ -134,7 +183,7 @@ async function* walkFiles(root, hidden = protectedPaths()) {
     const full = path.join(root, e.name);
     if (e.isDirectory()) {
       if (!IGNORE_DIRS.has(e.name)) yield* walkFiles(full, hidden);
-    } else if (e.isFile() && !hidden.includes(full)) {
+    } else if (e.isFile() && !isHiddenEntry(full, hidden)) {
       try {
         const s = await stat(full);
         if (s.size <= MAX_WALK_FILE_BYTES) yield full;
@@ -206,6 +255,7 @@ export function readFileTool(root = process.cwd(), { resolvePath = defaultResolv
     run: async (args, ctx) => {
       const { path: p, offset = 1, limit, line_numbers = false } = args;
       const abs = resolvePath(root, p, { write: false });
+      if (resolvePath !== defaultResolvePath) checkPath(p, abs);
       if (readFile) return readFile(args, { ...ctx, root, abs, resolvePath });
       if ((await stat(abs)).size > MAX_READ_BYTES) throw new Error("file exceeds 10 MiB; use a shell command to read a range");
       const content = await fsReadFile(abs, "utf8");
@@ -236,6 +286,7 @@ export function writeFileTool(root = process.cwd(), { resolvePath = defaultResol
     run: async (args, ctx) => {
       const { path: p, content, expected_hash } = args;
       const abs = resolvePath(root, p, { write: true });
+      if (resolvePath !== defaultResolvePath) checkPath(p, abs);
       const text = content ?? "";
       return runWithBeforeWrite(beforeWrite, { tool: "write_file", root, path: p, abs, content: text, expected_hash }, async () => {
         if (writeFile) {
@@ -283,6 +334,7 @@ export function editFileTool(root = process.cwd(), { resolvePath = defaultResolv
     run: async (args, ctx) => {
       const { path: p, edits, old_string, new_string, expected_hash } = args;
       const abs = resolvePath(root, p, { write: true });
+      if (resolvePath !== defaultResolvePath) checkPath(p, abs);
       if (editFile) {
         return runWithBeforeWrite(beforeWrite, { tool: "edit_file", root, path: p, abs, edits, old_string, new_string, expected_hash }, async () => {
           const out = await editFile(args, { ...ctx, root, abs, resolvePath });
@@ -314,9 +366,10 @@ export function listDirTool(root = process.cwd(), { resolvePath = defaultResolve
     },
     run: async ({ path: p } = {}) => {
       const abs = resolvePath(root, p || ".", { write: false });
+      if (resolvePath !== defaultResolvePath) checkPath(p || ".", abs);
       const entries = await readdir(abs);
       const lines = await Promise.all(
-        entries.sort().map(async (name) => {
+        entries.filter(name => !isDeniedTarget(path.join(abs, name))).sort().map(async (name) => {
           try {
             const s = await stat(path.join(abs, name));
             return s.isDirectory() ? `${name}/` : name;
@@ -330,64 +383,116 @@ export function listDirTool(root = process.cwd(), { resolvePath = defaultResolve
   };
 }
 
+import { Worker } from "node:worker_threads";
+import { currentToolSignal } from "./runtime.mjs";
+
+const MAX_PATTERN_CHARS = 1024;
+const GREP_TIMEOUT_MS = 2500;
+
 /** Build the grep tool bound to `root` and optional boundary/output filter hooks. */
 export function grepTool(root = process.cwd(), { resolvePath = defaultResolvePath, filterSearchOutput } = {}) {
   return {
     name: "grep",
     mutating: false,
     description:
-      "Search file contents by JavaScript regular expression across the working tree. Returns matches as path:line:text. Skips node_modules, .git, and binary/large files.",
+      "Search file contents by JavaScript regular expression across the working tree. Returns matches as path:line:text. Skips node_modules, .git, and binary/large files. Regex matching runs off the main thread and a slow pattern is stopped with a timeout.",
     parameters: {
       type: "object",
       properties: {
-        pattern: { type: "string", description: "JavaScript regular expression matched per line." },
+        pattern: { type: "string", maxLength: MAX_PATTERN_CHARS, description: `JavaScript regular expression matched per line (at most ${MAX_PATTERN_CHARS} chars).` },
         path: { type: "string", description: "Directory or file to search (default '.')." },
-        glob: { type: "string", description: "Optional filename glob to restrict files, e.g. '*.mjs'." },
+        glob: { type: "string", maxLength: MAX_PATTERN_CHARS, description: "Optional filename glob to restrict files, e.g. '*.mjs'." },
         ignore_case: { type: "boolean", description: "Case-insensitive match (default false)." },
         max_results: { type: "number", description: "Max matching lines (default 200)." },
       },
       required: ["pattern"],
     },
-    run: async ({ pattern, path: p = ".", glob, ignore_case, max_results = 200 }) => {
-      let re;
-      try {
-        re = new RegExp(pattern, ignore_case ? "i" : "");
-      } catch (e) {
-        return `ERROR: invalid regex: ${e.message}`;
+    run: async ({ pattern, path: p = ".", glob, ignore_case, max_results = 200 } = {}, ctx) => {
+      if (typeof pattern !== "string") return "ERROR: invalid regex: pattern must be a string";
+      if (pattern.length > MAX_PATTERN_CHARS || glob?.length > MAX_PATTERN_CHARS) {
+        return `ERROR: grep pattern or glob too long (max ${MAX_PATTERN_CHARS} chars)`;
       }
-      const nameRe = glob ? globToRegExp(glob) : null;
       const searchRoot = resolvePath(root, p, { write: false });
+      if (resolvePath !== defaultResolvePath) checkPath(p, searchRoot);
       const buffer = makeResultBuffer({
         maxResults: max_results,
         filter: filterSearchOutput,
         meta: { tool: "grep", root, path: p },
       });
+      const signal = ctx?.signal ?? currentToolSignal();
+      const cancelled = "ERROR: grep cancelled";
+      if (signal?.aborted) return cancelled;
+      const worker = new Worker(new URL("./workers/grep-worker.mjs", import.meta.url), {
+        workerData: { pattern, flags: ignore_case ? "i" : "", nameRe: glob ? globToRegExp(glob) : null },
+      });
+      // Only one request is in flight. Cover startup and all files with one deadline.
+      let pending, failure, termination;
+      const stop = message => {
+        if (termination) return;
+        failure = message;
+        termination = worker.terminate();
+        pending?.(null);
+      };
+      const abort = () => stop(cancelled);
+      const timer = setTimeout(() => stop(`ERROR: grep timeout after ${GREP_TIMEOUT_MS}ms`), GREP_TIMEOUT_MS);
+      signal?.addEventListener("abort", abort, { once: true });
+      worker.on("error", err => stop(`ERROR: grep worker: ${err.message}`));
+      worker.on("exit", () => stop("ERROR: grep worker exited unexpectedly"));
+      worker.on("message", reply => {
+        if (reply.error) stop(`ERROR: invalid regex: ${reply.error}`);
+        else pending?.(reply);
+      });
+      const request = data => new Promise(resolve => {
+        if (failure) return resolve(null);
+        pending = resolve;
+        worker.postMessage(data);
+      });
       let capped = false;
-      for await (const file of walkFiles(searchRoot)) {
-        if (nameRe && !nameRe.test(glob.includes("/") ? path.relative(searchRoot, file).split(path.sep).join("/") : path.basename(file))) continue;
-        let content;
-        try {
-          content = await fsReadFile(file, "utf8");
-        } catch {
-          continue;
-        }
-        if (content.includes("\u0000")) continue;
-        const rel = relPath(root, file);
-        const lines = content.split("\n");
-        for (let i = 0; i < lines.length; i++) {
-          if (re.test(lines[i])) {
-            if (buffer.push(`${rel}:${i + 1}:${lines[i].slice(0, 300)}`)) {
-              capped = true;
-              break;
-            }
+      try {
+        if (!await request({ init: true })) return failure;
+        for await (const file of walkFiles(searchRoot)) {
+          if (failure) break;
+          if (glob) {
+            const name = glob.includes("/") ? path.relative(searchRoot, file).split(path.sep).join("/") : path.basename(file);
+            const reply = await request({ name });
+            if (!reply) break;
+            if (!reply.include) continue;
           }
+          let content;
+          try {
+            content = await fsReadFile(file, "utf8");
+          } catch {
+            continue;
+          }
+          if (failure) break;
+          if (content.includes("\u0000")) continue;
+          const rel = relPath(root, file);
+          const lines = content.split("\n");
+          for (let start = 0; start < lines.length; start += 1024) {
+            const reply = await request({ lines: lines.slice(start, start + 1024) });
+            if (!reply) break;
+            for (const index of reply.matches) {
+              const i = start + index;
+              if (buffer.push(`${rel}:${i + 1}:${lines[i].slice(0, 300)}`)) {
+                capped = true;
+                break;
+              }
+            }
+            if (capped) break;
+          }
+          if (failure || capped) break;
         }
-        if (capped) break;
+        if (failure) return failure;
+        const results = buffer.finish();
+        if (!results.length) return "[no matches]";
+        const text = results.join("\n");
+        return clip(capped ? `${text}\n…[capped at ${max_results} matches]` : text);
+      } finally {
+        clearTimeout(timer);
+        signal?.removeEventListener("abort", abort);
+        stop();
+        await termination;
       }
-      const results = buffer.finish();
-      if (!results.length) return "[no matches]";
-      const text = results.join("\n");
-      return clip(capped ? `${text}\n…[capped at ${max_results} matches]` : text);
     },
   };
 }
@@ -410,6 +515,7 @@ export function globTool(root = process.cwd(), { resolvePath = defaultResolvePat
     },
     run: async ({ pattern, path: p = ".", max_results = 500 }) => {
       const searchRoot = resolvePath(root, p, { write: false });
+      if (resolvePath !== defaultResolvePath) checkPath(p, searchRoot);
       const re = globToRegExp(pattern);
       const buffer = makeResultBuffer({
         maxResults: max_results,

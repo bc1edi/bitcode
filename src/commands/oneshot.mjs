@@ -39,9 +39,7 @@ export async function oneShot({ target, system, tools, network, prompt, limits, 
     : buildHooks({ checkpoint });
   // One-shot mode has no approval UI: it may prepare payment proposals but
   // never approves a tool that moves value.
-  hooks.approve = (tc, tool) => (requiresPaymentApproval(tool)
-    ? false
-    : opts.permission ? mayAutoApprove({ tool, args: tc.args, permissions }) : true);
+  hooks.approve = (tc, tool) => !requiresPaymentApproval(tool) && mayAutoApprove({ tool, args: tc.args, permissions });
   // One-shot sessions do not expose /undo; avoid a potentially expensive
   // workspace snapshot before short-lived CI-style commands.
   hooks.onCheckpoint = persist;

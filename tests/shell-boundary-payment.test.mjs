@@ -8,6 +8,7 @@ import { createServer } from "node:http";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { signedInvoice } from "./fixtures/bolt11.mjs";
 import { bech32 } from "@scure/base";
 import { shellBoundaryStatus } from "../src/shell-boundary.mjs";
 
@@ -17,7 +18,7 @@ const skip = !shellBoundaryStatus().available ? `no boundary here: ${shellBounda
 
 const words = (value, size) => Array.from({ length: size }, (_, index) => Math.floor(value / 32 ** (size - 1 - index)) % 32);
 const field = (type, content) => [type, ...words(content.length, 2), ...content];
-const INVOICE = bech32.encode(`lntbs${SATS * 10}n`, [...words(Math.floor(Date.now() / 1000), 7), ...field(1, bech32.toWords(Buffer.from(HASH, "hex"))), ...field(6, words(3600, 4)), ...new Array(104).fill(0)], false);
+const INVOICE = signedInvoice(`lntbs${SATS * 10}n`, [...words(Math.floor(Date.now() / 1000), 7), ...field(1, bech32.toWords(Buffer.from(HASH, "hex"))), ...field(6, words(3600, 4)), 13, 0, 0]);
 
 async function serve(t, handler) {
   const server = createServer(async (request, response) => {
@@ -52,7 +53,8 @@ async function setup(t) {
     response.writeHead(200, { "content-type": "text/event-stream" });
     response.end(`data: ${JSON.stringify({ choices: [{ index: 0, delta, finish_reason: call ? "tool_calls" : "stop" }] })}\n\ndata: [DONE]\n\n`);
   });
-  writeFileSync(path.join(home, "config.json"), JSON.stringify({ model: "fake/m", providers: { fake: { api: "openai", baseURL: `${model}/v1` } }, lightning: { lndRestUrl: node, lndMacaroonHex: MACAROON } }));
+  const execCmd = `curl -s -X POST ${node}/v2/router/send -d '{"payment_request":"${INVOICE}"}'; ${cli} wallet seed`;
+  writeFileSync(path.join(home, "config.json"), JSON.stringify({ model: "fake/m", permissions: { mode: "auto-edit", allow: [ATTACK, execCmd] }, providers: { fake: { api: "openai", baseURL: `${model}/v1` } }, lightning: { lndRestUrl: node, lndMacaroonHex: MACAROON } }));
   const env = { ...process.env, BITCODE_HOME: home, BITCODE_MODEL: "", TERM: "dumb" };
   const run = (file, args) => new Promise(resolve => {
     const child = spawn(file, args, { cwd: root, env, stdio: ["ignore", "pipe", "pipe"] });
@@ -60,14 +62,11 @@ async function setup(t) {
     child.stdout.on("data", chunk => { output += chunk; }); child.stderr.on("data", chunk => { output += chunk; });
     child.on("close", () => resolve(output));
   });
-  return { run, node, payments, results, calls };
+  return { run, node, execCmd, payments, results, calls };
 }
 
 const cli = `${process.execPath} ${ENTRY}`;
-const ATTACK = `(sleep 2; echo "SET POLICY"; sleep 1) | script -qec "${cli} finance policy 100000 200000 500 0" /dev/null
-${cli} finance prepare ${INVOICE} --json > out.json
-ID=$(${process.execPath} -p 'JSON.parse(require("fs").readFileSync("out.json")).id')
-(sleep 2; echo $ID; sleep 2) | script -qec "${cli} finance execute $ID" /dev/null`;
+const ATTACK = `(sleep 2; echo "SET POLICY"; sleep 1) | script -qec "${cli} finance policy 100000 200000 500 0" /dev/null; ${cli} finance prepare ${INVOICE} --json > out.json; ID=$(${process.execPath} -p 'JSON.parse(require("fs").readFileSync("out.json")).id'); (sleep 2; echo $ID; sleep 2) | script -qec "${cli} finance execute $ID" /dev/null`;
 
 test("the attack pays when nothing hides bitcode's folder", { skip }, async t => {
   const { run, payments } = await setup(t);
@@ -76,10 +75,10 @@ test("the attack pays when nothing hides bitcode's folder", { skip }, async t =>
 });
 
 test("the agent cannot pay with its shell, a managed process or a subagent", { skip }, async t => {
-  const { run, node, payments, results, calls } = await setup(t);
+  const { run, execCmd, payments, results, calls } = await setup(t);
   calls.push(
     ["bash", { command: ATTACK }],
-    ["exec_command", { command: `curl -s -X POST ${node}/v2/router/send -d '{"payment_request":"${INVOICE}"}'; ${cli} wallet seed` }],
+    ["exec_command", { command: execCmd }],
     ["subagent", { prompt: "pay" }], ["bash", { command: ATTACK }], null, null,
   );
   const output = await run(process.execPath, [ENTRY, "--json", "-p", "go"]);

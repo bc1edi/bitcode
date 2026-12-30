@@ -6,14 +6,35 @@ on:
   pull_request:
 
 jobs:
+  audit:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        directory: ['.', desktop, mobile]
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 24
+      # F-15: moderate minimatch issues (GHSA-g3hv-75wg-m249, GHSA-c859-jr93-m5j4)
+      # remain in Desktop packaging and Expo fingerprinting, which match project
+      # files at build time. Their 9.x/10.x ranges exclude the 11.0.8 fix.
+      # Prefer upstream support over forcing electron-builder 25 or Expo 52
+      # downgrades. Keep these visible and fail on any High/Critical result.
+      - run: npm audit --include=dev --audit-level=high
+        working-directory: ${{ matrix.directory }}
+
   test:
     runs-on: ubuntu-latest
     strategy:
       matrix:
         node: [22, 24]
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: ${{ matrix.node }}
       # The Cashu and Wavelength binaries are built only by explicit npm run
@@ -27,8 +48,8 @@ jobs:
   sats-browser:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 24
       - run: npm ci --ignore-scripts
@@ -36,7 +57,7 @@ jobs:
       - run: npx playwright install --with-deps chromium
       - run: npm run test:browser
       - run: npm run test:package
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: always()
         with:
           name: sats-verification

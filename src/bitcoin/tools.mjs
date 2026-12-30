@@ -1,3 +1,4 @@
+import { assertTestNetwork, verifyEsplora } from "../finance/network-guard.mjs";
 // Bitcoin agent tools: chain, mempool, fees, full-node RPC, and the wallet.
 // Bound to the active network resolved from config.
 import { resolveNetwork } from "./network.mjs";
@@ -121,7 +122,11 @@ export function bitcoinTools(config, { root = process.cwd() } = {}) {
         properties: { hex: { type: "string" } },
         required: ["hex"],
       },
-      run: async ({ hex }) => `broadcast accepted · txid ${await api.broadcast(hex)}`,
+      run: async ({ hex }) => {
+        assertTestNetwork(ctx.name);
+        await verifyEsplora(api, ctx.name);
+        return `broadcast accepted · txid ${await api.broadcast(hex)}`;
+      },
     },
     {
       name: "bitcoin_rpc",

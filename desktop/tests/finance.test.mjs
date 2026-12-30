@@ -116,8 +116,8 @@ test('verified test Cashu mint prepares proposals with review fields and execute
 
   const base = mkdtempSync(path.join(tmpdir(), 'bitcode-fin-cashu-'));
   const oldBitcodeHome = process.env.BITCODE_HOME;
-  process.env.BITCODE_HOME = path.join(base, 'bitcode-home');
   const home = path.join(base, 'app-home');
+  process.env.BITCODE_HOME = home;
   const desktopDir = path.join(home, 'desktop');
   mkdirSync(desktopDir, { recursive: true });
   t.after(() => {
@@ -175,7 +175,7 @@ test('verified test Cashu mint prepares proposals with review fields and execute
   // Reconcile unknown Cashu melt through Desktop finance
   let meltQuoteStatus = 'PAID';
   const meltRails = createRails({
-    cashuWalletImpl: { balance: async () => 50_000, melt: async () => { throw new Error('network lost'); } },
+    cashuWalletImpl: { balance: async () => 50_000, melt: async (_inv, opts) => { opts?.onQuote?.('q_desk'); throw new Error('network lost'); } },
     mintImpl: {
       info: async () => ({ name: 'Test mint', nuts: { 5: {} } }),
       meltQuote: async () => ({ quote: 'q_desk', amount: 1000, fee_reserve: 10, expiry: Math.floor(Date.now() / 1000) + 600 }),
@@ -190,9 +190,10 @@ test('verified test Cashu mint prepares proposals with review fields and execute
   });
   await assert.rejects(fm.methods['finance.cashu.prepare']({ action: 'melt', invoice: 'bad' }), /invalid string length/);
   const { bech32 } = await import('@scure/base');
+  const { signedInvoice } = await import('../../tests/fixtures/bolt11.mjs');
   const intW = (v, l) => Array.from({ length: l }, (_, i) => Math.floor(v / 32 ** (l - 1 - i)) % 32);
   const tagW = (t2, w) => [t2, ...intW(w.length, 2), ...w];
-  const validInv = bech32.encode('lntb10u', [...intW(Math.floor(Date.now() / 1000), 7), ...tagW(1, bech32.toWords(Buffer.from('99'.repeat(32), 'hex'))), ...new Array(104).fill(0)], false);
+  const validInv = signedInvoice('lntb10u', [...intW(Math.floor(Date.now() / 1000), 7), ...tagW(1, bech32.toWords(Buffer.from('99'.repeat(32), 'hex'))), ...tagW(13, bech32.toWords(Buffer.from('desk melt')))]);
   const prepMelt = await fm.methods['finance.cashu.prepare']({ action: 'melt', invoice: validInv });
   await assert.rejects(fm.methods['finance.cashu.execute']({ proposalId: prepMelt.id, confirmedId: prepMelt.id }, 'ui:1'), /outcome unknown/);
   const recMelt = await fm.methods['finance.cashu.reconcile']({ proposalId: prepMelt.id });

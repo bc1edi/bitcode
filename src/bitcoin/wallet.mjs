@@ -7,7 +7,8 @@ import { bitcodeHome } from "../paths.mjs";
 //   - the seed is NEVER returned through agent tools (only the human CLI
 //     `bitcode wallet seed` can reveal it).
 // Keys live at ~/.bitcode/wallet.<net>.json (0600) or in BITCODE_MNEMONIC.
-import { readFileSync, writeFileSync, existsSync, mkdirSync, chmodSync } from "node:fs";
+import { closeSync, existsSync, fsyncSync, mkdirSync, openSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { randomBytes } from "node:crypto";
 import path from "node:path";
 import * as btc from "@scure/btc-signer";
 import { HDKey } from "@scure/bip32";
@@ -15,6 +16,7 @@ import * as bip39 from "@scure/bip39";
 import { wordlist } from "@scure/bip39/wordlists/english";
 import { hexToBytes, bytesToHex } from "@noble/hashes/utils";
 import { esplora } from "./esplora.mjs";
+import { verifyEsplora } from "../finance/network-guard.mjs";
 import { withChecksum } from "./descriptor.mjs";
 
 const DUST = 330n; // p2wpkh dust floor (sats)
@@ -27,13 +29,23 @@ export function wallet(ctx) {
   const file = path.join(dir, `wallet.${ctx.name}.json`);
   const api = esplora(ctx.esploraUrl);
 
+  // Atomic and private from the first byte: the temporary file is opened
+  // with 0600 (so the seed is never group/world readable, not even during
+  // the write), fsynced, closed and renamed over the wallet. A failure keeps
+  // the previous wallet intact and removes only the temp file we created.
   function persist(data) {
-    if (!existsSync(dir)) mkdirSync(dir, { recursive: true });
-    writeFileSync(file, JSON.stringify(data, null, 2));
+    if (!existsSync(dir)) mkdirSync(dir, { recursive: true, mode: 0o700 });
+    const tmp = path.join(dir, `.${path.basename(file)}.${process.pid}.${randomBytes(6).toString("hex")}.tmp`);
+    const fd = openSync(tmp, "wx", 0o600);
     try {
-      chmodSync(file, 0o600);
-    } catch {
-      /* best effort on non-POSIX */
+      try {
+        writeFileSync(fd, JSON.stringify(data, null, 2));
+        fsyncSync(fd);
+      } finally { closeSync(fd); }
+      renameSync(tmp, file);
+    } catch (err) {
+      try { rmSync(tmp, { force: true }); } catch { /* report the write error */ }
+      throw err;
     }
   }
 
@@ -219,9 +231,12 @@ export function wallet(ctx) {
 
     // Sign a PSBT locally with the seed and finalize. Optionally broadcast.
     async signPsbt({ psbt, broadcast = false, gap = 20 }) {
-      if (ctx.name === "mainnet" && broadcast && !ctx.allowMainnetSpend) {
-        throw new Error("mainnet broadcast disabled — set bitcoin.allowMainnetSpend=true to spend real BTC");
+      const network = ctx.name.replace(/^coinjoin\./, "");
+      const mainnet = ctx.coin === 0 || network === "mainnet";
+      if (mainnet && ctx.allowMainnetSpend !== true) {
+        throw new Error("mainnet signing disabled — set bitcoin.allowMainnetSpend=true to spend real BTC");
       }
+      if (broadcast && !mainnet) await verifyEsplora(api, network);
       const tx = btc.Transaction.fromPSBT(fromB64(psbt));
       const seen = new Set();
       for (const change of [0, 1]) {

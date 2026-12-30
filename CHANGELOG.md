@@ -2,6 +2,49 @@
 
 ## [Unreleased]
 
+### Security
+
+- A mainnet wallet can no longer be spent by accident: the direct payment tools
+  (`cashu_pay_request`, `taproot_asset_send`, `btc_broadcast`, `cj_wallet_drain`)
+  and `signPsbt` refuse mainnet even with `broadcast: false` until you opt in,
+  and every test-network payment checks its network before signing, broadcasting
+  or contacting an external service.
+- In one-shot `-p` mode, a shell permission set to `suggest` now refuses unlisted
+  commands instead of running them when nobody is there to confirm.
+- `web_fetch` no longer connects to private or link-local addresses, cloud
+  metadata endpoints, or redirects to them. Unlisted public sites require
+  approval, `-p` mode allows only allowlisted destinations, and `localOnly` mode
+  allows only allowlisted loopback destinations.
+- Cashu sends and melts require mints on your Desktop allowlist (normalizing
+  trailing dots); Cashu melts above your approved fee limit are blocked before
+  payment and verified against actual `fee_paid=` afterwards; interrupted melts
+  reconcile against the actual execution quote ID and stay `unknown` rather than
+  marking a paid melt `failed`; `checkPending` reconciles per-payment without
+  misclassifying unproven sends.
+- RGB transfers confirm the node's actual `amount_raw` on both MCP and direct
+  node paths (leaving missing amounts `unknown`) and validate invoice transport
+  endpoints through the shared SSRF guard.
+- File tools (`read_file`, `grep`, `glob`, `write_file`, `edit_file`), `@file`
+  mentions and the shell boundary share one sensitive-path denylist blocking
+  `.env*` (while allowing `.env.example`, `.env.sample`, `.env.template`),
+  `.ssh`, `.aws`, `.gnupg` and `.git-credentials`, including through symlinks.
+- Bitcoin wallet files are written atomically with `0700`/`0600` permissions so
+  interrupted writes preserve the previous wallet, and Windows finance storage
+  skips POSIX directory `fsync`.
+- BOLT11 invoices with a tampered, truncated or all-zero signature are refused,
+  and secret formats (mnemonics, macaroons, JWTs, query tokens, labeled secrets)
+  are redacted from tool results without altering Bitcoin addresses, invoices or
+  txids.
+- `grep` runs regex matching inside a bounded worker thread with pattern-length
+  and timeout limits so backtracking patterns cannot freeze the main thread.
+- Desktop `networkFetch` stops streaming at 256 KiB or on timeout/cancellation,
+  and the Desktop update button verifies release signatures with hardcoded
+  repository and key trust that renderer parameters cannot override.
+- Upgraded Electron to `44.13.4` and vulnerable Desktop/Mobile packages (0
+  Critical and 0 High `npm audit` findings across root, desktop and mobile),
+  added CI `npm audit --audit-level=high`, and pinned GitHub Actions workflows
+  to commit SHAs.
+
 ### Desktop
 
 - Messages sent while a run is active wait in a queue that survives a restart. The

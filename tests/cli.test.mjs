@@ -95,6 +95,23 @@ test("CLI one-shot Responses executes a real file tool, saves and resumes the tr
   assert.equal(saved.messages.at(-1).content, "done");
 });
 
+for (const [mode, allowed] of [["suggest", false], ["auto-edit", true]]) {
+  test(`CLI one-shot honors configured ${mode} shell permissions without --permission`, async t => {
+    const cwd = mkdtempSync(path.join(os.tmpdir(), "bc-shell-cwd-"));
+    const home = mkdtempSync(path.join(os.tmpdir(), "bc-shell-home-"));
+    const command = "echo shell-check";
+    const permissions = { mode, allow: allowed ? [command] : [] };
+    const { url } = await modelServer(t, (_r, round) => round === 1 ? [{
+      type: "function_call", id: "fc_1", call_id: "c1", name: "bash", arguments: JSON.stringify({ command }),
+    }] : answer("done"));
+    writeFileSync(path.join(home, "config.json"), JSON.stringify({ model: "mock/m", permissions, providers: { mock: { api: "responses", baseURL: url } } }));
+    const { stdout } = await run(process.execPath, [entry, "--cwd", cwd, "--json", "-p", "check shell"], {
+      env: { ...process.env, BITCODE_HOME: home, BITCODE_MODEL: "" }, timeout: 10000,
+    });
+    assert.match(JSON.parse(stdout).events[0].result, allowed ? /shell-check/ : /denied/);
+  });
+}
+
 test("CLI one-shot refuses financial tool execution and returns rejection to the model", async t => {
   const home = mkdtempSync(path.join(os.tmpdir(), "bc-money-"));
   const { url, requests } = await modelServer(t, (_r, round) => round === 1 ? [{ type: "function_call", id: "fc_1", call_id: "c1", name: "btc_broadcast", arguments: '{"hex":"00"}' }] : answer("approval required"));
@@ -182,7 +199,7 @@ test("CLI SIGINT cancels a running shell and saves a paired result", async t => 
     setTimeout(() => child.kill("SIGINT"), 100);
     return [{ type: "function_call", id: "fc", call_id: "c", name: "bash", arguments: '{"command":"sleep 30"}' }];
   });
-  writeFileSync(path.join(home, "config.json"), JSON.stringify({ model: "mock/m", providers: { mock: { api: "responses", baseURL: url } } }));
+  writeFileSync(path.join(home, "config.json"), JSON.stringify({ model: "mock/m", permissions: { mode: "auto-edit", allow: ["sleep 30"] }, providers: { mock: { api: "responses", baseURL: url } } }));
   const result = await new Promise(resolve => {
     child = execFile(process.execPath, [entry, "--json", "-p", "wait"], { env: { ...process.env, BITCODE_HOME: home, BITCODE_MODEL: "" }, timeout: 5000 }, (error, stdout) => resolve({ error, stdout }));
   });
