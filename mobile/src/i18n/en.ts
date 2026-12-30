@@ -124,6 +124,7 @@ export const en: Record<TextKey, string> = {
   showLines: 'Show all lines ({n})',
   run_queued: 'Queued on the computer',
   run_running: 'bitcode is working',
+  run_runningWith: 'bitcode is working with @{sat}',
   run_awaitingBody: 'Waiting: {list}. Approve or deny in Desktop.',
   run_stop: 'Stop',
   run_stopping: 'Stopping…',

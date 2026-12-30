@@ -9,6 +9,7 @@ import { CopyButton } from '../../ui/CopyButton';
 import { Icon } from '../../ui/Icon';
 import { BlockView } from '../../ui/markdown/BlockView';
 import { Problem } from '../../ui/Problem';
+import { SatTagText } from '../../ui/SatTags';
 import { Text } from '../../ui/Text';
 import { useTheme } from '../../ui/theme';
 import { radii, space } from '../../ui/tokens.ts';
@@ -86,7 +87,7 @@ function Bubble({ text, isQueued = false }: { text: string; isQueued?: boolean }
   return (
     <View style={[styles.bubble, { backgroundColor: isQueued ? theme.raised : theme.fill }]}>
       <Text selectable accessibilityLabel={`${t('you')}: ${visible}`} numberOfLines={isShortened ? LONG_LINES : undefined}>
-        {visible}
+        <SatTagText text={visible} />
       </Text>
       {isLong ? <Button variant="text" label={t(isExpanded ? 'showLess' : 'showAll')} onPress={() => setExpanded(!isExpanded)} style={styles.more} /> : null}
     </View>

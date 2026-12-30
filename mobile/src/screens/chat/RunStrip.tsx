@@ -37,12 +37,12 @@ export function RunStrip({ chat, isConnected, isBrief }: RunStripProps) {
     setStoppingRun(null);
     setProblem(failureText(t, result.failure));
   };
-  const title = t(TITLES[chat.state] ?? 'run_running');
+  const title = chat.state === 'running' && chat.sat ? t('run_runningWith', { sat: chat.sat }) : t(TITLES[chat.state] ?? 'run_running');
   const stopLabel = t(isStopping ? 'run_stopping' : 'run_stop');
   if (isBrief) {
     return (
       <View style={[styles.strip, styles.brief, isWaiting && { backgroundColor: theme.accentSoft }]}>
-        <StateDot state={chat.state} />
+        <StateDot state={chat.state} sat={chat.sat} />
         <View style={styles.texts}>
           {problem ? null : (
             <Text variant="small" numberOfLines={1}>
@@ -74,7 +74,7 @@ export function RunStrip({ chat, isConnected, isBrief }: RunStripProps) {
   return (
     <View style={[styles.strip, fontScale >= STACK_FROM && styles.stacked]}>
       <View style={[styles.state, fontScale < STACK_FROM && styles.fill]}>
-        <StateDot state={chat.state} />
+        <StateDot state={chat.state} sat={chat.sat} />
         <View style={styles.texts}>
           <Text variant="small">{title}</Text>
           <Problem text={problem} />

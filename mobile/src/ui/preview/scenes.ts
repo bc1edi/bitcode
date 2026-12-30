@@ -73,6 +73,7 @@ export const scenes = define({
   queueUnknown: stopped('outcome_unknown'),
   queueRefused: stopped('refused'),
   chatSat: { screen: 'chat', state: { openChat: open({ chat: { ...chat, sat: 'script', model: models.models[0]!.id } }) } },
+  chatTags: { screen: 'chat', state: { openChat: open({ chat: { ...chats[0]!, sat: 'hash', shared: true }, messages: [{ role: 'user', text: '@node guarda i blocchi, poi @script, `@hash` e @merkle.', truncated: false }, { role: 'assistant', text: 'Fatto. **@hash** controlla e @script corregge.', truncated: false }] }) } },
   newChat: { screen: 'newChat', state: {} },
   newChatOffline: { screen: 'newChat', state: { link: offline } },
   newChatEmpty: { screen: 'newChat', state: { projects: [] } },

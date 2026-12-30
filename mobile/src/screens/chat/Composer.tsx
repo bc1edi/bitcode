@@ -9,6 +9,7 @@ import { failureText, useText } from '../../i18n';
 import { IconButton, TOUCH } from '../../ui/Button';
 import { useKeyboardVisible } from '../../ui/motion';
 import { Problem } from '../../ui/Problem';
+import { SatTagText } from '../../ui/SatTags';
 import { Text, textStyles } from '../../ui/Text';
 import { useTheme } from '../../ui/theme';
 import { radii, space } from '../../ui/tokens.ts';
@@ -77,7 +78,7 @@ export function Composer({ chat, queueLength, isConnected, isHeld, onSent }: Com
         <TextInput
           multiline
           underlineColorAndroid="transparent"
-          value={text}
+          value={chat.shared ? undefined : text}
           onChangeText={(next) => {
             actions.setDraft(chat.chatId, next);
             setFailed(null);
@@ -90,7 +91,9 @@ export function Composer({ chat, queueLength, isConnected, isHeld, onSent }: Com
           selectionColor={theme.accent}
           cursorColor={theme.accent}
           style={[textStyles.body, styles.input, { color: theme.text, maxHeight }]}
-        />
+        >
+          {chat.shared ? <SatTagText text={text} /> : null}
+        </TextInput>
         <View style={styles.send}>
           <IconButton icon="send" filled="accent" label={t(willQueue ? 'composer_queue' : 'composer_send')} disabled={!text.trim() || hint !== null || isHeld} onPress={() => void send()} />
         </View>

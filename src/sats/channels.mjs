@@ -19,27 +19,30 @@ const satName = id => id[0].toUpperCase() + id.slice(1);
 /** A chat an older Desktop left without a Sat is a normal chat again. */
 export const isSharedChannel = chat => chat.shared === true && SAT_IDS.includes(chat.satId);
 
-function withoutCode(text) {
+// Something as long stays in place of the code: positions hold, and text touching it does not become a mention.
+const hidden = text => '\0'.repeat(text.length);
+
+function withHiddenCode(text) {
   let fence = null;
-  const prose = text.split('\n').filter(line => {
+  const lines = text.split('\n').map(line => {
     if (fence) {
       const mark = line.trim();
       if (mark.length >= fence.length && mark === fence[0].repeat(mark.length)) fence = null;
-      return false;
+      return hidden(line);
     }
     fence = FENCE.exec(line)?.[1] ?? null;
-    return !fence && !INDENTED_CODE.test(line) && !ATTACHMENT.test(line);
+    return fence || INDENTED_CODE.test(line) || ATTACHMENT.test(line) ? hidden(line) : line;
   });
-  // Something stays in place of the code, so that text touching it does not become a mention.
-  return prose.join('\n').replace(INLINE_CODE, '`');
+  return lines.join('\n').replace(INLINE_CODE, hidden);
 }
+
+/** Every Sat named with @ outside code, with its place in the text. */
+export const satMentions = text =>
+  [...withHiddenCode(text).matchAll(MENTION)].map(({ 0: tag, 1: name, index }) => ({ name, satId: name.toLowerCase(), start: index, end: index + tag.length }));
 
 /** The Sat a message is addressed to, or null. isFile tells whether the project has a file with that exact name. */
 export function mentionedSat(text, { isFile = () => false } = {}) {
-  for (const [, name] of withoutCode(withoutSkillBlocks(text)).matchAll(MENTION)) {
-    if (!isFile(name)) return name.toLowerCase();
-  }
-  return null;
+  return satMentions(withoutSkillBlocks(text)).find(({ name }) => !isFile(name))?.satId ?? null;
 }
 
 /** The Sat that handed the turn over just before this user message, or null. */

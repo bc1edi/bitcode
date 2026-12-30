@@ -14,6 +14,7 @@ import { openDiff } from './editor.js';
 import { openMenu } from './menu.js';
 import { goHome, renderShell, renderTopbar } from './shell.js';
 import { renderSidebar } from './sidebar.js';
+import { tagField } from './sat-tags.js';
 import { MODES, S, SATS, unattendedBlocked } from './state.js';
 import { fit } from './terminal.js';
 import { renderThread, setShared, showSatInfo } from './thread.js';
@@ -84,7 +85,7 @@ export function renderComposer() {
   const menuEl = h('div', { class: 'cmdmenu', role: 'listbox', hidden: true });
   const input = h('textarea', { id: 'prompt', rows: 2, placeholder: S.planMode ? t('modeHintPlan') : s ? t('placeholder') : t('placeholderNew'), 'aria-label': t('placeholder'), 'aria-autocomplete': 'list',
     onPaste: e => { const files = [...(e.clipboardData?.files || [])]; if (!files.length || !S.projectId) return; e.preventDefault(); const dt = new DataTransfer(); for (const f of files) dt.items.add(f.name === 'image.png' ? new File([f], `immagine-${new Date().toTimeString().slice(0, 8).replace(/:/g, '')}.png`, { type: f.type }) : f); importDropped(dt); },
-    onInput: e => { S.draft = e.target.value; e.target.style.height = 'auto'; e.target.style.height = `${Math.min(240, e.target.scrollHeight)}px`; updateMenu(); drawSuggestions(); },
+    onInput: e => { S.draft = e.target.value; e.target.style.height = 'auto'; e.target.style.height = `${Math.min(240, e.target.scrollHeight)}px`; tags.paint(); updateMenu(); drawSuggestions(); },
     onKeydown: e => {
       if (S.menu.items.length) {
         if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); S.menu.index = (S.menu.index + (e.key === 'ArrowDown' ? 1 : -1) + S.menu.items.length) % S.menu.items.length; drawMenu(); return; }
@@ -97,6 +98,8 @@ export function renderComposer() {
       if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); submit(); }
     } });
   input.value = S.draft;
+  const tags = tagField(input, { isShared: !!(s ? s.shared : S.newShared) });
+  tags.paint();
   function updateMenu() {
     const v = input.value, at = /(^|\s)@([^\s@]*)$/.exec(v.slice(0, input.selectionStart ?? v.length));
     if (at && S.projectId) {
@@ -123,11 +126,11 @@ export function renderComposer() {
   function pick(c, submitNow) {
     if (c.file || c.snippet || c.skill !== undefined) {
       const end = input.selectionStart ?? input.value.length, start = end - c.at.length - 1, insert = c.file ? `@${c.name} ` : c.snippet ?? `$${c.name} `;
-      input.value = `${input.value.slice(0, start)}${insert}${input.value.slice(end)}`; S.draft = input.value; S.menu.items = []; drawMenu(); input.focus();
+      input.value = `${input.value.slice(0, start)}${insert}${input.value.slice(end)}`; S.draft = input.value; tags.paint(); S.menu.items = []; drawMenu(); input.focus();
       const pos = start + insert.length; input.setSelectionRange(pos, pos); return;
     }
     if (c.scope === 'cli') { toast(`/${c.name}: ${t('cliOnlyLong')}`, true); return; }
-    input.value = c.args ? `/${c.name} ` : `/${c.name}`; S.draft = input.value; S.menu.items = []; drawMenu(); input.focus();
+    input.value = c.args ? `/${c.name} ` : `/${c.name}`; S.draft = input.value; tags.paint(); S.menu.items = []; drawMenu(); input.focus();
     if (submitNow && !c.args) submit();
   }
   const submit = guard(async () => {
@@ -135,7 +138,7 @@ export function renderComposer() {
     const typed = input.value;
     let text = typed.trim(); if (!text && !S.attachments.length) return; if (!text) text = t('attachDefault');
     const [cmdName] = text.slice(1).split(/\s+/);
-    if (text.startsWith('/') && UI_COMMANDS[cmdName]) { S.draft = ''; input.value = ''; S.menu.items = []; drawMenu(); return UI_COMMANDS[cmdName](); }
+    if (text.startsWith('/') && UI_COMMANDS[cmdName]) { S.draft = ''; input.value = ''; tags.paint(); S.menu.items = []; drawMenu(); return UI_COMMANDS[cmdName](); }
     isSubmitting = true;
     try { await send(text, typed); } finally { isSubmitting = false; }
   });
@@ -195,7 +198,7 @@ export function renderComposer() {
     const r = await api('session.compact', { sessionId: s.sessionId }); if (!r.compacted) return toast(t('wb_compactNothing'));
     S.session = await api('session.open', { sessionId: s.sessionId }); renderThread(); renderComposer(); toast(t('wb_compacted'));
   }) }, `≈ ${ctxTokens.toLocaleString()} ${t('tokens')}`) : null;
-  fill(el, h('div', { class: 'composer' }, menuEl, queueStrip, h('div', { id: 'suggestions', class: 'suggestions', role: 'group', 'aria-label': t('ps_label'), hidden: true }), attachmentChips(), input,
+  fill(el, h('div', { class: 'composer' }, menuEl, queueStrip, h('div', { id: 'suggestions', class: 'suggestions', role: 'group', 'aria-label': t('ps_label'), hidden: true }), attachmentChips(), tags.field,
     h('div', { class: 'bar' },
       h('button', { type: 'button', class: 'attachbtn', title: `${t('attachL')} · ${t('wb_goal')} · ${t('wb_multirun')}`, 'aria-label': t('attachL'), disabled: !!run, onClick: plusMenu }, icon('plus', { size: 16 })),
       planToggle, agentChip, modeChip,

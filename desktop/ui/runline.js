@@ -1,5 +1,5 @@
 // The live work line under a running chat.
-import { logo, sat } from './marks.js';
+import { logo, sat, SAT_META } from './marks.js';
 import { workText, word } from '../../src/work-meter.mjs';
 import { $, h, satName, wlang } from './dom.js';
 import { S, SATS } from './state.js';
@@ -15,7 +15,7 @@ export const workingSat = sessionId => SATS.find(x => !['idle', 'happy', 'concer
 export function runLine(run) {
   const waiting = S.pending.some(a => a.sessionId === run.sessionId), id = workingSat(run.sessionId);
   const mark = id ? sat(id, { size: 18, state: waiting ? 'waiting' : 'thinking' }) : logo({ size: 14 });
-  const el = h('div', { class: 'runline', 'data-run': run.runId, 'data-key': `${id}|${waiting}` }, mark, h('b', {}, id ? satName(id) : 'bitcode'), h('span', { class: 'rl-phrase' }), h('span', { class: 'rl-datum num' }));
+  const el = h('div', { class: 'runline', 'data-run': run.runId, 'data-key': `${id}|${waiting}`, style: id && !waiting ? `--sat: ${SAT_META[id].color}` : null }, mark, h('b', {}, id ? satName(id) : 'bitcode'), h('span', { class: 'rl-phrase' }), h('span', { class: 'rl-datum num' }));
   fillRunLine(el, run, waiting);
   return el;
 }
