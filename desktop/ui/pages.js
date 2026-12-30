@@ -27,6 +27,23 @@ export const openRunError = guard(async runId => {
     h('div', { class: 'row' }, h('button', { class: 'btn primary', onClick: e => copyText(details.fixPrompt, e.currentTarget) }, t('copyFixPrompt'))));
   removeAfterClose(dialog); document.body.append(dialog); dialog.showModal();
 });
+function saveTextFile(name, text) {
+  const url = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
+  h('a', { href: url, download: name }).click();
+  setTimeout(() => URL.revokeObjectURL(url), 60_000);
+}
+const openDiagnostics = guard(async () => {
+  const bundle = await api('diagnostics.export'), text = JSON.stringify(bundle, null, 2);
+  const name = `bitcode-diagnostics-${bundle.generatedAt.replace(/[:.]/g, '-')}.json`;
+  const dialog = h('dialog', { class: 'sat-info run-error diagnostics-export', 'aria-label': t('diagnosticsExport') },
+    h('div', { class: 'row' }, h('h2', {}, t('diagnosticsExport')), closeButton(h, t('close'))),
+    h('p', {}, t('diagnosticsExportHelp')),
+    h('textarea', { class: 'fix-prompt num', readonly: true, rows: 16, 'aria-label': t('diagnostics') }, text),
+    h('div', { class: 'row' },
+      h('button', { class: 'btn primary', onClick: () => saveTextFile(name, `${text}\n`) }, t('diagnosticsSave')),
+      h('button', { class: 'btn', onClick: e => copyText(text, e.currentTarget) }, t('copyL'))));
+  removeAfterClose(dialog); document.body.append(dialog); dialog.showModal();
+});
 export function activityPage() {
   const runs = [...S.runs.values()].sort((a, b) => b.startedAt - a.startedAt);
   const projectName = id => S.projects.find(p => p.projectId === id)?.name || id;
@@ -131,7 +148,7 @@ export function settingsPage() {
     h('h3', { class: 'libh' }, t('wb_agents')), libList(lib?.agents.map(a => [a.name, a.description, a.source]), lib ? t('none') : '…'),
     h('h3', { class: 'libh' }, t('wb_commands')), libList(S.commands.filter(c => c.custom).map(c => [`/${c.name}`, c.hint]), t('wb_noCustomCommands')),
     h('h3', { class: 'libh' }, 'Skill'), libList(lib?.skills.map(x => [x.name, x.description, x.file]), S.projectId ? t('none') : t('wb_openProjectFirst')),
-    h('h3', { class: 'libh' }, 'MCP'), libList(lib?.mcp.map(x => [x.name, x.command, x.enabled ? '' : 'off']), t('none')),
+    h('h3', { class: 'libh' }, 'MCP'), libList(lib?.mcp.map(x => [x.name, x.command, x.enabled ? x.warnings.map(({ code }) => t(`mcpWarn_${code}`)).join(' ') : 'off']), t('none')),
     h('div', { class: 'section' }, t('historyL')),
     h('div', { class: 'form' },
       h('label', {}, t('deleteAllHistory')), h('span', {}, h('button', { class: 'btn sm danger', disabled: !S.sessions.length, onClick: () => burnDialog() }, t('deleteAllBtn')))),
@@ -139,7 +156,8 @@ export function settingsPage() {
     h('div', { class: 'form' },
       h('label', {}, 'Sandbox'), h('span', {}, h('span', { class: `chip ${S.status?.sandbox.available ? 'ok' : 'err'}` }, S.status?.sandbox.available ? t('sandboxOk') : `${t('sandboxMissing')} ${S.status?.sandbox.detail || ''}`)),
       h('label', {}, t('dataDir')), h('span', { class: 'num' }, info?.home || ''),
-      h('label', {}, 'Version'), h('span', { class: 'num' }, info?.version || '')));
+      h('label', {}, 'Version'), h('span', { class: 'num' }, info?.version || ''),
+      h('label', {}, t('diagnosticsExport')), h('span', {}, h('button', { class: 'btn sm', onClick: openDiagnostics }, t('diagnosticsReview')))));
   return settingsShell(page);
 }
 // Settings navigation and search work on the rendered page: every section heading becomes a link, and the

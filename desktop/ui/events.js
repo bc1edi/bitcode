@@ -3,10 +3,11 @@ import { t, errorText } from './i18n.js';
 import { sat } from './marks.js';
 import { closingText, actionText } from '../../src/work-meter.mjs';
 import { finView, wb, nodeView } from './app.js';
-import { note, renderComposer, sendQueued } from './composer.js';
+import { note, renderComposer } from './composer.js';
 import { loadSessions, openSession, refreshGit } from './data.js';
 import { $, api, toast, wlang } from './dom.js';
 import { reload } from './editor.js';
+import { forgetRequest } from './kit/agent.js';
 import { renderPanel } from './panel.js';
 import { liveChars, runSnapshot, workOf } from './runline.js';
 import { renderCenter, renderShell, renderTopbar } from './shell.js';
@@ -19,7 +20,7 @@ import { renderThread } from './thread.js';
 // ---------- events from main ----------
 window.bitcode.subscribe(({ channel, payload }) => {
   if (channel === 'approval') {
-    S.pending = S.pending.filter(a => a.id !== payload.id); if (payload.status === 'pending') S.pending.push(payload);
+    S.pending = S.pending.filter(a => a.id !== payload.id); if (payload.status === 'pending') S.pending.push(payload); else forgetRequest(payload.id);
     renderSidebar(); if (S.view === 'chat') renderThread(); else if (S.view === 'activity') renderCenter();
   } else if (channel === 'run') {
     S.runs.set(payload.runId, payload);
@@ -32,10 +33,16 @@ window.bitcode.subscribe(({ channel, payload }) => {
       if (payload.error && payload.sessionId === S.sessionId) toast(errorText({ code: payload.errorCode, message: payload.error }), true);
       if (payload.worktree) api('worktree.list').then(w => { S.worktrees = w; });
       if (payload.sessionId === S.sessionId) for (const s of SATS) S.sats[s] = { st: 'idle' };
-      if (payload.state === 'success') sendQueued(payload.sessionId);
       if (wb.multirunChanged(payload.sessionId) && S.view === 'multirun') renderCenter();
     }
     renderSidebar(); if (S.view === 'chat') { renderThread(); renderComposer(); renderTopbar(); } else if (S.view === 'activity') renderCenter();
+  } else if (channel === 'queue') {
+    S.queue.set(payload.sessionId, payload);
+    if (payload.sessionId === S.sessionId && S.view === 'chat') {
+      const typing = document.activeElement?.id === 'prompt';
+      renderComposer();
+      if (typing) $('prompt')?.focus();
+    }
   } else if (channel === 'session' && payload.type === 'created') { loadSessions().then(renderSidebar);
   } else if (channel === 'session' && payload.type === 'updated') {
     loadSessions().then(renderSidebar);

@@ -12,7 +12,7 @@ import { satEvents } from '../../../src/sat-events.mjs';
 import { atomicJSON, fail, loadJSON } from '../primitives.mjs';
 import { runError, buildFixPrompt } from '../run-errors.mjs';
 import * as G from '../git.mjs';
-import { BUILTIN_COMMANDS, DESKTOP_TOOLS, FIRST_MESSAGE_NAME_LENGTH, FINANCIAL_NAMESPACES, PLAN_SYSTEM, PROFILES, SATS } from './constants.mjs';
+import { BUILTIN_COMMANDS, DESKTOP_TOOLS, FIRST_MESSAGE_NAME_LENGTH, FINANCIAL_NAMESPACES, HUMAN, PLAN_SYSTEM, PROFILES, SATS } from './constants.mjs';
 
 /** Create the runs, worker dispatch, slash commands, schedules, and usage-ledger controller area. */
 export function createRuns(ctx) {
@@ -74,7 +74,44 @@ export function createRuns(ctx) {
     emit('run', publicRun(r));
     // A partial answer that was never saved must disappear from the phone at its next read.
     if (r.endedAt && r.partial) ctx.chatSignal({ type: 'messages', chatId: r.sessionId });
+    if (r.endedAt) settleQueue(r.sessionId, r.state);
   };
+
+  // ---- queued messages: one dispatch at a time per chat, through the same checks as a typed message ----
+  const logQueueError = (sessionId, e) => {
+    try { log({ kind: 'queue', sessionId, status: 'error', error: redactor.text(e.message) }); }
+    catch { /* a full disk refuses the log too */ }
+  };
+  // Deferred, so a run that just ended has released its worker and leases first.
+  const dispatchQueued = sessionId => setImmediate(() => sendNextQueued(sessionId).catch(e => logQueueError(sessionId, e)));
+  function settleQueue(sessionId, outcome) {
+    try { if (ctx.messageQueue?.runEnded(sessionId, outcome)) dispatchQueued(sessionId); }
+    catch (e) { logQueueError(sessionId, e); }
+  }
+  async function sendNextQueued(sessionId) {
+    const s = sessions.get(sessionId);
+    if (!s || ctx.sessionMeta(s).active) return;
+    const item = ctx.messageQueue.takeNext(sessionId);
+    if (!item) return;
+    try {
+      // At startup the local model may not be detected yet.
+      if (!ctx.configOverride && !s.model && !ctx.defaultSpec()) await ctx.refreshAutoLocal();
+      if (projects.has(s.projectId)) ctx.loadMessages(s);
+      await startRun({ sessionId, prompt: item.text, queueId: item.id });
+    } catch (e) {
+      ctx.messageQueue.requeue(sessionId, item.id);
+      // BUSY: the active run dispatches the queue again when it ends.
+      if (e.code !== 'BUSY') ctx.messageQueue.pause(sessionId, 'start_failed', { code: e.code || 'INTERNAL', message: redactor.text(e.message) });
+      return;
+    }
+    ctx.messageQueue.ack(sessionId, item.id);
+  }
+  function enqueueMessage(sessionId, text) {
+    const running = ctx.sessionMeta(session(sessionId)).active;
+    const snapshot = ctx.messageQueue.enqueue(sessionId, text, { running });
+    dispatchQueued(sessionId);
+    return snapshot;
+  }
 
   // The agent's own checklist: display-only state, kept on the chat so it survives reopening.
   function updateTodo(r, { items }) {
@@ -151,7 +188,7 @@ export function createRuns(ctx) {
   }
 
   // ---- runs (§8, §9) ----
-  async function startRun({ sessionId, prompt, agent, kind = 'chat', readOnly = false, systemExtra = '', fromDevice = false, isActive }) {
+  async function startRun({ sessionId, prompt, agent, kind = 'chat', readOnly = false, systemExtra = '', fromDevice = false, isActive, queueId }) {
     const s = session(sessionId), p = project(s.projectId);
     agent ??= kind === 'plan' ? undefined : s.satId;
     // Checked again after the asynchronous preparation, in the same synchronous step that registers the run.
@@ -161,6 +198,7 @@ export function createRuns(ctx) {
       if (fromDevice && s.archived) throw fail('NOT_FOUND', 'Unknown session');
       if (fromDevice && s.mode === 'unattended') throw fail('CHAT_READ_ONLY', 'Unattended chats are read-only on a phone');
       if ([...runs.values()].some(r => r.sessionId === sessionId && !r.endedAt)) throw fail('BUSY', 'A run is already active in this session');
+      if (!queueId && ctx.messageQueue?.isDispatching(sessionId)) throw fail('BUSY', 'A queued message is starting in this session');
     };
     assertStartable();
     if (!sandbox.available) throw fail('SANDBOX_UNAVAILABLE', sandbox.detail || 'bubblewrap is required');
@@ -191,11 +229,14 @@ export function createRuns(ctx) {
     const named = s.namePending;
     try {
       if (named) { s.name = ctx.chatName(prompt.replace(/\s+/g, ' ').trim(), FIRST_MESSAGE_NAME_LENGTH); delete s.namePending; }
-      s.messages = [...(s.messages || []), { role: 'user', content: prompt }]; s.updatedAt = now(); ctx.persistSession(s);
+      // The queue id is saved in the same write as the message, so a restart never sends it twice.
+      s.messages = [...(s.messages || []), { role: 'user', content: prompt, ...(queueId ? { queueId } : {}) }]; s.updatedAt = now(); ctx.persistSession(s);
     } catch (e) {
       runs.delete(r.runId); Object.assign(s, unsaved);
       throw Object.assign(e, { phase: 'save' });
     }
+    try { ctx.messageQueue?.runStarted(sessionId); }
+    catch (e) { logQueueError(sessionId, e); }
     if (named) emit('session', { sessionId, type: 'created', data: ctx.sessionMeta(s) });
     sessionEvent(sessionId, 'messages', { messages: ctx.transcript(s.messages) });
     emit('run', publicRun(r));
@@ -355,8 +396,20 @@ export function createRuns(ctx) {
     'chat.submit': async ({ sessionId, text, agent }, origin) => {
       if (typeof text !== 'string' || !text.trim()) throw fail('INVALID_PARAMS', 'Empty message');
       if (text.trim().startsWith('/')) return { command: true, result: await command(origin, { sessionId, text }) };
+      // A message typed while others wait joins the end of the line.
+      if (HUMAN.test(origin || '') && ctx.messageQueue?.has(sessionId)) return { command: false, queued: enqueueMessage(sessionId, text) };
       ctx.loadMessages(session(sessionId)); return { command: false, run: await startRun({ sessionId, prompt: text, agent }) };
     },
+    'chat.enqueue': ({ sessionId, text }) => enqueueMessage(sessionId, text),
+    'queue.get': ({ sessionId }) => { session(sessionId); return ctx.messageQueue.snapshot(sessionId); },
+    'queue.pause': ({ sessionId }) => { session(sessionId); return ctx.messageQueue.pause(sessionId); },
+    'queue.resume': ({ sessionId }) => {
+      session(sessionId);
+      const snapshot = ctx.messageQueue.resume(sessionId);
+      dispatchQueued(sessionId);
+      return snapshot;
+    },
+    'queue.cancel': ({ sessionId, itemId }) => { session(sessionId); return ctx.messageQueue.cancel(sessionId, itemId); },
     'run.list': () => [...runs.values()].map(publicRun).sort((a, b) => b.startedAt - a.startedAt),
     'run.diagnostics': ({ runId }) => {
       const r = run(runId);
@@ -375,6 +428,12 @@ export function createRuns(ctx) {
     'schedule.runNow': ({ id }) => runSchedule(schedules.get(id) || (() => { throw fail('NOT_FOUND'); })()),
     'usage.stats': params => usageStats({ days: [0, 1, 7, 30, 90].includes(params.days) ? params.days : 7, projectId: params.projectId }),
   };
+
+  const isSaved = (sessionId, queueId) => {
+    const s = sessions.get(sessionId);
+    return !!s && projects.has(s.projectId) && ctx.loadMessages(s).some(m => m.queueId === queueId);
+  };
+  for (const sessionId of ctx.messageQueue?.recover(isSaved) ?? []) dispatchQueued(sessionId);
 
   return { publicRun, setState, startRun, cancelRun, tickSchedules, methods };
 }

@@ -38,9 +38,11 @@ export function listText(title, items, { name = (x) => x.name, detail = (x) => x
   return [t.label(title), ...items.map((x) => `  ${t.accent(String(name(x)).padEnd(width))}${t.muted(detail(x))}`)].join("\n");
 }
 
+export const mcpWarningLines = (server) => (server.warnings || []).map(({ code, message }) => `    ${t.accent(code)} ${t.muted(message)}`);
+
 export function mcpText(servers) {
   if (!servers.length) return `${t.label("MCP servers")}\n  ${t.faint("none configured")}`;
-  return [t.label("MCP servers"), ...servers.map((s) => `  ${s.ok ? t.ok("●") : t.danger("●")} ${t.body(s.name)}  ${t.faint(s.ok ? `${s.tools} tools` : s.error || "")}`)].join("\n");
+  return [t.label("MCP servers"), ...servers.flatMap((s) => [`  ${s.ok ? t.ok("●") : t.danger("●")} ${t.body(s.name)}  ${t.faint(s.ok ? `${s.tools} tools` : s.error || "")}`, ...mcpWarningLines(s)])].join("\n");
 }
 
 export function satInfoText(sat) {

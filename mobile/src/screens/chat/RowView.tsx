@@ -14,16 +14,18 @@ import { useTheme } from '../../ui/theme';
 import { radii, space } from '../../ui/tokens.ts';
 import type { ChatRow } from './rows.ts';
 
-type RowViewProps = { row: ChatRow; chat: Chat; onLink: (href: string) => void };
+type RowViewProps = { row: ChatRow; chat: Chat; onLink: (href: string) => void; onExpand: (runId: string) => void };
 type QueuedRow = Extract<ChatRow, { kind: 'queued' }>;
 
-export const RowView = memo(function RowView({ row, chat, onLink }: RowViewProps) {
+export const RowView = memo(function RowView({ row, chat, onLink, onExpand }: RowViewProps) {
   const t = useText();
   switch (row.kind) {
     case 'older':
       return <Note text={t('chat_older')} />;
     case 'cut':
       return <Note text={t('chat_cut')} />;
+    case 'more':
+      return <Button variant="text" label={t('chat_expand', { n: row.hidden })} onPress={() => onExpand(row.runId)} style={styles.more} />;
     case 'outcome':
       return row.outcome === 'error' ? <Failed text={t('outcome_error')} /> : <Note text={t(`outcome_${row.outcome}`)} />;
     case 'user':

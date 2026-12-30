@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AccessibilityInfo, KeyboardAvoidingView, Pressable, RefreshControl, SectionList, StyleSheet, useWindowDimensions, View, type SectionListRenderItemInfo } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useBitcode } from '../core/context';
@@ -41,6 +41,11 @@ export default function Chats({ isOnTop, onOpenChat, onNewChat, onSettings }: Ch
   const isTyping = useKeyboardVisible();
   const isSearching = query.trim() !== '';
   const { chats, projects } = state;
+  const time = useTime();
+  // The route gives a new function at every change of state: the rows keep one.
+  const latestOpen = useRef(onOpenChat);
+  latestOpen.current = onOpenChat;
+  const openChat = useCallback((chatId: string) => latestOpen.current(chatId), []);
   const projectNames = useMemo(() => new Map(projects.map(({ projectId, name }) => [projectId, name])), [projects]);
   const found = isSearching ? searchChats(chats, projectNames, query) : [];
   const groups: ChatSection[] = isSearching ? (found.length ? [{ key: 'found', data: found }] : []) : groupChats(chats, Date.now());
@@ -85,7 +90,8 @@ export default function Chats({ isOnTop, onOpenChat, onNewChat, onSettings }: Ch
               project={projectNames.get(item.projectId)}
               isFirst={index === 0}
               isLast={index === section.data.length - 1}
-              onPress={() => onOpenChat(item.chatId)}
+              updated={time.short(item.updatedAt)}
+              onOpen={openChat}
             />
           )}
           ListHeaderComponent={<ConnectionNotice list />}
@@ -125,22 +131,20 @@ function NotFound() {
   );
 }
 
-type ChatRowProps = { chat: Chat; project: string | undefined; isFirst: boolean; isLast: boolean; onPress: () => void };
+type ChatRowProps = { chat: Chat; project: string | undefined; updated: string; isFirst: boolean; isLast: boolean; onOpen: (chatId: string) => void };
 
-function ChatRow({ chat, project, isFirst, isLast, onPress }: ChatRowProps) {
+const ChatRow = memo(function ChatRow({ chat, project, updated, isFirst, isLast, onOpen }: ChatRowProps) {
   const t = useText();
-  const time = useTime();
   const theme = useTheme();
   const needsDecision = chat.state === 'awaiting_approval';
   const status = needsDecision ? t('chats_awaiting') : statusText(t, chat);
   const isDone = chat.state === 'idle' && chat.lastRun?.outcome === 'success';
   const isLarge = useWindowDimensions().fontScale >= LARGE_TEXT;
-  const updated = time.short(chat.updatedAt);
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={[chat.name, isDone ? t('chat_done') : status, chat.sat && SAT_NAMES[chat.sat], project, updated].filter(Boolean).join('. ')}
-      onPress={onPress}
+      onPress={() => onOpen(chat.chatId)}
       android_ripple={{ color: theme.line }}
       style={[
         styles.row,
@@ -191,7 +195,7 @@ function ChatRow({ chat, project, isFirst, isLast, onPress }: ChatRowProps) {
       </View>
     </Pressable>
   );
-}
+});
 
 function Empty() {
   const t = useText();

@@ -1,7 +1,12 @@
+import { closeSync, openSync, unlinkSync, writeFileSync } from "node:fs";
+import { homedir } from "node:os";
+import path from "node:path";
 import { resolveNetwork } from "../bitcoin/network.mjs";
+import { mcpWarningLines } from "../cli-format.mjs";
 import { allProviders, configPath, resolveModel, saveConfig } from "../config.mjs";
 import { HOST_ACCESS, shellBoundaryStatus, shellBoundaryWarning } from "../shell-boundary.mjs";
-import { dependencyReport, localRecommendationReport, modelReport, sandboxReport } from "../diagnostics.mjs";
+import { dependencyReport, localRecommendationReport, modelReport, providerReport, sandboxReport } from "../diagnostics.mjs";
+import { buildDiagnosticsBundle, diagnosticsFileName, knownSecretsIn, serializeDiagnostics } from "../diagnostics-export.mjs";
 import { bestLocalModel, localInventory, runtimeProvider } from "../local-inventory.mjs";
 import { describeLocalModel, isLocalProvider, localSetupHint } from "../local-models.mjs";
 import { mcpTools } from "../mcp.mjs";
@@ -134,8 +139,47 @@ export function doctorLines(config, { toolCount, plugins = [], mcpServers = [], 
   if (config.shell?.hostAccess?.includes("git-network")) lines.push("  " + t.danger("shell.hostAccess gives the network to every Git command of Desktop: hooks and filters of a project can reach local nodes"));
   lines.push(t.label("MCP servers"));
   if (!mcpServers.length) lines.push("  " + t.faint("none"));
-  else for (const s of mcpServers) lines.push("  " + (s.ok ? t.ok(`${s.name} (${s.tools} tools)`) : t.danger(`${s.name} — ${s.error}`)));
+  else for (const s of mcpServers) lines.push("  " + (s.ok ? t.ok(`${s.name} (${s.tools} tools)`) : t.danger(`${s.name} — ${s.error}`)), ...mcpWarningLines(s));
   return lines;
+}
+
+export function doctorBundle(config, { toolCount, plugins, mcpServers } = {}) {
+  return buildDiagnosticsBundle({
+    surface: "cli", version: VERSION, network: resolveNetwork(config).name,
+    sandbox: sandboxReport(), dependencies: dependencyReport(config), model: modelReport(config), providers: providerReport(config),
+    tools: toolCount, plugins, mcpServers, knownSecrets: knownSecretsIn(config), homeDir: homedir(),
+  });
+}
+
+// Exclusive creation fails on an existing file and on any symlink, even a dangling one.
+function writeNewPrivateFile(file, text) {
+  let descriptor;
+  try {
+    descriptor = openSync(file, "wx", 0o600);
+  } catch (err) {
+    if (err.code === "EEXIST") throw new Error(`${file} already exists; choose another name`);
+    throw err;
+  }
+  try {
+    writeFileSync(descriptor, text);
+  } catch (err) {
+    unlinkSync(file);
+    throw err;
+  } finally {
+    closeSync(descriptor);
+  }
+}
+
+// Returns the path written, or null when the bundle went to standard output.
+export function exportDiagnostics(bundle, target) {
+  const text = serializeDiagnostics(bundle);
+  if (target === "-") {
+    process.stdout.write(text);
+    return null;
+  }
+  const file = path.resolve(target || diagnosticsFileName(bundle));
+  writeNewPrivateFile(file, text);
+  return file;
 }
 
 // config.agent.fallback = ["ollama/gpt-oss:20b", …] → resolved targets tried

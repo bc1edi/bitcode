@@ -91,6 +91,29 @@ test('fork copies a chat, move re-homes it, AI rename and compaction use the cha
   assert.ok(calls.length >= 2 && calls.every(x => x.tools.length === 0));
 });
 
+test('compaction gives up when a message arrives while the summary is written', async () => {
+  let release;
+  const written = new Promise(resolve => { release = resolve; });
+  const { c, root, workers } = setup({ callModelImpl: async () => { await written; return { text: 'summary' }; } });
+  try {
+    const { s } = await sessionIn(c, root);
+    const say = async text => {
+      const before = workers.length;
+      await c.invoke('chat.submit', { sessionId: s.sessionId, text }, 'ui:1');
+      await until(() => workers.length === before + 1);
+      workers[before].onMessage({ type: 'done', answer: 'ok' });
+      await until(() => c.activeRuns().length === 0);
+    };
+    for (const text of ['one', 'two', 'three']) await say(text);
+    const compacting = c.invoke('session.compact', { sessionId: s.sessionId }, 'ui:1');
+    await say('four');
+    release();
+    await assert.rejects(compacting, { code: 'BUSY' });
+    const { messages } = await c.invoke('session.open', { sessionId: s.sessionId });
+    assert.deepEqual(messages.filter(m => m.role === 'user').map(m => m.content), ['one', 'two', 'three', 'four']);
+  } finally { c.shutdown(); }
+});
+
 test('git panel operations: branches, switch, log, show, stash and refusal of unsafe names', async () => {
   const { c, root } = setup();
   const git = (...a) => execFileSync('git', ['-C', root, ...a], { env: { ...process.env, GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@t', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@t' } }).toString();

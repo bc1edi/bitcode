@@ -212,7 +212,7 @@ function subagentTool({ modelRef, agents, system, realTools }) {
       const text = await runSubagent({ agent, prompt, agents, target: modelRef.current, system, tools: realTools, parentContext, approve, limits, fallbacks, signal, state, readOnly, callModelImpl,
         // Autonomous child output stays in the child context. Mutation tracking
         // and user questions still belong to the parent interaction.
-        hooks: { onMutation: execution.hooks?.onMutation, askUser: execution.hooks?.askUser, onFallback: execution.hooks?.onFallback, onUsage: execution.hooks?.onUsage } });
+        hooks: { onMutation: execution.hooks?.onMutation, askUser: execution.hooks?.askUser, onFallback: execution.hooks?.onFallback, onToolRefused: execution.hooks?.onToolRefused, onUsage: execution.hooks?.onUsage } });
       return clip(text || "[subagent returned no text]");
     },
   };

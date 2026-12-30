@@ -18,7 +18,7 @@ const isPaneWidth = v => v === null || (Number.isInteger(v) && v >= 160 && v <= 
 export function createModels(ctx) {
   const {
     agents, settings, secrets, redactor, config, configOverride, callModelImpl, inventoryHome,
-    modelsFetch, transcribeFetch, local, queue, files, emit, sessionEvent, now, project, sats,
+    modelsFetch, transcribeFetch, local, queue, files, emit, sessionEvent, now, project, sats, rgb,
   } = ctx;
 
   let autoLocal = null;
@@ -225,7 +225,7 @@ export function createModels(ctx) {
       return {
         agents: agents.map(a => ({ name: a.name, description: a.description || '', source: a.source || 'bundled' })),
         skills: root ? loadSkills(root).map(({ name, description, file }) => ({ name, description, file })) : [],
-        mcp: Object.entries(cfg.mcp || {}).map(([name, spec]) => ({ name, command: spec.command || spec.url || '', enabled: spec.enabled !== false })),
+        mcp: Object.entries(cfg.mcp || {}).map(([name, spec]) => ({ name, command: spec.command || spec.url || '', enabled: spec.enabled !== false, warnings: rgb.mcpWarnings(name) })),
       };
     },
     'mcp.catalog': () => { const cfg = config(); return MCP_CATALOG.map(x => ({ ...x, installed: !!cfg.mcp?.[x.id] })); },

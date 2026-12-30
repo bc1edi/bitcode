@@ -107,6 +107,7 @@ export const en: Record<TextKey, string> = {
   chat_unavailableBody: 'It was deleted or archived, or its project is closed in Desktop.',
   chat_failed: 'Can’t open the chat',
   chat_bottom: 'Jump to bottom',
+  chat_expand: 'Expand · {n} more characters',
   showAll: 'Show all',
   showLess: 'Show less',
   showLines: 'Show all lines ({n})',

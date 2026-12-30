@@ -22,7 +22,7 @@ export async function runSat({ satId, registry = loadSats(), persistence = true,
       return runSat({ ...options, satId: agent, registry, persistence, home, state, guardedTools,
         target: options.targetForSat?.(agent) || options.target,
         messages: [{ role: 'user', content: prompt }],
-        hooks: { approve: options.hooks?.approve, onMutation: options.hooks?.onMutation, askUser: options.hooks?.askUser, onUsage: options.hooks?.onUsage, onFallback: options.hooks?.onFallback },
+        hooks: { approve: options.hooks?.approve, onMutation: options.hooks?.onMutation, askUser: options.hooks?.askUser, onUsage: options.hooks?.onUsage, onFallback: options.hooks?.onFallback, onToolRefused: options.hooks?.onToolRefused },
         context: { ...context, runId: undefined, parentRunId: context.runId, depth: 1 },
       });
     },

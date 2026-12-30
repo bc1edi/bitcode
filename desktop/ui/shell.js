@@ -46,6 +46,7 @@ const showSidebarButton = (extraClass = '') => h('button', { class: `ibtn ${extr
 export function renderCenter() {
   const el = $('center'); if (!el) return;
   S.view = viewName(S.view);
+  if (S.view !== 'settings') S.library = undefined; // read again at the next visit: MCP warnings change with each connection
   if (S.view === 'chat') {
     el.style.display = '';
     fill(el, h('header', { class: 'topbar', id: 'topbar' }), h('div', { class: 'scroll', id: 'thread' }), h('div', { class: 'composer-wrap', id: 'composer' }),

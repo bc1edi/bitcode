@@ -70,6 +70,7 @@ function Conversation({ open, onBack, onProposal }: { open: OpenChat } & ChatPro
   const [isOptionsOpen, setOptionsOpen] = useState(false);
   const [isFar, setFar] = useState(false);
   const [round, setRound] = useState(0);
+  const [expandedRun, setExpandedRun] = useState<string | null>(null);
   const [placed, setPlaced] = useState<string | null>(null);
   const { chat, messages, hasOlder, queue } = open;
   const choice = useChatOptions(chat);
@@ -83,7 +84,7 @@ function Conversation({ open, onBack, onProposal }: { open: OpenChat } & ChatPro
   const numbering = renumber(known, messages);
   if (numbering !== known) setKnown(numbering);
   const { first } = numbering;
-  const rows = useMemo(() => chatRows({ chat, messages, hasOlder, queue }, partial, isConnected, first), [chat, messages, hasOlder, queue, partial, isConnected, first]);
+  const rows = useMemo(() => chatRows({ chat, messages, hasOlder, queue }, partial, isConnected, first, expandedRun), [chat, messages, hasOlder, queue, partial, isConnected, first, expandedRun]);
   // The list does not know the height of rows it has not drawn, so it cannot go to the end of a long chat: it gets the
   // last rows, and those before them when the user comes near.
   const [startsAt, setStartsAt] = useState(() => startKey(rows));
@@ -156,7 +157,7 @@ function Conversation({ open, onBack, onProposal }: { open: OpenChat } & ChatPro
         ref={list}
         data={shown}
         keyExtractor={(row) => row.key}
-        renderItem={({ item }) => <RowView row={item} chat={chat} onLink={setHref} />}
+        renderItem={({ item }) => <RowView row={item} chat={chat} onLink={setHref} onExpand={setExpandedRun} />}
         onScroll={scrolled}
         onScrollBeginDrag={() => (isDragging.current = true)}
         onScrollEndDrag={() => (isDragging.current = false)}

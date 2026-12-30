@@ -19,6 +19,7 @@ import { createRgb } from './rgb.mjs';
 import { createTokenVerifications } from './tokens.mjs';
 import { createPhoneWallet } from './phone-wallet.mjs';
 import { createWalletOverview } from './wallet.mjs';
+import { createMessageQueue } from './message-queue.mjs';
 import {
   ATTACH_METHODS, BUILTIN_COMMANDS, BURN_WORD, DEFAULT_SETTINGS, HUMAN, HUMAN_METHODS,
   MODES, PROFILES, REMOTE_METHODS, fileVersion, projectIdFor,
@@ -29,6 +30,7 @@ import { createSessions } from './controller/sessions.mjs';
 import { createRuns } from './controller/runs.mjs';
 import { createProjects } from './controller/projects.mjs';
 import { createDeviceArea } from './controller/device.mjs';
+import { createDiagnosticsArea } from './controller/diagnostics.mjs';
 
 export { MODES, BURN_WORD, PROFILES, BUILTIN_COMMANDS, projectIdFor, fileVersion };
 
@@ -110,11 +112,13 @@ export function createController({
     settings, projects, sessions, worktrees, runs, leases, projectLocks, policies, queue, local, redactor,
     config, saveMeta, log, project, session, run, lockFor, sessionEvent, chatSignal,
   };
+  ctx.messageQueue = createMessageQueue({ file: path.join(dir, 'message-queue.json'), atomicJSON, loadJSON, fail, now, emit: dispatch });
   const approvalsArea = createApprovalsArea(ctx); Object.assign(ctx, approvalsArea);
   const modelsArea = createModels(ctx); Object.assign(ctx, modelsArea);
   const sessionsArea = createSessions(ctx); Object.assign(ctx, sessionsArea);
   const runsArea = createRuns(ctx); Object.assign(ctx, runsArea);
   const projectsArea = createProjects(ctx);
+  const diagnosticsArea = createDiagnosticsArea(ctx);
   ctx.createSession = sessionsArea.methods['session.create'];
   ctx.updateSession = sessionsArea.methods['session.update'];
   const device = createDeviceArea(ctx);
@@ -147,6 +151,7 @@ export function createController({
     ...sessionsArea.methods,
     ...runsArea.methods,
     ...projectsArea.methods,
+    ...diagnosticsArea.methods,
   };
 
   async function invoke(method, params = {}, origin, { isActive } = {}) {
@@ -203,7 +208,7 @@ export function createController({
     settings: () => ({ ...settings }),
     pending: () => ctx.approvals.list(),
     shutdown() {
-      clearInterval(timer); clearInterval(scheduleTimer); phoneWallet.stop(); ctx.approvals.close(); stopAttach().catch(() => {}); closeMcpConnections().catch(() => {});
+      ctx.messageQueue.close(); clearInterval(timer); clearInterval(scheduleTimer); phoneWallet.stop(); ctx.approvals.close(); stopAttach().catch(() => {}); closeMcpConnections().catch(() => {});
       for (const r of runs.values()) if (!r.endedAt) { r.aborter.abort(); r.worker?.stop(); ctx.setState(r, 'interrupted', { error: 'app_exit' }); }
     },
   };

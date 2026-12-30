@@ -340,6 +340,8 @@ export const walletIt = {
   set_token: 'Da KaleidoSwap. Vedi l’ID.',
   set_app: 'Impostazioni dell’app',
   set_appBody: 'Tema, lingua e blocco dell’app',
+  set_diagnostics: 'Condividi diagnostica',
+  set_diagnosticsBody: 'Versioni, stati e codici di errore, senza chat, indirizzi o saldi',
   set_look: 'Aspetto',
   set_euro: 'Valore in euro',
   set_euroBody: 'Scarica solo il prezzo, senza inviare indirizzi o importi.',

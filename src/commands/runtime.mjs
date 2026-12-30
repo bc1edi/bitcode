@@ -4,7 +4,7 @@ import { diffLine, headerLine, legacyHeader, WORDMARK } from "../cli-brand.mjs";
 import { createLiveLine } from "../cli-live.mjs";
 import { emit } from "../hooks.mjs";
 import { isMutating } from "../runtime.mjs";
-import { createEventBus } from "../runtime/events.mjs";
+import { createEventBus, safeText } from "../runtime/events.mjs";
 import { runSat } from "../sat-runtime.mjs";
 import { satLang } from "../sat-states.mjs";
 import { loadSats } from "../sats.mjs";
@@ -113,8 +113,11 @@ function screenHooks({ approve, askUser, onCheckpoint, onMutation }) {
     onCheckpoint,
     onMutation,
     onFallback: (from, to, err) => screenUi.toast(`fallback: ${from.spec || from.model} → ${to.spec || to.model} (${err.message})`, "error", 6000),
+    onToolRefused: (refusal) => screenUi.toast(refusedToolText(refusal), "error", 6000),
   };
 }
+
+const refusedToolText = ({ tool, error }) => `provider refused the MCP tool ${tool}, left out of this run: ${safeText(error.message, 300)}`;
 
 // Fresh per user turn so the "Reasoning" header prints once per turn.
 export function buildHooks({ approve, askUser, onCheckpoint, checkpoint, onMutation } = {}) {
@@ -153,6 +156,7 @@ export function buildHooks({ approve, askUser, onCheckpoint, checkpoint, onMutat
     onCheckpoint,
     onMutation,
     onFallback: (from, to, err) => out(t.faint(`provider fallback: ${from.spec || from.model} → ${to.spec || to.model} (${err.message})`)),
+    onToolRefused: (refusal) => out(t.faint(refusedToolText(refusal))),
   };
 }
 

@@ -1,11 +1,32 @@
 // MCP v2 SDK handles wire validation, negotiation, cancellation and transports.
-import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
+import { Client, StreamableHTTPClientTransport, isSpecType } from "@modelcontextprotocol/client";
 import { StdioClientTransport, getDefaultEnvironment } from "@modelcontextprotocol/client/stdio";
 import { createHash } from "node:crypto";
 import { formatResult, currentToolSignal } from "./runtime.mjs";
+import { safeText } from "./runtime/events.mjs";
 import { VERSION } from "./version.mjs";
 
 const connections = new Set();
+
+function isUsableTool(def, era) {
+  if (!isSpecType.Tool(def) || !def.name.trim()) return false;
+  const schemas = [def.inputSchema, def.outputSchema].filter(Boolean);
+  if (era === "modern") return schemas.every(schema => ["undefined", "string"].includes(typeof schema.$schema));
+  // Before 2026-07-28 an output schema has the same shape as an input schema.
+  return schemas.every(inputSchema => isSpecType.Tool({ name: def.name, inputSchema }));
+}
+
+// The SDK refuses a whole tools/list page for one malformed definition, so the page
+// is cleaned before it gets there. Results of tools/call always carry `content`.
+function dropMalformedTools(transport, era, onDropped) {
+  const deliver = transport.onmessage;
+  transport.onmessage = (message, extra) => {
+    const result = message.result;
+    if (!Array.isArray(result?.tools) || "content" in result) return deliver(message, extra);
+    const tools = result.tools.filter(def => isUsableTool(def, era) || void onDropped(def));
+    return deliver({ ...message, result: { ...result, tools } }, extra);
+  };
+}
 
 export function mcpConnect(spec = {}) {
   if (!spec.command && !spec.url) throw new Error("MCP server needs command or url");
@@ -26,9 +47,13 @@ export function mcpConnect(spec = {}) {
   const client = new Client({ name: "bitcode", version: VERSION }, {
     versionNegotiation: { mode: spec.protocolVersion ? { pin: spec.protocolVersion } : spec.negotiation || "auto", probe: { timeoutMs: Math.min(timeout, 2000) } },
   });
-  let ready;
+  let ready, malformedTools = [];
+  const connect = async () => {
+    await client.connect(transport, { timeout });
+    dropMalformedTools(transport, client.getProtocolEra(), def => { malformedTools.push(typeof def?.name === "string" ? def.name : ""); });
+  };
   const initialize = async () => {
-    ready ??= client.connect(transport, { timeout });
+    ready ??= connect();
     await ready;
     return { capabilities: client.getServerCapabilities(), serverInfo: client.getServerVersion(), protocolVersion: client.getNegotiatedProtocolVersion() };
   };
@@ -51,7 +76,9 @@ export function mcpConnect(spec = {}) {
   };
   const connection = {
     initialize,
-    listTools: () => list("listTools", "tools"),
+    listTools: () => { malformedTools = []; return list("listTools", "tools"); },
+    /** Names of the definitions the last listTools() left out; empty for one without a name. */
+    malformedTools: () => [...malformedTools],
     listResources: () => list("listResources", "resources"),
     listResourceTemplates: () => list("listResourceTemplates", "resourceTemplates"),
     listPrompts: () => list("listPrompts", "prompts"),
@@ -87,6 +114,18 @@ export function mcpResult(res) {
   return (res?.isError ? "ERROR: " : "") + formatResult(parts.length ? parts.join("\n") : res);
 }
 
+function toolWarnings(server, { hasToolCapability, listed, malformed, kept }) {
+  const warnings = [];
+  const warn = (code, message) => warnings.push({ code, message: `MCP server "${server}" ${message}` });
+  if (!hasToolCapability) warn("MCP_NO_TOOL_CAPABILITY", "is connected and declares no tools capability");
+  else if (!listed) warn("MCP_EMPTY_TOOL_LIST", "is connected and returned an empty tool list");
+  else if (!kept) warn("MCP_ALL_TOOLS_FILTERED", `listed ${listed} tools; none is both valid and allowed`);
+  if (malformed.length) {
+    warn("MCP_TOOLS_EXCLUDED", `has ${malformed.length} malformed tool definitions, left out: ${malformed.map(name => safeText(name, 80).trim() || "(unnamed)").join(", ")}`);
+  }
+  return warnings;
+}
+
 export async function mcpTools(config = {}) {
   const tools = [], report = [], clients = new Map();
   for (const [name, spec] of Object.entries(config.mcp || {})) {
@@ -95,8 +134,11 @@ export async function mcpTools(config = {}) {
     try {
       client = mcpConnect(spec);
       const info = await client.initialize();
-      const list = info.capabilities?.tools ? await client.listTools() : [];
+      const hasToolCapability = !!info.capabilities?.tools;
+      const list = hasToolCapability ? await client.listTools() : [];
       const allowed = list.filter(def => !spec.allowedTools || spec.allowedTools.includes(def.name));
+      const malformed = client.malformedTools();
+      const warnings = toolWarnings(name, { hasToolCapability, listed: list.length + malformed.length, malformed, kept: allowed.length });
       for (const def of allowed) {
         // Local config, unlike server annotations, may vouch for read-only tools
         // and route payment tools through the financial approval gate.
@@ -116,7 +158,7 @@ export async function mcpTools(config = {}) {
         });
       }
       clients.set(name, { client, capabilities: info.capabilities || {} });
-      report.push({ name, ok: true, tools: allowed.length, transport: spec.url ? "http" : "stdio", protocolVersion: info.protocolVersion });
+      report.push({ name, ok: true, tools: allowed.length, transport: spec.url ? "http" : "stdio", protocolVersion: info.protocolVersion, ...(warnings.length ? { warnings } : {}) });
     } catch (err) {
       await client?.close().catch(() => {});
       report.push({ name, ok: false, error: err.message });

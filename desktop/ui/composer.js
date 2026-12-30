@@ -1,5 +1,5 @@
 // The composer: commands, model picker, agent, mode, dictation and history.
-import { t } from './i18n.js';
+import { errorText, t } from './i18n.js';
 import { logo, sat, typing } from './marks.js';
 import { icon } from './icons.js';
 import { promptHistory } from './workbench.js';
@@ -44,6 +44,9 @@ export function showResult(res) {
   }
   if (r?.run) { S.notes = []; api('session.open', { sessionId: S.session.sessionId }).then(x => { S.session = x; renderThread(); renderSidebar(); }); }
 }
+
+// Kept outside the composer, which is drawn again while a message is on its way.
+let isSubmitting = false;
 
 export function renderComposer() {
   const el = $('composer'); if (!el) return;
@@ -98,14 +101,26 @@ export function renderComposer() {
     if (submitNow && !c.args) submit();
   }
   const submit = guard(async () => {
-    let text = input.value.trim(); if (!text && !S.attachments.length) return; if (!text) text = t('attachDefault');
+    if (isSubmitting) return;
+    const typed = input.value;
+    let text = typed.trim(); if (!text && !S.attachments.length) return; if (!text) text = t('attachDefault');
     const [cmdName] = text.slice(1).split(/\s+/);
     if (text.startsWith('/') && UI_COMMANDS[cmdName]) { S.draft = ''; input.value = ''; S.menu.items = []; drawMenu(); return UI_COMMANDS[cmdName](); }
+    isSubmitting = true;
+    try { await send(text, typed); } finally { isSubmitting = false; }
+  });
+  // What was typed while the message was on its way stays in the box.
+  const clearSent = typed => {
+    const box = $('prompt') || input;
+    if (box.value === typed) box.value = '';
+    S.draft = box.value; historyAt = -1;
+  };
+  async function send(text, typed) {
     if (!text.startsWith('/')) text = await wb.expandSkills(text);
     if (S.planMode && !text.startsWith('/')) text = `/plan ${text}`;
-    if (S.session && activeRun(S.session.sessionId) && !text.startsWith('/')) {
-      const q = S.queue.get(S.session.sessionId) || []; q.push({ id: crypto.randomUUID(), text: S.attachments.length ? `${text}\n\n${attachmentLines()}` : text }); S.queue.set(S.session.sessionId, q);
-      S.attachments = []; S.draft = ''; historyAt = -1; input.value = ''; renderComposer(); setTimeout(() => $('prompt')?.focus(), 0); return;
+    if (S.session && !text.startsWith('/') && (activeRun(S.session.sessionId) || S.queue.get(S.session.sessionId)?.items.length)) {
+      await api('chat.enqueue', { sessionId: S.session.sessionId, text: S.attachments.length ? `${text}\n\n${attachmentLines()}` : text });
+      S.attachments = []; clearSent(typed); renderComposer(); setTimeout(() => $('prompt')?.focus(), 0); return;
     }
     let session = S.session;
     if (!session) {
@@ -115,10 +130,10 @@ export function renderComposer() {
     const withFiles = S.attachments.length && !text.startsWith('/') ? `${text}\n\n${attachmentLines()}` : text;
     const res = await api('chat.submit', { sessionId: session.sessionId, text: withFiles, agent: S.agent });
     if (withFiles !== text) S.attachments = [];
-    S.draft = ''; historyAt = -1; if ($('prompt')) $('prompt').value = '';
+    clearSent(typed);
     if (res.command) showResult(res);
     else { S.notes = []; S.session = await api('session.open', { sessionId: session.sessionId }); renderThread(); renderComposer(); renderSidebar(); }
-  });
+  }
   const mode = s?.mode || S.newMode || 'assisted';
   const setMode = guard(async m => {
     if (!s) { S.newMode = m; return renderComposer(); }
@@ -140,9 +155,8 @@ export function renderComposer() {
     { label: `🎙 ${t('wb_dictate')}`, run: () => toggleDictation(input) },
     { label: `⚖ ${t('wb_multirun')}`, run: () => wb.openMultirun().catch(err => toast(err.message, true)) }]);
   const currentModel = s?.model || S.newModel || S.status?.defaultModel?.spec || '—';
-  const queued = s ? S.queue.get(s.sessionId) || [] : [];
-  const queueStrip = queued.length ? h('div', { class: 'qstrip' }, h('span', { class: 'qlabel' }, `${t('wb_queued')} · ${queued.length}`),
-    queued.map(q => h('span', { class: 'chip qitem', title: q.text }, q.text.slice(0, 60), h('button', { class: 'x', 'aria-label': t('delete'), onClick: () => { S.queue.set(s.sessionId, queued.filter(x => x !== q)); renderComposer(); } }, '×')))) : null;
+  if (s && !S.queue.has(s.sessionId)) loadQueue(s.sessionId);
+  const queueStrip = s ? queueStripFor(S.queue.get(s.sessionId)) : null;
   const ctxTokens = s ? Math.ceil(JSON.stringify(s.messages || []).length / 4) : 0;
   const ctxChip = s && s.messages?.length ? h('button', { class: 'chip ctxchip num', title: t('wb_contextHint'), disabled: !!run, onClick: guard(async () => {
     if (!await confirmAction({ title: t('wb_compactConfirm'), confirmLabel: t('wb_compact') })) return;
@@ -282,13 +296,23 @@ export function openModelDialog({ title, current, inherit = null, onPick }) {
   if (!S.picker.data) loadModels().then(draw);
 }
 
-// Queued prompts go out one at a time, only after the previous run succeeded.
-export const sendQueued = guard(async sessionId => {
-  const q = S.queue.get(sessionId); if (!q?.length) return;
-  const next = q.shift(); if (!q.length) S.queue.delete(sessionId);
-  await api('chat.submit', { sessionId, text: next.text, agent: S.sessionId === sessionId ? S.agent : undefined });
-  if (S.sessionId === sessionId) { S.session = await api('session.open', { sessionId }); renderThread(); renderComposer(); }
+// The queue lives in the controller; S.queue mirrors its last snapshot of each chat.
+const loadQueue = guard(async sessionId => {
+  S.queue.set(sessionId, { sessionId, paused: false, items: [] });
+  const queue = await api('queue.get', { sessionId });
+  S.queue.set(sessionId, queue);
+  if (queue.items.length) renderComposer();
 });
+function queueStripFor(queue) {
+  if (!queue?.items.length) return null;
+  const { sessionId, paused, reason, error, items } = queue;
+  const send = (method, params = {}) => guard(() => api(method, { sessionId, ...params }));
+  return h('div', { class: 'qstrip' }, h('span', { class: 'qlabel' }, `${t('wb_queued')} · ${items.length}`),
+    items.map(q => h('span', { class: 'chip qitem', title: q.text }, q.text.slice(0, 60),
+      q.status === 'dispatching' ? null : h('button', { class: 'x', 'aria-label': t('delete'), onClick: send('queue.cancel', { itemId: q.id }) }, '×'))),
+    h('button', { type: 'button', class: 'btn sm ghost', onClick: send(paused ? 'queue.resume' : 'queue.pause') }, t(paused ? 'queueResume' : 'queuePause')),
+    paused ? h('span', { class: 'qlabel qreason', role: 'status' }, `${t(`queue_${reason}`)}${error ? ` ${errorText(error)}` : ''}`) : null);
+}
 // Dictation: record with the microphone, transcribe with the model chosen in Settings, insert at the cursor.
 export let recorder = null;
 export const toggleDictation = guard(async input => {
