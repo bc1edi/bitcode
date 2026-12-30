@@ -133,7 +133,9 @@ StyleDictionary.registerFormat({
 export const color = {
   accent: ${quote(val(t.color.brand.accent))},
   onAccent: ${quote(val(t.color.brand.onAccent))},
-  sats: { hash: ${quote(val(t.color.sat.hash))} },
+  sats: {
+${fmtBlockObj(pickGroup(t, ['color', 'sat']), '    ')}
+  },
   light: {
 ${fmtBlockObj(pickSubset(t.color.light, MOBILE_LIGHT_DARK_KEYS), '    ')}
   },

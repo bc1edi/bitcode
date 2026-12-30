@@ -2,7 +2,12 @@
 export const color = {
   accent: '#f7931a',
   onAccent: '#181a20',
-  sats: { hash: '#b6f500' },
+  sats: {
+    node: '#3297ff',
+    script: '#f7931a',
+    hash: '#b6f500',
+    merkle: '#c96bff',
+  },
   light: {
     canvas: '#f7f7f4',
     surface: '#fafaf7',
