@@ -455,6 +455,9 @@ html.mini .side-scrim { display: none !important; }
 .runline { display: flex; align-items: center; gap: 8px; color: var(--mutedStrong); font-size: 13px; min-height: 24px; }
 .runline b { color: var(--ink); font-weight: 600; }
 .runline .rl-phrase { color: var(--body); }
+.runline[style*="--sat"] :is(b, .rl-phrase) { color: color-mix(in srgb, var(--sat) var(--satTextShare, 100%), var(--ink)); }
+:root[data-theme="light"] { --satTextShare: 42%; }
+@media (prefers-color-scheme: light) { :root[data-theme="system"] { --satTextShare: 42%; } }
 .runline .rl-datum { color: var(--muted); font-size: 12px; }
 .runline.runend { opacity: .9; }
 
