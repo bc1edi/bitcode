@@ -188,7 +188,7 @@ const ChatRow = memo(function ChatRow({ chat, project, updated, isFirst, isLast,
           </View>
         ) : status ? (
           <View style={styles.status}>
-            <StateDot state={chat.state} />
+            <StateDot state={chat.state} sat={chat.sat} />
             <Text variant="small">{status}</Text>
           </View>
         ) : null}

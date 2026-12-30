@@ -122,6 +122,7 @@ export const it = {
   showLines: 'Mostra tutte le righe ({n})',
   run_queued: 'In coda sul computer',
   run_running: 'bitcode sta lavorando',
+  run_runningWith: 'bitcode lavora con @{sat}',
   run_awaitingBody: 'In attesa: {list}. Approva o rifiuta su Desktop.',
   run_stop: 'Ferma',
   run_stopping: 'Arresto…',
