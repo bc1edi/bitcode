@@ -54,12 +54,12 @@ Documento operativo per trasformare in contenuti social (X thread, clip 16:9 e R
 
 | Wave | Durata reale | Finding chiusi | Test aggiunti | Costo OpenRouter ($) | Turni `Node` locale (`$0`) | Note / imprevisti interessanti per il racconto |
 | --- | --- | --- | --- | --- | --- | --- |
-| Wave 0 (`T0`) | | Baseline | — | | | |
-| Wave 1 (`T1–T4`) | | `N-01, N-02, F-02, F-01` | | | | |
-| Wave 2 (`T5–T7`) | | `N-03, F-05, F-04, F-06, F-03, F-07, F-08` | | | | |
-| Wave 3 (`T8–T12`) | | `F-09, F-16, F-10, F-11, F-12, F-13, F-14, F-15` | | | | |
-| Wave 4 (`T13–T14`) | | QA + Review + Changelog | | | | |
-| **TOTALE** | | **19 / 19** | | **$___** | | |
+| Wave 0 (`T0`) | — | Baseline (`74a103c`) | — | | | Desktop `npm audit`: 1 Critical, 4 High, 8 Moderate; Mobile: 3 High, 5 Moderate |
+| Wave 1 (`T1–T4`) | — | `N-01, N-02, F-02, F-01` | +39 | | | 4 High chiusi su 3 worktree paralleli; `F-02` ha stretto anche i test `-p` senza permessi |
+| Wave 2 (`T5–T7`) | — | `N-03, F-05, F-04, F-06, F-03, F-07, F-08` | +12 | | | `rgb.mjs` compattato a 595 righe per rispettare il cap lint di 600 righe |
+| Wave 3 (`T8–T12`) | — | `F-09, F-16, F-10, F-11, F-12, F-13, F-14, F-15` | +21 | | | Electron `44.5.1 → 44.13.4`; 0 Critical / 0 High su root, desktop e mobile; azioni CI pinnate a SHA |
+| Wave 4 (`T13–T14`) | — | QA + Review + Changelog | — | | | 19/19 verificati, `CHANGELOG.md` aggiornato, 0 `console.log`/`TODO` nel diff |
+| **TOTALE** | | **19 / 19** | **+72** | **$___** | | **62 file cambiati (+3566 / -434), 19 nuovi file, 0 Critical/High** |
 
 ---
 
@@ -111,3 +111,19 @@ Usando lo stesso motore grafico di `design/mockup-smartphone/` e `design/roadmap
 2. **6–14 s**: I 4 Sats + Root con badge modello (4 famiglie cloud + `Node` locale su Ollama `$0`).
 3. **14–23 s**: Montaggio rapido 3 chat parallele + test rosso → verde su `N-01`, `F-01`, `F-03`, `F-12`.
 4. **23–30 s**: "19/19 PASS · $[XX] total · `1.4.2` ready on Mutinynet → next stop `2.0.0` Mainnet".
+
+---
+
+## 6. Riepilogo verificato finale (`T14` — Diff Review & Gate)
+
+- **Diff su `74a103c..HEAD`**: 62 file di codice/test modificati (`+3566 / -434`, 19 nuovi file), più `CHANGELOG.md` e questo registro.
+- **Nuovi test di regressione**: **+72** (`+39` Wave 1, `+12` Wave 2, `+21` Wave 3) distribuiti su 22 file di test (`tests/` e `desktop/tests/`).
+- **Suite verificate sull'host**:
+  - Root `npm run check`: PASS (`lint` 301 file OK, `tsc` 0 errori, `check:version` 1.4.1, `check:brand` OK, coverage `src` **88.84%** linee / `agent core + finance` **97.82%** linee).
+  - Desktop `npm run test:desktop`: **481 / 482 PASS** (unico fail preesistente dal baseline `74a103c`: `desktop/tests/sat-channels.test.mjs:245`).
+  - Mobile `typecheck` + `test`: PASS (`tsc` 0 errori, **374 / 374** test verdi).
+- **`npm audit` prima vs dopo (`F-15`)**:
+  - `root`: `0 / 0 / 0` → **`0 Critical / 0 High / 0 Moderate`**
+  - `desktop`: `1 Critical / 4 High / 8 Moderate` → **`0 Critical / 0 High / 6 Moderate`** (Electron `44.13.4`, 6 `minimatch` Moderate build-time documentati in `.github/workflows/ci.yml`)
+  - `mobile`: `0 Critical / 3 High / 5 Moderate` → **`0 Critical / 0 High / 3 Moderate`**
+- **Pulizia diff**: `0` `console.log`/`console.debug`, `0` `TODO`/`FIXME` aggiunti, azioni CI pinnate a commit SHA, nessun segreto o dato sensibile esposto.
