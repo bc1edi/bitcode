@@ -12,7 +12,8 @@
   kind or pause them all.
 - Shared chats: a chat can belong to the four Sats, with one of them answering at a
   time. Write `@hash` or use Reassign to pass the turn. Merkle can delegate twice
-  in a turn.
+  in a turn. Each Sat tag has the color of its Sat, also while you type, and the
+  work line takes the color of the Sat at work.
 - Up to three suggested next prompts under a finished turn. They fill the message
   box and send nothing.
 - Ask about the screen with Alt+Q (Option+Space on macOS) or from the tray menu.
@@ -29,6 +30,8 @@
 
 - Wallet alerts, suggested prompts, and the Sat that owns a shared chat, with
   Reassign.
+- Sat tags have their colors in shared chats. While a Sat works, the chat names it
+  and the dot takes its color.
 - `bitcode://` links open a chat, the wallet or a payment waiting for review, after
   the app is unlocked. A pairing link shows the address of the computer and asks first.
 - The answer appears while the model is still writing it.
