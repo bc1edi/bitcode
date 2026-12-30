@@ -3,7 +3,7 @@ import type { ChatQueue } from './queue.ts';
 import { DEFAULT_PREFERENCES } from '../wallet/preferences.ts';
 import type { Chat, Message, NewChat, Project, Settings } from './types.ts';
 
-export const DEFAULT_SETTINGS: Settings = { language: 'system', theme: 'system', background: true, appLock: true, newChatSat: null, newChatModel: null, wallet: DEFAULT_PREFERENCES };
+export const DEFAULT_SETTINGS: Settings = { language: 'system', theme: 'system', background: true, appLock: true, suggestions: true, newChatSat: null, newChatModel: null, wallet: DEFAULT_PREFERENCES };
 export const CACHED_CHATS_WITH_MESSAGES = 10;
 export const CACHED_MESSAGES = 30;
 export const CACHED_TEXT = 200_000;

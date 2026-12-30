@@ -43,6 +43,7 @@ export default function Index() {
           onMovement={(id) => router.push({ pathname: '/wallet/movement/[id]', params: { id } })}
           onBackup={() => router.push('/wallet/backup')}
           onProposal={() => router.push('/wallet/proposal')}
+          onReserve={() => router.push('/wallet/reserve')}
           onSettings={() => router.push('/wallet/settings')}
         />
       </View>

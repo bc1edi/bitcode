@@ -1,7 +1,7 @@
 // Full pages: activity and settings.
 import { t, setLang } from './i18n.js';
 import { SAT_MOTION_MODES, getSatMotionMode, sat, setSatMotionMode } from './marks.js';
-import { retheme } from './app.js';
+import { alertsView, retheme } from './app.js';
 import { loadModels, modelLocality, openModelDialog } from './composer.js';
 import { openSession, refreshGit, refreshStatus, selectProject } from './data.js';
 import { $, api, applyTheme, confirmAction, fill, guard, h, project, satName, toast } from './dom.js';
@@ -95,7 +95,8 @@ export function settingsPage() {
       h('label', {}, t('language')), h('select', { onChange: set('lang') }, ['it', 'en'].map(l => h('option', { value: l, selected: st.lang === l }, l === 'it' ? 'Italiano' : 'English'))),
       h('label', {}, t('theme')), h('select', { onChange: set('theme') }, ['dark', 'light', 'system'].map(l => h('option', { value: l, selected: (st.theme || 'dark') === l }, t(l)))),
       h('label', { for: 'set-sat-motion' }, t('satMotion')), h('select', { id: 'set-sat-motion', onChange: e => setSatMotionMode(e.target.value) }, SAT_MOTION_MODES.map(m => h('option', { value: m, selected: getSatMotionMode() === m }, t(m === 'current' ? 'satMotionCurrent' : m === 'reduced' ? 'satMotionReduced' : 'satMotionStrong')))),
-      h('label', { for: 'set-euro', title: t('set_showEuroHint') }, t('set_showEuro')), h('span', { class: 'row' }, h('input', { type: 'checkbox', id: 'set-euro', 'aria-describedby': 'set-euro-hint', checked: st.showEuro !== false, onChange: set('showEuro') }), h('span', { class: 'status', id: 'set-euro-hint' }, t('set_showEuroHint')))),
+      h('label', { for: 'set-euro', title: t('set_showEuroHint') }, t('set_showEuro')), h('span', { class: 'row' }, h('input', { type: 'checkbox', id: 'set-euro', 'aria-describedby': 'set-euro-hint', checked: st.showEuro !== false, onChange: set('showEuro') }), h('span', { class: 'status', id: 'set-euro-hint' }, t('set_showEuroHint'))),
+      h('label', { for: 'set-suggestions' }, t('set_suggestions')), h('span', { class: 'row' }, h('input', { type: 'checkbox', id: 'set-suggestions', 'aria-describedby': 'set-suggestions-hint', checked: st.promptSuggestions !== false, onChange: set('promptSuggestions') }), h('span', { class: 'status', id: 'set-suggestions-hint' }, t('set_suggestionsHint')))),
     h('div', { class: 'section' }, t('modelSection')),
     h('div', { class: 'form' },
       h('label', {}, t('defaultModel')), modelField(st.model || S.status?.defaultModel?.spec, !st.model, () => openModelDialog({ title: t('defaultModel'), current: st.model,
@@ -132,6 +133,7 @@ export function settingsPage() {
     h('div', { class: 'form' },
       h('label', {}, t('wb_notifyRuns')), h('input', { type: 'checkbox', checked: st.notifyRuns !== false, onChange: set('notifyRuns') }),
       h('label', {}, t('wb_notifyApprovals')), h('input', { type: 'checkbox', checked: st.notifyApprovals !== false, onChange: set('notifyApprovals') })),
+    alertsView.settingsForm(),
     h('div', { class: 'section' }, t('wb_snippets')),
     h('p', { class: 'status' }, t('wb_snippetsHint')),
     (st.snippets || []).length ? h('table', { class: 'list' }, st.snippets.map(x => h('tr', {}, h('td', { class: 'num' }, `#${x.name}`), h('td', {}, x.text.slice(0, 120)),

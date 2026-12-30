@@ -20,12 +20,14 @@ export function ChatOptions({ chat, isConnected, choice, onClose }: ChatOptionsP
   const [isChoosing, setChoosing] = useState(false);
   const { options, problem, change } = choice;
   const isWorking = chat.state !== 'idle';
-  const isDisabled = !chat.canSend || isWorking || !isConnected;
-  const note = !chat.canSend ? 'fail_CHAT_READ_ONLY' : !isConnected ? 'options_offline' : isWorking ? 'options_working' : 'options_note';
+  const isLocked = !chat.canSend || !isConnected;
+  const isDisabled = isLocked || isWorking;
+  const working = chat.shared ? 'options_reassign' : 'options_working';
+  const note = !chat.canSend ? 'fail_CHAT_READ_ONLY' : !isConnected ? 'options_offline' : isWorking ? working : 'options_note';
 
   return (
     <Sheet title={t('options_title')} onClose={onClose}>
-      <SatPicker title={t('sat_who')} selected={options.sat} disabled={isDisabled} onSelect={(sat) => void change({ sat })} />
+      <SatPicker title={t('sat_who')} selected={options.sat} disabled={chat.shared ? isLocked : isDisabled} isSatOnly={chat.shared} onSelect={(sat) => void change({ sat })} />
       <Card title={t('model')}>
         <ModelRow isTitled options={options} disabled={isDisabled} onPress={() => setChoosing(true)} />
       </Card>

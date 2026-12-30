@@ -2,10 +2,11 @@
 import { errorText, t } from './i18n.js';
 import { logo, sat, typing, SAT_META } from './marks.js';
 import { satStateTable, satEthics } from '../../src/sat-states.mjs';
+import { DEFAULT_CHANNEL_OWNER, previousOwner } from '../../src/sats/channels.mjs';
 import { satForTool, toolLabel } from '../../src/sats/roles.mjs';
 import { word } from '../../src/work-meter.mjs';
 import { wb } from './app.js';
-import { chooseModel, note, openModelDialog } from './composer.js';
+import { chooseModel, note, openModelDialog, renderComposer } from './composer.js';
 import { refreshStatus } from './data.js';
 import { $, activeRun, api, confirmAction, fill, fmt, fmtTime, guard, h, project, satName, toast } from './dom.js';
 import { copyText, md, messageCopyButton } from './reading.js';
@@ -14,7 +15,8 @@ import { approvalRequest } from './kit/agent.js';
 import { codeBlock, diffBlock } from './kit/display.js';
 import { statusIcon } from './kit/feedback.js';
 import { closingLine, runLine } from './runline.js';
-import { openFolder, renderShell } from './shell.js';
+import { openMenu } from './menu.js';
+import { openFolder, renderShell, renderTopbar } from './shell.js';
 import { proposalCards } from './proposals.js';
 import { S, SATS } from './state.js';
 import { removeAfterClose } from './kit/overlays.js';
@@ -69,6 +71,34 @@ function liveRow(runId, { agent, text }) {
   return row.node;
 }
 
+// ---------- shared channel: who owns the turn, and who had it before ----------
+export const reassign = guard(satId => api('session.reassign', { sessionId: S.session.sessionId, satId }));
+
+export const setShared = guard(async shared => {
+  if (S.session) {
+    const meta = await api('session.update', { sessionId: S.session.sessionId, shared });
+    Object.assign(S.session, { shared: meta.shared, satId: meta.satId }); S.agent = meta.satId;
+  } else {
+    S.newShared = shared; if (shared) S.agent ||= DEFAULT_CHANNEL_OWNER;
+  }
+  renderThread(); renderComposer(); renderTopbar();
+});
+
+// Kept between two renders, so the button keeps its click while an answer is being written.
+let ownerRow = { key: null, node: null };
+function channelOwner({ sessionId, satId }) {
+  const key = `${sessionId}|${satId}|${document.documentElement.lang}`;
+  if (ownerRow.key === key) return ownerRow.node;
+  const chooseOwner = e => {
+    const { left, bottom } = e.currentTarget.getBoundingClientRect();
+    openMenu(left, bottom + 4, SATS.filter(x => x !== satId).map(x => ({ label: `${satName(x)} · ${t(`role_${x}`)}`, run: () => reassign(x) })));
+  };
+  ownerRow = { key, node: h('div', { class: 'ownerrow' }, sat(satId, { size: 20 }), h('span', {}, fmt('channelOwner', { sat: satName(satId) })), h('span', { class: 'spacer' }),
+    button(h, { label: t('reassign'), variant: 'ghost', size: 'sm', title: t('reassignHint'), onClick: chooseOwner })) };
+  return ownerRow.node;
+}
+const handOffLine = (from, to) => h('div', { class: 'handoff' }, fmt('handOff', { from: satName(from), to: satName(to) }));
+
 export function renderThread() {
   const el = $('thread'); if (!el) return;
   const p = project();
@@ -86,7 +116,11 @@ export function renderThread() {
   const flushCards = () => { items.push(...heldCards); heldCards = []; };
   s.messages.forEach((m, i) => {
     if (m.role === 'tool') { heldCards.push(...proposals.after(i)); return; }
-    if (m.role === 'user') { flushTools(); flushCards(); items.push(h('div', { class: 'm-user' }, m.content)); return; }
+    if (m.role === 'user') {
+      flushTools(); flushCards();
+      const from = previousOwner(s.messages, i); if (from) items.push(handOffLine(from, m.sat));
+      items.push(h('div', { class: 'm-user' }, m.content)); return;
+    }
     if (m.content) { flushTools(); items.push(answerRow(m, model)); flushCards(); }
     if (!m.tools?.length) return;
     toolGroup ??= { names: [], outputs: [] };
@@ -106,6 +140,7 @@ export function renderThread() {
     s.todo.map((x, index) => h('div', { class: `todo${x.done ? ' done' : ''}` },
       statusIcon({ status: x.done ? 'done' : 'todo', label: t(x.done ? 'statusDone' : 'statusTodo'), key: `${s.sessionId}:${index}` }), h('span', { class: 'ttext' }, x.text)))));
   if (s.goal) items.unshift(h('div', { class: 'goalrow' }, h('span', { class: 'chip warn' }, `◎ ${t('wb_goal')}`), h('span', {}, s.goal)));
+  if (s.shared) items.unshift(channelOwner(s));
   if (!items.length) return fill(el, home(p));
   if (el.firstElementChild?.className !== 'col') fill(el, h('div', { class: 'col' }));
   syncChildren(el.firstElementChild, items);

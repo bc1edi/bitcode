@@ -1,4 +1,4 @@
-const read = ["read_file", "list_dir", "list_skills", "read_skill", "node_status", "node_plan", "node_discover"];
+const read = ["read_file", "list_dir", "list_skills", "read_skill", "todo_write", "node_status", "node_plan", "node_discover"];
 export const SAT_IDS = Object.freeze(["node", "script", "hash", "merkle"]);
 export const POLICIES = Object.freeze({
   node: Object.freeze([

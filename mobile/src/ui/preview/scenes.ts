@@ -23,7 +23,7 @@ export const baseState: BitcodeState = {
   openChat: null,
   openChatError: null,
   pairing: { step: 'idle' },
-  settings: { language: 'system', theme: 'system', background: true, appLock: false, newChatSat: null, newChatModel: null, wallet: DEFAULT_PREFERENCES },
+  settings: { language: 'system', theme: 'system', background: true, appLock: false, suggestions: true, newChatSat: null, newChatModel: null, wallet: DEFAULT_PREFERENCES },
   appLockAvailable: true,
 };
 

@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createReceiveRequest } from "../src/rgb/receive.mjs";
+import { createReceiveRequest, readReceiveState } from "../src/rgb/receive.mjs";
 import { parseTestAddress } from "../src/rgb/test-address.mjs";
 import { assertNode011, parseFeeRate } from "../src/rgb/node-api.mjs";
 
@@ -43,6 +43,21 @@ test("an asset request uses a node output only when another one stays free", asy
   const one = node({ unspents: [output(), ...taken] });
   assert.equal((await one.receive()).payerAddsSats, true);
   assert.deepEqual(one.invoices.map(({ witness }) => witness), [true]);
+});
+
+test("the receive state is read without a sync and lists only unpaid invoices", async () => {
+  const invoice = (extra = {}) => ({ idx: 1, kind: "ReceiveBlind", status: "WaitingCounterparty", txid: null, recipient_id: "utxob:a", expiration_timestamp: NOW, ...extra });
+  const transfers = [invoice(), invoice({ idx: 2, kind: "ReceiveWitness", recipient_id: null }), invoice({ txid: "aa" }), invoice({ status: "Settled" }), invoice({ status: "Failed" }),
+    invoice({ kind: "Send" }), invoice({ expiration_timestamp: null })];
+  const calls = [];
+  const request = async (route, body) => {
+    calls.push([route, body]);
+    return route === "/listtransfers" ? { transfers } : { unspents: [output(), output({ pending_blinded: 1 })] };
+  };
+  assert.deepEqual(await readReceiveState(request), { invoices: [{ id: "utxob:a", expiresAt: NOW * 1000 }, { id: "2", expiresAt: NOW * 1000 }], freeOutputs: 1 });
+  assert.deepEqual(calls, [["/listtransfers", { asset_filter: { type: "AnyOrNone" } }], ["/listunspents", { skip_sync: true, settled_only: false }]]);
+  const partial = async route => route === "/listtransfers" ? refuse("InvalidRequest") : { unspents: [] };
+  assert.deepEqual(await readReceiveState(partial), { invoices: null, freeOutputs: 0 });
 });
 
 test("an asset request falls back when the node does not know the asset or has no output left", async () => {

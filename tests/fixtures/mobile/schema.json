@@ -448,6 +448,9 @@
                   "type": "null"
                 }
               ]
+            },
+            "shared": {
+              "type": "boolean"
             }
           }
         },
@@ -518,6 +521,9 @@
                   "type": "null"
                 }
               ]
+            },
+            "shared": {
+              "type": "boolean"
             }
           }
         },
@@ -594,6 +600,9 @@
                   "type": "null"
                 }
               ]
+            },
+            "shared": {
+              "type": "boolean"
             }
           }
         },
@@ -667,6 +676,9 @@
                   "type": "null"
                 }
               ]
+            },
+            "shared": {
+              "type": "boolean"
             }
           }
         },
@@ -744,6 +756,9 @@
                   "type": "null"
                 }
               ]
+            },
+            "shared": {
+              "type": "boolean"
             }
           }
         },
@@ -818,6 +833,9 @@
                   "type": "null"
                 }
               ]
+            },
+            "shared": {
+              "type": "boolean"
             }
           }
         }

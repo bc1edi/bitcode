@@ -5,7 +5,8 @@ import { satComputer } from './sat-computer.mjs';
 import { satWorkspace, recordSatRun } from './sat-workspace.mjs';
 import { satEvents } from './sat-events.mjs';
 
-export async function runSat({ satId, registry = loadSats(), persistence = true, home, onSatEvent, guardedTools = false, ...options }) {
+/** delegate, when given, runs each delegation: it can refuse it or replace its reply. */
+export async function runSat({ satId, registry = loadSats(), persistence = true, home, onSatEvent, guardedTools = false, delegate = (_agent, work) => work(), ...options }) {
   const sat = findSat(satId, registry);
   const context = createRunContext({ ...options.context, agentId: sat.id });
   context.bus ||= createEventBus();
@@ -19,12 +20,12 @@ export async function runSat({ satId, registry = loadSats(), persistence = true,
     parameters: { type: 'object', properties: { agent: { type: 'string', enum: ['node', 'script', 'hash'] }, prompt: { type: 'string', minLength: 1 } }, required: ['agent', 'prompt'], additionalProperties: false },
     run: async ({ agent, prompt }) => {
       if (!['node', 'script', 'hash'].includes(agent) || !prompt.trim()) throw new Error('Invalid Sat Delegation');
-      return runSat({ ...options, satId: agent, registry, persistence, home, state, guardedTools,
+      return delegate(agent, () => runSat({ ...options, satId: agent, registry, persistence, home, state, guardedTools,
         target: options.targetForSat?.(agent) || options.target,
         messages: [{ role: 'user', content: prompt }],
         hooks: { approve: options.hooks?.approve, onMutation: options.hooks?.onMutation, askUser: options.hooks?.askUser, onUsage: options.hooks?.onUsage, onFallback: options.hooks?.onFallback, onToolRefused: options.hooks?.onToolRefused },
         context: { ...context, runId: undefined, parentRunId: context.runId, depth: 1 },
-      });
+      }));
     },
   });
   const computer = satComputer(sat, available, { readOnly: options.readOnly });

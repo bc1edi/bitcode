@@ -587,6 +587,49 @@
     }
   },
   {
+    "name": "reassign a shared chat during a run",
+    "request": {
+      "method": "POST",
+      "path": "/api/v1/chats/2026-12-23T20-05-00-120Z-0a1b2c/options",
+      "headers": {
+        "Bitcode-App": "android/1.2.0",
+        "Authorization": "Bearer 1aFcdNNlzfgh76sVKT3nrhg_lnMEoI9Qr5h7WDsXSZ4",
+        "Content-Type": "application/json"
+      },
+      "schema": "ChatOptionsRequest",
+      "body": {
+        "sat": "script",
+        "model": null
+      }
+    },
+    "response": {
+      "status": 200,
+      "headers": {
+        "Content-Type": "application/json; charset=utf-8",
+        "Cache-Control": "no-store",
+        "Bitcode-Protocols": "1"
+      },
+      "schema": "ChatOptionsResponse",
+      "body": {
+        "chat": {
+          "chatId": "2026-12-23T20-05-00-120Z-0a1b2c",
+          "projectId": "p_0f3a9c5d7e1b2a48",
+          "name": "Review the login fix",
+          "mode": "manual",
+          "state": "running",
+          "runId": "8a4f2b16-5d3c-4e7f-9b80-1c2d3e4f5a6b",
+          "pending": [],
+          "canSend": true,
+          "updatedAt": 1798056300000,
+          "lastRun": null,
+          "sat": "script",
+          "model": null,
+          "shared": true
+        }
+      }
+    }
+  },
+  {
     "name": "open chat",
     "request": {
       "method": "GET",

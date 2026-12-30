@@ -31,6 +31,7 @@ import { createRuns } from './controller/runs.mjs';
 import { createProjects } from './controller/projects.mjs';
 import { createDeviceArea } from './controller/device.mjs';
 import { createDiagnosticsArea } from './controller/diagnostics.mjs';
+import { createProactivityArea } from './controller/proactivity.mjs';
 
 export { MODES, BURN_WORD, PROFILES, BUILTIN_COMMANDS, projectIdFor, fileVersion };
 
@@ -119,13 +120,16 @@ export function createController({
   const runsArea = createRuns(ctx); Object.assign(ctx, runsArea);
   const projectsArea = createProjects(ctx);
   const diagnosticsArea = createDiagnosticsArea(ctx);
+  const proactivity = createProactivityArea(ctx);
+  subscribe(proactivity.observe);
+  onChatSignal(({ type }) => { if (type === 'removed') proactivity.observe('session', { type: 'updated' }); });
   ctx.createSession = sessionsArea.methods['session.create'];
   ctx.updateSession = sessionsArea.methods['session.update'];
   const device = createDeviceArea(ctx);
   ctx.collectAnswer = device.collectAnswer;
   ctx.deviceRead = device.read;
 
-  const human = ['node.execute', 'updater.verify', ...finance.human, ...Object.keys(verifications.methods), ...phoneWallet.human, ...HUMAN_METHODS];
+  const human = ['node.execute', 'updater.verify', ...finance.human, ...Object.keys(verifications.methods), ...phoneWallet.human, ...proactivity.human, ...HUMAN_METHODS];
   const methods = {
     ...nodes.methods,
     ...finance.methods,
@@ -152,6 +156,7 @@ export function createController({
     ...runsArea.methods,
     ...projectsArea.methods,
     ...diagnosticsArea.methods,
+    ...proactivity.methods,
   };
 
   async function invoke(method, params = {}, origin, { isActive } = {}) {
@@ -208,7 +213,7 @@ export function createController({
     settings: () => ({ ...settings }),
     pending: () => ctx.approvals.list(),
     shutdown() {
-      ctx.messageQueue.close(); clearInterval(timer); clearInterval(scheduleTimer); phoneWallet.stop(); ctx.approvals.close(); stopAttach().catch(() => {}); closeMcpConnections().catch(() => {});
+      proactivity.stop(); ctx.messageQueue.close(); clearInterval(timer); clearInterval(scheduleTimer); phoneWallet.stop(); ctx.approvals.close(); stopAttach().catch(() => {}); closeMcpConnections().catch(() => {});
       for (const r of runs.values()) if (!r.endedAt) { r.aborter.abort(); r.worker?.stop(); ctx.setState(r, 'interrupted', { error: 'app_exit' }); }
     },
   };

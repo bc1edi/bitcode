@@ -8,6 +8,7 @@ import { graphBtc } from './kit/graph-btc.js';
 import { asTabPanel, tabs } from './kit/navigation.js';
 import { axisNumber, compactDuration, compactNumber } from './numbers.js';
 import { everyUsageDay } from './usage-days.js';
+import { skillBlock } from '../../src/skill-block.mjs';
 
 export function createWorkbench({ S, h, fill, api, toast, guard, t, icon, md, diffPre, ago, fmtTime, actions }) {
   const W = { diffs: new Map(), expanded: new Set(), notes: null, notesProject: null, notesTimer: null, knowledgeTab: 'notes', plans: null, todo: '', stats: null, statsLoading: false, statsTicket: 0, statsDays: 7, statsScope: 'all', archiveQuery: '' };
@@ -380,7 +381,7 @@ export function createWorkbench({ S, h, fill, api, toast, guard, t, icon, md, di
     const names = [...new Set([...text.matchAll(/(^|\s)\$([\w-]+)/g)].map(m => m[2]))].filter(n => LIB.skills.some(x => x.name === n));
     if (!names.length) return text;
     const parts = await Promise.all(names.map(name => api('skill.read', { projectId: S.projectId, name })));
-    return `${text}\n\n${parts.map(p => `Skill «${p.name}» (instructions to follow for this request):\n${p.text}`).join('\n\n')}`;
+    return `${text}\n\n${parts.map(skillBlock).join('\n\n')}`;
   }
 
   // ---- Issues and PRs of the project's GitHub remote ----

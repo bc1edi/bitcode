@@ -46,6 +46,15 @@ test('an answer that arrives after an event does not hide what the event said', 
   assert.equal(h.state().chats[0].state, 'running');
 });
 
+test('the Sat of a shared chat can change while the chat is working', async () => {
+  const h = await started();
+  h.computer.chat = { ...running('run-1'), sat: 'merkle', shared: true };
+  await h.open();
+  assert.equal((await h.actions.setChatOptions(CHAT, { sat: 'hash', model: null })).ok, true);
+  const { chat: shown } = h.state().openChat;
+  assert.deepEqual([shown.sat, shown.shared, shown.state], ['hash', true, 'running']);
+});
+
 test('a refused model reads the models again, a busy chat reads the chat again', async () => {
   const h = await started();
   await h.open();

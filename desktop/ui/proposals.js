@@ -62,6 +62,8 @@ async function command(method, params) {
   focus(`pp-${params.proposalId}`);
 }
 
+export const hasOpenProposal = sessionId => proposals.some(p => p.chatId === sessionId && phaseOf(p) === 'open' && p.expiresAt > Date.now());
+
 const cardOf = proposal => card(proposal, { isBusy: busyId === proposal.proposalId, isClosing: closingId === proposal.proposalId });
 function unreadableNote() {
   return h('div', { class: 'kppunread' }, parts.alert({ lead: parts.glyph('warning'), title: t('wa_pp_unread'), body: t('wa_pp_unreadBody'), actions: [parts.button(t('wa_retry'), { id: 'pp-retry', onClick: refreshProposals })] }));

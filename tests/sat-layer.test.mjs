@@ -105,3 +105,7 @@ test('CLI /sat selects the Sat for subsequent turns and reset leaves it', async 
   await handleSlash('/sat unknown', ctx); assert.equal(ctx.session.satId, 'merkle');
   await handleSlash('/reset', ctx); assert.equal(ctx.session.satId, undefined);
 });
+
+test('every bundled Sat can keep the checklist of its chat', () => {
+  for (const sat of loadSats()) assert.deepEqual(satTools(sat, [{ name: 'todo_write' }]).map(t => t.name), ['todo_write'], sat.id);
+});

@@ -24,6 +24,8 @@ export type Chat = {
   lastRun: { runId: string; outcome: RunOutcome; endedAt: number } | null;
   /** The Sat that answers, or null for the general agent. */
   sat: SatId | null;
+  /** The Sats share the chat: one always answers, and it can be changed during a run, which stops. */
+  shared: boolean;
   /** The id of the model chosen for the chat, or null when the settings of the computer decide. */
   model: string | null;
 };
@@ -76,6 +78,7 @@ export type Settings = {
   theme: 'system' | 'light' | 'dark';
   background: boolean;
   appLock: boolean;
+  suggestions: boolean;
   /** What a new chat starts with. */
   newChatSat: SatId | null;
   newChatModel: string | null;
@@ -125,7 +128,7 @@ export type BitcodeActions = {
   openChat(chatId: string): Promise<void>;
   closeChat(): void;
   createChat(input: NewChat): Promise<Result<Chat>>;
-  /** Replaces both, from the next message on. Refused while the chat is working. */
+  /** Replaces both, from the next message on. While the chat is working it is refused, except for the Sat of a shared chat. */
   setChatOptions(chatId: string, options: ChatOptions): Promise<Result>;
   loadModels(): Promise<Result>;
   /** Saved encrypted shortly after; an empty text removes it, and so does sending it. */

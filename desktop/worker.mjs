@@ -99,9 +99,18 @@ async function run(input) {
     system, tools, parentContext: context, approve: controllerApproves, hooks: { onUsage: hooks.onUsage }, callModelImpl: model, signal, limits: input.limits,
     state: sharedState }) });
   const sharedState = { totalToolCalls: 0 };
+  // In a shared channel the controller counts the delegations of a turn and compares their replies.
+  const delegate = async (agent, work) => {
+    const { delegationId } = await rpc('delegation.begin', { agent });
+    let reply;
+    try { reply = await work() ?? ''; }
+    catch (error) { await rpc('delegation.end', { delegationId }); throw error; }
+    const { note } = await rpc('delegation.end', { delegationId, reply });
+    return note ?? reply;
+  };
   try {
     const options = { target, system, messages: input.messages, tools, hooks, context, signal, state: sharedState, limits: input.limits, callModelImpl: model, readOnly: !!input.readOnly };
-    const answer = input.agent ? await runSat({ ...options, satId: input.agent, registry: input.sats, persistence: false, guardedTools: true,
+    const answer = input.agent ? await runSat({ ...options, satId: input.agent, registry: input.sats, persistence: false, guardedTools: true, ...(input.shared ? { delegate } : {}),
       targetForSat: id => ({ ...target, provider: { desktopAgent: id } }) })
       : await runAgent(options);
     if (answer?.startsWith('[stopped:')) send({ type: 'failure', message: answer });

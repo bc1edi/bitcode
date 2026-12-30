@@ -18,6 +18,7 @@ import { shownBalances } from '../../ui/wallet/ownedTokens.ts';
 import { ProposalAlert } from '../../ui/wallet/ProposalAlert';
 import { TestLine } from '../../ui/wallet/TestNetwork';
 import { WalletCardDeck } from '../../ui/wallet/WalletCardDeck';
+import { usePhoneAlerts } from '../../ui/wallet/usePhoneAlerts.ts';
 import { useRequest } from '../../ui/wallet/useRequest';
 import { useWalletText } from '../../ui/wallet/useWalletText';
 import { useWallet } from '../../ui/wallet/WalletProvider';
@@ -34,12 +35,13 @@ export type BalanceProps = {
   onMovement(id: string): void;
   onBackup(): void;
   onProposal(): void;
+  onReserve(): void;
   onSettings(): void;
 };
 
 const RECENT = 3;
 
-export default function Balance({ onAsset, onReceive, onSend, onMovements, onMovement, onBackup, onProposal, onSettings }: BalanceProps) {
+export default function Balance({ onAsset, onReceive, onSend, onMovements, onMovement, onBackup, onProposal, onReserve, onSettings }: BalanceProps) {
   const t = useWalletText();
   const time = useTime();
   const theme = useTheme();
@@ -47,6 +49,7 @@ export default function Balance({ onAsset, onReceive, onSend, onMovements, onMov
   const { state, actions, refresh, preferences, testToken } = useWallet();
   const { copies, proposal } = useWalletShare().state;
   const { stored } = copies;
+  const { alerts, change: changeAlerts } = usePhoneAlerts();
   const { isBusy, problem, run } = useRequest();
   const [isPulled, setPulled] = useState(false);
   const { status, balances, movements } = state;
@@ -70,7 +73,7 @@ export default function Balance({ onAsset, onReceive, onSend, onMovements, onMov
       trailing={<IconButton icon="settings" label={t('settings')} onPress={onSettings} />}
       refreshControl={<RefreshControl refreshing={isPulled} onRefresh={() => void pull()} colors={[theme.onAccent]} progressBackgroundColor={theme.accent} />}
     >
-      {proposal && proposal.step !== 'closed' ? <ProposalAlert proposal={proposal} onPress={onProposal} /> : null}
+      {proposal && alerts.includes('proposal') ? <ProposalAlert proposal={proposal} onPress={onProposal} /> : null}
       {isKnown ? (
         <WalletCardDeck balances={shown} onOpenAsset={onAsset} />
       ) : state.error ? null : (
@@ -101,6 +104,15 @@ export default function Balance({ onAsset, onReceive, onSend, onMovements, onMov
       {status.assetsMissing ? <Alert icon="warning" title={t('assets_missing')} body={t('assets_missingBody')} /> : null}
       {hasUncertainSend(state) ? <Alert icon="warning" title={t('uncertain_pending')} body={t('uncertain_pendingBody')} onPress={onMovements} /> : null}
       {reminder ? <Alert security icon="file" title={t(reminder === 'never' ? 'backup_missing' : 'backup_update')} body={t('backup_why')} onPress={onBackup} /> : null}
+      {alerts.includes('reserve') ? (
+        <Alert
+          icon="shield"
+          title={t('alert_reserve')}
+          body={t('reserve_body')}
+          onPress={onReserve}
+          dismiss={{ label: t('alert_dismiss'), onPress: () => changeAlerts({ isReserveDismissed: true }) }}
+        />
+      ) : null}
       {movements.length ? (
         <View>
           <View style={styles.headline}>

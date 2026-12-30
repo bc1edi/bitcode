@@ -1,4 +1,5 @@
 import { Pressable, StyleSheet, View } from 'react-native';
+import { IconButton } from '../Button';
 import { Icon } from '../Icon';
 import { Text } from '../Text';
 import { useTheme } from '../theme';
@@ -6,10 +7,10 @@ import { radii, space } from '../tokens.ts';
 import { SecurityMark } from './SecurityMark';
 import { WalletIcon, type WalletIconName } from './WalletIcon';
 
-type AlertProps = { icon: WalletIconName; title?: string; body?: string; onPress?: () => void; security?: boolean };
+type AlertProps = { icon: WalletIconName; title?: string; body?: string; onPress?: () => void; security?: boolean; dismiss?: { label: string; onPress(): void } };
 
-/** Something the user should know before going on. With `onPress` it opens the screen that solves it. */
-export function Alert({ icon, title, body, onPress, security = false }: AlertProps) {
+/** Something the user should know before going on. With `onPress` it opens the screen that solves it, and `dismiss` closes it. */
+export function Alert({ icon, title, body, onPress, security = false, dismiss }: AlertProps) {
   const theme = useTheme();
   const label = [title, body].filter(Boolean).join('. ');
   const content = (
@@ -30,16 +31,18 @@ export function Alert({ icon, title, body, onPress, security = false }: AlertPro
     );
   }
   return (
-    <View style={[styles.box, { backgroundColor: theme.accentSoft }]}>
-      <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} android_ripple={{ color: theme.lineStrong }} style={styles.row}>
+    <View style={[styles.box, styles.closable, { backgroundColor: theme.accentSoft }]}>
+      <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} android_ripple={{ color: theme.lineStrong }} style={[styles.row, styles.texts]}>
         {content}
       </Pressable>
+      {dismiss ? <IconButton icon="close" label={dismiss.label} onPress={dismiss.onPress} /> : null}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   box: { marginHorizontal: space.base, borderRadius: radii.xl, overflow: 'hidden' },
+  closable: { flexDirection: 'row', alignItems: 'center' },
   row: { minHeight: 56, flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingHorizontal: space.base, paddingVertical: space.sm },
   texts: { flex: 1, gap: 2 },
 });

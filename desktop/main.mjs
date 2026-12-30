@@ -19,7 +19,7 @@ import { createDeviceApi } from './core/lan-api.mjs';
 import { createEventHub } from './core/lan-events.mjs';
 import { WALLET_FEATURES } from './core/phone-wallet.mjs';
 import { LAN_PAGE, LAN_SCRIPT } from './core/lan-page.mjs';
-import { HIDDEN_ARG, MIN_WINDOW, autostartEntry, autostartFile, createCrashPolicy, createPairingAlert, restoreBounds, trayModel, mainWords } from './core/shell.mjs';
+import { HIDDEN_ARG, MIN_WINDOW, alertTarget, autostartEntry, autostartFile, createCrashPolicy, createPairingAlert, restoreBounds, trayModel, mainWords } from './core/shell.mjs';
 import { watchTree } from './core/watcher.mjs';
 
 const appDir = path.dirname(fileURLToPath(import.meta.url)); // dist/
@@ -501,6 +501,7 @@ app.whenReady().then(() => {
       send(channel, payload);
       if (channel === 'approval' && payload.status === 'pending' && controller.settings().notifyApprovals) notify(words().approval, `${payload.subject?.project || ''} · ${payload.kind}`, { view: 'activity' });
       if (channel === 'run' && ['success', 'error', 'interrupted'].includes(payload.state) && controller.settings().notifyRuns) notify(words().runDone(payload.state === 'success'), payload.prompt.slice(0, 60), { view: 'chat', sessionId: payload.sessionId });
+      if (channel === 'proactivity' && payload.fresh.length) notify(words().alerts(payload.fresh.length), words().alertsBody, alertTarget(payload.fresh[0]));
       if (channel === 'run' || channel === 'approval') updateTray();
     } });
   controller.invoke('project.list').then(list => list.forEach(watchProject));

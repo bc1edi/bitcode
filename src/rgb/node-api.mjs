@@ -98,9 +98,9 @@ export async function listNodeTransfers(request, assetId) {
   return transfers.map(transfer => ({ ...transfer, amount_raw: transfer.requested_assignment?.value ?? null }));
 }
 
-/** @param {(route: string, body: any) => Promise<any>} request */
-export async function listNodeUnspents(request) {
-  const { unspents } = await request("/listunspents", { skip_sync: false, settled_only: false });
+/** @param {(route: string, body: any) => Promise<any>} request @param {{ skipSync?: boolean }} [options] */
+export async function listNodeUnspents(request, { skipSync = false } = {}) {
+  const { unspents } = await request("/listunspents", { skip_sync: skipSync, settled_only: false });
   if (!Array.isArray(unspents)) throw new Error("the RGB node did not list its bitcoin outputs");
   return unspents;
 }

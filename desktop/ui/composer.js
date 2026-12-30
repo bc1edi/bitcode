@@ -4,6 +4,8 @@ import { logo, sat, typing } from './marks.js';
 import { icon } from './icons.js';
 import { promptHistory } from './workbench.js';
 import { wb } from './app.js';
+import { promptSuggestions } from '../core/prompt-suggestions.mjs';
+import { hasOpenProposal } from './proposals.js';
 import { attachmentChips, attachmentLines, importDropped, pickAttachments } from './attachments.js';
 import { loadSessions, openSession, refreshStatus } from './data.js';
 import { $, activeRun, api, confirmAction, fill, guard, h, modKey, project, satName, toast } from './dom.js';
@@ -13,7 +15,7 @@ import { goHome, renderShell, renderTopbar } from './shell.js';
 import { renderSidebar } from './sidebar.js';
 import { MODES, S, SATS, unattendedBlocked } from './state.js';
 import { fit } from './terminal.js';
-import { renderThread, showSatInfo } from './thread.js';
+import { renderThread, setShared, showSatInfo } from './thread.js';
 
 // ---------- composer: slash menu, model picker, command results ----------
 export const UI_COMMANDS = {
@@ -33,16 +35,41 @@ export function showResult(res) {
   if (r?.status) { const st = r.status; return note(t('statusTitle'), [`${t('model')}: ${st.model}`, `${t('mode')}: ${t(st.mode)}`, `Sat: ${st.sat || '—'}`, `${t('messages')}: ${st.messages}`, `${t('tokens')}: ${st.usage.inputTokens + st.usage.outputTokens}`, `${t('planL')}: ${st.plan || '—'}`]); }
   if (r?.model && !r.session) return note(t('model'), [`${r.model.spec} · ${t(r.model.locality) || r.model.locality}`]);
   if (r?.model && r.session) { S.session.model = r.session.model; toast(`${t('model')}: ${r.model.spec}`); renderComposer(); return; }
-  if (r?.satId) { S.agent = r.satId; S.session.satId = S.agent; renderComposer(); return toast(`${satName(S.agent)} · ${r.role}`); }
+  if (r?.satId) { S.agent = r.satId; S.session.satId = S.agent; renderThread(); renderComposer(); return toast(`${satName(S.agent)} · ${r.role}`); }
   if (r?.workspace) return showSatInfo(r);
   if (r?.mode) { S.session.mode = r.mode; loadSessions(); renderComposer(); return; }
   if (r?.profile) {
-    if (r.session) { S.session.profile = r.session.profile; S.session.rgbNetwork = r.session.rgbNetwork; S.agent = r.session.satId || ''; renderComposer(); }
+    if (r.session) { S.session.profile = r.session.profile; S.session.rgbNetwork = r.session.rgbNetwork; S.agent = r.session.satId || ''; Object.assign(S.session, { satId: r.session.satId, shared: r.session.shared }); renderThread(); renderComposer(); }
     return note(t('profileTitle'), r.profile === 'rgb'
       ? [t('rgbProfileOn'), `${t('network')}: ${r.network || '—'}`, `${t('nodeL')}: ${r.node || '—'}`, r.height ? `${t('height')}: ${r.height}` : null].filter(Boolean)
       : [r.session ? t('codeProfileOn') : `${t('profileTitle')}: ${r.profile}`]);
   }
   if (r?.run) { S.notes = []; api('session.open', { sessionId: S.session.sessionId }).then(x => { S.session = x; renderThread(); renderSidebar(); }); }
+}
+
+function currentSuggestions() {
+  const session = S.session;
+  if (!session) return [];
+  const { sessionId } = session;
+  const lastRun = [...S.runs.values()].filter(r => r.sessionId === sessionId).at(-1);
+  return promptSuggestions({
+    isEnabled: S.settings?.promptSuggestions !== false, isRunning: Boolean(activeRun(sessionId)),
+    hasPendingApproval: S.pending.some(a => a.sessionId === sessionId), queuedCount: S.queue.get(sessionId)?.items.length,
+    draft: S.draft, attachmentCount: S.attachments.length, messages: session.messages, todo: session.todo, runState: lastRun?.state,
+    hasOpenProposal: hasOpenProposal(sessionId), satId: S.agent, profile: session.profile, isPlanMode: S.planMode,
+  });
+}
+const worded = (key, values = {}) => Object.entries(values).reduce((text, [name, value]) => text.replace(`{${name}}`, () => value), t(key));
+function usePrompt(prompt) {
+  const input = $('prompt'); if (!input) return;
+  input.value = prompt; input.focus(); input.dispatchEvent(new Event('input'));
+}
+export function drawSuggestions() {
+  const strip = $('suggestions'); if (!strip) return;
+  const suggestions = currentSuggestions();
+  strip.hidden = !suggestions.length;
+  fill(strip, suggestions.map(({ id, values }) => h('button', { type: 'button', class: 'btn sm suggestion', title: worded(`ps_${id}_prompt`, values),
+    onClick: () => usePrompt(worded(`ps_${id}_prompt`, values)) }, worded(`ps_${id}`, values))));
 }
 
 // Kept outside the composer, which is drawn again while a message is on its way.
@@ -55,7 +82,7 @@ export function renderComposer() {
   const menuEl = h('div', { class: 'cmdmenu', role: 'listbox', hidden: true });
   const input = h('textarea', { id: 'prompt', rows: 2, placeholder: S.planMode ? t('modeHintPlan') : s ? t('placeholder') : t('placeholderNew'), 'aria-label': t('placeholder'), 'aria-autocomplete': 'list',
     onPaste: e => { const files = [...(e.clipboardData?.files || [])]; if (!files.length || !S.projectId) return; e.preventDefault(); const dt = new DataTransfer(); for (const f of files) dt.items.add(f.name === 'image.png' ? new File([f], `immagine-${new Date().toTimeString().slice(0, 8).replace(/:/g, '')}.png`, { type: f.type }) : f); importDropped(dt); },
-    onInput: e => { S.draft = e.target.value; e.target.style.height = 'auto'; e.target.style.height = `${Math.min(240, e.target.scrollHeight)}px`; updateMenu(); },
+    onInput: e => { S.draft = e.target.value; e.target.style.height = 'auto'; e.target.style.height = `${Math.min(240, e.target.scrollHeight)}px`; updateMenu(); drawSuggestions(); },
     onKeydown: e => {
       if (S.menu.items.length) {
         if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); S.menu.index = (S.menu.index + (e.key === 'ArrowDown' ? 1 : -1) + S.menu.items.length) % S.menu.items.length; drawMenu(); return; }
@@ -124,7 +151,8 @@ export function renderComposer() {
     }
     let session = S.session;
     if (!session) {
-      const meta = await api('session.create', { projectId: S.projectId, name: text.replace(/^\/\S+\s*/, '').replace(/\s+/g, ' ') || text, nameLimit: 48, mode: S.newMode || 'assisted', satId: S.agent, model: S.newModel || undefined });
+      const meta = await api('session.create', { projectId: S.projectId, name: text.replace(/^\/\S+\s*/, '').replace(/\s+/g, ' ') || text, nameLimit: 48, mode: S.newMode || 'assisted', satId: S.agent, shared: !!S.newShared, model: S.newModel || undefined });
+      S.newShared = false;
       await loadSessions(); await openSession(meta.sessionId); session = S.session; renderShell();
     }
     const withFiles = S.attachments.length && !text.startsWith('/') ? `${text}\n\n${attachmentLines()}` : text;
@@ -143,9 +171,10 @@ export function renderComposer() {
   const modeChip = h('button', { type: 'button', class: 'cchip', title: unattendedBlocked() || t('permissionsL'), disabled: !!run,
     onClick: e => menuAt(e, MODES.map(m => ({ label: `${m === mode ? '✓ ' : ''}${t(m)}`, disabled: m === 'unattended' && !!unattendedBlocked() && mode !== m, run: () => setMode(m) }))) },
     h('span', { class: 'clabel' }, t(mode)), h('span', { class: 'caret' }, '▾'));
+  const isShared = s ? s.shared : S.newShared;
   const agentChip = s?.profile === 'rgb' ? null : h('button', { type: 'button', class: 'cchip agent', title: t('agentL'), disabled: !!run,
-    onClick: e => menuAt(e, [{ label: `${!S.agent ? '✓ ' : ''}bitcode`, run: () => chooseAgent('') }, ...SATS.map(x => ({ label: `${S.agent === x ? '✓ ' : ''}${satName(x)} · ${t(`role_${x}`)}`, run: () => chooseAgent(x) }))]) },
-    S.agent ? sat(S.agent, { size: 18, state: S.sats[S.agent]?.st || 'idle' }) : logo({ size: 14 }), h('span', { class: 'clabel' }, S.agent ? satName(S.agent) : 'bitcode'), h('span', { class: 'caret' }, '▾'));
+    onClick: e => menuAt(e, [...(isShared ? [] : [{ label: `${!S.agent ? '✓ ' : ''}bitcode`, run: () => chooseAgent('') }]), ...SATS.map(x => ({ label: `${S.agent === x ? '✓ ' : ''}${satName(x)} · ${t(`role_${x}`)}`, run: () => chooseAgent(x) })), { label: `${isShared ? '✓ ' : ''}${t('sharedChannel')}`, run: () => setShared(!isShared) }]) },
+    S.agent ? sat(S.agent, { size: 18, state: S.sats[S.agent]?.st || 'idle' }) : logo({ size: 14 }), h('span', { class: 'clabel' }, `${S.agent ? satName(S.agent) : 'bitcode'}${isShared ? ` · ${t('sharedShort')}` : ''}`), h('span', { class: 'caret' }, '▾'));
   const planToggle = h('div', { class: `seg modeseg${S.planMode ? ' plan' : ''}`, role: 'group', 'aria-label': t('mode') },
     h('button', { type: 'button', class: S.planMode ? '' : 'on', title: t('modeHintBuild'), onClick: () => { S.planMode = false; renderComposer(); $('prompt')?.focus(); } }, t('buildModeL')),
     h('button', { type: 'button', class: S.planMode ? 'on' : '', title: t('modeHintPlan'), onClick: () => { S.planMode = true; renderComposer(); $('prompt')?.focus(); } }, t('planModeL')));
@@ -163,7 +192,7 @@ export function renderComposer() {
     const r = await api('session.compact', { sessionId: s.sessionId }); if (!r.compacted) return toast(t('wb_compactNothing'));
     S.session = await api('session.open', { sessionId: s.sessionId }); renderThread(); renderComposer(); toast(t('wb_compacted'));
   }) }, `≈ ${ctxTokens.toLocaleString()} ${t('tokens')}`) : null;
-  fill(el, h('div', { class: 'composer' }, menuEl, queueStrip, attachmentChips(), input,
+  fill(el, h('div', { class: 'composer' }, menuEl, queueStrip, h('div', { id: 'suggestions', class: 'suggestions', role: 'group', 'aria-label': t('ps_label'), hidden: true }), attachmentChips(), input,
     h('div', { class: 'bar' },
       h('button', { type: 'button', class: 'attachbtn', title: `${t('attachL')} · ${t('wb_goal')} · ${t('wb_multirun')}`, 'aria-label': t('attachL'), disabled: !!run, onClick: plusMenu }, icon('plus', { size: 16 })),
       planToggle, agentChip, modeChip,
@@ -178,11 +207,12 @@ export function renderComposer() {
       run ? h('button', { class: 'send stop', title: t('stop'), 'aria-label': t('stop'), onClick: guard(() => api('run.cancel', { runId: run.runId })) }, '■')
         : h('button', { class: 'send', title: t('send'), 'aria-label': t('send'), onClick: submit }, '↑'))),
     h('div', { class: 'hint' }, t('hint')));
+  drawSuggestions();
   if (S.draft) updateMenu();
 }
 
 export const chooseAgent = guard(async id => {
-  if (S.session) { await api('session.update', { sessionId: S.session.sessionId, satId: id }); S.session.satId = id; }
+  if (S.session) { await api('session.update', { sessionId: S.session.sessionId, satId: id }); S.session.satId = id; renderThread(); }
   S.agent = id; renderComposer(); renderTopbar();
 });
 

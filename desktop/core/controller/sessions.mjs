@@ -1,13 +1,14 @@
 import { existsSync, readdirSync, rmSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { saveSession, loadSession, sessionsDir, newSessionId } from '../../../src/session.mjs';
+import { DEFAULT_CHANNEL_OWNER, isSharedChannel } from '../../../src/sats/channels.mjs';
 import { fail } from '../primitives.mjs';
 import * as G from '../git.mjs';
 import { BURN_WORD, CHAT_NAME_LENGTH, MODES, RETENTION_MS, SATS, truncateText } from './constants.mjs';
 
 /** Create the sessions lifecycle, retention, mode, fork/move, and compaction controller area. */
 export function createSessions(ctx) {
-  const { home, now, projects, sessions, runs, sandbox, redactor, saveMeta, project, session, chatSignal } = ctx;
+  const { home, now, projects, sessions, runs, sandbox, redactor, saveMeta, project, session, sessionEvent, chatSignal } = ctx;
   const changed = s => chatSignal({ type: s.archived ? 'removed' : 'updated', chatId: s.sessionId });
   const removed = chatId => { ctx.messageQueue?.remove(chatId); chatSignal({ type: 'removed', chatId }); };
 
@@ -24,11 +25,12 @@ export function createSessions(ctx) {
     content: redactor.text(String(m.content ?? '')).slice(0, m.role === 'tool' ? 2000 : 200_000),
     name: m.name,
     tools: m.toolCalls?.map(t => t.name),
+    ...(m.sat ? { sat: m.sat } : {}),
   }));
 
   const sessionMeta = s => ({
     sessionId: s.sessionId, projectId: s.projectId, name: s.name, mode: s.mode, model: s.model,
-    profile: s.profile || 'code', rgbNetwork: s.rgbNetwork || null, satModels: s.satModels, satId: s.satId || '',
+    profile: s.profile || 'code', rgbNetwork: s.rgbNetwork || null, satModels: s.satModels, satId: s.satId || '', shared: isSharedChannel(s),
     keep: !!s.keep, archived: !!s.archived, goal: s.goal || '', todo: s.todo || [], updatedAt: s.updatedAt,
     expiresAt: s.keep ? null : s.updatedAt + RETENTION_MS,
     active: [...runs.values()].some(r => r.sessionId === s.sessionId && !r.endedAt),
@@ -43,6 +45,15 @@ export function createSessions(ctx) {
   }
 
   const idle = s => { if (sessionMeta(s).active) throw fail('BUSY', 'Wait for the active run'); };
+
+  // Who answers and whether the Sats share the chat change together: a shared channel always has an owner.
+  function setChannel(s, { satId = s.satId || '', shared = isSharedChannel(s) }) {
+    if (satId !== '' && !SATS.includes(satId)) throw fail('INVALID_PARAMS', 'Unknown Sat');
+    if (shared && s.profile === 'rgb') throw fail('SAT_NOT_ALLOWED', 'Sats are not available in the RGB wallet profile');
+    if (!satId && isSharedChannel(s) && shared) throw fail('SAT_NOT_ALLOWED', 'A shared channel always has a Sat');
+    idle(s);
+    Object.assign(s, { satId: satId || (shared ? DEFAULT_CHANNEL_OWNER : ''), shared });
+  }
 
   function prune() {
     if (existsSync(ctx.checkpointDir)) {
@@ -62,13 +73,26 @@ export function createSessions(ctx) {
     saveMeta();
   }
 
+  // Ends the turn of the previous owner with its delegations and approvals; the next one belongs to the new owner.
+  // Messages that were waiting for the previous owner are held; one sent after the change goes on.
+  function reassignSession({ sessionId, satId }, { keepsQueue = !ctx.messageQueue?.has(sessionId) } = {}) {
+    const s = session(sessionId);
+    if (!isSharedChannel(s)) throw fail('INVALID_PARAMS', 'Not a shared channel');
+    if (satId === '') throw fail('SAT_NOT_ALLOWED', 'A shared channel always has a Sat');
+    if (!SATS.includes(satId)) throw fail('INVALID_PARAMS', 'Unknown Sat');
+    if (satId === s.satId) return sessionMeta(s);
+    loadMessages(s); s.satId = satId; persistSession(s);
+    ctx.cancelActiveRun(sessionId, { keepsQueue }); changed(s);
+    sessionEvent(sessionId, 'updated', sessionMeta(s));
+    return sessionMeta(s);
+  }
+
   const methods = {
-    'session.create': async ({ projectId, name, nameLimit, mode = 'assisted', model, satId = '' }) => {
+    'session.create': async ({ projectId, name, nameLimit, mode = 'assisted', model, satId = '', shared = false }) => {
       project(projectId); if (!MODES.includes(mode)) throw fail('INVALID_PARAMS', 'Unknown mode');
       if (mode === 'unattended') { const problem = G.worktreeError(await G.worktreeReadiness(project(projectId).root)); if (problem) throw problem; }
-      if (satId !== '' && !SATS.includes(satId)) throw fail('INVALID_PARAMS', 'Unknown Sat');
       const s = { sessionId: newSessionId(), projectId, name: chatName(name || 'New session', Number.isInteger(nameLimit) && nameLimit > 0 ? Math.min(nameLimit, CHAT_NAME_LENGTH) : CHAT_NAME_LENGTH), mode, model: model || null, satModels: {}, keep: false, updatedAt: now(), messages: [] };
-      s.satId = satId;
+      setChannel(s, { satId, shared: shared === true });
       sessions.set(s.sessionId, s); persistSession(s); changed(s); return sessionMeta(s);
     },
     'session.list': ({ projectId } = {}) => [...sessions.values()].filter(s => !projectId || s.projectId === projectId).map(sessionMeta).sort((a, b) => b.updatedAt - a.updatedAt),
@@ -76,23 +100,22 @@ export function createSessions(ctx) {
       const s = session(sessionId);
       return { ...sessionMeta(s), messages: transcript(loadMessages(s)), pending: ctx.approvals.list().filter(a => a.sessionId === sessionId) };
     },
-    'session.update': ({ sessionId, name, keep, archived, goal, model, satModels, satId }) => {
+    'session.update': ({ sessionId, name, keep, archived, goal, model, satModels, satId, shared }) => {
       const s = session(sessionId); loadMessages(s);
-      if (satId !== undefined) {
-        if (satId !== '' && !SATS.includes(satId)) throw fail('INVALID_PARAMS', 'Unknown Sat');
-        if (sessionMeta(s).active) throw fail('BUSY', 'Wait for the active run');
-        s.satId = satId;
-      }
+      if (shared !== undefined && typeof shared !== 'boolean') throw fail('INVALID_PARAMS', 'shared must be true or false');
+      if (satId !== undefined || shared !== undefined) setChannel(s, { satId, shared });
       if (typeof name === 'string') { s.name = chatName(name); delete s.namePending; }
       if (typeof keep === 'boolean') s.keep = keep;
       if (typeof archived === 'boolean') s.archived = archived;
       if (archived === true) ctx.messageQueue?.pause(sessionId, 'archived');
+      if (archived === true && isSharedChannel(s)) ctx.cancelActiveRun(sessionId);
       if (typeof goal === 'string') s.goal = goal.trim().slice(0, 2000);
       // The last choice wins: a model given earlier to one Sat of this chat would hide the new one.
       if (model !== undefined) { s.model = model || null; s.satModels = s.model && s.satId ? { [s.satId]: s.model } : {}; }
       if (satModels && typeof satModels === 'object') for (const a of SATS) if (a in satModels) s.satModels = { ...s.satModels, [a]: satModels[a] || null };
       persistSession(s); changed(s); return sessionMeta(s);
     },
+    'session.reassign': params => reassignSession(params),
     'session.delete': ({ sessionId }) => {
       const s = session(sessionId); if (sessionMeta(s).active) throw fail('BUSY', 'Session has an active run');
       rmSync(path.join(sessionsDir(project(s.projectId).root, { home }), `${sessionId}.json`), { force: true });
@@ -165,5 +188,5 @@ export function createSessions(ctx) {
     },
   };
 
-  return { persistSession, chatName, transcript, sessionMeta, loadMessages, idle, prune, methods };
+  return { persistSession, chatName, transcript, sessionMeta, loadMessages, idle, prune, reassignSession, methods };
 }

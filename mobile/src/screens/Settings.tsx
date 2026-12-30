@@ -91,6 +91,9 @@ export default function Settings({ onBack }: SettingsProps) {
         <Card title={t('set_appearance')}>
           <CardRow icon="appearance" label={t('set_theme')} detail={t(THEMES[settings.theme])} trailing={more} onPress={() => setDialog('theme')} />
           <CardRow icon="language" label={t('set_language')} detail={languageName(settings.language)} trailing={more} onPress={() => setDialog('language')} />
+          {state.linked ? (
+            <Toggle icon="send" label={t('set_suggestions')} detail={t('set_suggestionsBody')} value={settings.suggestions} onChange={(suggestions) => void change({ suggestions })} />
+          ) : null}
         </Card>
         {state.linked ? (
           <Card title={t('set_notifications')}>
