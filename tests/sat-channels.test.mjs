@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createSatTurn, isSharedChannel, mentionedSat, previousOwner } from '../src/sats/channels.mjs';
+import { createSatTurn, isSharedChannel, mentionedSat, previousOwner, satMentions } from '../src/sats/channels.mjs';
 import { runSat } from '../src/sat-runtime.mjs';
 import { skillBlock } from '../src/skill-block.mjs';
 
@@ -17,6 +17,11 @@ test('files, addresses, code and text added by the composer name nobody', () => 
     '`@hash`', '`x`@hash', '``a ` @hash b``', '```\n@hash go\n```', '~~~py\n@hash\ndef f(): pass\n~~~', '```\nnot closed\n@hash', '    @hash decorator',
     '📎 .bitcode/my @hash notes.md · file · 2 KB', `do it\n\n${skillBlock({ name: 'review', text: 'Then @hash checks.' })}`,
   ]) assert.equal(mentionedSat(text), null, text);
+});
+
+test('every tag outside code is found where it is written', () => {
+  const text = '```\n@node\n```\n@Hash and `@script` then @merkle.';
+  assert.deepEqual(satMentions(text).map(({ satId, start, end }) => [satId, text.slice(start, end)]), [['hash', '@Hash'], ['merkle', '@merkle']]);
 });
 
 test('a project file with the exact name of a Sat is a file', () => {
