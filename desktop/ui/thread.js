@@ -18,6 +18,7 @@ import { closingLine, runLine } from './runline.js';
 import { openMenu } from './menu.js';
 import { openFolder, renderShell, renderTopbar } from './shell.js';
 import { proposalCards } from './proposals.js';
+import { withSatTags } from './sat-tags.js';
 import { S, SATS } from './state.js';
 import { removeAfterClose } from './kit/overlays.js';
 import { streamPreview, syncChildren } from './stream.js';
@@ -39,12 +40,13 @@ export function showSatInfo(info) {
   removeAfterClose(dialog); document.body.append(dialog); dialog.showModal();
 }
 
+const chatTextParts = () => (S.session?.shared ? withSatTags : undefined);
 const messageRows = new WeakMap(), liveRows = new Map(), expandedRuns = new Set();
 
 function answerRow(message, model) {
-  const key = `${model}|${document.documentElement.lang}|${!!S.projectId}`, known = messageRows.get(message);
+  const key = `${model}|${document.documentElement.lang}|${!!S.projectId}|${!!S.session?.shared}`, known = messageRows.get(message);
   if (known?.key === key) return known.node;
-  const node = h('div', { class: 'm-bot' }, h('div', { class: 'who' }, logo({ size: 16 }), 'bitcode', h('span', { class: 'num' }, `· ${model}`), h('span', { class: 'spacer' }), messageCopyButton(button => copyText(message.content, button), { title: `${t('copyL')} (${/Mac/i.test(navigator.platform) ? '⌘' : 'Ctrl'}+Shift+C)` })), md(message.content));
+  const node = h('div', { class: 'm-bot' }, h('div', { class: 'who' }, logo({ size: 16 }), 'bitcode', h('span', { class: 'num' }, `· ${model}`), h('span', { class: 'spacer' }), messageCopyButton(button => copyText(message.content, button), { title: `${t('copyL')} (${/Mac/i.test(navigator.platform) ? '⌘' : 'Ctrl'}+Shift+C)` })), md(message.content, { textParts: chatTextParts() }));
   messageRows.set(message, { key, node });
   return node;
 }
@@ -63,8 +65,8 @@ function liveRow(runId, { agent, text }) {
   const state = S.sats[agent]?.st || 'drafting', headerKey = `${agent}|${state}`;
   if (row.headerKey !== headerKey) Object.assign(row, { headerKey, header: liveHeader(agent, state) });
   const preview = streamPreview(text, { isExpanded: expandedRuns.has(runId) });
-  const bodyKey = `${document.documentElement.lang}|${!!S.projectId}|${preview.text}`;
-  if (row.bodyKey !== bodyKey) Object.assign(row, { bodyKey, body: md(preview.text) });
+  const bodyKey = `${document.documentElement.lang}|${!!S.projectId}|${!!S.session?.shared}|${preview.text}`;
+  if (row.bodyKey !== bodyKey) Object.assign(row, { bodyKey, body: md(preview.text, { textParts: chatTextParts() }) });
   if (preview.hidden) row.more.textContent = fmt('liveMore', { n: preview.hidden });
   row.node.classList.toggle('cut', preview.hidden > 0);
   syncChildren(row.node, preview.hidden ? [row.header, row.body, row.more] : [row.header, row.body]);
@@ -119,7 +121,7 @@ export function renderThread() {
     if (m.role === 'user') {
       flushTools(); flushCards();
       const from = previousOwner(s.messages, i); if (from) items.push(handOffLine(from, m.sat));
-      items.push(h('div', { class: 'm-user' }, m.content)); return;
+      items.push(h('div', { class: 'm-user' }, s.shared ? withSatTags(m.content) : m.content)); return;
     }
     if (m.content) { flushTools(); items.push(answerRow(m, model)); flushCards(); }
     if (!m.tools?.length) return;

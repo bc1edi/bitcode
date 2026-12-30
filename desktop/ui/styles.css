@@ -107,6 +107,13 @@ button { cursor: pointer; }
 .suggestions .suggestion { height: auto; min-height: 28px; max-width: 100%; white-space: normal; text-align: left; }
 .composer textarea { width: 100%; border: 0; background: transparent; resize: none; outline: none; min-height: 48px; max-height: 240px; color: var(--ink); line-height: 1.5; padding: 4px 2px; }
 .composer textarea::placeholder { color: var(--muted); }
+.sattag { background: var(--sat); color: var(--onAccent); border-radius: 5px; box-shadow: 0 0 0 2px var(--sat); -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+.tagfield { position: relative; }
+.tagfield textarea { display: block; position: relative; }
+.tagcopy { position: absolute; inset: 0 auto 0 0; overflow: hidden; padding: 4px 2px; color: var(--ink); line-height: 1.5; white-space: pre-wrap; overflow-wrap: break-word; pointer-events: none; }
+.tagfield:not(.tagged) .tagcopy { display: none; }
+.tagfield.tagged textarea { color: transparent; caret-color: var(--ink); }
+.tagfield.tagged textarea::selection { color: transparent; background: color-mix(in srgb, var(--info) 35%, transparent); }
 .composer .bar { display: flex; gap: 6px; align-items: center; margin-top: 6px; flex-wrap: wrap; }
 .composer select { height: 30px; border: 1px solid var(--hairline); background: var(--canvas); border-radius: 6px; padding: 0 8px; font-size: 12.5px; color: var(--body); }
 .send { width: 34px; height: 34px; border-radius: 50%; border: 0; background: var(--accent); color: var(--onAccent); font-weight: 800; font-size: 16px; display: grid; place-items: center; }

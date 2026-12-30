@@ -39,7 +39,7 @@ export const runInTerminal = guard(async (text, button, event) => {
   toast(t('runSent'));
 });
 export const messageCopyButton = (onCopy, { title, className } = {}) => copyButton(h, { label: t('copyL'), copiedLabel: t('copiedText'), title, className, onCopy });
-export const md = text => renderMarkdown(text, { h, onCopy: copyText, onLink: openLink, onRun: S.projectId ? runInTerminal : null, copyButton: messageCopyButton, labels: { copy: t('copyL'), code: t('codeL'), run: t('runL'), runTitle: t('runTitle') } });
+export const md = (text, { textParts } = {}) => renderMarkdown(text, { h, textParts, onCopy: copyText, onLink: openLink, onRun: S.projectId ? runInTerminal : null, copyButton: messageCopyButton, labels: { copy: t('copyL'), code: t('codeL'), run: t('runL'), runTitle: t('runTitle') } });
 // Reading scale: automatic with the window width (so a big monitor is not a narrow column), then the user's own zoom.
 export const READ_KEY = 'bitcode.readScale';
 try { S.read = Math.min(2.2, Math.max(0.7, Number(localStorage.getItem(READ_KEY)) || 1)); } catch { S.read = 1; }

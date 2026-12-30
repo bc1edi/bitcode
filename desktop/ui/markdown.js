@@ -105,8 +105,8 @@ function cachedParse(src) {
 }
 
 // ---- DOM ----
-export function renderMarkdown(src, { h, onCopy, onLink, onRun, copyButton, labels = {} }) {
-  const il = nodes => nodes.map(n => n.t === 'text' ? n.v : n.t === 'code' ? h('code', { class: 'ic' }, n.v)
+export function renderMarkdown(src, { h, onCopy, onLink, onRun, copyButton, textParts = text => text, labels = {} }) {
+  const il = nodes => nodes.map(n => n.t === 'text' ? textParts(n.v) : n.t === 'code' ? h('code', { class: 'ic' }, n.v)
     : n.t === 'b' ? h('strong', {}, il(n.c)) : n.t === 'i' ? h('em', {}, il(n.c)) : n.t === 'del' ? h('del', {}, il(n.c))
     : h('a', { class: 'mdlink', href: n.href, title: n.href, onClick: e => { e.preventDefault(); onLink?.(n.href); } }, il(n.c)));
   const block = b => {
