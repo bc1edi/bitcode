@@ -23,7 +23,15 @@ export async function api(method, params = {}) {
   if (!r.ok) throw Object.assign(new Error(r.error.message), { code: r.error.code, details: r.error.details });
   return r.result;
 }
-export const toast = (text, err = false) => showToast(h, $('toasts'), { text, tone: err ? 'error' : 'success', durationMs: err ? 7000 : 3000, closeLabel: t('close') });
+// Shown again as a popover each time, so that it stays above a dialog opened after the last one.
+function raisedToasts() {
+  const box = $('toasts');
+  if (box.matches(':popover-open')) box.hidePopover();
+  box.showPopover();
+  return box;
+}
+export const isDialogOpen = () => !!document.querySelector('dialog[open], .overlay');
+export const toast = (text, err = false) => showToast(h, raisedToasts(), { text, tone: err ? 'error' : 'success', durationMs: err ? 7000 : 3000, closeLabel: t('close') });
 export const confirmAction = options => confirmDialog(h, { cancelLabel: t('cancel'), ...options });
 export const guard = fn => async (...a) => { try { return await fn(...a); } catch (e) { toast(errorText(e), true); } };
 export const fmtTime = ms => new Date(ms).toLocaleString(document.documentElement.lang === 'en' ? 'en-GB' : 'it-IT', { dateStyle: 'short', timeStyle: 'short' });

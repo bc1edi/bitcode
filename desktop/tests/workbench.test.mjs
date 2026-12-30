@@ -347,7 +347,7 @@ test('dictation needs an explicit transcription model and honours local-only mod
     assert.equal(r.text, 'ciao mondo'); assert.equal(seen[0].url, 'http://127.0.0.1:11434/v1/audio/transcriptions'); assert.equal(seen[0].model, 'whisper'); assert.equal(seen[0].size, 9);
     await c.invoke('settings.set', { key: 'transcriptionModel', value: 'cloud/whisper-1' }, 'ui:1');
     await c.invoke('settings.set', { key: 'localOnly', value: true }, 'ui:1');
-    await assert.rejects(c.invoke('audio.transcribe', { audio }, 'ui:1'), { code: 'LOCAL_ONLY' });
+    await assert.rejects(c.invoke('audio.transcribe', { audio }, 'ui:1'), { code: 'LOCAL_ONLY_BLOCKED' });
   } finally { c.shutdown(); }
 });
 

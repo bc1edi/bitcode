@@ -74,5 +74,5 @@ export function createFinanceView({ h, api, toast, guard, t, icon, errorText, co
   // A proposal in the chat shows the same price as the Wallet page, read in the same way.
   const lastPrice = () => wallet.state.data?.price ?? null;
   const readPrice = () => (wallet.state.data ? Promise.resolve() : wallet.load());
-  return { walletPage, nodePage, reset, onEvent, onPhoneChange, lastPrice, readPrice };
+  return { walletPage, nodePage, reset, onEvent, onPhoneChange, lastPrice, readPrice, showPendingReview: wallet.showPendingReview };
 }

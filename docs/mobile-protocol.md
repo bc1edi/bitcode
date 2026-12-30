@@ -65,6 +65,12 @@ The app refuses text over 512 bytes, invalid JSON, a different `t` or an address
 
 The code lasts five minutes and works once. Desktop keeps it only in memory, with one code at a time. An expired or used code is remembered until the next one is created. Closing the pairing window cancels an unused code, which is then `PAIRING_CODE_INVALID`. While a phone waits for confirmation, Desktop cannot create another code, and closing the window denies the request. Desktop allows at most eight linked phones and does not show a QR code when the list is full.
 
+### Links
+
+The app also accepts `bitcode://pair?qr=` followed by the QR text in base64url without padding. The decoded text goes through the same checks as a scanned code, and the whole link can have at most 512 characters. The app shows the address of the computer and must ask the user before it contacts it; the request then continues as described below. A phone that is already linked refuses the link. Desktop does not create these links.
+
+`bitcode://chat/<chatId>`, `bitcode://wallet` and `bitcode://wallet/review` open a screen, after the app has been unlocked. The app and Desktop refuse every other address, parameter or fragment. On Desktop, `bitcode://pair` takes no parameters and opens the Remote access page after a confirmation.
+
 ### Requesting the link
 
 The app creates a new P-256 key pair in Android Keystore for every link, signs the pairing statement (see [Signatures](#signatures)) and calls `POST /pair`.

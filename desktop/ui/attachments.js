@@ -54,6 +54,7 @@ document.addEventListener('dragenter', e => { if (!hasFiles(e) || S.view !== 'ch
 document.addEventListener('dragover', e => { if (hasFiles(e)) e.preventDefault(); });
 document.addEventListener('dragleave', e => { if (!hasFiles(e)) return; dragDepth = Math.max(0, dragDepth - 1); if (!dragDepth) dropzone.hidden = true; });
 document.addEventListener('drop', e => { if (!hasFiles(e)) return; e.preventDefault(); dragDepth = 0; dropzone.hidden = true; if (S.view === 'chat' && S.projectId) importDropped(e.dataTransfer); });
+export const attachedImages = () => S.attachments.filter(a => a.kind === 'image').map(a => a.rel);
 export const attachmentLines = () => S.attachments.map(a => `📎 ${a.rel}${a.isDir ? '/' : ''} · ${t(`kind_${a.kind}`)}${a.isDir ? ` · ${a.files} ${t('filesN')}` : ''} · ${fmtSize(a.size)}`).join('\n');
 export function attachmentChips() {
   if (!S.attachments.length) return null;

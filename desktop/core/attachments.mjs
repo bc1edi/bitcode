@@ -4,7 +4,8 @@
 // bytes come from (a native picker in the main process, or a drag/paste in the UI).
 import { copyFileSync, existsSync, lstatSync, mkdirSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { resolveProjectPath } from '../../src/project-files.mjs';
+import { DEFAULT_MAX_IMAGE_BYTES, DEFAULT_MAX_IMAGES, buildUserContent } from '../../src/mentions.mjs';
+import { readProjectBytes, resolveProjectPath } from '../../src/project-files.mjs';
 
 export const FOLDER = 'allegati';
 const MiB = 1024 * 1024;
@@ -35,6 +36,48 @@ export function uniqueTop(dir, name) {
 const KINDS = { text: /\.(txt|md|json|ya?ml|toml|ini|csv|tsv|log|xml|html?|css|m?[jt]sx?|py|rs|go|java|kt|c|h|cpp|hpp|sh|sql|conf|env|lock)$/i, image: /\.(png|jpe?g|gif|webp|svg|bmp|ico|heic|avif)$/i,
   pdf: /\.pdf$/i, archive: /\.(zip|tar|gz|tgz|bz2|xz|7z|rar)$/i, audio: /\.(mp3|wav|flac|ogg|m4a)$/i, video: /\.(mp4|mov|mkv|webm|avi)$/i };
 export const kindOf = (name, isDir = false) => (isDir ? 'folder' : Object.entries(KINDS).find(([, re]) => re.test(name))?.[0] || 'file');
+
+// ---- images of a chat, as the model receives them ----
+// The line the composer writes for each attached file. The chat keeps this text; the pixels are read again at every model request.
+// Pasted text can contain the same line, so only the files listed as attached to the chat are read.
+const IMAGE_LINE = new RegExp(`^📎 (${FOLDER}/[^/\\n]+\\.(?:png|jpe?g|webp|gif)) · `, 'gimu');
+const startsWith = (bytes, text, at = 0) => bytes.toString('latin1', at, at + text.length) === text;
+function imageMediaType(bytes) {
+  if (startsWith(bytes, '\x89PNG')) return 'image/png';
+  if (startsWith(bytes, '\xff\xd8\xff')) return 'image/jpeg';
+  if (startsWith(bytes, 'GIF8')) return 'image/gif';
+  return startsWith(bytes, 'RIFF') && startsWith(bytes, 'WEBP', 8) ? 'image/webp' : null;
+}
+function readImage(root, rel) {
+  const bytes = readProjectBytes(root, rel), mediaType = bytes && imageMediaType(bytes);
+  if (!bytes) return { omitted: 'file not available' };
+  if (!mediaType) return { omitted: 'not a PNG, JPEG, WebP or GIF image' };
+  if (bytes.length > DEFAULT_MAX_IMAGE_BYTES) return { omitted: `larger than ${DEFAULT_MAX_IMAGE_BYTES / MiB} MiB` };
+  return { mediaType, dataBase64: bytes.toString('base64') };
+}
+
+const isAttachedImage = rel => typeof rel === 'string' && [...`📎 ${rel} · `.matchAll(IMAGE_LINE)].some(([, found]) => found === rel);
+export const attachedImages = list => (Array.isArray(list) ? list.slice(0, LIMITS.files).filter(isAttachedImage) : []);
+
+/** Adds the attached images to the user messages, the most recent ones first, and names those left out. With a refusal, all are left out. */
+export function withAttachedImages(messages, { root, attached, refusal = null }) {
+  let left = DEFAULT_MAX_IMAGES;
+  const load = rel => {
+    if (refusal) return { omitted: refusal };
+    if (!left) return { omitted: `only the ${DEFAULT_MAX_IMAGES} most recent images are included` };
+    const image = readImage(root, rel);
+    if (!image.omitted) left--;
+    return image;
+  };
+  const expand = message => {
+    const listed = message.role === 'user' && typeof message.content === 'string' ? [...message.content.matchAll(IMAGE_LINE)].map(([, rel]) => rel).filter(rel => attached.includes(rel)) : [];
+    if (!listed.length) return message;
+    const loaded = listed.toReversed().map(rel => ({ rel, ...load(rel) })).toReversed();
+    const notes = loaded.filter(({ omitted }) => omitted).map(({ rel, omitted }) => `\n[${rel}: image not included, ${omitted}]`);
+    return { ...message, content: buildUserContent(message.content + notes.join(''), loaded.filter(({ omitted }) => !omitted)) };
+  };
+  return messages.toReversed().map(expand).toReversed();
+}
 
 export function createAttachments(root, { limits = LIMITS } = {}) {
   const base = path.join(root, FOLDER), created = new Set(); // only what this app created can be removed again

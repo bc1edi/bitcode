@@ -2,16 +2,20 @@ import { loadConfig, saveConfig, resolveModel, allProviders } from '../../../src
 import { localInventory, KNOWN_RUNTIMES, bestLocalModel, runtimeProvider } from '../../../src/local-inventory.mjs';
 import { createMemoryProbe } from '../../../src/local-memory.mjs';
 import { discoverLocalModels, isLocalProvider, isLoopbackProvider, describeLocalModel, localSetupHint } from '../../../src/local-models.mjs';
-import { providerModels } from '../../../src/model-catalog.mjs';
+import { modelCapabilities, providerModels } from '../../../src/model-catalog.mjs';
 import { findSat } from '../../../src/sats.mjs';
 import { COMPACT_SYSTEM, loadSkills, readSkillResource } from '../../../src/context.mjs';
+import { withAttachedImages } from '../attachments.mjs';
 import { MCP_CATALOG } from '../catalog.mjs';
 import { atomicJSON, fail } from '../primitives.mjs';
 import { runError } from '../run-errors.mjs';
+import { transcribeClip } from '../qvac-transcribe.mjs';
+import { isPauseLimit } from '../voice-turn.mjs';
 import { SATS } from './constants.mjs';
 
 const CLOUD_TTL = 10 * 60_000;
 const CLOUD_FAILURE_TTL = 60_000;
+const REFUSED_REQUEST = new Set([400, 413, 422]);
 const isPaneWidth = v => v === null || (Number.isInteger(v) && v >= 160 && v <= 2400);
 
 /** Create the model routing, settings, library, MCP catalog, transcription, and remote-advice controller area. */
@@ -22,7 +26,8 @@ export function createModels(ctx) {
   } = ctx;
 
   let autoLocal = null;
-  const cloudCache = new Map();
+  const cloudCache = new Map(), transcriptions = new Map();
+  const transcriptionKey = (origin, requestId) => `${origin} ${requestId}`;
 
   // ---- model routing (§8): workers never hold provider credentials ----
   const resolveTarget = spec => {
@@ -123,6 +128,12 @@ export function createModels(ctx) {
     catch (e) { return { spec: spec || null, locality: 'unknown', error: e.message }; }
   };
 
+  const acceptsImages = ({ providerName, model, provider }) => modelCapabilities(providerName, model, { provider }).images;
+  const describeForChat = spec => {
+    const description = describeModel(spec);
+    return description.error ? description : { ...description, acceptsImages: acceptsImages(resolveTarget(spec)) };
+  };
+
   // One text-only model call on the chat's own model, outside any run (rename, compaction).
   const askModel = async (s, system, content) => {
     const target = resolveTarget(s?.model || defaultSpec());
@@ -154,8 +165,11 @@ export function createModels(ctx) {
         r.egress.add(target.spec);
       }
     }
-    const call = () => callModelImpl({
-      provider: target.provider, model: target.model, apiKey: target.apiKey, system, messages, tools, signal: r.aborter.signal,
+    const withImages = refusal => withAttachedImages(messages, { root: project(r.projectId).root, attached: ctx.session(r.sessionId).images || [], refusal });
+    const messagesWithImages = withImages(acceptsImages(target) ? null : 'the model does not accept images');
+    const hasImages = messagesWithImages.some(({ content }) => Array.isArray(content));
+    const request = sentMessages => callModelImpl({
+      provider: target.provider, model: target.model, apiKey: target.apiKey, system, messages: sentMessages, tools, signal: r.aborter.signal,
       onDelta: text => {
         sessionEvent(r.sessionId, 'message.delta', { runId: r.runId, agentId: agent, text: redactor.text(text) });
         const kept = system === COMPACT_SYSTEM ? '' : ctx.collectAnswer(r, agent, text);
@@ -163,6 +177,13 @@ export function createModels(ctx) {
       },
       onReasoning: text => sessionEvent(r.sessionId, 'reasoning.delta', { runId: r.runId, agentId: agent, text: redactor.text(text) }),
     });
+    // The images are sent again with every message, so one that the provider refuses would block the chat for good.
+    const call = async () => {
+      try { return await request(messagesWithImages); } catch (error) {
+        if (!hasImages || !REFUSED_REQUEST.has(error.statusCode)) throw error;
+        return request(withImages('the provider refused the request with images'));
+      }
+    };
     let res;
     try {
       res = target.locality === 'local' ? await local.use(call, r.aborter.signal) : await call();
@@ -193,6 +214,7 @@ export function createModels(ctx) {
         showEuro: v => typeof v === 'boolean', promptSuggestions: v => typeof v === 'boolean',
         sideWidth: isPaneWidth, panelWidth: isPaneWidth,
         transcriptionModel: v => v === null || (typeof v === 'string' && /^[\w.-]+\/[\w.:/-]+$/.test(v)),
+        smartTurn: v => typeof v === 'boolean', dictationPauseMs: isPauseLimit,
         snippets: v => Array.isArray(v) && v.length <= 100 && v.every(x => x && /^[\w-]{1,40}$/.test(x.name) && typeof x.text === 'string' && x.text.length <= 20_000),
       };
       if (!checks[key]?.(value)) throw fail('INVALID_PARAMS', `Invalid setting ${key}`);
@@ -205,7 +227,7 @@ export function createModels(ctx) {
       name, defaultModel: p.defaultModel || null, locality: isLoopbackProvider(p) ? 'local' : 'cloud',
       hasKey: hasKey(name, p) || isLocalProvider(p),
     })),
-    'model.describe': ({ spec }) => describeModel(spec),
+    'model.describe': ({ spec }) => describeForChat(spec),
     'models.available': ({ refresh = false } = {}) => availableModels({ refresh }),
     'models.addLocalProvider': ({ name, baseURL }) => {
       const known = KNOWN_RUNTIMES.find(r => r.name === name && r.baseURL === baseURL);
@@ -241,20 +263,27 @@ export function createModels(ctx) {
       const { [id]: _, ...rest } = cfg.mcp; saveConfig({ ...cfg, mcp: rest }); return { installed: false };
     },
     // Dictation: the recorded clip goes to the transcription model chosen in Settings (OpenAI-compatible /audio/transcriptions), never to a default service.
-    'audio.transcribe': async ({ audio, mime = 'audio/webm', lang }) => {
+    'audio.transcribe': async ({ audio, mime = 'audio/webm', lang, requestId = null }, origin) => {
       if (!settings.transcriptionModel) throw fail('NOT_CONFIGURED', 'Choose a transcription model in Settings');
       if (typeof audio !== 'string' || !audio || !/^audio\/[\w.+-]+(;.*)?$/.test(mime)) throw fail('INVALID_PARAMS');
+      if (requestId !== null && !/^[\w-]{1,64}$/.test(requestId)) throw fail('INVALID_PARAMS');
       const target = resolveTarget(settings.transcriptionModel);
-      if (settings.localOnly && target.locality !== 'local') throw fail('LOCAL_ONLY', 'Local-only mode rejects cloud transcription');
       if (target.provider.api !== 'openai' || !target.provider.baseURL) throw fail('INVALID_PARAMS', 'The transcription provider must be OpenAI-compatible');
-      const form = new FormData();
-      form.append('file', new Blob([Buffer.from(audio, 'base64')], { type: mime.split(';')[0] }), 'dictation.webm');
-      form.append('model', target.model); if (lang === 'it' || lang === 'en') form.append('language', lang);
-      const res = await transcribeFetch(`${target.provider.baseURL.replace(/\/$/, '')}/audio/transcriptions`, {
-        method: 'POST', body: form, headers: target.apiKey ? { authorization: `Bearer ${target.apiKey}` } : {}, signal: AbortSignal.timeout(120_000),
-      });
-      if (!res.ok) throw fail('NETWORK', `Transcription HTTP ${res.status}`);
-      const body = await res.json(); return { text: String(body.text || '').trim().slice(0, 20_000), model: target.spec, locality: target.locality };
+      const key = transcriptionKey(origin, requestId), aborter = new AbortController();
+      if (requestId) transcriptions.set(key, aborter);
+      try {
+        const text = await transcribeClip({
+          target, audio: Buffer.from(audio, 'base64'), mime, language: ['it', 'en'].includes(lang) ? lang : null,
+          localOnly: settings.localOnly, signal: aborter.signal, fetchImpl: transcribeFetch,
+        });
+        return { text, model: target.spec, locality: target.locality };
+      } finally { transcriptions.delete(key); }
+    },
+    // A window stops only the transcription it asked for.
+    'audio.cancel': ({ requestId }, origin) => {
+      const aborter = transcriptions.get(transcriptionKey(origin, requestId));
+      aborter?.abort();
+      return { cancelled: !!aborter };
     },
     // Remote mode advice from the Hash Sat (security). Hash only recommends from the facts it is given; the human applies the choice.
     'remote.advice': async ({ facts }) => {

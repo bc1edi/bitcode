@@ -658,6 +658,41 @@ real file/process operations and command fixtures for optional binaries. Live
 cloud models and funded wallets require separate credentials/infrastructure.
 `doctor` reports missing optional executables rather than claiming readiness.
 
+## Desktop input and links
+
+### Ask about the screen
+
+Alt+Q, or Option+Space on macOS, captures the screen under the pointer. The tray menu and `--screen-ask` do the same, which helps on Wayland sessions that do not grant global shortcuts. Only these three can start a capture: the page has no method for it.
+
+The capture stays in memory for at most five minutes. You crop it and cover what should stay private, and covered areas become solid pixels in the attached image. The attached PNG is saved in the attachments folder of the project; Esc discards the capture.
+
+Images attached to a chat, up to four per request and 5 MiB each, are sent to the chat model if the catalog says it accepts images. Other models receive a note that the image is missing. Local-only mode applies as for text.
+
+### Dictation
+
+Choose a transcription model in Settings. It can come from a local QVAC server or from any provider with an OpenAI-compatible `/audio/transcriptions` route. bitcode does not start QVAC or download its models, but QVAC may download a configured model when it is first used. QVAC writes each clip to a temporary file and deletes it.
+
+Recording ends after 500 ms of silence, or 650 ms with Smart Turn. A shorter pause can be set in Settings. With local-only mode on, the server address must resolve to this computer. Redirects from a local server are never followed.
+
+### Links
+
+| Link | Desktop | Android app |
+|---|---|---|
+| `bitcode://chat/<chatId>` | opens the chat | opens the chat |
+| `bitcode://wallet` | opens the Wallet page | opens the wallet |
+| `bitcode://wallet/review` | shows the payment waiting for review | shows the payment waiting for review |
+| `bitcode://pair` | asks, then opens Remote access | needs `?qr=`, see [Mobile protocol](mobile-protocol.md#links) |
+
+Any other address, parameter or fragment is refused. A link cannot approve, send or change a setting.
+
+The deb and rpm packages register the scheme. The AppImage writes its own menu entry in `~/.local/share/applications/bitcode.desktop`, unless a package is already installed, and does not overwrite files it did not create.
+
+## Alerts and shared chats
+
+Desktop reads the RGB node every five minutes, only when the node is unlocked and on a test network. It alerts for an unpaid RGB invoice that expires within two hours, an open payment proposal and fewer than two free UTXOs. Alerts do not call a model. The phone shows proposals and a missing reserve; it does not know when invoices expire.
+
+A shared chat has one owner among the four Sats. `@node`, `@script`, `@hash` or `@merkle` at the start of a message or after a space passes the turn, and so does Reassign. If a run is active it stops and its pending approvals are cancelled. When other messages are already queued, the mention takes effect when its message starts. The third delegation by Merkle in one turn returns `DELEGATION_CAP_REACHED`.
+
 ## Development
 
 ```bash

@@ -10,6 +10,7 @@ import { findSat } from '../../../src/sats.mjs';
 import { satWorkspace, satHistory, recordSatRun } from '../../../src/sat-workspace.mjs';
 import { satEvents } from '../../../src/sat-events.mjs';
 import { channelFacts, createSatTurn, isSharedChannel, mentionedSat } from '../../../src/sats/channels.mjs';
+import { attachedImages } from '../attachments.mjs';
 import { atomicJSON, fail, loadJSON } from '../primitives.mjs';
 import { runError, buildFixPrompt } from '../run-errors.mjs';
 import * as G from '../git.mjs';
@@ -106,6 +107,10 @@ export function createRuns(ctx) {
       return;
     }
     ctx.messageQueue.ack(sessionId, item.id);
+  }
+  function attachImages(sessionId, images) {
+    const added = attachedImages(images), s = session(sessionId);
+    if (added.length) { s.images = [...new Set([...s.images || [], ...added])]; saveMeta(); }
   }
   function enqueueMessage(sessionId, text) {
     const s = session(sessionId), isNext = !ctx.messageQueue.has(sessionId);
@@ -419,14 +424,16 @@ export function createRuns(ctx) {
   };
 
   const methods = {
-    'chat.submit': async ({ sessionId, text, agent }, origin) => {
+    'chat.submit': async ({ sessionId, text, agent, images }, origin) => {
       if (typeof text !== 'string' || !text.trim()) throw fail('INVALID_PARAMS', 'Empty message');
       if (text.trim().startsWith('/')) return { command: true, result: await command(origin, { sessionId, text }) };
+      const isHuman = HUMAN.test(origin || '');
+      if (isHuman) attachImages(sessionId, images);
       // A message typed while others wait joins the end of the line.
-      if (HUMAN.test(origin || '') && ctx.messageQueue?.has(sessionId)) return { command: false, queued: enqueueMessage(sessionId, text) };
+      if (isHuman && ctx.messageQueue?.has(sessionId)) return { command: false, queued: enqueueMessage(sessionId, text) };
       ctx.loadMessages(session(sessionId)); return { command: false, run: await startRun({ sessionId, prompt: text, typed: text, agent }) };
     },
-    'chat.enqueue': ({ sessionId, text }) => enqueueMessage(sessionId, text),
+    'chat.enqueue': ({ sessionId, text, images }) => { attachImages(sessionId, images); return enqueueMessage(sessionId, text); },
     'queue.get': ({ sessionId }) => { session(sessionId); return ctx.messageQueue.snapshot(sessionId); },
     'queue.pause': ({ sessionId }) => { session(sessionId); return ctx.messageQueue.pause(sessionId); },
     'queue.resume': ({ sessionId }) => {

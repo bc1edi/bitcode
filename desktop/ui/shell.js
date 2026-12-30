@@ -3,7 +3,7 @@ import { t } from './i18n.js';
 import { sat } from './marks.js';
 import { icon } from './icons.js';
 import { finView, wb } from './app.js';
-import { chooseAgent, renderComposer } from './composer.js';
+import { cancelDictation, chooseAgent, renderComposer } from './composer.js';
 import { selectProject } from './data.js';
 import { $, activeRun, api, applyTheme, fill, fmt, fmtTime, guard, h, project, satLabel, satName, toast } from './dom.js';
 import { openDiff } from './editor.js';
@@ -54,6 +54,7 @@ export function renderCenter() {
     $('thread').addEventListener('scroll', () => { const th = $('thread'); $('tobottom').hidden = th.scrollTop + th.clientHeight >= th.scrollHeight - 160; }, { passive: true });
     renderTopbar(); renderThread(); renderComposer();
   } else {
+    cancelDictation();
     el.style.display = 'block';
     const view = S.view, rerender = () => { if (S.view === view) renderCenter(); };
     const pages = { node: () => finView.nodePage(rerender), wallet: finView.walletPage, activity: activityPage, stats: () => wb.statsPage(rerender), archive: () => wb.archivePage(rerender), multirun: () => wb.multirunPage(rerender),

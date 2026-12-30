@@ -40,14 +40,14 @@ const clip = (text, max) => { const s = String(text || '').replace(/\s+/g, ' ').
 // window, where the full subject and digest are shown.
 // Words of the main process (tray, dialogs, notifications): English unless the app language is Italian.
 const MAIN_WORDS = {
-  en: { runs: n => `${n} ${n === 1 ? 'run' : 'runs'}`, requests: n => `${n} ${n === 1 ? 'request' : 'requests'}`, hide: 'Hide bitcode', open: 'Open bitcode', mini: 'New mini chat',
+  en: { runs: n => `${n} ${n === 1 ? 'run' : 'runs'}`, requests: n => `${n} ${n === 1 ? 'request' : 'requests'}`, hide: 'Hide bitcode', open: 'Open bitcode', mini: 'New mini chat', screen: 'Ask about the screen',
     pending: 'Pending requests', more: n => `${n} more…`, running: n => `${n} running`, idle: 'Nothing running', cancel: label => `Cancel: ${label}`, quit: 'Quit',
     reload: 'Reload', crashTitle: 'The bitcode window keeps closing', crashDetail: reason => `Reason: ${reason}. Running work continues in the main process.`,
     cancelBtn: 'Cancel', quitRuns: 'Stop running work and quit', quitDetail: 'Quitting stops running work; it does not resume automatically.',
     phone: 'bitcode · a phone wants to link', phoneBody: 'Open bitcode and compare the number with the one on the phone.',
     approval: 'bitcode · approval requested', runDone: ok => `bitcode · run ${ok ? 'finished' : 'failed'}`,
     alerts: n => `bitcode · ${n} new ${n === 1 ? 'alert' : 'alerts'}`, alertsBody: 'Open bitcode and look under Alerts.' },
-  it: { runs: n => `${n} attività`, requests: n => `${n} richieste`, hide: 'Nascondi bitcode', open: 'Apri bitcode', mini: 'Nuova mini chat',
+  it: { runs: n => `${n} attività`, requests: n => `${n} richieste`, hide: 'Nascondi bitcode', open: 'Apri bitcode', mini: 'Nuova mini chat', screen: 'Chiedi dello schermo',
     pending: 'Richieste in attesa', more: n => `Altre ${n}…`, running: n => `${n} attività in corso`, idle: 'Nessuna attività in corso', cancel: label => `Annulla: ${label}`, quit: 'Esci',
     reload: 'Ricarica', crashTitle: 'La finestra di bitcode continua a chiudersi', crashDetail: reason => `Motivo: ${reason}. Le attività in corso proseguono nel processo principale.`,
     cancelBtn: 'Annulla', quitRuns: 'Termina attività ed esci', quitDetail: 'Uscendo le attività vengono interrotte e non riprendono automaticamente.',
@@ -87,7 +87,7 @@ export const autostartFile = ({ env = process.env, home }) => {
 };
 // Desktop Entry Exec quoting: reserved characters need a quoted argument with
 // ", `, $ and \ escaped, then every backslash doubled by the string escaping.
-const execArg = value => /^[A-Za-z0-9_@%+=:,./-]+$/.test(value) ? value.replace(/%/g, '%%')
+export const execArg = value => /^[A-Za-z0-9_@%+=:,./-]+$/.test(value) ? value.replace(/%/g, '%%')
   : `"${value.replace(/(["`$\\])/g, '\\$1').replace(/%/g, '%%')}"`.replace(/\\/g, '\\\\');
 export function autostartEntry({ executable }) {
   if (!path.isAbsolute(executable) || /[\r\n]/.test(executable)) throw new Error('autostart needs an absolute executable path');

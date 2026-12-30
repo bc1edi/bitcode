@@ -6,8 +6,9 @@ import { promptHistory } from './workbench.js';
 import { wb } from './app.js';
 import { promptSuggestions } from '../core/prompt-suggestions.mjs';
 import { hasOpenProposal } from './proposals.js';
-import { attachmentChips, attachmentLines, importDropped, pickAttachments } from './attachments.js';
+import { attachedImages, attachmentChips, attachmentLines, importDropped, pickAttachments } from './attachments.js';
 import { loadSessions, openSession, refreshStatus } from './data.js';
+import { createDictation, insertAtCursor } from './dictation.js';
 import { $, activeRun, api, confirmAction, fill, guard, h, modKey, project, satName, toast } from './dom.js';
 import { openDiff } from './editor.js';
 import { openMenu } from './menu.js';
@@ -77,6 +78,7 @@ let isSubmitting = false;
 
 export function renderComposer() {
   const el = $('composer'); if (!el) return;
+  if (dictationChat !== openChat()) cancelDictation();
   if (!project()) return fill(el);
   const s = S.session, run = s && activeRun(s.sessionId);
   const menuEl = h('div', { class: 'cmdmenu', role: 'listbox', hidden: true });
@@ -89,6 +91,7 @@ export function renderComposer() {
         if (e.key === 'Tab' || (e.key === 'Enter' && !e.shiftKey)) { e.preventDefault(); return pick(S.menu.items[S.menu.index], e.key === 'Enter'); }
         if (e.key === 'Escape') { e.preventDefault(); S.menu.items = []; drawMenu(); return; }
       }
+      if (e.key === 'Escape' && dictation.state() !== 'idle') { e.preventDefault(); cancelDictation(); return; }
       if ((e.key === 'ArrowUp' || e.key === 'ArrowDown') && !e.shiftKey && !e.altKey && recallPrompt(input, e.key === 'ArrowUp' ? 1 : -1)) { e.preventDefault(); return; }
       if (e.key === 'Tab' && e.shiftKey) { e.preventDefault(); S.planMode = !S.planMode; renderComposer(); $('prompt')?.focus(); return; }
       if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); submit(); }
@@ -146,7 +149,7 @@ export function renderComposer() {
     if (!text.startsWith('/')) text = await wb.expandSkills(text);
     if (S.planMode && !text.startsWith('/')) text = `/plan ${text}`;
     if (S.session && !text.startsWith('/') && (activeRun(S.session.sessionId) || S.queue.get(S.session.sessionId)?.items.length)) {
-      await api('chat.enqueue', { sessionId: S.session.sessionId, text: S.attachments.length ? `${text}\n\n${attachmentLines()}` : text });
+      await api('chat.enqueue', { sessionId: S.session.sessionId, text: S.attachments.length ? `${text}\n\n${attachmentLines()}` : text, images: attachedImages() });
       S.attachments = []; clearSent(typed); renderComposer(); setTimeout(() => $('prompt')?.focus(), 0); return;
     }
     let session = S.session;
@@ -156,7 +159,7 @@ export function renderComposer() {
       await loadSessions(); await openSession(meta.sessionId); session = S.session; renderShell();
     }
     const withFiles = S.attachments.length && !text.startsWith('/') ? `${text}\n\n${attachmentLines()}` : text;
-    const res = await api('chat.submit', { sessionId: session.sessionId, text: withFiles, agent: S.agent });
+    const res = await api('chat.submit', { sessionId: session.sessionId, text: withFiles, agent: S.agent, images: withFiles === text ? [] : attachedImages() });
     if (withFiles !== text) S.attachments = [];
     clearSent(typed);
     if (res.command) showResult(res);
@@ -181,7 +184,7 @@ export function renderComposer() {
   const plusMenu = e => menuAt(e, [
     { label: t('attachFiles'), hint: `${modKey}+U`, run: () => pickAttachments('files') }, { label: t('attachFolder'), run: () => pickAttachments('folder') }, '-',
     ...(s ? [{ label: `◎ ${t('wb_goal')}${s.goal ? ' ✓' : ''}`, run: () => wb.editGoal(s, meta => { S.session.goal = meta.goal; renderComposer(); renderThread(); }) }] : []),
-    { label: `🎙 ${t('wb_dictate')}`, run: () => toggleDictation(input) },
+    { label: `🎙 ${t('wb_dictate')}`, run: toggleDictation },
     { label: `⚖ ${t('wb_multirun')}`, run: () => wb.openMultirun().catch(err => toast(err.message, true)) }]);
   const currentModel = s?.model || S.newModel || S.status?.defaultModel?.spec || '—';
   if (s && !S.queue.has(s.sessionId)) loadQueue(s.sessionId);
@@ -202,12 +205,12 @@ export function renderComposer() {
           h('span', { class: `loc ${modelLocality(currentModel)}` }), currentModel, h('span', { class: 'caret' }, '▾')),
         S.picker.open ? modelPopover() : null),
       s?.goal ? h('button', { type: 'button', class: 'cchip on', title: `${t('wb_goal')}: ${s.goal}`, onClick: () => wb.editGoal(s, meta => { S.session.goal = meta.goal; renderComposer(); renderThread(); }) }, `◎ ${t('wb_goal')}`) : null,
-      S.recording ? h('button', { type: 'button', class: 'attachbtn rec', title: t('wb_dictate'), 'aria-label': t('wb_dictate'), onClick: () => toggleDictation(input) }, '■') : null,
+      h('span', { id: 'dictation', class: 'dictation' }),
       h('span', { style: 'flex:1' }), ctxChip,
       run ? h('button', { class: 'send stop', title: t('stop'), 'aria-label': t('stop'), onClick: guard(() => api('run.cancel', { runId: run.runId })) }, '■')
         : h('button', { class: 'send', title: t('send'), 'aria-label': t('send'), onClick: submit }, '↑'))),
     h('div', { class: 'hint' }, t('hint')));
-  drawSuggestions();
+  drawSuggestions(); drawDictation();
   if (S.draft) updateMenu();
 }
 
@@ -343,26 +346,30 @@ function queueStripFor(queue) {
     h('button', { type: 'button', class: 'btn sm ghost', onClick: send(paused ? 'queue.resume' : 'queue.pause') }, t(paused ? 'queueResume' : 'queuePause')),
     paused ? h('span', { class: 'qlabel qreason', role: 'status' }, `${t(`queue_${reason}`)}${error ? ` ${errorText(error)}` : ''}`) : null);
 }
-// Dictation: record with the microphone, transcribe with the model chosen in Settings, insert at the cursor.
-export let recorder = null;
-export const toggleDictation = guard(async input => {
-  if (recorder) { recorder.stop(); return; }
+// Dictation: the words land at the cursor and wait there, only the user sends them.
+let dictationChat = null;
+const openChat = () => `${S.projectId} ${S.session?.sessionId ?? ''}`;
+const dictation = createDictation({ api, onState: drawDictation, onEmpty: () => toast(t('wb_dictEmpty')), onText: text => {
+  const input = $('prompt'); if (!input) return;
+  const { value, cursor } = insertAtCursor(input.value, input.selectionStart, text);
+  input.value = value; input.focus(); input.setSelectionRange(cursor, cursor); input.dispatchEvent(new Event('input'));
+} });
+export const cancelDictation = () => dictation.cancel();
+window.addEventListener('pagehide', cancelDictation);
+const toggleDictation = guard(async () => {
+  if (dictation.state() !== 'idle') return dictation.stop();
   if (!S.settings?.transcriptionModel) { toast(t('wb_dictateOff'), true); S.view = 'settings'; renderShell(); return; }
-  const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-  const chunks = [], rec = new MediaRecorder(stream, { mimeType: 'audio/webm' });
-  rec.ondataavailable = e => { if (e.data.size) chunks.push(e.data); };
-  rec.onstop = guard(async () => {
-    recorder = null; S.recording = false; for (const tr of stream.getTracks()) tr.stop(); renderComposer();
-    const bytes = new Uint8Array(await new Blob(chunks, { type: 'audio/webm' }).arrayBuffer());
-    let bin = ''; for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
-    toast(t('wb_transcribing'));
-    const r = await api('audio.transcribe', { audio: btoa(bin), mime: 'audio/webm', lang: document.documentElement.lang });
-    const el = $('prompt'); if (!el || !r.text) return;
-    const at = el.selectionStart ?? el.value.length; el.value = `${el.value.slice(0, at)}${at && !/\s$/.test(el.value.slice(0, at)) ? ' ' : ''}${r.text}${el.value.slice(at)}`; S.draft = el.value; el.focus(); el.dispatchEvent(new Event('input'));
-  });
-  rec.start(); recorder = rec; S.recording = true; renderComposer();
-  setTimeout(() => { if (recorder === rec) rec.stop(); }, 120_000);
+  dictationChat = openChat();
+  await dictation.start({ smartTurn: S.settings.smartTurn !== false, userPauseMs: S.settings.dictationPauseMs ?? null });
 });
+// Only this slot changes with the state: a new text box would lose the cursor while the user types.
+function drawDictation() {
+  const slot = $('dictation'); if (!slot) return;
+  const state = dictation.state(), label = t(state === 'transcribing' ? 'wb_dictCancel' : 'wb_dictate');
+  fill(slot, state === 'idle' ? null : [
+    h('button', { type: 'button', class: 'attachbtn rec', title: label, 'aria-label': label, onClick: toggleDictation }, '■'),
+    h('span', { class: 'status', role: 'status' }, t(`wb_dict_${state}`))]);
+}
 // Composer history: ↑ on the first line walks back through this chat's prompts, ↓ forward to the draft.
 export let historyAt = -1, historyDraft = '';
 export function resetHistory() { historyAt = -1; }

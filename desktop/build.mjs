@@ -31,6 +31,7 @@ await Promise.all([
 ]);
 
 cpSync(path.join(here, 'ui/index.html'), path.join(dist, 'ui/index.html'));
+cpSync(path.join(here, 'ui/dictation-worklet.js'), path.join(dist, 'ui/dictation-worklet.js'));
 cpSync(path.join(here, 'ui/styles.css'), path.join(dist, 'ui/styles.css'));
 cpSync(path.join(here, 'ui/felt'), path.join(dist, 'ui/felt'), { recursive: true });
 cpSync(path.join(here, 'node_modules/@xterm/xterm/css/xterm.css'), path.join(dist, 'ui/xterm.css'));

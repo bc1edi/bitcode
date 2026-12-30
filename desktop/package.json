@@ -26,6 +26,14 @@
     "appId": "io.github.bc1edi.bitcode",
     "productName": "bitcode",
     "asar": false,
+    "protocols": [
+      {
+        "name": "bitcode",
+        "schemes": [
+          "bitcode"
+        ]
+      }
+    ],
     "directories": {
       "output": "release"
     },

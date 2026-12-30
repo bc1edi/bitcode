@@ -157,7 +157,7 @@ export function createSessions(ctx) {
     'session.move': ({ sessionId, projectId }) => {
       const s = session(sessionId), from = project(s.projectId), to = project(projectId); idle(s);
       if (from.projectId === to.projectId) return sessionMeta(s);
-      loadMessages(s); s.projectId = to.projectId; s.updatedAt = now(); persistSession(s);
+      loadMessages(s); s.projectId = to.projectId; delete s.images; s.updatedAt = now(); persistSession(s);
       rmSync(path.join(sessionsDir(from.root, { home }), `${sessionId}.json`), { force: true }); changed(s); return sessionMeta(s);
     },
     'session.rename.ai': async ({ sessionId }) => {

@@ -1,6 +1,6 @@
 // Electron main process: windows, tray, notifications, secret store, PTYs and
 // the trusted origin of every control message. The renderer has no Node.
-import { app, BrowserWindow, Menu, Notification, Tray, clipboard, dialog, globalShortcut, ipcMain, nativeImage, powerSaveBlocker, safeStorage, screen, shell, session as electronSession } from 'electron';
+import { app, BrowserWindow, Menu, Notification, Tray, clipboard, desktopCapturer, dialog, globalShortcut, ipcMain, nativeImage, powerSaveBlocker, safeStorage, screen, shell, session as electronSession, systemPreferences } from 'electron';
 import { existsSync, mkdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -12,6 +12,9 @@ import { createController, fileVersion } from './core/controller.mjs';
 import { probeSandbox, spawnWorker } from './core/sandbox.mjs';
 import { atomicJSON, fail, loadJSON, workspacePath } from './core/primitives.mjs';
 import { createAttachments } from './core/attachments.mjs';
+import { createLinkInbox } from './core/deep-links.mjs';
+import { syncAppImageLauncher } from './core/linux-launcher.mjs';
+import { createScreenAsk, screenShortcut } from './core/screen-ask.mjs';
 import { ensureCertificate, hashPassword, startLanServer } from './core/lan.mjs';
 import { createDevices } from './core/lan-devices.mjs';
 import { createRequestLog } from './core/lan-requests.mjs';
@@ -26,15 +29,23 @@ const appDir = path.dirname(fileURLToPath(import.meta.url)); // dist/
 const home = bitcodeHome();
 const UI = path.join(appDir, 'ui', 'index.html');
 let win = null, tray = null, quitting = false, controller, awakeBlocker = null;
-const startHidden = process.argv.includes(HIDDEN_ARG);
+// A bitcode:// link opens the window and nothing else: the flags given beside it are ignored.
+const links = createLinkInbox({ onReceived: received => {
+  if (!received.ok) console.warn(`bitcode link refused: ${received.reason}`);
+  if (controller) { show(); send('link', {}); }
+} });
+const isOpenedByLink = links.receive(process.argv);
+const hasFlag = flag => !isOpenedByLink && process.argv.includes(flag);
+const startHidden = hasFlag(HIDDEN_ARG);
 const windowFile = path.join(home, 'desktop', 'window.json');
 
 // Wayland grants global shortcuts only through the xdg-desktop-portal GlobalShortcuts interface.
 if (process.platform === 'linux' && process.env.WAYLAND_DISPLAY) app.commandLine.appendSwitch('enable-features', 'GlobalShortcutsPortal');
 if (!app.requestSingleInstanceLock()) app.quit();
-// A second launch is a command to this instance: --quake and --mini-chat let a desktop keyboard shortcut drive the app
+// A second launch is a command to this instance: --quake, --mini-chat and --screen-ask let a desktop keyboard shortcut drive the app
 // where global shortcuts are not granted (Wayland); plain launches just show the window.
-app.on('second-instance', (_, argv) => { if (argv.includes('--quake')) toggleQuake(); else if (argv.includes('--mini-chat')) openMiniChat(); else show(); });
+app.on('second-instance', (_, argv) => { if (links.receive(argv)) return; if (argv.includes('--quake')) toggleQuake(); else if (argv.includes('--mini-chat')) openMiniChat(); else if (argv.includes('--screen-ask')) screenAsk.ask(); else show(); });
+app.on('open-url', (event, url) => { event.preventDefault(); links.receive([url]); });
 
 // ---- secret store (§11, 5A): libsecret via safeStorage, else memory only ----
 const secretFile = path.join(home, 'desktop', 'secrets.json');
@@ -262,6 +273,7 @@ function createWindow({ visible = true } = {}) {
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   for (const event of ['resize', 'move', 'maximize', 'unmaximize']) win.on(event, queueGeometry);
   for (const event of ['show', 'hide']) win.on(event, updateTray);
+  win.on('hide', () => win.webContents.send('bitcode:event', { channel: 'hidden', payload: {} }));
   watchRenderer(win);
   win.on('close', e => { saveGeometry(); if (!quitting) { e.preventDefault(); win.hide(); } });
   win.on('closed', () => { win = null; });
@@ -288,6 +300,7 @@ function updateTray() {
   tray.setContextMenu(Menu.buildFromTemplate([
     { label: win?.isVisible() ? w.hide : w.open, click: toggle },
     { label: w.mini, click: () => openMiniChat() },
+    { label: w.screen, click: () => screenAsk.ask() },
     { type: 'separator' },
     ...(model.approvals.length ? [{ label: w.pending, enabled: false }, ...model.approvals.map(a => ({ label: a.label, click: activity })),
       ...(model.moreApprovals ? [{ label: w.more(model.moreApprovals), click: activity }] : []), { type: 'separator' }] : []),
@@ -378,9 +391,21 @@ async function attachmentsFor(projectId) {
 }
 const asBytes = data => (data instanceof ArrayBuffer ? new Uint8Array(data) : ArrayBuffer.isView(data) ? new Uint8Array(data.buffer, data.byteOffset, data.byteLength) : null);
 
+// ---- ask about the screen: starts from the shortcut, the tray or a second launch, never from a page ----
+function sendWhenLoaded(w, payload) {
+  const deliver = () => { if (!w.isDestroyed()) w.webContents.send('bitcode:event', { channel: 'screen', payload }); };
+  if (!w.isDestroyed() && w.webContents.isLoadingMainFrame()) w.webContents.once('did-finish-load', deliver); else deliver();
+}
+const screenAsk = createScreenAsk({
+  desktopCapturer, screen, storeFor: attachmentsFor, send: sendWhenLoaded,
+  screenAccess: () => (process.platform === 'darwin' ? systemPreferences.getMediaAccessStatus('screen') : 'granted'),
+  openWindow: () => { show(); return win; },
+});
+
 // ---- trusted IPC: origin comes from the verified sender, never the payload ----
 const mainMethods = {
   'app.info': () => ({ version: app.getVersion(), home, secretStore: secretStore(), secrets: secrets.names(), platform: process.platform }),
+  'link.take': (_, w) => (w === win ? links.take() : null),
   'dialog.openFolder': async () => { const r = await dialog.showOpenDialog(win, { properties: ['openDirectory'] }); return r.canceled ? null : r.filePaths[0]; },
   'secrets.put': ({ name, value }) => secrets.put(name, value),
   'secrets.delete': ({ name }) => secrets.delete(name),
@@ -418,6 +443,8 @@ const mainMethods = {
     return r.canceled ? { items: [], skipped: [] } : store.importPaths(r.filePaths);
   },
   'attach.remove': async ({ projectId, top }) => { try { return (await attachmentsFor(projectId)).remove(String(top)); } catch (e) { throw fail(e.code || 'INVALID_PARAMS', e.message); } },
+  // Each of these checks that the caller is the window the capture was shown in.
+  ...screenAsk.methods,
   'clipboard.write': ({ text }) => { if (typeof text !== 'string' || text.length > 1_000_000) throw fail('INVALID_PARAMS'); clipboard.writeText(text); return true; },
   'clipboard.read': () => clipboard.readText().slice(0, 1_000_000),
   // Links in answers open in the system browser; only plain http(s) URLs, never file:, javascript: or custom schemes.
@@ -450,10 +477,10 @@ function openMiniChat({ projectId, sessionId } = {}) {
 
 // ---- quake mode and the mini-chat shortcut (global shortcuts: not every Wayland session grants them) ----
 const shellFile = path.join(home, 'desktop', 'shell.json');
-const SHELL_DEFAULTS = { quake: false, quakeKey: 'Control+`', quakeHeight: 0.6, miniKey: false };
+const SHELL_DEFAULTS = { quake: false, quakeKey: 'Control+`', quakeHeight: 0.6, miniKey: false, screenKey: true };
 let shellSettings = { ...SHELL_DEFAULTS };
 try { shellSettings = { ...SHELL_DEFAULTS, ...loadJSON(shellFile, {}) }; } catch {}
-const registered = { quake: false, mini: false };
+const registered = { quake: false, mini: false, screen: false };
 let quakeNormal = null;
 function toggleQuake() {
   if (!win) createWindow();
@@ -464,14 +491,15 @@ function toggleQuake() {
 }
 function restoreFromQuake() { if (quakeNormal && win) { win.setAlwaysOnTop(quakeNormal.onTop); win.setBounds(quakeNormal.bounds); } quakeNormal = null; }
 function applyShortcuts() {
-  globalShortcut.unregisterAll(); registered.quake = registered.mini = false;
+  globalShortcut.unregisterAll(); registered.quake = registered.mini = registered.screen = false;
   if (!app.isReady()) return;
   if (shellSettings.quake) { try { registered.quake = globalShortcut.register(shellSettings.quakeKey, toggleQuake); } catch { registered.quake = false; } } else restoreFromQuake();
   if (shellSettings.miniKey) { try { registered.mini = globalShortcut.register('Control+Alt+Space', () => openMiniChat()); } catch { registered.mini = false; } }
+  if (shellSettings.screenKey) { try { registered.screen = globalShortcut.register(screenShortcut(process.platform), () => screenAsk.ask()); } catch { registered.screen = false; } }
 }
 const shellState = () => ({ ...shellSettings, registered: { ...registered }, wayland: !!process.env.WAYLAND_DISPLAY });
 function setShell(key, value) {
-  const checks = { quake: v => typeof v === 'boolean', miniKey: v => typeof v === 'boolean', quakeHeight: v => typeof v === 'number' && v >= 0.3 && v <= 1,
+  const checks = { quake: v => typeof v === 'boolean', miniKey: v => typeof v === 'boolean', screenKey: v => typeof v === 'boolean', quakeHeight: v => typeof v === 'number' && v >= 0.3 && v <= 1,
     quakeKey: v => typeof v === 'string' && /^(Control|Alt|Shift|Super)(\+(Control|Alt|Shift|Super))*\+[\w`]$|^F([1-9]|1[0-2])$/.test(v) };
   if (!checks[key]?.(value)) throw fail('INVALID_PARAMS', `Invalid setting ${key}`);
   shellSettings[key] = value; atomicJSON(shellFile, shellSettings); applyShortcuts(); return shellState();
@@ -506,10 +534,16 @@ app.whenReady().then(() => {
     } });
   controller.invoke('project.list').then(list => list.forEach(watchProject));
   autostart.heal();
+  if (app.isPackaged) {
+    // On Linux the packages declare the scheme and the AppImage writes its launcher, so that neither takes the links from the other.
+    if (process.platform !== 'linux') app.setAsDefaultProtocolClient('bitcode');
+    syncAppImageLauncher({ home: app.getPath('home'), version: app.getVersion(), iconFile: path.join(appDir, 'ui', 'icon.png') })
+      .then(({ status, reason }) => { if (status === 'failed') console.warn(`bitcode launcher not written: ${reason}`); });
+  }
   try { tray = new Tray(nativeImage.createFromPath(path.join(appDir, 'ui', 'tray.png'))); tray.on('click', toggle); updateTray(); } catch { tray = null; }
   // --hidden (used by autostart) starts in the tray; without a tray the window must stay reachable.
-  createWindow({ visible: !(startHidden && tray) && !process.argv.includes('--quake') });
-  if (process.argv.includes('--quake')) toggleQuake(); else if (process.argv.includes('--mini-chat')) openMiniChat();
+  createWindow({ visible: !(startHidden && tray) && !hasFlag('--quake') && !hasFlag('--screen-ask') });
+  if (hasFlag('--quake')) toggleQuake(); else if (hasFlag('--mini-chat')) openMiniChat(); else if (hasFlag('--screen-ask')) screenAsk.ask();
   applyShortcuts();
   syncLan().catch(() => {});
   controller.startAttach().catch(() => {});
