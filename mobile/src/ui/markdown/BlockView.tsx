@@ -4,6 +4,7 @@ import { useText } from '../../i18n';
 import { Button } from '../Button';
 import { CopyButton } from '../CopyButton';
 import { font } from '../fonts';
+import { SatTagText } from '../SatTags';
 import { Text, type TextProps } from '../Text';
 import { useTheme } from '../theme';
 import { radii, space } from '../tokens.ts';
@@ -25,7 +26,7 @@ function Nodes({ nodes, onLink }: { nodes: Inline[]; onLink: OpenLink }) {
   return nodes.map((node, index) => {
     switch (node.type) {
       case 'text':
-        return node.text;
+        return <SatTagText key={index} text={node.text} />;
       case 'code':
         return (
           <NativeText key={index} style={[styles.inlineCode, { backgroundColor: theme.fill }]}>

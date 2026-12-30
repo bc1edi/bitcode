@@ -12,6 +12,7 @@ import { LinkDialog } from '../ui/LinkDialog';
 import { useKeyboardVisible } from '../ui/motion';
 import { Problem } from '../ui/Problem';
 import { whoName } from '../ui/SatPicker';
+import { HasSatTags } from '../ui/SatTags';
 import { AppBar, Centered, Screen } from '../ui/Screen';
 import { Heading, Text } from '../ui/Text';
 import { useTheme } from '../ui/theme';
@@ -185,34 +186,36 @@ function Conversation({ open, onBack, onProposal }: { open: OpenChat } & ChatPro
   );
   const project = state.projects.find(({ projectId }) => projectId === chat.projectId)?.name;
   return (
-    <Screen>
-      <AppBar
-        avatar={<ChatFace sat={chat.sat} size={38} />}
-        title={chat.name}
-        subtitle={[project, modeText(t, chat.mode), chat.shared ? t('chat_shared') : null].filter(Boolean).join(', ')}
-        onBack={onBack}
-        onTitle={{ detail: whoName(chat.sat), hint: t('options_open'), press: openOptions }}
-      />
-      <KeyboardAvoidingView behavior="padding" keyboardVerticalOffset={insets.top} style={styles.fill}>
-        {isInList ? null : <ConnectionNotice compact line={isWriting} />}
-        <View style={styles.fill}>
-          {/* Until the list reaches its newest row, the user would see it jump there. */}
-          <View collapsable={false} style={[styles.fill, placed !== listKey && styles.unplaced]}>
-            {conversation}
-          </View>
-          {isFar ? (
-            <View style={styles.jump}>
-              <IconButton icon="chevronDown" filled="raised" label={t('chat_bottom')} onPress={goToEnd} />
+    <HasSatTags.Provider value={chat.shared}>
+      <Screen>
+        <AppBar
+          avatar={<ChatFace sat={chat.sat} size={38} />}
+          title={chat.name}
+          subtitle={[project, modeText(t, chat.mode), chat.shared ? t('chat_shared') : null].filter(Boolean).join(', ')}
+          onBack={onBack}
+          onTitle={{ detail: whoName(chat.sat), hint: t('options_open'), press: openOptions }}
+        />
+        <KeyboardAvoidingView behavior="padding" keyboardVerticalOffset={insets.top} style={styles.fill}>
+          {isInList ? null : <ConnectionNotice compact line={isWriting} />}
+          <View style={styles.fill}>
+            {/* Until the list reaches its newest row, the user would see it jump there. */}
+            <View collapsable={false} style={[styles.fill, placed !== listKey && styles.unplaced]}>
+              {conversation}
             </View>
-          ) : null}
-        </View>
-        {isInList ? null : strip}
-        {isOptionsOpen ? null : <Problem text={choice.problem} style={styles.problem} />}
-        <Composer chat={chat} queueLength={queue.length} isConnected={isConnected} isHeld={choice.isSaving} onSent={goToEnd} />
-      </KeyboardAvoidingView>
-      {isOptionsOpen ? <ChatOptions chat={chat} isConnected={isConnected} choice={choice} onClose={() => setOptionsOpen(false)} /> : null}
-      {href ? <LinkDialog href={href} onClose={() => setHref(null)} /> : null}
-    </Screen>
+            {isFar ? (
+              <View style={styles.jump}>
+                <IconButton icon="chevronDown" filled="raised" label={t('chat_bottom')} onPress={goToEnd} />
+              </View>
+            ) : null}
+          </View>
+          {isInList ? null : strip}
+          {isOptionsOpen ? null : <Problem text={choice.problem} style={styles.problem} />}
+          <Composer chat={chat} queueLength={queue.length} isConnected={isConnected} isHeld={choice.isSaving} onSent={goToEnd} />
+        </KeyboardAvoidingView>
+        {isOptionsOpen ? <ChatOptions chat={chat} isConnected={isConnected} choice={choice} onClose={() => setOptionsOpen(false)} /> : null}
+        {href ? <LinkDialog href={href} onClose={() => setHref(null)} /> : null}
+      </Screen>
+    </HasSatTags.Provider>
   );
 }
 
