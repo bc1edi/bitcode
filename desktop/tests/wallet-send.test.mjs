@@ -9,10 +9,10 @@ const USDT = 'rgb:rHl0WnFw-o_q5Ms6-iBo5mbV-v4V_Wmg-_UY93Ya-fQLQ7Vo';
 const TO = 'tb1qw508d6qejxtdg4y5r3zarvary0c5xw7kxpjzsx';
 const UI = 'ui:1';
 const EXPIRY = Math.floor(Date.now() / 1000) + 86_000;
-const REQUEST = `rgb:~/~/~/sbc:utxob:abc?expiry=${EXPIRY}&endpoints=rpcs://proxy.example/1.0/json-rpc`;
+const REQUEST = `rgb:~/~/~/sbc:utxob:abc?expiry=${EXPIRY}&endpoints=rpcs://127.0.0.1:3000/1.0/json-rpc`;
 const FIRST_NODE = 'http://127.0.0.1:3001', OTHER_NODE = 'http://127.0.0.1:3999';
 const KEYS = { [FIRST_NODE]: '02' + 'aa'.repeat(32), [OTHER_NODE]: '03' + 'bb'.repeat(32) };
-const nodeConfig = () => ({ ...config, rgb: { allowedEndpoints: ['rpcs://proxy.example/1.0/json-rpc'] }, mcp: { kaleido: { command: '/bin/false', env: { RLN_NODE_URL: FIRST_NODE } } } });
+const nodeConfig = () => ({ ...config, rgb: { allowedEndpoints: ['rpcs://127.0.0.1:3000/1.0/json-rpc'] }, mcp: { kaleido: { command: '/bin/false', env: { RLN_NODE_URL: FIRST_NODE } } } });
 
 function walletDesktop(t, { network = 'SignetCustom' } = {}) {
   const settings = nodeConfig(), { env } = settings.mcp.kaleido;
