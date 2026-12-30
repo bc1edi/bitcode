@@ -1,7 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import http from 'node:http';
 import https from 'node:https';
+import os from 'node:os';
+import path from 'node:path';
 import { Transaction } from '@scure/btc-signer';
 import { bitcoinTools } from '../src/bitcoin/tools.mjs';
 import { resolveNetwork } from '../src/bitcoin/network.mjs';
@@ -51,8 +54,18 @@ test('explicit mainnet opt-in reaches PSBT parsing without sending anything', as
 });
 
 test('Cashu checks live mint and requires an exclusive request mint', async t => {
-  const payRequest = t.mock.fn(() => 'mock payment');
+  const prevHome = process.env.BITCODE_HOME;
+  const home = mkdtempSync(path.join(os.tmpdir(), 'bc-netguard-'));
+  mkdirSync(path.join(home, 'desktop'), { recursive: true });
   const mintUrl = 'https://mint.invalid';
+  writeFileSync(path.join(home, 'desktop', 'cashu-test-mints.json'), JSON.stringify([mintUrl]));
+  process.env.BITCODE_HOME = home;
+  t.after(() => {
+    if (prevHome === undefined) delete process.env.BITCODE_HOME;
+    else process.env.BITCODE_HOME = prevHome;
+    rmSync(home, { recursive: true, force: true });
+  });
+  const payRequest = t.mock.fn(() => 'mock payment');
   const pay = (network, m) => run(cashuTools({ cashu: { network: 'testnet', mintUrl } }, {
     mintImpl: { info: async () => ({ network }) }, walletImpl: { payRequest, decodeRequest: () => JSON.stringify({ m }) },
   }), 'cashu_pay_request', { request: 'dummy' });

@@ -3,7 +3,8 @@ import assert from "node:assert/strict";
 import { mkdtempSync, writeFileSync, existsSync } from "node:fs";
 import path from "node:path";
 import os from "node:os";
-import { cashuWallet } from "../src/cashu/wallet.mjs";
+import { createHash } from "node:crypto";
+import { cashuWallet, parseCheckPending } from "../src/cashu/wallet.mjs";
 
 function fixture() {
   const dir = mkdtempSync(path.join(os.tmpdir(), "bc-cashu-"));
@@ -12,6 +13,32 @@ function fixture() {
   const ctx = { cliPath: binary, workDir: path.join(dir, "wallet with spaces"), unit: "sat", mintUrl: "https://mint.example" };
   return { dir, ctx, wallet: cashuWallet(ctx) };
 }
+test("check-pending requires a specific send record, not aggregate or unrelated status", async () => {
+  const { ctx, wallet } = fixture();
+  const token = "cashuAabcdefghijk";
+  const tokenHash = createHash("sha256").update(token).digest("hex");
+  const p = { id: "a".repeat(64), tokenHash };
+  for (const [text, expected] of [
+    [`Payment ID: ${p.id} Status: sent`, "confirmed"],
+    [`proposal_id=${p.id} status=not sent`, "failed"],
+    [`Token: ${token} spent`, "confirmed"],
+    [`Token hash: ${tokenHash} unsent`, "failed"],
+    [`Payment ID: ${p.id} pending`, "submitted"],
+    [`Payment ID: ${p.id}0 sent`, "unknown"],
+    [`Payment ID: ${p.id} sent\nPayment ID: ${p.id} failed`, "unknown"],
+    [`Token: ${token} unspent`, "unknown"],
+    [`Token: ${token}X spent`, "unknown"],
+    ["No pending proofs", "unknown"], ["Total spent: 10 sat", "unknown"], ["sent", "unknown"],
+  ]) {
+    writeFileSync(ctx.cliPath, `#!${process.execPath}\nconsole.log(${JSON.stringify(text)});\n`);
+    const result = await wallet.checkPending(p);
+    assert.equal(result.status, expected, text);
+    assert.equal(parseCheckPending(result, p).status, expected);
+    assert.ok(!JSON.stringify(result).includes(token));
+  }
+  assert.equal(parseCheckPending({ paymentId: p.id, status: "sent", tokenHash: p.id }, p).status, "unknown");
+});
+
 test("Cashu arguments match the vendored CDK CLI and preserve spaces", async () => {
   const { ctx, wallet } = fixture();
   const mint = JSON.parse(await wallet.mint(100));

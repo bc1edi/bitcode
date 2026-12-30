@@ -35,6 +35,12 @@ function invoice({ prefix = "lntb", amount = "50u", hash = "ab".repeat(32), time
   return bech32.encode(prefix + amount, words, false);
 }
 
+function approveMints(urls) {
+  const dir = path.join(process.env.BITCODE_HOME, "desktop");
+  mkdirSync(dir, { recursive: true });
+  writeFileSync(path.join(dir, "cashu-test-mints.json"), JSON.stringify(urls));
+}
+
 function setup(t, { network = "testnet", mintUrl = "https://testnut.cashu.space", balance = 50_000, policy = { maxPaymentSats: 20_000, dailyLimitSats: 30_000, maxFeeSats: 500, minReserveSats: 5_000 } } = {}) {
   const base = mkdtempSync(path.join(tmpdir(), "bitcode-cashu-rail-"));
   const old = process.env.BITCODE_HOME;
@@ -47,6 +53,7 @@ function setup(t, { network = "testnet", mintUrl = "https://testnut.cashu.space"
     else process.env.BITCODE_HOME = old;
     rmSync(base, { recursive: true, force: true });
   });
+  approveMints([mintUrl, "https://mint.race.test", "http://127.0.0.1:3338", "https://other.mint"]);
   setFinancePolicy(policy, { root });
   const calls = { balance: 0, send: [], melt: [], quote: [], quoteState: [], checkPending: 0, info: 0 };
   const sampleToken = `cashuAeyJ0b2tlbiI6W3sibWludCI6Imh0dHBzOi8vdGVzdG51dC5jYXNodS5zcGFjZSJ9XX0`;
@@ -248,6 +255,44 @@ test("parseMeltOutcome parses real cdk-cli fee_paid output and never turns a fee
   assert.ok(rec.warnings.some(w => /500/.test(w) && /25/.test(w)), JSON.stringify(rec.warnings));
 });
 
+test("Cashu retains a padded token's hash for reconciliation after interrupted settlement", async t => {
+  const x = setup(t);
+  const token = "cashuA" + "z".repeat(14) + "==";
+  const rail = createCashuRail({ walletImpl: {
+    ...x.walletImpl,
+    send: async () => ({ token, feePaidSats: 1 }), // post-send fee validation interrupts settlement
+    checkPending: async () => `Token: ${token} spent`,
+  } });
+  const p = await prepareProposal(rail, x.config, { amountSats: 10 }, { root: x.root });
+  const opts = { root: x.root, approve: () => true };
+  await assert.rejects(executeProposal({ cashu: rail }, x.config, p.id, opts), /outcome unknown/);
+  const saved = financeStatus(opts).proposals[0];
+  assert.match(saved.tokenHash, /^[a-f0-9]{64}$/);
+  assert.equal(saved.token, undefined);
+  assert.equal((await reconcileProposal({ cashu: rail }, x.config, p.id, opts)).status, "confirmed");
+});
+
+test("Cashu requires Desktop approval of the normalized mint before I/O and after review", async t => {
+  const x = setup(t);
+  const config = mintUrl => ({ cashu: { ...x.config.cashu, mintUrl } });
+  const prepare = url => prepareProposal(x.rail, config(url), { amountSats: 10 }, { root: x.root });
+  approveMints(["https://mint.minibits.cash./Bitcoin", "https://TESTNUT.cashu.space./"]);
+  for (const dots of ["", ".", ".."]) {
+    await assert.rejects(prepare(`https://mint.minibits.cash${dots}/Bitcoin`), /test networks/);
+    await assert.rejects(prepare(`https://other.mint${dots}`), /not approved/);
+  }
+  for (const url of ["http://testnut.cashu.space", "https://testnut.cashu.space:123", "https://testnut.cashu.space/other"]) {
+    await assert.rejects(prepare(url), /not approved/);
+  }
+  assert.equal(x.calls.info + x.calls.balance, 0);
+  const p = await prepare("https://testnut.cashu.space.");
+  assert.equal(p.mintUrl, x.config.cashu.mintUrl);
+  await assert.rejects(executeProposal({ cashu: x.rail }, x.config, p.id, {
+    root: x.root, approve: () => { approveMints([]); return true; },
+  }), /not approved/);
+  assert.equal(x.calls.send.length, 0);
+});
+
 test("Cashu mainnet, invalid intents, live balance drop and recovery checks fail closed before network calls", async t => {
   const x = setup(t);
 
@@ -298,7 +343,7 @@ test("Cashu mainnet, invalid intents, live balance drop and recovery checks fail
     walletImpl: {
       ...x.walletImpl,
       send: async () => { throw new Error("cdk crash"); },
-      checkPending: async () => ({ status: "failed", failureReason: "proofs_unspent" }),
+      checkPending: async () => `Payment ID: ${p.id} Status: unsent`,
     },
     mintImpl: x.mintImpl,
   });
@@ -364,9 +409,12 @@ test("Cashu mainnet, invalid intents, live balance drop and recovery checks fail
   const noTokRail = createCashuRail({ walletImpl: { ...x.walletImpl, send: async () => "no token here" }, mintImpl: x.mintImpl });
   const pNoTok = await prepareProposal(noTokRail, x.config, { action: "send", amountSats: 200 }, { root: x.root });
   await assert.rejects(executeProposal({ cashu: noTokRail }, x.config, pNoTok.id, { root: x.root, approve: () => true }), /outcome unknown/);
-  assert.equal((await reconcileProposal({ cashu: x.rail }, x.config, pNoTok.id, { root: x.root })).status, "confirmed");
+  await assert.rejects(reconcileProposal({ cashu: x.rail }, x.config, pNoTok.id, { root: x.root }), /unknown.*manually check/);
+  assert.equal(financeStatus({ root: x.root }).proposals.find(i => i.id === pNoTok.id).status, "unknown");
+  const sentRail = createCashuRail({ walletImpl: { checkPending: async () => `Payment ID: ${pNoTok.id} Status: sent` } });
+  assert.equal((await reconcileProposal({ cashu: sentRail }, x.config, pNoTok.id, { root: x.root })).status, "confirmed");
 
-  const submitCheckRail = createCashuRail({ walletImpl: { ...x.walletImpl, checkPending: async () => ({ status: "pending" }) }, mintImpl: x.mintImpl });
+  const submitCheckRail = createCashuRail({ walletImpl: { ...x.walletImpl, checkPending: async p => ({ status: "pending", paymentId: p.id }) }, mintImpl: x.mintImpl });
   const pSub = await prepareProposal(submitCheckRail, x.config, { action: "send", amountSats: 201 }, { root: x.root });
   openFinanceStore(x.root).update(s => { const item = s.proposals.find(i => i.id === pSub.id); item.status = "unknown"; item.sendStartedAt = new Date().toISOString(); });
   assert.equal((await reconcileProposal({ cashu: submitCheckRail }, x.config, pSub.id, { root: x.root })).status, "submitted");
@@ -447,6 +495,7 @@ test("default HTTP cashuMintApi communicates with /v1/info and /v1/melt/quote/bo
   t.after(() => { if (old === undefined) delete process.env.BITCODE_HOME; else process.env.BITCODE_HOME = old; rmSync(base, { recursive: true, force: true }); });
   setFinancePolicy({ maxPaymentSats: 20_000, dailyLimitSats: 30_000, maxFeeSats: 500, minReserveSats: 5_000 }, { root });
 
+  approveMints([`http://127.0.0.1:${port}`]);
   const cfg = { cashu: { network: "regtest", mintUrl: `http://127.0.0.1:${port}`, workDir: path.join(base, "w"), cliPath: bin } };
   const rail = createCashuRail();
   const p = await prepareProposal(rail, cfg, { action: "melt", invoice: invoice({ prefix: "lnbcrt", hash: "99".repeat(32) }) }, { root });
@@ -458,6 +507,7 @@ test("default HTTP cashuMintApi communicates with /v1/info and /v1/melt/quote/bo
 });
 
 test("parseCashuBalanceSats handles cdk-cli multi-mint text, structured objects and errors", () => {
+  assert.equal(parseCashuBalanceSats("0: https://testnut.cashu.space. 100 sat", "https://testnut.cashu.space"), 100);
   assert.equal(parseCashuBalanceSats("0: https://testnut.cashu.space 1,500 sat", "https://testnut.cashu.space"), 1500);
   assert.equal(parseCashuBalanceSats("0: https://other.mint 9000 sat\n1: http://127.0.0.1:3338 250 sat", "http://127.0.0.1:3338"), 250);
   assert.equal(parseCashuBalanceSats("0: https://other.mint 9000 sat", "https://testnut.cashu.space"), 0);

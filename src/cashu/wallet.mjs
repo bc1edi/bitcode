@@ -2,6 +2,7 @@
 // LND/tapd use for REST (but here it is CLI calls since cdk-cli is a
 // terminal tool).  Every call spawns `cdk-cli` with the right flags and
 // returns parsed JSON or plain text output.
+import { createHash } from "node:crypto";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { currentToolSignal } from "../runtime.mjs";
@@ -66,6 +67,40 @@ export async function runCdk(ctx, args, onQuote) {
   }
 }
 
+// Only a complete, labelled send record is evidence. Wallet-wide totals,
+// individual unspent proofs and absence from the pending list prove nothing.
+export function parseCheckPending(raw, proposal) {
+  const unknown = { status: "unknown" };
+  if (!proposal) return unknown;
+  let row = raw;
+  if (typeof raw === "string") {
+    const match = raw.trim().match(/^(payment[ _-]?id|proposal[ _-]?id|token[ _-]?hash|token)\s*[:=]\s*(\S+)[ \t]+(?:status[ \t]*[:=][ \t]*)?([a-z]+|not sent)$/i);
+    if (!match || /[\r\n]/.test(raw.trim())) return unknown;
+    const key = match[1].replace(/[ _-]/g, "").toLowerCase();
+    const field = key === "tokenhash" ? "tokenHash" : key === "token" ? "token" : "paymentId";
+    row = { [field]: match[2], status: match[3] };
+  }
+  if (!row || typeof row.status !== "string") return unknown;
+  const paymentId = row.paymentId ?? row.proposalId;
+  if (row.proposalId != null && row.proposalId !== paymentId) return unknown;
+  if (paymentId != null && (!paymentId || paymentId !== proposal.id)) return unknown;
+  let tokenHash = row.tokenHash;
+  if (row.token != null) {
+    if (typeof row.token !== "string" || !/^cashu[AB][A-Za-z0-9_-]{8,}={0,2}$/.test(row.token)) return unknown;
+    const digest = createHash("sha256").update(row.token).digest("hex");
+    if (tokenHash != null && tokenHash !== digest) return unknown;
+    tokenHash = digest;
+  }
+  if (tokenHash != null && (!/^[a-f0-9]{64}$/.test(tokenHash) || tokenHash !== proposal.tokenHash)) return unknown;
+  if (!paymentId && !tokenHash) return unknown;
+  const status = row.status.toLowerCase();
+  const ref = tokenHash ? { tokenHash } : { paymentId };
+  if (["confirmed", "sent", "spent"].includes(status)) return { status: "confirmed", ...ref };
+  if (["failed", "unsent", "not sent"].includes(status)) return { status: "failed", ...ref };
+  if (["pending", "submitted"].includes(status)) return { status: "submitted", ...ref };
+  return unknown;
+}
+
 export function cashuWallet(ctx) {
   return {
     balance: async () => {
@@ -120,9 +155,9 @@ export function cashuWallet(ctx) {
       return out;
     },
 
-    checkPending: async () => {
+    checkPending: async (proposal) => {
       const out = await runCdk(ctx, ["check-pending"]);
-      return out;
+      return parseCheckPending(out, proposal);
     },
 
     listProofs: async () => {
