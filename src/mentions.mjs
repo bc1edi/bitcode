@@ -9,6 +9,7 @@
 import { existsSync, statSync } from "node:fs";
 import path from "node:path";
 import { projectRoot, readProjectBytes, relativeProjectPath, reportRefused, resolveProjectPath } from "./project-files.mjs";
+import { isDeniedPath, isDeniedTarget } from "./security/path-denylist.mjs";
 
 const MAX_MENTION_CHARS = 20_000;
 const MAX_TEXT_FILE_BYTES = 10 * 1024 * 1024;
@@ -16,13 +17,14 @@ const MAX_TOTAL_TEXT_CHARS = 80_000;
 export const DEFAULT_MAX_IMAGE_BYTES = 5 * 1024 * 1024;
 export const DEFAULT_MAX_IMAGES = 4;
 
-const DENIED_DIRS = new Set([".bitcode", ".aws", ".ssh", ".gnupg"]);
+const DENIED_DIRS = new Set([".bitcode"]);
 
+// One denylist for every caller: `.ssh`, `.aws`, `.gnupg`, `.env*` and `.git-credentials`.
+// `.bitcode` is bitcode's own folder, kept here for the raw relative path.
 function isDeniedMentionPath(relPath) {
   const parts = String(relPath || "").replace(/\\/g, "/").split("/").filter(Boolean);
-  if (parts.some((seg) => DENIED_DIRS.has(seg) || seg === ".env")) return true;
-  const base = parts[parts.length - 1];
-  return Boolean(base?.startsWith(".env.") && !/^\.env\.(example|sample|template)$/i.test(base));
+  if (parts.some((seg) => DENIED_DIRS.has(seg))) return true;
+  return isDeniedPath(relPath);
 }
 
 export const IMAGE_MEDIA_TYPES = Object.freeze({
@@ -70,7 +72,7 @@ function expand(text, cwd = process.cwd(), { includeImages = false, maxImageByte
     try {
       if (!root) root = projectRoot(cwd);
       abs = resolveProjectPath(root, rel);
-      if (isDeniedMentionPath(relativeProjectPath(root, abs))) continue;
+      if (isDeniedTarget(abs) || isDeniedMentionPath(relativeProjectPath(root, abs))) continue;
     } catch (error) {
       if (root && existsSync(path.resolve(root, rel))) reportRefused(path.resolve(root, rel), error.message);
       continue;

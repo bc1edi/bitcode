@@ -150,15 +150,102 @@ test("Cashu melt proposal binds BOLT11 invoice, quote fee_reserve, conflicts, fa
   const rec = await reconcileProposal({ cashu: x.rail }, x.config, p3.id, { root: x.root });
   assert.deepEqual(rec, { id: p3.id, rail: "cashu", reference: "mq_exec", status: "confirmed", feePaidSats: 12, preimage: "cd".repeat(32) });
 
-  // Fee above approved maximum fails and leaves status unknown
+  // Fee above approved maximum still confirmed: the ecash was spent, so the
+  // payment is recorded with the fee it cost and the breach is warned about.
   const inv3 = invoice({ hash: "11".repeat(32) });
   const greedyRail = createCashuRail({
     walletImpl: { ...x.walletImpl, melt: async () => "Paid\nFee paid: 40 sat" },
     mintImpl: x.mintImpl,
   });
   const p4 = await prepareProposal(greedyRail, x.config, { action: "melt", invoice: inv3 }, { root: x.root });
-  await assert.rejects(executeProposal({ cashu: greedyRail }, x.config, p4.id, { root: x.root, approve: () => true }), /above the approved maximum/);
-  assert.equal(financeStatus({ root: x.root }).proposals.find(p => p.id === p4.id).status, "unknown");
+  const warnings = [];
+  const originalWarn = console.warn;
+  console.warn = (...args) => warnings.push(args.join(" "));
+  let greedy;
+  try { greedy = await executeProposal({ cashu: greedyRail }, x.config, p4.id, { root: x.root, approve: () => true }); }
+  finally { console.warn = originalWarn; }
+  assert.equal(greedy.status, "confirmed");
+  assert.equal(greedy.feePaidSats, 40);
+  assert.equal(greedy.failureReason, undefined);
+  assert.equal(financeStatus({ root: x.root }).proposals.find(p => p.id === p4.id).status, "confirmed");
+  assert.ok(warnings.some(w => /40/.test(w) && /25/.test(w)), JSON.stringify(warnings));
+});
+
+test("parseMeltOutcome parses real cdk-cli fee_paid output and never turns a fee breach into a failure", async t => {
+  const x = setup(t, { policy: { maxPaymentSats: 20_000, dailyLimitSats: 200_000, maxFeeSats: 500, minReserveSats: 5_000 } });
+  const preimage = "ab".repeat(32);
+  const quiet = async run => {
+    const warnings = [];
+    const originalWarn = console.warn;
+    console.warn = (...args) => warnings.push(args.join(" "));
+    try { return { value: await run(), warnings }; }
+    finally { console.warn = originalWarn; }
+  };
+
+  // Real cdk-cli output: `fee_paid=500`, no " sat" suffix, against the
+  // approved limit bound from the quote fee reserve (25).
+  const inv = invoice({ hash: "31".repeat(32) });
+  const paidRail = createCashuRail({
+    walletImpl: { ...x.walletImpl, melt: async () => `Paid\nfee_paid=500\npreimage=${preimage}` },
+    mintImpl: x.mintImpl,
+  });
+  const p = await prepareProposal(paidRail, x.config, { action: "melt", invoice: inv }, { root: x.root });
+  assert.equal(p.feeLimitSats, 25);
+  const paid = await quiet(() => executeProposal({ cashu: paidRail }, x.config, p.id, { root: x.root, approve: () => true }));
+  assert.equal(paid.value.status, "confirmed");
+  assert.equal(paid.value.feePaidSats, 500);
+  assert.equal(paid.value.preimage, preimage);
+  assert.equal(paid.value.failureReason, undefined);
+  assert.equal(financeStatus({ root: x.root }).proposals.find(i => i.id === p.id).status, "confirmed");
+  assert.ok(paid.warnings.some(w => /500/.test(w) && /25/.test(w)), JSON.stringify(paid.warnings));
+
+  // Legacy `Fee paid: <n> sat` output still parses.
+  const legacyRail = createCashuRail({
+    walletImpl: { ...x.walletImpl, melt: async () => "Paid\nFee paid: 12 sat\nPreimage: " + "cd".repeat(32) },
+    mintImpl: x.mintImpl,
+  });
+  const pLegacy = await prepareProposal(legacyRail, x.config, { action: "melt", invoice: invoice({ hash: "32".repeat(32) }) }, { root: x.root });
+  const legacy = await quiet(() => executeProposal({ cashu: legacyRail }, x.config, pLegacy.id, { root: x.root, approve: () => true }));
+  assert.equal(legacy.value.status, "confirmed");
+  assert.equal(legacy.value.feePaidSats, 12);
+  assert.deepEqual(legacy.warnings, []);
+
+  // `fee: <n> sats`, `fee paid = 9 sats` and a bare `fee_paid=3` also parse.
+  const variants = [
+    ["Paid\nfee: 7 sats", 7],
+    ["Paid\nFee paid = 9 sats", 9],
+    ["Melt successful\nfee_paid=3", 3],
+  ];
+  let variantStep = 0;
+  for (const [out, fee] of variants) {
+    const rail = createCashuRail({ walletImpl: { ...x.walletImpl, melt: async () => out }, mintImpl: x.mintImpl });
+    const variant = await prepareProposal(rail, x.config, { action: "melt", invoice: invoice({ hash: (++variantStep + 40).toString(16).padStart(2, "0").repeat(32) }) }, { root: x.root });
+    const res = await quiet(() => executeProposal({ cashu: rail }, x.config, variant.id, { root: x.root, approve: () => true }));
+    assert.equal(res.value.status, "confirmed");
+    assert.equal(res.value.feePaidSats, fee);
+    assert.deepEqual(res.warnings, []);
+  }
+
+  // A paid melt with no readable fee stays confirmed without a fee and warns.
+  const blindRail = createCashuRail({ walletImpl: { ...x.walletImpl, melt: async () => "Paid" }, mintImpl: x.mintImpl });
+  const pBlind = await prepareProposal(blindRail, x.config, { action: "melt", invoice: invoice({ hash: "34".repeat(32) }) }, { root: x.root });
+  const blind = await quiet(() => executeProposal({ cashu: blindRail }, x.config, pBlind.id, { root: x.root, approve: () => true }));
+  assert.equal(blind.value.status, "confirmed");
+  assert.equal(blind.value.feePaidSats, undefined);
+  assert.ok(blind.warnings.length >= 1, JSON.stringify(blind.warnings));
+
+  // Reconciliation through the mint API also reports a fee above the limit.
+  const reconcileRail = createCashuRail({
+    walletImpl: { ...x.walletImpl, melt: async (_, { onQuote }) => { onQuote("mq_greedy"); throw new Error("timeout"); } },
+    mintImpl: { ...x.mintImpl, meltQuoteState: async () => ({ state: "PAID", fee_paid: 500, payment_preimage: preimage }) },
+  });
+  const pRec = await prepareProposal(reconcileRail, x.config, { action: "melt", invoice: invoice({ hash: "35".repeat(32) }) }, { root: x.root });
+  assert.equal(pRec.feeLimitSats, 25);
+  await assert.rejects(executeProposal({ cashu: reconcileRail }, x.config, pRec.id, { root: x.root, approve: () => true }), /outcome unknown for mq_greedy/);
+  const rec = await quiet(() => reconcileProposal({ cashu: reconcileRail }, x.config, pRec.id, { root: x.root }));
+  assert.equal(rec.value.status, "confirmed");
+  assert.equal(rec.value.feePaidSats, 500);
+  assert.ok(rec.warnings.some(w => /500/.test(w) && /25/.test(w)), JSON.stringify(rec.warnings));
 });
 
 test("Cashu mainnet, invalid intents, live balance drop and recovery checks fail closed before network calls", async t => {

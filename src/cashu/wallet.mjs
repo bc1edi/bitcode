@@ -78,8 +78,19 @@ export function cashuWallet(ctx) {
       return out;
     },
 
-    melt: async (invoice, { onQuote } = {}) => {
-      return runCdk(ctx, ["melt", "--mint-url", ctx.mintUrl, "--invoice", invoice], onQuote);
+    // `maxFeeSats` is the approved fee ceiling. The pinned cdk-cli binary is
+    // not vendored in this checkout (deps/cdk is an unbuilt submodule), so no
+    // flag name for a maximum melt fee could be verified against it. An
+    // invented flag could be accepted but silently ignored, which would pay a
+    // fee above the limit while looking guarded, so no unverified flag is
+    // passed. The limit is enforced by the `fee_reserve` check in the rail's
+    // `prepare` before approval and by the `fee_paid` check after payment.
+    melt: async (invoice, { onQuote, maxFeeSats } = {}) => {
+      const args = ["melt", "--mint-url", ctx.mintUrl, "--invoice", invoice];
+      if (maxFeeSats != null && (!Number.isSafeInteger(maxFeeSats) || maxFeeSats < 0)) {
+        throw new Error("maxFeeSats must be a nonnegative safe integer");
+      }
+      return runCdk(ctx, args, onQuote);
     },
 
     send: async (amount, locktimeSec) => {

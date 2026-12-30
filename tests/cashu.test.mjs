@@ -17,6 +17,13 @@ test("Cashu arguments match the vendored CDK CLI and preserve spaces", async () 
   const mint = JSON.parse(await wallet.mint(100));
   assert.ok(mint.includes(ctx.workDir)); assert.deepEqual(mint.slice(-6), ["mint", "--wait-duration", "1", "--", ctx.mintUrl, "100"]);
   assert.deepEqual(JSON.parse(await wallet.melt("ln_invoice")).slice(-5), ["melt", "--mint-url", ctx.mintUrl, "--invoice", "ln_invoice"]);
+  // The approved fee ceiling reaches the wrapper; no unverified CLI flag is
+  // added, so the argv stays the one the vendored CLI is known to accept.
+  const melt = JSON.parse(await wallet.melt("ln_invoice", { maxFeeSats: 25 }));
+  assert.deepEqual(melt.slice(-5), ["melt", "--mint-url", ctx.mintUrl, "--invoice", "ln_invoice"]);
+  assert.equal(melt.some(arg => /max[-_]fee/i.test(arg)), false);
+  await assert.rejects(wallet.melt("ln_invoice", { maxFeeSats: -1 }), /nonnegative safe integer/);
+  await assert.rejects(wallet.melt("ln_invoice", { maxFeeSats: 1.5 }), /nonnegative safe integer/);
   assert.deepEqual(JSON.parse(await wallet.restore()).slice(-3), ["restore", "--", ctx.mintUrl]);
   const request = JSON.parse(await wallet.createRequest(10, "a description"));
   assert.ok(request.includes("--transport")); assert.ok(request.includes("none")); assert.equal(request.at(-1), "a description");

@@ -8,6 +8,7 @@ import os from "node:os";
 import path from "node:path";
 import { loadConfig } from "./config.mjs";
 import { bitcodeHome } from "./paths.mjs";
+import { isDeniedPath } from "./security/path-denylist.mjs";
 
 // A fixed location first: a program placed earlier in PATH would run outside the boundary.
 const BWRAP = ["/usr/bin/bwrap", "/bin/bwrap", "/run/current-system/sw/bin/bwrap"].find(existsSync) || "bwrap";
@@ -52,6 +53,7 @@ export function protectedPaths(config = savedConfig()) {
     ...[lightning.lndMacaroonPath, lightning.tapdMacaroonPath].filter(Boolean).flatMap(macaroons), ...outside,
     ...CORE_COOKIES.map(network => path.join(os.homedir(), ".bitcoin", network, ".cookie")), ...managedNodeCookies(home),
     path.join(os.homedir(), ".kaleido"),
+    ...listed(os.homedir()).filter(entry => isDeniedPath(entry.name)).map(entry => path.join(os.homedir(), entry.name)),
   ];
   const found = [...new Set(candidates.map(realPath).filter(file => file !== null))];
   return found.filter(file => !found.some(other => other !== file && isInside(other, file)));
@@ -61,6 +63,29 @@ export function protectedPaths(config = savedConfig()) {
 export function isProtected(file, hidden = protectedPaths()) {
   const real = realPath(file) ?? path.resolve(file);
   return hidden.some(entry => isInside(entry, real));
+}
+
+// Bubblewrap masks existing targets, not shell command text. Scan workspace
+// directories without following directory links or imposing a depth cutoff.
+/** @param {string} root */
+function deniedWorkspacePaths(root) {
+  const base = realpathSync(root);
+  if (isDeniedPath(root) || isDeniedPath(base)) throw new Error("workspace path is denied");
+  const pending = [base];
+  const found = new Set();
+  while (pending.length) {
+    const dir = pending.pop();
+    if (!dir) break;
+    for (const entry of listed(dir)) {
+      const full = path.join(dir, entry.name);
+      if (entry.isSymbolicLink()) {
+        const real = realPath(full);
+        if (real && (isDeniedPath(entry.name) || isDeniedPath(real))) found.add(real);
+      } else if (isDeniedPath(entry.name)) found.add(full);
+      else if (entry.isDirectory()) pending.push(full);
+    }
+  }
+  return [...found];
 }
 
 const unescapeMount = text => text.replace(/\\([0-7]{3})/g, (_, code) => String.fromCharCode(parseInt(code, 8)));
@@ -170,9 +195,9 @@ export function confineCommand({ file, args, cwd, root, env, isolated = false, n
   if (enclosing) throw new Error(`commands cannot run in ${root}: ${enclosing} is private to bitcode`);
   const allowed = new Set(Array.isArray(config.shell?.hostAccess) ? config.shell.hostAccess : []);
   const mountinfo = readFileSync("/proc/self/mountinfo", "utf8");
-  const masks = [...hidden, ...containerSockets(env, allowed)];
+  const masks = [...hidden, ...containerSockets(env, allowed), ...deniedWorkspacePaths(root)];
   const everywhere = [...new Set([...masks, ...masks.flatMap(entry => mountAliases(entry, mountinfo))])].filter(existsSync);
-  const pins = pinnedParents(hidden).filter(dir => !isolated || (dir !== root && isInside(root, dir)));
+  const pins = pinnedParents(masks).filter(dir => !isolated || (dir !== root && isInside(root, dir)));
   const system = isolated
     ? ["--die-with-parent", "--unshare-net", "--ro-bind", "/", "/", "--dev", "/dev", "--tmpfs", "/home", "--dir", "/home/bitcode", "--bind", "/tmp", "/tmp", "--bind", root, root, "--setenv", "HOME", "/home/bitcode"]
     : [...(offline ? ["--unshare-net"] : []), "--dev-bind", "/", "/"];

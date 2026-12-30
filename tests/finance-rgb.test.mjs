@@ -1,3 +1,4 @@
+import dns from "node:dns/promises";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { mkdtempSync, mkdirSync, rmSync } from "node:fs";
@@ -37,6 +38,7 @@ const nodeWith = (unspents, transfers = () => []) => async route => route === "/
 const TESTNET_INVOICE = "rgb:~/~/~/tb:utxob:abc123?endpoints=rpcs://proxy.iriswallet.com/0.2/json-rpc";
 
 function setup(t, { network = "SignetCustom", spendable = 93_000_000, precision = 6, displaySchema = false } = {}) {
+  t.mock.method(dns, "lookup", async host => [{ address: host === "private.example" ? "10.0.0.1" : "8.8.8.8", family: 4 }]);
   const base = mkdtempSync(path.join(tmpdir(), "bitcode-rgb-"));
   const old = process.env.BITCODE_HOME;
   process.env.BITCODE_HOME = path.join(base, "home");
@@ -148,6 +150,7 @@ test("parseUnits converts display amounts and rawUnits with strict BigInt arithm
 test("RGB proposal validates before node calls and binds exact base units across review, single-use execute and reconcile", async t => {
   const x = setup(t);
   const proposal = await prepareProposal(x.rail, {}, { assetId: USDT, invoice: INVOICE, amount: "12.5" }, { root: x.root });
+  assert.match(proposal.reviewWarnings[0], /unlisted external.*proxy.iriswallet.com/);
   assert.equal(proposal.rail, "rgb");
   assert.equal(proposal.network, "signetcustom");
   assert.equal(proposal.wallet, "02" + "aa".repeat(32));
@@ -280,6 +283,7 @@ test("RGB failure after sendStartedAt stays unknown and reconciles by recipient_
   assert.equal(settled.status, "confirmed");
   assert.equal(settled.txid, "cd".repeat(32));
 
+  x.setTransfers(null); // Resume listing the mock node’s new sends.
   // Failed transfer status reconciles to failed; mismatched amount rejects
   const p2 = await prepareProposal(x.rail, {}, { assetId: USDT, invoice: INVOICE_2, amount: "5" }, { root: x.root });
   await executeProposal({ rgb: x.rail }, {}, p2.id, { root: x.root, approve: () => true });
@@ -562,7 +566,7 @@ test("settings and proposals saved as signet still work on a custom signet node"
 const SEALED_EXPIRY = Math.floor(Date.now() / 1000) + 7_200;
 const SEALED_INVOICE = `rgb:~/~/~/sbc:utxob:_sealedRecipient-abcdef012345?expiry=${SEALED_EXPIRY}&pk=${"4a".repeat(32)}&endpoints=rpcs://proxy.iriswallet.com/1.0/json-rpc`;
 
-function sealedNode(x, decoded = {}, unspents = [unspent(32_000, 93_000_000)], transactions = [], sendError = null) {
+function sealedNode(x, decoded = {}, unspents = [unspent(32_000, 93_000_000)], transactions = [], sendError = null, assignmentFor = to => to.assignment) {
   const requests = [];
   const nodeRequest = async (route, body) => {
     if (route === "/listunspents") return { unspents };
@@ -570,7 +574,7 @@ function sealedNode(x, decoded = {}, unspents = [unspent(32_000, 93_000_000)], t
     if (route !== "/listtransfers") requests.push([route, body]);
     if (route === "/sendrgb" && sendError) throw new Error(sendError);
     if (route === "/sendrgb") return { txid: "cd".repeat(32) };
-    if (route === "/listtransfers") return { transfers: requests.filter(([sent]) => sent === "/sendrgb").flatMap(([, { recipient_map }]) => recipient_map[USDT].map(to => ({ kind: "Send", status: "Settled", txid: "cd".repeat(32), recipient_id: to.recipient_id, requested_assignment: to.assignment }))) };
+    if (route === "/listtransfers") return { transfers: requests.filter(([sent]) => sent === "/sendrgb").flatMap(([, { recipient_map }]) => recipient_map[USDT].map(to => ({ kind: "Send", status: "Settled", txid: "cd".repeat(32), recipient_id: to.recipient_id, requested_assignment: assignmentFor(to) }))) };
     const parsed = parseRgbInvoiceDetails(body.invoice);
     const full = body.invoice.includes("pk=");
     return { recipient_id: parsed.recipient_id, encryption: "Required", public_key: full ? "4a".repeat(32) : null, expiration_timestamp: full ? SEALED_EXPIRY : null, ...decoded };
@@ -825,7 +829,7 @@ test("a 0.10 node reports no encryption and keeps sending through kaleido-mcp", 
   const x = setup(t), { rail, requests } = sealedNode(x, { encryption: undefined });
   const p = await prepareProposal(rail, {}, { assetId: USDT, invoice: INVOICE, amount: "1" }, { root: x.root });
   assert.equal("recipientKeys" in p, false);
-  await executeProposal({ rgb: rail }, {}, p.id, { root: x.root, approve: () => true });
+  await assert.rejects(executeProposal({ rgb: rail }, {}, p.id, { root: x.root, approve: () => true }), /unknown.*amount_raw/);
   assert.equal(x.calls.send.length, 1);
   assert.equal(requests.length, 1);
 });
@@ -837,4 +841,49 @@ test("rlnRequest posts JSON and reports the node's own error", async () => {
   assert.deepEqual(seen, [["http://localhost:3001/sendrgb", "POST", { a: 1 }]]);
   await assert.rejects(rlnRequest("http://localhost:3001", answer(false, { error: "Invalid expiration" }))("/sendrgb", {}), /Invalid expiration/);
   await assert.rejects(rlnRequest("http://localhost:3001", answer(false, {}))("/sendrgb", {}), /HTTP 400/);
+});
+
+test("RGB missing transfer amount stays unknown despite a matching MCP receipt and terminal status", async t => {
+  const x = setup(t);
+  const p = await prepareProposal(x.rail, {}, { assetId: USDT, invoice: INVOICE, amount: "1" }, { root: x.root });
+  const send = x.mcp.sendAsset;
+  const transfer = { kind: "Send", txid: "ab".repeat(32), recipient_id: p.to, status: "Settled" };
+  x.mcp.sendAsset = async args => {
+    x.setTransfers([transfer]);
+    return send(args);
+  };
+  await assert.rejects(executeProposal({ rgb: x.rail }, {}, p.id, { root: x.root, approve: () => true }), /unknown.*amount_raw/);
+  for (const status of ["Settled", "Failed", "WaitingConfirmations"]) {
+    transfer.status = status;
+    await assert.rejects(reconcileProposal({ rgb: x.rail }, {}, p.id, { root: x.root }), /amount_raw/);
+    assert.equal(financeStatus({ root: x.root }).proposals[0].status, "unknown");
+  }
+});
+
+for (const value of [999, undefined]) {
+  test(`direct RGB send stays unknown for ${value == null ? "missing" : "mismatched"} assignment amount`, async t => {
+    const x = setup(t);
+    const { rail } = sealedNode(x, {}, undefined, [], null, () => ({ type: "Fungible", value }));
+    const p = await prepareProposal(rail, {}, { assetId: USDT, invoice: SEALED_INVOICE, amount: "1" }, { root: x.root });
+    const error = value == null ? /unknown.*amount_raw/ : /unknown.*999, expected 1000000/;
+    await assert.rejects(executeProposal({ rgb: rail }, {}, p.id, { root: x.root, approve: () => true }), error);
+    assert.equal(financeStatus({ root: x.root }).proposals[0].status, "unknown");
+  });
+}
+
+test("RGB rejects private literal and DNS endpoints before proposal; only exact user-listed local endpoint passes", async t => {
+  const x = setup(t);
+  const local = "rpc://127.0.0.1:3000/test";
+  const prepare = (endpoint, allowedEndpoints = []) => prepareProposal(x.rail, { rgb: { allowedEndpoints } }, {
+    assetId: USDT, invoice: INVOICE.replace(/endpoints=.*/, `endpoints=${endpoint}`), amount: "1",
+  }, { root: x.root });
+  for (const endpoint of [local, "rpcs://private.example/test", "http://192.168.0.1/test"]) {
+    await assert.rejects(prepare(endpoint), /non-public/);
+  }
+  await assert.rejects(prepare(local, [local + "2"]), /non-public/);
+  assert.throws(() => x.rail.intent({ assetId: USDT, invoice: INVOICE, transportEndpoints: [local], amount: "1" }), /do not match/);
+  assert.equal(financeStatus({ root: x.root }).proposals.length, 0);
+  const p = await prepare(local, [local]);
+  assert.deepEqual(p.transportEndpoints, [local]);
+  assert.equal(p.reviewWarnings, undefined);
 });

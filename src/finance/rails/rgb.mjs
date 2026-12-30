@@ -1,4 +1,5 @@
 // @ts-check
+import { guardDestination, parseTrustedDestinations } from "../../security/url-guard.mjs";
 import { mcpConnect, mcpResult } from "../../mcp.mjs";
 import { formatUnits, parseRgbInvoiceDetails, parseUnits } from "../../rgb/format.mjs";
 import { FEE_RATE, decodeInvoice, deliverySatsFor, listNodeOutgoing, listNodeTransfers, listNodeUnspents, neverStarted, parseFeeRate, readNodeKey, recipientKeysOf, requestedUnits, rlnRequest, sendRgbBody } from "../../rgb/node-api.mjs";
@@ -199,10 +200,18 @@ function createConfigMcpClient(server, name) {
 function resolveTransportEndpoints(value) {
   if (value == null) return [];
   if (!Array.isArray(value)) throw new Error("transportEndpoints must be an array of strings");
-  return value.map(v => {
-    if (typeof v !== "string" || !ENDPOINT_RE.test(v.trim())) throw new Error(`invalid RGB transport endpoint: ${v}`);
-    return v.trim();
-  });
+  return value.map(v => { if (typeof v !== "string" || !ENDPOINT_RE.test(v.trim())) throw new Error(`invalid RGB transport endpoint: ${v}`); return v.trim(); });
+}
+
+// Trust only exact endpoints from user config, never invoice-supplied endpoints.
+async function checkEndpoints(ctx, endpoints) {
+  const warnings = [];
+  for (const endpoint of resolveTransportEndpoints(endpoints)) {
+    const target = endpoint.replace(/^rpc(s?):/, "http$1:");
+    const trusted = Array.isArray(ctx.allowedEndpoints) && ctx.allowedEndpoints.includes(endpoint) ? parseTrustedDestinations([new URL(target).origin]) : [];
+    if (!(await guardDestination(target, { trusted, approve: () => true })).trusted) warnings.push(`Review unlisted external RGB transport endpoint: ${endpoint}`);
+  }
+  return warnings;
 }
 
 /** Everything the node holds in BTC, for the minimum reserve; maxSendFeeSats checks the colored part that a transfer can spend. */
@@ -262,9 +271,18 @@ async function assertUnusedRequest(ctx, assets, recipientId) {
   if (sendsTo(transfers.flat(), recipientId).length) throw new Error(REQUEST_USED);
 }
 
+// rgb-lightning-node 0.11 /listtransfers exposes requested_assignment.value (normalized to amount_raw).
+function verifyAmount(raw, expected) {
+  if (!Number.isSafeInteger(raw) && !(typeof raw === "string" && /^\d+$/.test(raw))) throw new Error("missing or invalid RGB amount_raw; outcome stays unknown");
+  if (BigInt(raw) !== BigInt(expected)) throw new Error(`node reported raw units ${raw}, expected ${expected}`);
+}
+
 function matchTransfer(transfers, p, others) {
-  const listed = p.txid && transfers.find(tr => tr.txid === p.txid);
-  if (listed) return listed;
+  if (p.txid) {
+    const listed = transfers.filter(tr => tr.txid === p.txid && (!tr.kind || tr.kind === "Send") && (!tr.recipient_id || tr.recipient_id === p.to));
+    if (listed.length > 1) throw new Error("multiple RGB transfers for this transaction; outcome stays unknown");
+    if (listed.length) return listed[0];
+  }
   const matches = newSends(transfers, p).filter(tr => (!p.txid || !tr.txid) && !isTaken(tr.txid, p, others));
   if (matches.length && isClosedUnlisted(p) && others.some(x => railOf(x) === "rgb" && x.to === p.to && isUncertain(x))) {
     throw new Error("a later payment to the same request is still uncertain; reconcile it first");
@@ -347,7 +365,7 @@ export function createRgbContext({ mcpImpl, fetchImpl = fetch } = {}) {
     const identity = String(nodeInfo?.pubkey || nodeUrl || `rgb-${network}`);
     const nodeRequest = mcpImpl?.nodeRequest || (nodeUrl ? rlnRequest(nodeUrl, fetchImpl) : null);
     const readHttpKey = mcpImpl?.readNodeKey || (nodeUrl && !mcpImpl?.nodeRequest ? () => readNodeKey(nodeUrl, fetchImpl) : null);
-    return { network, mcp, identity, mcpKey: nodeInfo?.pubkey ? String(nodeInfo.pubkey) : null, nodeUrl, nodeRequest, readHttpKey, server: name };
+    return { network, mcp, identity, allowedEndpoints: config?.rgb?.allowedEndpoints, mcpKey: nodeInfo?.pubkey ? String(nodeInfo.pubkey) : null, nodeUrl, nodeRequest, readHttpKey, server: name };
   };
 }
 
@@ -383,7 +401,9 @@ export function createRgbRail(impls = {}) {
         recipientPrefix = parsed.prefix;
         expiresAt = parsed.expires_at;
         const explicitEndpoints = resolveTransportEndpoints(input.transportEndpoints ?? input.transport_endpoints);
-        transportEndpoints = parsed.transport_endpoints.length ? parsed.transport_endpoints : explicitEndpoints;
+        const invoiceEndpoints = resolveTransportEndpoints(parsed.transport_endpoints);
+        if (invoiceEndpoints.length && explicitEndpoints.length && (invoiceEndpoints.length !== explicitEndpoints.length || invoiceEndpoints.some((v, i) => v !== explicitEndpoints[i]))) throw new Error("explicit RGB transport endpoints do not match the invoice");
+        transportEndpoints = invoiceEndpoints.length ? invoiceEndpoints : explicitEndpoints;
       } else if (recipientArg) {
         const match = recipientArg.match(RECIPIENT_RE);
         if (!match) throw new Error("pass a full RGB invoice (rgb:...) or its recipientId");
@@ -430,6 +450,7 @@ export function createRgbRail(impls = {}) {
     },
 
     async prepare(ctx, intent) {
+      const reviewWarnings = await checkEndpoints(ctx, intent.transportEndpoints);
       const prefixes = INVOICE_PREFIXES[ctx.network];
       if (!prefixes || !prefixes.has(intent.recipientPrefix)) {
         throw new Error(`RGB recipient prefix "${intent.recipientPrefix}:" does not match node network ${ctx.network}`);
@@ -495,6 +516,7 @@ export function createRgbRail(impls = {}) {
         to: intent.recipientId,
         earlierTransfers: [],
         transportEndpoints: intent.transportEndpoints,
+        ...(reviewWarnings.length ? { reviewWarnings } : {}),
         ...(recipientKeys ? { recipientKeys } : {}),
         ...(intent.expiresAt ? { expiresAt: intent.expiresAt } : {}),
       };
@@ -514,6 +536,7 @@ export function createRgbRail(impls = {}) {
 
     async live(ctx, p) {
       await assertPaysFrom(ctx, p);
+      await checkEndpoints(ctx, p.transportEndpoints);
       const assets = await ctx.mcp.listAssets();
       const asset = assets.find(a => a.asset_id === p.assetId);
       if (!asset) throw new Error(`asset ${p.assetId} is no longer listed by the RGB node`);
@@ -535,28 +558,22 @@ export function createRgbRail(impls = {}) {
         directSend = p.recipientKeys ? sendRgbBody(p) : null;
         record({ sendStartedAt: new Date().toISOString() }, "sending");
       } catch (err) { throw notExecuted(err); }
-      if (directSend) {
-        const { txid } = await ctx.nodeRequest("/sendrgb", directSend).catch(err => { throw neverStarted(err) ? notExecuted(err) : err; });
-        return { status: "submitted", ...(txid ? { txid: String(txid) } : {}) };
-      }
-      // kaleido-mcp 0.5.0 rln_send_asset declares `amount` in display units and
-      // scales by 10^precision internally; bitcode pre-validates exact lossless
-      // round-trip in prepare() and verifies amount_raw against baseUnits here.
-      const amountArg = ctx.mcp.sendAssetIsDisplayUnits ? Number(p.displayAmount) : p.baseUnits;
-      const result = await ctx.mcp.sendAsset({
-        asset_id: p.assetId,
-        recipient_id: p.to,
-        amount: amountArg,
-        fee_rate: p.feeRate,
-        ...(p.transportEndpoints?.length ? { transport_endpoints: p.transportEndpoints } : {}),
-      });
-      if (result?.amount_raw != null && BigInt(result.amount_raw) !== BigInt(p.baseUnits)) {
-        throw new Error(`node reported raw units ${result.amount_raw}, expected ${p.baseUnits}`);
-      }
-      return {
-        status: "submitted",
-        ...(result?.txid ? { txid: String(result.txid) } : {}),
-      };
+      // kaleido-mcp 0.5.0 scales display units; prepare checks the round trip.
+      const result = directSend
+        ? await ctx.nodeRequest("/sendrgb", directSend).catch(err => { throw neverStarted(err) ? notExecuted(err) : err; })
+        : await ctx.mcp.sendAsset({
+          asset_id: p.assetId,
+          recipient_id: p.to,
+          amount: ctx.mcp.sendAssetIsDisplayUnits ? Number(p.displayAmount) : p.baseUnits,
+          fee_rate: p.feeRate,
+          ...(p.transportEndpoints?.length ? { transport_endpoints: p.transportEndpoints } : {}),
+        });
+      const reference = result?.txid ? { txid: String(result.txid) } : {};
+      if (reference.txid) record(reference, "sent_reference");
+      if (result?.amount_raw != null) verifyAmount(result.amount_raw, p.baseUnits);
+      const tr = matchTransfer(await readTransfers(ctx, p.assetId), { ...p, ...reference }, []);
+      verifyAmount(tr?.amount_raw, p.baseUnits);
+      return { status: "submitted", ...(tr.txid ? { txid: String(tr.txid) } : reference) };
     },
 
     async reconcile(ctx, p, others) {
@@ -564,9 +581,7 @@ export function createRgbRail(impls = {}) {
       await ctx.mcp.refreshTransfers({ skip_sync: false }).catch(() => {});
       const tr = matchTransfer(await readTransfers(ctx, p.assetId), p, others);
       if (!tr) throw new NotListedError("the node has no RGB transfer for this proposal yet");
-      if (tr.amount_raw != null && BigInt(tr.amount_raw) !== BigInt(p.baseUnits)) {
-        throw new Error("node reported a transfer amount different from the approved proposal");
-      }
+      verifyAmount(tr.amount_raw, p.baseUnits);
       const status = String(tr.status || "");
       const txidPatch = tr.txid ? { txid: String(tr.txid) } : {};
       if (status === "Settled") {

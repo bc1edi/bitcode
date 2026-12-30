@@ -85,6 +85,49 @@ function checkedFee(limit, rawFee) {
   return fee;
 }
 
+/**
+ * Parses a melt fee and compares it with the approved maximum.
+ * A fee that cannot be parsed is returned as `undefined`; the caller decides
+ * how to report it. A paid melt is never turned into a failure or an unknown
+ * outcome because of its fee: the ecash is already spent, so the payment must
+ * be recorded as confirmed with the fee it actually cost, and a fee above the
+ * approved maximum is reported loudly instead of hidden behind a throw the
+ * engine would turn into `status: "unknown"`.
+ * @param {number | null | undefined} limit approved maximum fee in sats
+ * @param {unknown} rawFee fee reported by the mint or the CLI
+ * @returns {number | undefined}
+ */
+function meltFeePaidSats(limit, rawFee) {
+  if (rawFee == null || rawFee === "") return undefined;
+  const fee = Number(rawFee);
+  if (!Number.isSafeInteger(fee) || fee < 0) return undefined;
+  if (limit != null && fee > limit) {
+    // The payment happened; it cannot be undone or marked failed. Warn so the
+    // violation is visible, and record the real fee so the daily limit counts
+    // what was actually spent.
+    console.warn(`Cashu melt paid a fee of ${fee} sats, above the approved maximum of ${limit} sats`);
+  }
+  return fee;
+}
+
+/**
+ * A paid melt whose fee the CLI did not report is a real gap: the sats are
+ * spent but their cost is unknown. It is recorded as confirmed without
+ * `feePaidSats`, so the store keeps charging the daily limit the approved
+ * maximum (`reservedSats`) instead of a guessed fee. Nothing is thrown, so the
+ * payment is not misreported as failed or unknown.
+ * @param {unknown} raw
+ */
+function warnUnparsedMeltFee(raw) {
+  const text = typeof raw === "string" ? raw : JSON.stringify(raw);
+  console.warn(`Cashu melt succeeded but its fee could not be read from the wallet output: ${String(text).slice(0, 200)}`);
+}
+
+// `fee: 12 sats`, `Fee paid: 40 sat`, cdk-cli `fee_paid=500` and
+// `fee paid = 500 sats` all carry the same number.
+const FEE_PAID_PATTERN = /\bfee(?:[\s_]+paid)?\s*[:=]\s*(\d[\d,]*)\s*(?:sats?)?\b/i;
+const PREIMAGE_PATTERN = /\bpreimage\s*[:=]\s*([0-9a-f]{64})\b/i;
+
 function parseMeltOutcome(p, raw) {
   if (raw && typeof raw === "object") {
     const status = String(raw.status ?? raw.state ?? "").toUpperCase();
@@ -92,7 +135,9 @@ function parseMeltOutcome(p, raw) {
       return { status: "failed", failureReason: String(raw.failureReason || raw.failure_reason || status) };
     }
     if (["PAID", "SUCCEEDED", "CONFIRMED"].includes(status)) {
-      const feePaidSats = checkedFee(p.feeLimitSats, raw.feePaidSats ?? raw.fee_paid);
+      const rawFee = raw.feePaidSats ?? raw.fee_paid ?? raw.feePaid;
+      const feePaidSats = meltFeePaidSats(p.feeLimitSats, rawFee);
+      if (feePaidSats == null) warnUnparsedMeltFee(raw);
       const preimage = raw.preimage || raw.payment_preimage;
       return { status: "confirmed", ...(feePaidSats != null ? { feePaidSats } : {}), ...(preimage ? { preimage: String(preimage) } : {}) };
     }
@@ -106,9 +151,10 @@ function parseMeltOutcome(p, raw) {
     }
     if (/\bpending\b/i.test(text)) return null;
     if (/\bpaid\b|melt\s+successful|\bsucceeded\b/i.test(text)) {
-      const feeMatch = text.match(/fee(?:\s+paid)?\s*[:=]\s*(\d+)\s*sat/i);
-      const preimageMatch = text.match(/preimage\s*[:=]\s*([0-9a-f]{64})/i);
-      const feePaidSats = checkedFee(p.feeLimitSats, feeMatch?.[1]);
+      const feeMatch = text.match(FEE_PAID_PATTERN);
+      const preimageMatch = text.match(PREIMAGE_PATTERN);
+      const feePaidSats = meltFeePaidSats(p.feeLimitSats, feeMatch?.[1]);
+      if (feePaidSats == null) warnUnparsedMeltFee(text);
       return { status: "confirmed", ...(feePaidSats != null ? { feePaidSats } : {}), ...(preimageMatch ? { preimage: preimageMatch[1] } : {}) };
     }
   }
@@ -257,6 +303,12 @@ export function createCashuRail({ walletImpl, mintImpl } = {}) {
       }
       // meltQuoteId is the approval-bound fee estimate. The CLI creates its own
       // quote, whose ID is the transaction reference for this melt.
+      // F-05: the pinned cdk-cli is not vendored, so no `--max-fee-sats` style
+      // flag could be verified; an invented flag could be ignored and pay above
+      // the limit silently. The limit is therefore enforced before approval by
+      // the `fee_reserve` check in `prepare`, and after payment by the `fee_paid`
+      // check in `parseMeltOutcome`, which warns on a violation instead of
+      // hiding it behind a failed or unknown status.
       const raw = await ctx.wallet.melt(p.invoice, {
         maxFeeSats: p.feeLimitSats,
         onQuote: txid => record({ txid }, "melt_quote"),

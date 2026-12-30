@@ -2,11 +2,13 @@
 // Path confinement, search output filtering, and write/lease hooks are
 // injected via options so callers enforce their own security boundary.
 
-import { readFile as fsReadFile, writeFile as fsWriteFile, mkdir, readdir, stat } from "node:fs/promises";
+import { constants, readlinkSync } from "node:fs";
+import { open, mkdir, readdir, stat } from "node:fs/promises";
 import { createHash } from "node:crypto";
 import path from "node:path";
 import { resolveWorkspacePath, relativeProjectPath } from "./project.mjs";
 import { isProtected, protectedPaths } from "./shell-boundary.mjs";
+import { isDeniedPath, isDeniedTarget } from "./security/path-denylist.mjs";
 
 const MAX_RESULT_CHARS = 100_000;
 const MAX_READ_BYTES = 10 * 1024 * 1024;
@@ -52,9 +54,10 @@ export function assertFreshContent(abs, content, expectedHash, label, readHashes
   }
 }
 
-/** Resolve a path of the project, except what is private to bitcode. */
+/** Resolve a path of the project, except what is private to bitcode or on the shared denylist. */
 export function defaultResolvePath(root, p) {
   const abs = resolveWorkspacePath(root, p);
+  checkPath(p, abs);
   if (isProtected(abs)) throw new Error("path is private to bitcode");
   return abs;
 }
@@ -108,11 +111,57 @@ function makeResultBuffer({ maxResults, filter, meta }) {
   };
 }
 
-// Recursively yield readable file paths under `root`, skipping vendor/VCS dirs
-// and files larger than MAX_WALK_FILE_BYTES. If `root` is itself a file, yields
-// just that file.
+// Whether a walked entry is out of bounds. The denylist also covers links whose
+// target is denied, so the real path is judged and not only the name.
+function isHiddenEntry(full, hidden) {
+  return hidden.includes(full) || isDeniedTarget(full);
+}
+
+// One refusal for every tool, also when a caller injects its own path resolver.
+function checkPath(p, abs) {
+  if (isDeniedPath(p) || isDeniedTarget(abs)) {
+    throw Object.assign(new Error("path is denied: it holds credentials"), { code: "PATH_DENIED" });
+  }
+}
+
+// Recheck the opened file before reading or truncating it. A write lease can
+// yield control between resolution and open; never follow a replacement link.
+async function withCheckedFile(file, flags, use) {
+  const handle = await open(file, flags | (constants.O_NOFOLLOW || 0) | (constants.O_NONBLOCK || 0));
+  try {
+    const opened = await handle.stat();
+    if (!opened.isFile()) throw new Error("not a regular file");
+    let actual;
+    try {
+      actual = readlinkSync(`/proc/self/fd/${handle.fd}`);
+    } catch {
+      const current = await stat(file);
+      if (current.dev !== opened.dev || current.ino !== opened.ino) throw new Error("file changed while opening");
+      actual = file;
+    }
+    checkPath(file, actual);
+    return await use(handle);
+  } finally {
+    await handle.close();
+  }
+}
+
+function fsReadFile(file, encoding) {
+  return withCheckedFile(file, constants.O_RDONLY, handle => handle.readFile(encoding));
+}
+
+function fsWriteFile(file, text, encoding) {
+  return withCheckedFile(file, constants.O_WRONLY | constants.O_CREAT, async handle => {
+    await handle.truncate(0);
+    await handle.writeFile(text, encoding);
+  });
+}
+
+// Recursively yield readable file paths under `root`, skipping vendor/VCS dirs,
+// denied paths and files larger than MAX_WALK_FILE_BYTES. If `root` is itself a
+// file, yields just that file.
 async function* walkFiles(root, hidden = protectedPaths()) {
-  if (hidden.includes(root)) return;
+  if (isHiddenEntry(root, hidden)) return;
   let st;
   try {
     st = await stat(root);
@@ -134,7 +183,7 @@ async function* walkFiles(root, hidden = protectedPaths()) {
     const full = path.join(root, e.name);
     if (e.isDirectory()) {
       if (!IGNORE_DIRS.has(e.name)) yield* walkFiles(full, hidden);
-    } else if (e.isFile() && !hidden.includes(full)) {
+    } else if (e.isFile() && !isHiddenEntry(full, hidden)) {
       try {
         const s = await stat(full);
         if (s.size <= MAX_WALK_FILE_BYTES) yield full;
@@ -206,6 +255,7 @@ export function readFileTool(root = process.cwd(), { resolvePath = defaultResolv
     run: async (args, ctx) => {
       const { path: p, offset = 1, limit, line_numbers = false } = args;
       const abs = resolvePath(root, p, { write: false });
+      if (resolvePath !== defaultResolvePath) checkPath(p, abs);
       if (readFile) return readFile(args, { ...ctx, root, abs, resolvePath });
       if ((await stat(abs)).size > MAX_READ_BYTES) throw new Error("file exceeds 10 MiB; use a shell command to read a range");
       const content = await fsReadFile(abs, "utf8");
@@ -236,6 +286,7 @@ export function writeFileTool(root = process.cwd(), { resolvePath = defaultResol
     run: async (args, ctx) => {
       const { path: p, content, expected_hash } = args;
       const abs = resolvePath(root, p, { write: true });
+      if (resolvePath !== defaultResolvePath) checkPath(p, abs);
       const text = content ?? "";
       return runWithBeforeWrite(beforeWrite, { tool: "write_file", root, path: p, abs, content: text, expected_hash }, async () => {
         if (writeFile) {
@@ -283,6 +334,7 @@ export function editFileTool(root = process.cwd(), { resolvePath = defaultResolv
     run: async (args, ctx) => {
       const { path: p, edits, old_string, new_string, expected_hash } = args;
       const abs = resolvePath(root, p, { write: true });
+      if (resolvePath !== defaultResolvePath) checkPath(p, abs);
       if (editFile) {
         return runWithBeforeWrite(beforeWrite, { tool: "edit_file", root, path: p, abs, edits, old_string, new_string, expected_hash }, async () => {
           const out = await editFile(args, { ...ctx, root, abs, resolvePath });
@@ -314,9 +366,10 @@ export function listDirTool(root = process.cwd(), { resolvePath = defaultResolve
     },
     run: async ({ path: p } = {}) => {
       const abs = resolvePath(root, p || ".", { write: false });
+      if (resolvePath !== defaultResolvePath) checkPath(p || ".", abs);
       const entries = await readdir(abs);
       const lines = await Promise.all(
-        entries.sort().map(async (name) => {
+        entries.filter(name => !isDeniedTarget(path.join(abs, name))).sort().map(async (name) => {
           try {
             const s = await stat(path.join(abs, name));
             return s.isDirectory() ? `${name}/` : name;
@@ -357,6 +410,7 @@ export function grepTool(root = process.cwd(), { resolvePath = defaultResolvePat
       }
       const nameRe = glob ? globToRegExp(glob) : null;
       const searchRoot = resolvePath(root, p, { write: false });
+      if (resolvePath !== defaultResolvePath) checkPath(p, searchRoot);
       const buffer = makeResultBuffer({
         maxResults: max_results,
         filter: filterSearchOutput,
@@ -410,6 +464,7 @@ export function globTool(root = process.cwd(), { resolvePath = defaultResolvePat
     },
     run: async ({ pattern, path: p = ".", max_results = 500 }) => {
       const searchRoot = resolvePath(root, p, { write: false });
+      if (resolvePath !== defaultResolvePath) checkPath(p, searchRoot);
       const re = globToRegExp(pattern);
       const buffer = makeResultBuffer({
         maxResults: max_results,
