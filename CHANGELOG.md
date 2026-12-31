@@ -33,7 +33,9 @@ networks only.
 - File tools (`read_file`, `grep`, `glob`, `write_file`, `edit_file`), `@file`
   mentions and the shell boundary share one sensitive-path denylist blocking
   `.env*` (while allowing `.env.example`, `.env.sample`, `.env.template`),
-  `.ssh`, `.aws`, `.gnupg` and `.git-credentials`, including through symlinks.
+  `.ssh`, `.aws`, `.gnupg` and `.git-credentials`, including through symlinks. Git
+  over SSH uses the keys loaded in your SSH agent: commands see only `known_hosts`,
+  `config` and the public keys in `~/.ssh`.
 - Bitcoin wallet files are written atomically with `0700`/`0600` permissions so
   interrupted writes preserve the previous wallet, and Windows finance storage
   skips POSIX directory `fsync`.
@@ -42,7 +44,10 @@ networks only.
   are redacted from tool results without altering Bitcoin addresses, invoices or
   txids.
 - `grep` runs regex matching inside a bounded worker thread with pattern-length
-  and timeout limits so backtracking patterns cannot freeze the main thread.
+  and timeout limits so backtracking patterns cannot freeze the main thread. A
+  search that times out returns the matches it already found.
+- The file tools refuse a write that would put a `[redacted …]` marker in place of a
+  real value.
 - Desktop `networkFetch` stops streaming at 256 KiB or on timeout/cancellation,
   and the Desktop update button accepts only signed releases. No signing key is
   published yet, so in 1.4.2 the button reports an error: look for new versions on
