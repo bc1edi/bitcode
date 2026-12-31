@@ -12,7 +12,7 @@ import { fileURLToPath } from "node:url";
 import { TurnCheckpoint } from "../src/checkpoint.mjs";
 import { projectInstructions } from "../src/context.mjs";
 import { closeProcesses, runShell } from "../src/processes.mjs";
-import { confineCommand, isProtected, mountAliases, protectedPaths, shellBoundaryStatus } from "../src/shell-boundary.mjs";
+import { confineCommand, isProtected, mountAliases, protectedPaths, scanDeniedPaths, shellBoundaryStatus } from "../src/shell-boundary.mjs";
 import { buildTools } from "../src/tools.mjs";
 import { projectFiles } from "../src/tui/files.mjs";
 
@@ -124,6 +124,19 @@ test("the full-auto sandbox works for a project under /home and keeps the networ
   const out = await runShell({ command: 'pwd; echo x > made.txt; echo y > /dev/null && echo devices; ls -A "$HOME/.." | tr "\\n" " "; ls /sys/class/net > /dev/null; cat /proc/net/route | wc -l; test -e /run/dbus/system_bus_socket && echo systembus' }, {}, { workspaceRoot: base, sandbox: true });
   assert.ok(out.startsWith(base + "\n"), out); assert.match(out, /devices\n/); assert.doesNotMatch(out, /systembus/);
   assert.ok(existsSync(path.join(base, "made.txt"))); assert.equal(state(home), '{"policy":"mine"}');
+});
+
+test("the scan for denied paths leaves the event loop free and finds nested files", async () => {
+  const { root } = place();
+  for (let i = 0; i < 1500; i++) mkdirSync(path.join(root, "many", String(i)), { recursive: true });
+  mkdirSync(path.join(root, "a/b"), { recursive: true });
+  writeFileSync(path.join(root, "a/b/.env"), "x");
+  let ticks = 0;
+  const timer = setInterval(() => ticks++, 1), scan = scanDeniedPaths(root);
+  assert.equal(scanDeniedPaths(root), scan);
+  assert.deepEqual(await scan, [path.join(root, "a/b/.env")]);
+  clearInterval(timer);
+  assert.ok(ticks > 0);
 });
 
 test("git tools do not run the programs a repository names outside the boundary", confined, async () => {

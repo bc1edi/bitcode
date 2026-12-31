@@ -1,7 +1,7 @@
 import { execFile } from 'node:child_process';
 import { mkdirSync, realpathSync, rmSync } from 'node:fs';
 import path from 'node:path';
-import { confinedGit } from '../../src/shell-boundary.mjs';
+import { confinedGit, scanDeniedPaths, shellBoundaryStatus } from '../../src/shell-boundary.mjs';
 import { fail } from './primitives.mjs';
 
 const env = { ...process.env, GIT_TERMINAL_PROMPT: '0', GIT_OPTIONAL_LOCKS: '0', LC_ALL: 'C' };
@@ -12,9 +12,10 @@ const TIMEOUT_SECONDS = 60;
  * They run without bitcode's folder and, unless the command talks to a remote, without the network.
  * `worktree` is the Unattended folder the command works on: it lies inside bitcode's folder.
  */
-export function git(cwd, args, { input, maxBuffer = 16 * 1024 * 1024, network = false, worktree } = {}) {
+export async function git(cwd, args, { input, maxBuffer = 16 * 1024 * 1024, network = false, worktree } = {}) {
+  const denied = shellBoundaryStatus().available ? await scanDeniedPaths(cwd) : [];
   return new Promise((resolve, reject) => {
-    const command = confinedGit(['-C', cwd, ...args], cwd, env, { offline: !network, exposed: worktree ? [worktree] : [], seconds: TIMEOUT_SECONDS });
+    const command = confinedGit(['-C', cwd, ...args], cwd, env, { offline: !network, exposed: worktree ? [worktree] : [], denied, seconds: TIMEOUT_SECONDS });
     const child = execFile(command.file, command.args, { env: command.env, maxBuffer, timeout: (TIMEOUT_SECONDS + 5) * 1000 }, (error, stdout, stderr) => {
       if (error) reject(fail('GIT_FAILED', (stderr || error.message).trim().slice(0, 2000))); else resolve(stdout);
     });

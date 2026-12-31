@@ -67,8 +67,8 @@ export function isProtected(file, hidden = protectedPaths()) {
 
 // Bubblewrap masks existing targets, not shell command text. Scan workspace
 // directories without following directory links or imposing a depth cutoff.
-/** @param {string} root */
-function deniedWorkspacePaths(root) {
+/** @param {string} root @returns {Generator<void, string[]>} */
+function* walkDeniedPaths(root) {
   const base = realpathSync(root);
   if (isDeniedPath(root) || isDeniedPath(base)) throw new Error("workspace path is denied");
   const pending = [base];
@@ -84,8 +84,50 @@ function deniedWorkspacePaths(root) {
       } else if (isDeniedPath(entry.name)) found.add(full);
       else if (entry.isDirectory()) pending.push(full);
     }
+    yield;
   }
   return [...found];
+}
+
+/** @param {string} root */
+function deniedWorkspacePaths(root) {
+  const walk = walkDeniedPaths(root);
+  for (;;) {
+    const step = walk.next();
+    if (step.done) return step.value;
+  }
+}
+
+const SCAN_SLICE_MS = 8;
+const SCAN_REUSE_MS = 2000;
+/** @type {Map<string, Promise<string[]>>} */
+const workspaceScans = new Map();
+
+async function walkInSlices(root) {
+  const walk = walkDeniedPaths(root);
+  for (;;) {
+    const sliceEnd = performance.now() + SCAN_SLICE_MS;
+    while (performance.now() < sliceEnd) {
+      const step = walk.next();
+      if (step.done) return step.value;
+    }
+    await new Promise(resolve => setImmediate(resolve));
+  }
+}
+
+/**
+ * The scan that confineCommand makes, without blocking the event loop. Commands started
+ * together share one scan, which is kept for two seconds after it ends.
+ * @param {string} root @returns {Promise<string[]>}
+ */
+export function scanDeniedPaths(root) {
+  const running = workspaceScans.get(root);
+  if (running) return running;
+  const scan = walkInSlices(root);
+  workspaceScans.set(root, scan);
+  const forget = () => workspaceScans.delete(root);
+  scan.then(() => setTimeout(forget, SCAN_REUSE_MS).unref(), forget);
+  return scan;
 }
 
 const unescapeMount = text => text.replace(/\\([0-7]{3})/g, (_, code) => String.fromCharCode(parseInt(code, 8)));
@@ -184,9 +226,10 @@ export function shellBoundaryWarning() {
  * The same command, started inside the boundary. Where Bubblewrap cannot run, the command is returned as it is.
  * `isolated` also closes the network and leaves only the project and /tmp writable.
  * `offline` closes only the network. `exposed` lists folders that stay visible although they lie in a hidden one.
- * @param {{ file: string, args: string[], cwd: string, root: string, env: Record<string, string | undefined>, isolated?: boolean, newSession?: boolean, offline?: boolean, exposed?: string[], config?: any, available?: boolean }} command
+ * `denied` is the result of scanDeniedPaths, for callers that cannot block.
+ * @param {{ file: string, args: string[], cwd: string, root: string, env: Record<string, string | undefined>, isolated?: boolean, newSession?: boolean, offline?: boolean, exposed?: string[], denied?: string[], config?: any, available?: boolean }} command
  */
-export function confineCommand({ file, args, cwd, root, env, isolated = false, newSession = false, offline = false, exposed = [], config = savedConfig(), available = shellBoundaryStatus().available }) {
+export function confineCommand({ file, args, cwd, root, env, isolated = false, newSession = false, offline = false, exposed = [], denied, config = savedConfig(), available = shellBoundaryStatus().available }) {
   if (!available && !isolated) return { file, args, env };
   const home = bitcodeHome();
   mkdirSync(home, { recursive: true, mode: 0o700 });
@@ -195,7 +238,7 @@ export function confineCommand({ file, args, cwd, root, env, isolated = false, n
   if (enclosing) throw new Error(`commands cannot run in ${root}: ${enclosing} is private to bitcode`);
   const allowed = new Set(Array.isArray(config.shell?.hostAccess) ? config.shell.hostAccess : []);
   const mountinfo = readFileSync("/proc/self/mountinfo", "utf8");
-  const masks = [...hidden, ...containerSockets(env, allowed), ...deniedWorkspacePaths(root)];
+  const masks = [...hidden, ...containerSockets(env, allowed), ...(denied ?? deniedWorkspacePaths(root))];
   const everywhere = [...new Set([...masks, ...masks.flatMap(entry => mountAliases(entry, mountinfo))])].filter(existsSync);
   const pins = pinnedParents(masks).filter(dir => !isolated || (dir !== root && isInside(root, dir)));
   const system = isolated
@@ -213,13 +256,13 @@ export function confineCommand({ file, args, cwd, root, env, isolated = false, n
  * Git reads the configuration of the project, which can name programs to run.
  * A hidden worktree looks deleted, so automatic maintenance must not forget it.
  * @param {string[]} args @param {string} root @param {Record<string, string | undefined>} [env]
- * @param {{ offline?: boolean, exposed?: string[], seconds?: number }} [options]
+ * @param {{ offline?: boolean, exposed?: string[], denied?: string[], seconds?: number }} [options]
  */
-export function confinedGit(args, root, env = process.env, { offline = false, exposed, seconds } = {}) {
+export function confinedGit(args, root, env = process.env, { offline = false, exposed, denied, seconds } = {}) {
   const { available } = shellBoundaryStatus(), config = savedConfig();
   const command = ["git", "-c", "gc.worktreePruneExpire=never", ...args];
   // Stopping Bubblewrap leaves its command running, so the time limit works inside.
   const [file, ...rest] = available && seconds ? ["timeout", String(seconds), ...command] : command;
   const networkAllowed = Array.isArray(config.shell?.hostAccess) && config.shell.hostAccess.includes("git-network");
-  return confineCommand({ file, args: rest, cwd: root, root, env, newSession: true, offline: offline && !networkAllowed, exposed, config, available });
+  return confineCommand({ file, args: rest, cwd: root, root, env, newSession: true, offline: offline && !networkAllowed, exposed, denied, config, available });
 }
