@@ -140,17 +140,20 @@ test("ssh can recognise hosts and pick a key of the agent, private keys stay hid
   assert.equal(existsSync(path.join(ssh, "id_new")), false);
 });
 
-test("the scan for denied paths leaves the event loop free and finds nested files", async () => {
+test("the scan for denied paths leaves the event loop free and finds nested files", async t => {
   const { root } = place();
-  for (let i = 0; i < 1500; i++) mkdirSync(path.join(root, "many", String(i)), { recursive: true });
+  for (let i = 0; i < 20; i++) mkdirSync(path.join(root, "many", String(i)), { recursive: true });
   mkdirSync(path.join(root, "a/b"), { recursive: true });
   writeFileSync(path.join(root, "a/b/.env"), "x");
-  let ticks = 0;
-  const timer = setInterval(() => ticks++, 1), scan = scanDeniedPaths(root);
+  let clock = 0, turns = 0, scanning = true;
+  t.mock.method(performance, "now", () => clock += 5);
+  const countTurn = () => { turns++; if (scanning) setImmediate(countTurn); };
+  setImmediate(countTurn);
+  const scan = scanDeniedPaths(root);
   assert.equal(scanDeniedPaths(root), scan);
   assert.deepEqual(await scan, [path.join(root, "a/b/.env")]);
-  clearInterval(timer);
-  assert.ok(ticks > 0);
+  scanning = false;
+  assert.ok(turns > 5);
 });
 
 test("git tools do not run the programs a repository names outside the boundary", confined, async () => {
