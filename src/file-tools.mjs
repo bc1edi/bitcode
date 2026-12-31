@@ -8,6 +8,7 @@ import { createHash } from "node:crypto";
 import path from "node:path";
 import { resolveWorkspacePath, relativeProjectPath } from "./project.mjs";
 import { isProtected, protectedPaths } from "./shell-boundary.mjs";
+import { redactSecrets } from "./secrets.mjs";
 import { isDeniedPath, isDeniedTarget } from "./security/path-denylist.mjs";
 
 const MAX_RESULT_CHARS = 100_000;
@@ -219,6 +220,23 @@ function globToRegExp(glob) {
   return new RegExp("^" + re + "$");
 }
 
+/**
+ * The model reads redacted text. Written back, a marker would replace the real value in the file.
+ * @param {string} before @param {string} after @param {string} label
+ */
+export function assertNoRedactedCopy(before, after, label) {
+  if (!after.includes("[redacted")) return;
+  const original = before.split("\n").map(line => line.trim());
+  const redacted = redactSecrets(before).split("\n").map(line => line.trim());
+  const copied = after.split("\n").findIndex(raw => {
+    const line = raw.trim(), marker = line.indexOf("[redacted");
+    if (marker === -1 || original.includes(line)) return false;
+    const prefix = line.slice(0, marker);
+    return redacted.some(known => known === line || (prefix && known.startsWith(prefix + "[redacted")));
+  });
+  if (copied !== -1) throw new Error(`${label} not written: line ${copied + 1} of the new content has a redaction marker where the file has a value`);
+}
+
 /** Apply sequential exact replacements to a string, failing on missing or ambiguous targets. */
 export function applyEdits(content, edits, label) {
   let updated = content;
@@ -233,6 +251,7 @@ export function applyEdits(content, edits, label) {
       ? updated.split(old_string).join(new_string)
       : updated.slice(0, idx) + new_string + updated.slice(idx + old_string.length);
   }
+  assertNoRedactedCopy(content, updated, label);
   return updated;
 }
 
@@ -288,6 +307,10 @@ export function writeFileTool(root = process.cwd(), { resolvePath = defaultResol
       const abs = resolvePath(root, p, { write: true });
       if (resolvePath !== defaultResolvePath) checkPath(p, abs);
       const text = content ?? "";
+      if (text.includes("[redacted")) {
+        const before = await fsReadFile(abs, "utf8").catch(error => { if (error.code === "ENOENT") return ""; throw error; });
+        assertNoRedactedCopy(before, text, p);
+      }
       return runWithBeforeWrite(beforeWrite, { tool: "write_file", root, path: p, abs, content: text, expected_hash }, async () => {
         if (writeFile) {
           const out = await writeFile(args, { ...ctx, root, abs, resolvePath });
