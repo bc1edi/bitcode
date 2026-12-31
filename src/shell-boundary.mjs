@@ -165,6 +165,15 @@ function hide(file, exposed = []) {
   return ["--tmpfs", file, ...exposed.filter(dir => dir !== file && isInside(file, dir)).flatMap(dir => ["--bind", dir, dir]), "--remount-ro", file];
 }
 
+const SSH_PUBLIC_FILE = /^(?:known_hosts2?|config|.+\.pub)$/;
+// ssh needs these to recognise a host and to pick a key of the agent. Private keys stay hidden.
+function sshPublicFiles() {
+  const dir = realPath(path.join(os.homedir(), ".ssh"));
+  if (!dir) return [];
+  const files = listed(dir).filter(entry => entry.isFile() && SSH_PUBLIC_FILE.test(entry.name)).map(entry => path.join(dir, entry.name));
+  return files.length ? ["--tmpfs", dir, ...files.flatMap(file => ["--ro-bind", file, file]), "--remount-ro", dir] : [];
+}
+
 const unixSocket = address => /^unix:(?:.*,)?path=([^,;]+)/.exec(address || "")?.[1] || /^unix:\/\/(.+)/.exec(address || "")?.[1] || null;
 
 // The runtime folder holds the session bus and the private socket of systemd, which
@@ -247,7 +256,7 @@ export function confineCommand({ file, args, cwd, root, env, isolated = false, n
   return {
     file: BWRAP, env,
     args: [...system, ...PROCESS_NAMESPACE, ...(newSession ? ["--new-session"] : []), ...pins.flatMap(dir => ["--dev-bind", dir, dir]),
-      ...sessionArguments(env, { isolated, allowed }), ...(isolated ? [] : sshArguments()), ...everywhere.flatMap(entry => hide(entry, visible)),
+      ...sessionArguments(env, { isolated, allowed }), ...(isolated ? [] : sshArguments()), ...everywhere.flatMap(entry => hide(entry, visible)), ...(isolated ? [] : sshPublicFiles()),
       "--setenv", "BITCODE_HIDDEN_HOME", home, "--chdir", cwd, "--", file, ...args],
   };
 }

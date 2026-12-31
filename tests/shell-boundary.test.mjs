@@ -126,6 +126,20 @@ test("the full-auto sandbox works for a project under /home and keeps the networ
   assert.ok(existsSync(path.join(base, "made.txt"))); assert.equal(state(home), '{"policy":"mine"}');
 });
 
+test("ssh can recognise hosts and pick a key of the agent, private keys stay hidden", confined, async t => {
+  const { base, sh } = place(), user = path.join(base, "user"), ssh = path.join(user, ".ssh"), previous = process.env.HOME;
+  mkdirSync(ssh, { recursive: true });
+  for (const name of ["known_hosts", "config", "id_test.pub", "id_test", "authorized_keys"]) writeFileSync(path.join(ssh, name), `content of ${name}\n`);
+  symlinkSync("id_test", path.join(ssh, "link.pub"));
+  process.env.HOME = user;
+  t.after(() => { process.env.HOME = previous; });
+  const out = await sh(`ls ${ssh}; cat ${ssh}/*; echo x >> ${ssh}/known_hosts; echo y > ${ssh}/id_new`);
+  for (const name of ["known_hosts", "config", "id_test.pub"]) assert.match(out, new RegExp(`content of ${name}\n`));
+  assert.doesNotMatch(out, /content of id_test\n|content of authorized_keys|link\.pub/);
+  assert.equal(readFileSync(path.join(ssh, "known_hosts"), "utf8"), "content of known_hosts\n");
+  assert.equal(existsSync(path.join(ssh, "id_new")), false);
+});
+
 test("the scan for denied paths leaves the event loop free and finds nested files", async () => {
   const { root } = place();
   for (let i = 0; i < 1500; i++) mkdirSync(path.join(root, "many", String(i)), { recursive: true });
