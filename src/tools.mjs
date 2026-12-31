@@ -22,6 +22,7 @@ import { rgbTools } from "./rgb/tools.mjs";
 import {
   readFileTool,
   writeFileTool,
+  assertNoRedactedCopy,
   editFileTool,
   listDirTool,
   grepTool,
@@ -150,6 +151,7 @@ function patchTool(root) { return {
     let updated;
     try {
       updated = applyUnifiedDiff(content, diff || "");
+      assertNoRedactedCopy(content, updated, p);
     } catch (e) {
       return `ERROR: patch does not apply: ${e.message}`;
     }

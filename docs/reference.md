@@ -372,15 +372,19 @@ every provider's `keyEnv` and any variable whose name contains `API_KEY`,
 `PRIVATE_KEY`, `MACAROON`, `MNEMONIC` or `SEED` is removed from their
 environment. List names a command really needs in `shell.envPassthrough`
 (for example `["NPM_TOKEN"]`); provider keys are removed even when listed.
-`SSH_AUTH_SOCK` is kept, so Git over SSH keeps working. `DBUS_SESSION_BUS_ADDRESS` is
+`SSH_AUTH_SOCK` is kept, so Git over SSH works with the keys loaded in your SSH agent.
+Inside `~/.ssh` only `known_hosts`, `config` and the public keys are visible, read-only.
+`DBUS_SESSION_BUS_ADDRESS` is
 removed inside the boundary described above.
 
 Tool results pass through a redaction step before the model, hooks, the
 interface or a saved session sees them. It replaces private keys (WIF,
 extended `xprv`/`tprv` keys, PEM blocks), runs of twelve or more BIP39 words,
-common API credential formats and passwords embedded in URLs with a
-`[redacted …]` marker. A file that contains such a value can still be edited
-around it, but the agent cannot read the value itself.
+common API credential formats, passwords embedded in URLs and values next to a
+label such as `password` or `token` with a `[redacted …]` marker. Code that only
+names a credential, such as `token = readToken(req)`, is kept. A file that contains
+a redacted value can still be edited around it, but the agent cannot read the value
+itself, and the file tools refuse a write that would put the marker in its place.
 
 Subagents inherit approvals, cancellation, read-only restrictions and a shared
 total tool-call budget. They cannot recursively delegate. `/plan` and

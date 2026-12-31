@@ -1,10 +1,14 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import os from "node:os";
+import path from "node:path";
 import { generateMnemonic } from "@scure/bip39";
 import { wordlist } from "@scure/bip39/wordlists/english";
 import { HDKey } from "@scure/bip32";
 import { redactSecrets } from "../src/secrets.mjs";
 import { runAgent } from "../src/agent.mjs";
+import { buildTools } from "../src/tools.mjs";
 
 const xprv = HDKey.fromMasterSeed(new Uint8Array(32).fill(7)).privateExtendedKey;
 
@@ -44,6 +48,33 @@ test("ordinary output, addresses, transactions and invoices are kept", () => {
     "https://mempool.space/signet/api/tx",
     "const tokens = [\"alpha\", \"beta\"]; // short word list",
   ]) assert.equal(redactSecrets(text), text);
+});
+
+test("source code that names a credential is kept, values are not", () => {
+  for (const text of [
+    "const token = readToken(req);", "password: string;", "secret = process.env.SECRET", "if (token === expected) return;",
+    "function login(user: string, password: Password) {}", "const next = { token: args.token, id };", "TOKEN=$TOKEN", "token => use(token)",
+  ]) assert.equal(redactSecrets(text), text);
+  for (const text of ["password = hunter", "password: hunter2", "PASSWORD=hunter; ls", "db_password: correct.horse", "Cookie: hidden; path=/", "const token = 'hidden';"]) {
+    assert.match(redactSecrets(text), /\[redacted credential\]/, text);
+  }
+});
+
+test("a redaction marker never replaces a value in a file", async t => {
+  const root = mkdtempSync(path.join(os.tmpdir(), "redacted-"));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const file = path.join(root, "a.mjs"), source = "const password = 'hidden';\nconst b = 1;\n";
+  writeFileSync(file, source);
+  const tools = Object.fromEntries(buildTools({}, { workspaceRoot: root }).map(tool => [tool.name, tool.run]));
+  const shown = redactSecrets(source);
+  assert.notEqual(shown, source);
+  await assert.rejects(tools.write_file({ path: "a.mjs", content: "// note\n" + shown }), /redaction marker/);
+  await assert.rejects(tools.write_file({ path: "a.mjs", content: shown.replace("';", "'; // note") }), /redaction marker/);
+  await assert.rejects(tools.edit_file({ path: "a.mjs", old_string: source.split("\n")[0], new_string: shown.split("\n")[0] }), /redaction marker/);
+  assert.equal(readFileSync(file, "utf8"), source);
+  await tools.edit_file({ path: "a.mjs", old_string: "b = 1", new_string: "b = 2" });
+  assert.equal(readFileSync(file, "utf8"), source.replace("b = 1", "b = 2"));
+  await tools.write_file({ path: "new.mjs", content: "const marker = '[redacted credential]';" });
 });
 
 test("tool results are redacted before the model, hooks and the transcript see them", async () => {

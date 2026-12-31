@@ -8,6 +8,7 @@ import { createHash } from "node:crypto";
 import path from "node:path";
 import { resolveWorkspacePath, relativeProjectPath } from "./project.mjs";
 import { isProtected, protectedPaths } from "./shell-boundary.mjs";
+import { redactSecrets } from "./secrets.mjs";
 import { isDeniedPath, isDeniedTarget } from "./security/path-denylist.mjs";
 
 const MAX_RESULT_CHARS = 100_000;
@@ -219,6 +220,23 @@ function globToRegExp(glob) {
   return new RegExp("^" + re + "$");
 }
 
+/**
+ * The model reads redacted text. Written back, a marker would replace the real value in the file.
+ * @param {string} before @param {string} after @param {string} label
+ */
+export function assertNoRedactedCopy(before, after, label) {
+  if (!after.includes("[redacted")) return;
+  const original = before.split("\n").map(line => line.trim());
+  const redacted = redactSecrets(before).split("\n").map(line => line.trim());
+  const copied = after.split("\n").findIndex(raw => {
+    const line = raw.trim(), marker = line.indexOf("[redacted");
+    if (marker === -1 || original.includes(line)) return false;
+    const prefix = line.slice(0, marker);
+    return redacted.some(known => known === line || (prefix && known.startsWith(prefix + "[redacted")));
+  });
+  if (copied !== -1) throw new Error(`${label} not written: line ${copied + 1} of the new content has a redaction marker where the file has a value`);
+}
+
 /** Apply sequential exact replacements to a string, failing on missing or ambiguous targets. */
 export function applyEdits(content, edits, label) {
   let updated = content;
@@ -233,6 +251,7 @@ export function applyEdits(content, edits, label) {
       ? updated.split(old_string).join(new_string)
       : updated.slice(0, idx) + new_string + updated.slice(idx + old_string.length);
   }
+  assertNoRedactedCopy(content, updated, label);
   return updated;
 }
 
@@ -288,6 +307,10 @@ export function writeFileTool(root = process.cwd(), { resolvePath = defaultResol
       const abs = resolvePath(root, p, { write: true });
       if (resolvePath !== defaultResolvePath) checkPath(p, abs);
       const text = content ?? "";
+      if (text.includes("[redacted")) {
+        const before = await fsReadFile(abs, "utf8").catch(error => { if (error.code === "ENOENT") return ""; throw error; });
+        assertNoRedactedCopy(before, text, p);
+      }
       return runWithBeforeWrite(beforeWrite, { tool: "write_file", root, path: p, abs, content: text, expected_hash }, async () => {
         if (writeFile) {
           const out = await writeFile(args, { ...ctx, root, abs, resolvePath });
@@ -425,8 +448,8 @@ export function grepTool(root = process.cwd(), { resolvePath = defaultResolvePat
       const worker = new Worker(new URL("./workers/grep-worker.mjs", import.meta.url), {
         workerData: { pattern, flags: ignore_case ? "i" : "", nameRe: glob ? globToRegExp(glob) : null },
       });
-      // Only one request is in flight. Cover startup and all files with one deadline.
-      let pending, failure, termination;
+      // Only one request is in flight. The deadline covers the matching, not the walk of the files.
+      let pending, failure, termination, timer, timedOut = false;
       const stop = message => {
         if (termination) return;
         failure = message;
@@ -434,17 +457,24 @@ export function grepTool(root = process.cwd(), { resolvePath = defaultResolvePat
         pending?.(null);
       };
       const abort = () => stop(cancelled);
-      const timer = setTimeout(() => stop(`ERROR: grep timeout after ${GREP_TIMEOUT_MS}ms`), GREP_TIMEOUT_MS);
+      const expire = () => {
+        timedOut = !termination;
+        stop(`ERROR: grep timeout after ${GREP_TIMEOUT_MS}ms`);
+      };
       signal?.addEventListener("abort", abort, { once: true });
       worker.on("error", err => stop(`ERROR: grep worker: ${err.message}`));
       worker.on("exit", () => stop("ERROR: grep worker exited unexpectedly"));
       worker.on("message", reply => {
         if (reply.error) stop(`ERROR: invalid regex: ${reply.error}`);
-        else pending?.(reply);
+        else {
+          clearTimeout(timer);
+          pending?.(reply);
+        }
       });
       const request = data => new Promise(resolve => {
         if (failure) return resolve(null);
         pending = resolve;
+        timer = setTimeout(expire, GREP_TIMEOUT_MS);
         worker.postMessage(data);
       });
       let capped = false;
@@ -482,8 +512,9 @@ export function grepTool(root = process.cwd(), { resolvePath = defaultResolvePat
           }
           if (failure || capped) break;
         }
-        if (failure) return failure;
+        if (failure && !timedOut) return failure;
         const results = buffer.finish();
+        if (timedOut) return results.length ? clip(`${results.join("\n")}\n…[incomplete: ${failure}]`) : failure;
         if (!results.length) return "[no matches]";
         const text = results.join("\n");
         return clip(capped ? `${text}\n…[capped at ${max_results} matches]` : text);

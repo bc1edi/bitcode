@@ -28,6 +28,21 @@ const PATTERNS = [
   [/\b([a-z][a-z0-9+.-]*:\/\/)[^\s/@:]+:[^\s/@]+@/gi, "$1[redacted]@"],
 ];
 
+// A label is also an ordinary name in source code: `const token = readToken(req)`, `password: string`,
+// `if (token === expected)`. These values name a credential and do not contain one.
+const CODE_WORD = /^(?:string|str|number|boolean|bool|bytes|any|unknown|never|object|null|undefined|none|nil|true|false|await|new|typeof|function|async|optional)\b(?![-_])/i;
+const CODE_REFERENCE = /^[A-Za-z_$][A-Za-z_$]*(?:\??\.[A-Za-z_$]+)+[)?!]*$/;
+const CODE_CALL = /^[A-Za-z_$][\w$]*(?:\??\.[A-Za-z_$][\w$]*)*\(/;
+const CODE_NAME = /^[A-Za-z_$]+[)?!]*$/;
+const SHELL_VARIABLE = /^\$(?:[A-Za-z_]\w*)?$/;
+function isCode(value, label, next) {
+  if (/^[=>]/.test(value) || SHELL_VARIABLE.test(value) || /^`[^`]*\$$/.test(value) || value.startsWith("/^") || value === "!") return true;
+  if (!/\s$/.test(label) || /(?:cookie|authorization|macaroon)["']?\s*:\s*$/i.test(label)) return false;
+  if (CODE_WORD.test(value) || CODE_CALL.test(value)) return true;
+  const ends = value.endsWith(")") || /^[;,]/.test(next);
+  return CODE_REFERENCE.test(value) ? ends || label.includes("=") : ends && CODE_NAME.test(value);
+}
+
 // Serialized Cashu proofs carry bearer secrets alongside commitment `C` or `id`+`amount`.
 function redactCashuProofs(text) {
   return text.replace(/\{[^{}]*\}/g, obj => {
@@ -63,10 +78,11 @@ export function redactSecrets(text) {
   if (typeof text !== "string" || !text) return text;
   let out = redactPhrases(redactCashuProofs(text));
   for (const [pattern, replacement] of PATTERNS) out = out.replace(/** @type {RegExp} */ (pattern), /** @type {string} */ (replacement));
-  return out.replace(LABELED, (match, label, value) => {
+  return out.replace(LABELED, (match, label, value, offset, whole) => {
     const quote = /^['"]/.test(value) ? value[0] : "";
     const body = quote ? value.slice(1, -1) : value;
     if (/^\[redacted[^\]]*\]$/.test(body)) return match;
+    if (!quote && isCode(value, label, whole.slice(offset + match.length, offset + match.length + 1))) return match;
     return label + quote + "[redacted credential]" + quote;
   });
 }
