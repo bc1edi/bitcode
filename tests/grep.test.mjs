@@ -38,6 +38,15 @@ test("grep times out catastrophic matching while the event loop keeps ticking", 
   assert.equal(getEventListeners(signal, "abort").length, 0);
 });
 
+test("grep keeps the matches found before a timeout", async t => {
+  const root = mkdtempSync(path.join(os.tmpdir(), "grep-"));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  writeFileSync(path.join(root, "input.txt"), "aaa\n" + "\n".repeat(1100) + "a".repeat(35) + "!");
+  const out = await grepTool(root).run(slow);
+  assert.match(out, /^input\.txt:1:aaa\n/);
+  assert.match(out, /incomplete: ERROR: grep timeout/);
+});
+
 test("grep cancels in-flight and pre-aborted searches", async t => {
   const { run } = fixture(t);
   const assertExited = observeWorker(t);

@@ -425,8 +425,8 @@ export function grepTool(root = process.cwd(), { resolvePath = defaultResolvePat
       const worker = new Worker(new URL("./workers/grep-worker.mjs", import.meta.url), {
         workerData: { pattern, flags: ignore_case ? "i" : "", nameRe: glob ? globToRegExp(glob) : null },
       });
-      // Only one request is in flight. Cover startup and all files with one deadline.
-      let pending, failure, termination;
+      // Only one request is in flight. The deadline covers the matching, not the walk of the files.
+      let pending, failure, termination, timer, timedOut = false;
       const stop = message => {
         if (termination) return;
         failure = message;
@@ -434,17 +434,24 @@ export function grepTool(root = process.cwd(), { resolvePath = defaultResolvePat
         pending?.(null);
       };
       const abort = () => stop(cancelled);
-      const timer = setTimeout(() => stop(`ERROR: grep timeout after ${GREP_TIMEOUT_MS}ms`), GREP_TIMEOUT_MS);
+      const expire = () => {
+        timedOut = !termination;
+        stop(`ERROR: grep timeout after ${GREP_TIMEOUT_MS}ms`);
+      };
       signal?.addEventListener("abort", abort, { once: true });
       worker.on("error", err => stop(`ERROR: grep worker: ${err.message}`));
       worker.on("exit", () => stop("ERROR: grep worker exited unexpectedly"));
       worker.on("message", reply => {
         if (reply.error) stop(`ERROR: invalid regex: ${reply.error}`);
-        else pending?.(reply);
+        else {
+          clearTimeout(timer);
+          pending?.(reply);
+        }
       });
       const request = data => new Promise(resolve => {
         if (failure) return resolve(null);
         pending = resolve;
+        timer = setTimeout(expire, GREP_TIMEOUT_MS);
         worker.postMessage(data);
       });
       let capped = false;
@@ -482,8 +489,9 @@ export function grepTool(root = process.cwd(), { resolvePath = defaultResolvePat
           }
           if (failure || capped) break;
         }
-        if (failure) return failure;
+        if (failure && !timedOut) return failure;
         const results = buffer.finish();
+        if (timedOut) return results.length ? clip(`${results.join("\n")}\n…[incomplete: ${failure}]`) : failure;
         if (!results.length) return "[no matches]";
         const text = results.join("\n");
         return clip(capped ? `${text}\n…[capped at ${max_results} matches]` : text);
