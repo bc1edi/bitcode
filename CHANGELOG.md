@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+## [1.4.2] - 2026-12-31
+
+Fixes the 19 findings of a security audit and brings shared chats, wallet alerts,
+questions about the screen and local dictation. Payments still run on test
+networks only.
+
 ### Security
 
 - A mainnet wallet can no longer be spent by accident: the direct payment tools
@@ -38,8 +44,9 @@
 - `grep` runs regex matching inside a bounded worker thread with pattern-length
   and timeout limits so backtracking patterns cannot freeze the main thread.
 - Desktop `networkFetch` stops streaming at 256 KiB or on timeout/cancellation,
-  and the Desktop update button verifies release signatures with hardcoded
-  repository and key trust that renderer parameters cannot override.
+  and the Desktop update button accepts only signed releases. No signing key is
+  published yet, so in 1.4.2 the button reports an error: look for new versions on
+  the releases page.
 - Upgraded Electron to `44.13.4` and vulnerable Desktop/Mobile packages (0
   Critical and 0 High `npm audit` findings across root, desktop and mobile),
   added CI `npm audit --audit-level=high`, and pinned GitHub Actions workflows
@@ -86,6 +93,15 @@
   other tools.
 - The diagnostics file leaves out keys, addresses, chat text and personal paths.
   You can save it from Desktop, the phone and the CLI.
+
+## [1.4.1] - 2026-12-29
+
+- The Android app has a new look, a screen for each asset with its chart, and a new
+  unlock screen.
+- The phone wallet can create two reserve UTXOs of 5,000 sats each.
+- **Ask Hash** on a token opens a chat with Hash, which only reads.
+- The list of recognised tokens has the current test USDT contract on Mutinynet.
+- Desktop has animated Sats and the new line chart for token use and balances.
 
 ## [1.4.0] - 2026-12-28
 
